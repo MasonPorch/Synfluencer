@@ -10,7 +10,7 @@ function handleJoin(){
   var val = email ? email.value.trim() : '';
   if(val && val.includes('@')){
     email.value = '';
-    email.placeholder = '✓ You're on the list!';
+    email.placeholder = "✓ You're on the list!";
     email.style.borderColor = 'rgba(0,245,196,.5)';
     email.style.color = '#00F5C4';
     setTimeout(function(){ 
@@ -74,7 +74,7 @@ function setRange(r,btn){
   document.querySelectorAll('.top-btns .btn-ghost').forEach(b=>{
     b.style.borderColor='var(--border)';b.style.color='var(--muted)';
   });
-  btn.style.borderColor='rgba(255,60,172,.3)';btn.style.color='var(--hot)';
+  btn.style.borderColor='rgba(255,60,172,.4)';btn.style.color='var(--hot)';
 }
 
 
@@ -125,7 +125,7 @@ function bookEvent(btn,name,pts){
   const card=btn.closest('.ecard');
   if(card){
     card.classList.add('booked');
-    card.style.borderColor='rgba(0,245,196,.3)';
+    card.style.borderColor='rgba(255,60,172,.4)';
     const badges=card.querySelector('.ecard-badges');
     if(badges){const b=document.createElement('span');b.className='ebadge eb-mint';b.textContent='Booked ✓';badges.prepend(b)}
   }
@@ -370,7 +370,7 @@ function handleJoin() {
   var emailEl = document.querySelector('.join-input');
   var email = emailEl ? emailEl.value.trim() : '';
   if (!email || !email.includes('@')) {
-    if (emailEl) { emailEl.style.borderColor='rgba(255,60,172,.5)'; setTimeout(function(){ emailEl.style.borderColor=''; },2000); }
+    if (emailEl) { emailEl.style.borderColor='rgba(255,60,172,.4)'; setTimeout(function(){ emailEl.style.borderColor=''; },2000); }
     return;
   }
   showAuthModal('register', email);
@@ -394,13 +394,13 @@ function showAuthModal(mode, prefillEmail) {
     '<input id="syn-email" type="email" placeholder="Email" value="' + (prefillEmail||'') + '" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:.7rem;outline:none">' +
     '<input id="syn-password" type="password" placeholder="Password (min 6 chars)" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:1rem;outline:none">' +
     '<div id="syn-auth-error" style="color:#FF3CAC;font-size:.75rem;margin-bottom:.7rem;min-height:16px"></div>' +
-    '<button onclick="submitAuth('' + mode + '')" style="width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.8rem;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;margin-bottom:.7rem" id="syn-auth-btn">' +
+    '<button onclick="submitAuth(\'' + mode + '\')" style="width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.8rem;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;margin-bottom:.7rem" id="syn-auth-btn">' +
       (mode === 'register' ? 'Create Account →' : 'Sign In →') +
     '</button>' +
     '<div style="text-align:center;font-size:.78rem;color:#9A8FAE">' +
-      (mode === 'register' ? 'Already have an account? <span onclick="showAuthModal('login')" style="color:#FF3CAC;cursor:pointer">Sign in</span>' : 'New here? <span onclick="showAuthModal('register')" style="color:#FF3CAC;cursor:pointer">Create account</span>') +
+      (mode === 'register' ? 'Already have an account? <span onclick="showAuthModal(\'login\')" style="color:#FF3CAC;cursor:pointer">Sign in</span>' : 'New here? <span onclick="showAuthModal(\'register\')" style="color:#FF3CAC;cursor:pointer">Create account</span>') +
     '</div>' +
-    '<button onclick="document.getElementById('syn-auth-modal').remove()" style="position:absolute;top:1rem;right:1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;font-family:DM Sans,sans-serif">✕</button>' +
+    '<button onclick="document.getElementById(\'syn-auth-modal\').remove()" style="position:absolute;top:1rem;right:1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;font-family:DM Sans,sans-serif">✕</button>' +
   '</div>';
 
   modal.querySelector('div').style.position = 'relative';
@@ -576,55 +576,110 @@ function showPostModal() {
   uploadedMedia = { url: '', public_id: '', type: '' };
   selectedEmoji = '✨';
 
-  var modal = document.createElement('div');
-  modal.id = 'syn-post-modal';
-  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(10px)';
+  var overlay = document.createElement('div');
+  overlay.id = 'syn-post-modal';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(10px)';
 
-  var emojiList = ['✨','🎭','🛥','👗','🎬','🌟','🎤','💫','🔥','🌊'];
-  modal.innerHTML =
-    '<div style="background:#161616;border:1px solid rgba(255,60,172,.25);border-radius:20px;padding:2rem;width:480px;max-width:92vw;max-height:90vh;overflow-y:auto;font-family:DM Sans,sans-serif;position:relative">' +
-      '<div style="font-family:Syne,sans-serif;font-size:1.15rem;font-weight:800;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.2rem">New Post ✦</div>' +
+  var box = document.createElement('div');
+  box.style.cssText = 'background:#161616;border:1px solid rgba(255,60,172,.25);border-radius:20px;padding:2rem;width:480px;max-width:92vw;max-height:90vh;overflow-y:auto;font-family:DM Sans,sans-serif;position:relative';
 
-      // Caption
-      '<textarea id="syn-post-caption" placeholder="What's happening? Use #hashtags and @mentions..." style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:.85rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.88rem;resize:none;height:110px;outline:none;margin-bottom:.75rem;transition:border-color .2s" onfocus="this.style.borderColor='rgba(255,60,172,.4)'" onblur="this.style.borderColor='rgba(255,255,255,.1)'"></textarea>' +
+  // Title
+  var title = document.createElement('div');
+  title.style.cssText = 'font-family:Syne,sans-serif;font-size:1.15rem;font-weight:800;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.2rem';
+  title.textContent = 'New Post ✦';
+  box.appendChild(title);
 
-      // Media upload area
-      '<div id="syn-media-area" style="border:2px dashed rgba(255,255,255,.1);border-radius:14px;padding:1.2rem;text-align:center;margin-bottom:.75rem;cursor:pointer;transition:all .2s;position:relative" onclick="triggerMediaPicker()" onmouseenter="this.style.borderColor='rgba(255,60,172,.4)'" onmouseleave="this.style.borderColor=uploadedMedia.url?'rgba(255,60,172,.3)':' rgba(255,255,255,.1)'">' +
-        '<div id="syn-media-placeholder">' +
-          '<div style="font-size:1.8rem;margin-bottom:.4rem">📸</div>' +
-          '<div style="font-size:.82rem;color:#9A8FAE;line-height:1.5">Add photo or video<br><span style="font-size:.72rem;color:rgba(154,143,174,.6)">JPG, PNG, GIF, MP4, MOV · Max 10MB photo / 100MB video</span></div>' +
-        '</div>' +
-        '<div id="syn-media-preview" style="display:none"></div>' +
-        '<input type="file" id="syn-media-input" accept="image/*,video/*" style="display:none" onchange="handleMediaSelect(this)">' +
-      '</div>' +
+  // Caption
+  var caption = document.createElement('textarea');
+  caption.id = 'syn-post-caption';
+  caption.placeholder = "What's happening? Use #hashtags and @mentions...";
+  caption.style.cssText = 'width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:.85rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.88rem;resize:none;height:110px;outline:none;margin-bottom:.75rem;transition:border-color .2s;display:block';
+  caption.addEventListener('focus', function(){ this.style.borderColor='rgba(255,60,172,.4)'; });
+  caption.addEventListener('blur',  function(){ this.style.borderColor='rgba(255,255,255,.1)'; });
+  box.appendChild(caption);
 
-      // Tag
-      '<input id="syn-post-tag" placeholder="Event tag (optional, e.g. Art Basel)" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.6rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.82rem;margin-bottom:.75rem;outline:none" onfocus="this.style.borderColor='rgba(255,60,172,.4)'" onblur="this.style.borderColor='rgba(255,255,255,.1)'">' +
+  // Media upload area
+  var mediaArea = document.createElement('div');
+  mediaArea.id = 'syn-media-area';
+  mediaArea.style.cssText = 'border:2px dashed rgba(255,255,255,.1);border-radius:14px;padding:1.2rem;text-align:center;margin-bottom:.75rem;cursor:pointer;transition:all .2s;position:relative';
+  mediaArea.addEventListener('click', triggerMediaPicker);
+  mediaArea.addEventListener('mouseenter', function(){ this.style.borderColor = uploadedMedia.url ? 'rgba(255,60,172,.3)' : 'rgba(255,60,172,.4)'; });
+  mediaArea.addEventListener('mouseleave', function(){ this.style.borderColor = uploadedMedia.url ? 'rgba(255,60,172,.3)' : 'rgba(255,255,255,.1)'; });
 
-      // Emojis
-      '<div style="display:flex;gap:.35rem;margin-bottom:1rem;flex-wrap:wrap">' +
-        emojiList.map(function(e){
-          return '<span onclick="selectEmoji(this,''+e+'')" data-emoji="'+e+'" style="font-size:1.25rem;cursor:pointer;padding:.25rem .3rem;border-radius:8px;transition:all .15s">'+e+'</span>';
-        }).join('') +
-      '</div>' +
+  var placeholder = document.createElement('div');
+  placeholder.id = 'syn-media-placeholder';
+  placeholder.innerHTML = '<div style="font-size:1.8rem;margin-bottom:.4rem">📸</div><div style="font-size:.82rem;color:#9A8FAE;line-height:1.5">Add photo or video<br><span style="font-size:.72rem;color:rgba(154,143,174,.6)">JPG, PNG, GIF, MP4, MOV · Max 10MB photo / 100MB video</span></div>';
+  mediaArea.appendChild(placeholder);
 
-      '<div id="syn-post-error" style="color:#FF3CAC;font-size:.75rem;margin-bottom:.6rem;min-height:16px"></div>' +
+  var preview = document.createElement('div');
+  preview.id = 'syn-media-preview';
+  preview.style.display = 'none';
+  mediaArea.appendChild(preview);
 
-      // Upload progress
-      '<div id="syn-upload-progress" style="display:none;margin-bottom:.75rem">' +
-        '<div style="background:#1E1E1E;border-radius:999px;height:4px;overflow:hidden">' +
-          '<div id="syn-progress-bar" style="height:100%;background:linear-gradient(90deg,#FF3CAC,#B721FF);width:0%;transition:width .3s;border-radius:999px"></div>' +
-        '</div>' +
-        '<div id="syn-upload-status" style="font-size:.72rem;color:#9A8FAE;margin-top:.35rem;text-align:center">Uploading...</div>' +
-      '</div>' +
+  var fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.id = 'syn-media-input';
+  fileInput.accept = 'image/*,video/*';
+  fileInput.style.display = 'none';
+  fileInput.addEventListener('change', function(){ handleMediaSelect(this); });
+  mediaArea.appendChild(fileInput);
+  box.appendChild(mediaArea);
 
-      '<button onclick="submitPost()" id="syn-post-btn" style="width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.85rem;border-radius:999px;font-size:.92rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;transition:opacity .2s">Post ✦</button>' +
-      '<button onclick="document.getElementById('syn-post-modal').remove()" style="position:absolute;top:1.1rem;right:1.1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;line-height:1">✕</button>' +
-    '</div>';
+  // Tag input
+  var tagInput = document.createElement('input');
+  tagInput.id = 'syn-post-tag';
+  tagInput.placeholder = 'Event tag (optional, e.g. Art Basel)';
+  tagInput.style.cssText = 'width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.6rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.82rem;margin-bottom:.75rem;outline:none;display:block';
+  tagInput.addEventListener('focus', function(){ this.style.borderColor='rgba(255,60,172,.4)'; });
+  tagInput.addEventListener('blur',  function(){ this.style.borderColor='rgba(255,255,255,.1)'; });
+  box.appendChild(tagInput);
 
-  document.body.appendChild(modal);
-  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
-  setTimeout(function(){ var t=document.getElementById('syn-post-caption'); if(t) t.focus(); },100);
+  // Emoji picker
+  var emojiRow = document.createElement('div');
+  emojiRow.style.cssText = 'display:flex;gap:.35rem;margin-bottom:1rem;flex-wrap:wrap';
+  ['✨','🎭','🛥','👗','🎬','🌟','🎤','💫','🔥','🌊'].forEach(function(e) {
+    var span = document.createElement('span');
+    span.setAttribute('data-emoji', e);
+    span.style.cssText = 'font-size:1.25rem;cursor:pointer;padding:.25rem .3rem;border-radius:8px;transition:all .15s';
+    span.textContent = e;
+    span.addEventListener('click', function(){ selectEmoji(this, e); });
+    emojiRow.appendChild(span);
+  });
+  box.appendChild(emojiRow);
+
+  // Error
+  var errDiv = document.createElement('div');
+  errDiv.id = 'syn-post-error';
+  errDiv.style.cssText = 'color:#FF3CAC;font-size:.75rem;margin-bottom:.6rem;min-height:16px';
+  box.appendChild(errDiv);
+
+  // Progress bar
+  var progDiv = document.createElement('div');
+  progDiv.id = 'syn-upload-progress';
+  progDiv.style.display = 'none';
+  progDiv.style.marginBottom = '.75rem';
+  progDiv.innerHTML = '<div style="background:#1E1E1E;border-radius:999px;height:4px;overflow:hidden"><div id="syn-progress-bar" style="height:100%;background:linear-gradient(90deg,#FF3CAC,#B721FF);width:0%;transition:width .3s;border-radius:999px"></div></div><div id="syn-upload-status" style="font-size:.72rem;color:#9A8FAE;margin-top:.35rem;text-align:center">Uploading...</div>';
+  box.appendChild(progDiv);
+
+  // Post button
+  var postBtn = document.createElement('button');
+  postBtn.id = 'syn-post-btn';
+  postBtn.textContent = 'Post ✦';
+  postBtn.style.cssText = 'width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.85rem;border-radius:999px;font-size:.92rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;transition:opacity .2s';
+  postBtn.addEventListener('click', submitPost);
+  box.appendChild(postBtn);
+
+  // Close button
+  var closeBtn = document.createElement('button');
+  closeBtn.textContent = '✕';
+  closeBtn.style.cssText = 'position:absolute;top:1.1rem;right:1.1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;line-height:1';
+  closeBtn.addEventListener('click', function(){ overlay.remove(); });
+  box.appendChild(closeBtn);
+
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+  setTimeout(function(){ caption.focus(); }, 100);
 }
 
 function triggerMediaPicker() {
