@@ -3576,6 +3576,478 @@ function renderCal(){
 function changeMonth(dir){curMonth+=dir;if(curMonth>11){curMonth=0;curYear++}if(curMonth<0){curMonth=11;curYear--}renderCal()}
 renderCal();
 
+
+
+// ============================================================
+// SYNFLUENCER LIVE API
+// ============================================================
+var SYN = {
+  token: localStorage.getItem('syn_token'),
+  user:  JSON.parse(localStorage.getItem('syn_user') || 'null'),
+
+  setAuth: function(data) {
+    SYN.token = data.access_token;
+    SYN.user  = data;
+    localStorage.setItem('syn_token', data.access_token);
+    localStorage.setItem('syn_user',  JSON.stringify(data));
+  },
+  logout: function() {
+    SYN.token = null; SYN.user = null;
+    localStorage.removeItem('syn_token');
+    localStorage.removeItem('syn_user');
+  },
+  fetch: async function(path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({'Content-Type':'application/json'}, opts.headers || {});
+    if (SYN.token) headers['Authorization'] = 'Bearer ' + SYN.token;
+    var res = await fetch(path, Object.assign({}, opts, {headers: headers}));
+    if (res.status === 204) return null;
+    var data = await res.json().catch(function(){ return {}; });
+    if (!res.ok) throw new Error(data.detail || 'Error ' + res.status);
+    return data;
+  }
+};
+
+// ── HANDLE JOIN (register) ──
+function handleJoin() {
+  var emailEl = document.querySelector('.join-input');
+  var email = emailEl ? emailEl.value.trim() : '';
+  if (!email || !email.includes('@')) {
+    if (emailEl) { emailEl.style.borderColor='rgba(255,60,172,.5)'; setTimeout(function(){ emailEl.style.borderColor=''; },2000); }
+    return;
+  }
+  showAuthModal('register', email);
+}
+
+// ── AUTH MODAL ──
+function showAuthModal(mode, prefillEmail) {
+  var existing = document.getElementById('syn-auth-modal');
+  if (existing) existing.remove();
+
+  var modal = document.createElement('div');
+  modal.id = 'syn-auth-modal';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.75);backdrop-filter:blur(8px)';
+
+  modal.innerHTML = '<div style="background:#161616;border:1px solid rgba(255,60,172,.2);border-radius:20px;padding:2rem;width:360px;max-width:90vw;font-family:DM Sans,sans-serif">' +
+    '<div style="font-family:Syne,sans-serif;font-size:1.3rem;font-weight:800;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.5rem">' +
+      (mode === 'register' ? 'Join Synfluencer ✦' : 'Sign In') +
+    '</div>' +
+    (mode === 'register' ? '<input id="syn-username" placeholder="Username" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:.7rem;outline:none">' : '') +
+    (mode === 'register' ? '<input id="syn-displayname" placeholder="Display Name" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:.7rem;outline:none">' : '') +
+    '<input id="syn-email" type="email" placeholder="Email" value="' + (prefillEmail||'') + '" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:.7rem;outline:none">' +
+    '<input id="syn-password" type="password" placeholder="Password (min 6 chars)" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.85rem;margin-bottom:1rem;outline:none">' +
+    '<div id="syn-auth-error" style="color:#FF3CAC;font-size:.75rem;margin-bottom:.7rem;min-height:16px"></div>' +
+    '<button onclick="submitAuth('' + mode + '')" style="width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.8rem;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;margin-bottom:.7rem" id="syn-auth-btn">' +
+      (mode === 'register' ? 'Create Account →' : 'Sign In →') +
+    '</button>' +
+    '<div style="text-align:center;font-size:.78rem;color:#9A8FAE">' +
+      (mode === 'register' ? 'Already have an account? <span onclick="showAuthModal('login')" style="color:#FF3CAC;cursor:pointer">Sign in</span>' : 'New here? <span onclick="showAuthModal('register')" style="color:#FF3CAC;cursor:pointer">Create account</span>') +
+    '</div>' +
+    '<button onclick="document.getElementById('syn-auth-modal').remove()" style="position:absolute;top:1rem;right:1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;font-family:DM Sans,sans-serif">✕</button>' +
+  '</div>';
+
+  modal.querySelector('div').style.position = 'relative';
+  document.body.appendChild(modal);
+  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
+  setTimeout(function(){ var f = document.getElementById(mode==='register'?'syn-username':'syn-email'); if(f) f.focus(); }, 100);
+}
+
+async function submitAuth(mode) {
+  var btn   = document.getElementById('syn-auth-btn');
+  var errEl = document.getElementById('syn-auth-error');
+  var email = (document.getElementById('syn-email').value||'').trim();
+  var pw    = document.getElementById('syn-password').value||'';
+  errEl.textContent = '';
+
+  if (!email || !email.includes('@')) { errEl.textContent = 'Valid email required'; return; }
+  if (pw.length < 6) { errEl.textContent = 'Password must be at least 6 characters'; return; }
+
+  if (mode === 'register') {
+    var username = (document.getElementById('syn-username').value||'').trim();
+    var dn       = (document.getElementById('syn-displayname').value||'').trim();
+    if (!username || username.length < 2) { errEl.textContent = 'Username must be at least 2 characters'; return; }
+    btn.disabled = true; btn.textContent = 'Creating account...';
+    try {
+      var data = await SYN.fetch('/api/register', {method:'POST', body: JSON.stringify({email:email,username:username,display_name:dn,password:pw})});
+      SYN.setAuth(data);
+      document.getElementById('syn-auth-modal').remove();
+      onLoggedIn(data);
+    } catch(e) {
+      errEl.textContent = e.message || 'Registration failed';
+      btn.disabled = false; btn.textContent = 'Create Account →';
+    }
+  } else {
+    btn.disabled = true; btn.textContent = 'Signing in...';
+    try {
+      var data = await SYN.fetch('/api/login', {method:'POST', body: JSON.stringify({email:email,password:pw})});
+      SYN.setAuth(data);
+      document.getElementById('syn-auth-modal').remove();
+      onLoggedIn(data);
+    } catch(e) {
+      errEl.textContent = e.message || 'Sign in failed';
+      btn.disabled = false; btn.textContent = 'Sign In →';
+    }
+  }
+}
+
+function onLoggedIn(user) {
+  // Update sidebar user display
+  var sbAv = document.querySelector('.sb-av');
+  var sbName = document.querySelector('.sb-user div div:first-child');
+  var sbTier = document.querySelector('.sb-user div div:last-child');
+  if (sbAv) { sbAv.textContent = (user.display_name||user.username).slice(0,2).toUpperCase(); sbAv.style.background = 'linear-gradient(135deg,'+user.avatar_color+',#B721FF)'; }
+  if (sbName) sbName.textContent = user.display_name || user.username;
+  if (sbTier) sbTier.textContent = (user.tier||'Scout') + ' · ' + (user.influence_score||0) + ' pts';
+
+  // Show post button
+  var postBtn = document.querySelector('.btn-post');
+  if (postBtn) { postBtn.textContent = '+ Post'; postBtn.onclick = showPostModal; }
+
+  // Load live feed
+  loadFeed();
+}
+
+// ── LIVE FEED ──
+async function loadFeed() {
+  var reel = document.getElementById('reel');
+  if (!reel) return;
+  try {
+    var posts = await SYN.fetch('/api/posts?limit=20');
+    if (!posts || !posts.length) return; // keep sample posts if no real ones
+    // Clear sample posts and render real ones
+    reel.innerHTML = '';
+    posts.forEach(function(p) { reel.insertAdjacentHTML('beforeend', renderPost(p)); });
+    reel.insertAdjacentHTML('beforeend', '<div style="text-align:center;padding:1.2rem"><button onclick="loadMore()" style="background:#1E1E1E;border:1px solid rgba(255,255,255,.07);color:#9A8FAE;padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:DM Sans,sans-serif">Load more ↓</button></div>');
+    // Wire up like buttons
+    reel.querySelectorAll('.like-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() { toggleLikeApi(btn.dataset.id, btn); });
+    });
+  } catch(e) {
+    console.log('Feed load error:', e);
+  }
+}
+
+var feedOffset = 20;
+async function loadMore() {
+  var reel = document.getElementById('reel');
+  if (!reel) return;
+  try {
+    var posts = await SYN.fetch('/api/posts?limit=20&offset=' + feedOffset);
+    if (!posts || !posts.length) return;
+    var loadBtn = reel.lastElementChild;
+    posts.forEach(function(p) { reel.insertBefore(createEl(renderPost(p)), loadBtn); });
+    feedOffset += 20;
+    reel.querySelectorAll('.like-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() { toggleLikeApi(btn.dataset.id, btn); });
+    });
+  } catch(e) {}
+}
+
+function createEl(html) {
+  var div = document.createElement('div'); div.innerHTML = html; return div.firstElementChild;
+}
+
+function renderPost(p) {
+  var tierColor = p.author.tier === 'Syndicate' ? '#FFD700' : p.author.tier === 'Icon' ? '#FF3CAC' : p.author.tier === 'Signature' ? '#C8B4FF' : '#9A8FAE';
+  var bgGrad = 'linear-gradient(135deg,' + p.author.avatar_color + ',#B721FF)';
+  var mediaHtml = '';
+  if (p.media_url) {
+    if (p.media_type === 'image') {
+      mediaHtml = '<div class="post-media" style="border-radius:13px;overflow:hidden;margin-bottom:.75rem"><img src="' + escHtml(p.media_url) + '" style="width:100%;max-height:400px;object-fit:cover;display:block;border-radius:13px" loading="lazy"></div>';
+    } else if (p.media_type === 'video') {
+      mediaHtml = '<div class="post-media" style="border-radius:13px;overflow:hidden;margin-bottom:.75rem"><video src="' + escHtml(p.media_url) + '" style="width:100%;max-height:400px;border-radius:13px" controls playsinline></video></div>';
+    }
+  }
+  return '<div class="post" data-id="' + p.id + '">' +
+    '<div class="post-hdr">' +
+      '<div class="post-av" style="background:' + bgGrad + '">' + p.author.initials + '</div>' +
+      '<div style="flex:1">' +
+        '<div class="post-author">' + escHtml(p.author.display_name) +
+          '<span class="tier-pill" style="background:rgba(255,60,172,.1);color:' + tierColor + ';font-size:.53rem;padding:.09rem .36rem;border-radius:999px;font-weight:600">' + p.author.tier + '</span>' +
+        '</div>' +
+        '<div class="post-time">' + p.time_ago + (p.tag ? ' <span class="ev-tag" style="font-size:.58rem;padding:.09rem .36rem;border-radius:999px;background:rgba(255,60,172,.08);color:#FF3CAC">' + escHtml(p.tag) + '</span>' : '') + '</div>' +
+      '</div>' +
+      (SYN.user && SYN.user.user_id === p.author.id ? '<button onclick="deletePost(' + p.id + ',this)" style="background:none;border:none;color:rgba(154,143,174,.4);cursor:pointer;font-size:.75rem;padding:.15rem .4rem" title="Delete">✕</button>' : '') +
+    '</div>' +
+    mediaHtml +
+    '<div class="post-cap">' + escHtml(p.caption).replace(/#(\w+)/g,'<span class="hashtag">#$1</span>').replace(/@(\w+)/g,'<span class="mention">@$1</span>') + '</div>' +
+    '<div class="post-acts">' +
+      '<button class="act like-btn ' + (p.liked?'liked':'') + '" data-id="' + p.id + '">❤️ <span class="like-count">' + p.like_count + '</span></button>' +
+      '<div class="pts-tag" style="margin-left:auto;font-size:.66rem;color:#00F5C4;display:flex;align-items:center;gap:.28rem"><div style="width:5px;height:5px;border-radius:50%;background:#00F5C4"></div>+' + p.pts + ' pts</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function toggleLikeApi(postId, btn) {
+  if (!SYN.token) { showAuthModal('login'); return; }
+  try {
+    var data = await SYN.fetch('/api/posts/' + postId + '/like', {method:'POST'});
+    btn.classList.toggle('liked', data.liked);
+    var countEl = btn.querySelector('.like-count');
+    if (countEl) countEl.textContent = data.like_count;
+  } catch(e) { console.log('Like error:', e); }
+}
+
+async function deletePost(postId, btn) {
+  if (!confirm('Delete this post?')) return;
+  try {
+    await SYN.fetch('/api/posts/' + postId, {method:'DELETE'});
+    var postEl = btn.closest('.post');
+    if (postEl) postEl.remove();
+  } catch(e) { alert('Could not delete: ' + e.message); }
+}
+
+// ── POST MODAL ──
+var selectedEmoji = '✨';
+var uploadedMedia = { url: '', public_id: '', type: '' };
+
+function selectEmoji(el, emoji) {
+  selectedEmoji = emoji;
+  document.querySelectorAll('[data-emoji]').forEach(function(e){ e.style.background=''; e.style.transform=''; });
+  el.style.background = 'rgba(255,60,172,.15)';
+  el.style.transform = 'scale(1.2)';
+}
+
+function showPostModal() {
+  if (!SYN.token) { showAuthModal('login'); return; }
+  var existing = document.getElementById('syn-post-modal');
+  if (existing) existing.remove();
+  uploadedMedia = { url: '', public_id: '', type: '' };
+  selectedEmoji = '✨';
+
+  var modal = document.createElement('div');
+  modal.id = 'syn-post-modal';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(10px)';
+
+  var emojiList = ['✨','🎭','🛥','👗','🎬','🌟','🎤','💫','🔥','🌊'];
+  modal.innerHTML =
+    '<div style="background:#161616;border:1px solid rgba(255,60,172,.25);border-radius:20px;padding:2rem;width:480px;max-width:92vw;max-height:90vh;overflow-y:auto;font-family:DM Sans,sans-serif;position:relative">' +
+      '<div style="font-family:Syne,sans-serif;font-size:1.15rem;font-weight:800;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.2rem">New Post ✦</div>' +
+
+      // Caption
+      '<textarea id="syn-post-caption" placeholder="What's happening? Use #hashtags and @mentions..." style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:.85rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.88rem;resize:none;height:110px;outline:none;margin-bottom:.75rem;transition:border-color .2s" onfocus="this.style.borderColor='rgba(255,60,172,.4)'" onblur="this.style.borderColor='rgba(255,255,255,.1)'"></textarea>' +
+
+      // Media upload area
+      '<div id="syn-media-area" style="border:2px dashed rgba(255,255,255,.1);border-radius:14px;padding:1.2rem;text-align:center;margin-bottom:.75rem;cursor:pointer;transition:all .2s;position:relative" onclick="triggerMediaPicker()" onmouseenter="this.style.borderColor='rgba(255,60,172,.4)'" onmouseleave="this.style.borderColor=uploadedMedia.url?'rgba(255,60,172,.3)':' rgba(255,255,255,.1)'">' +
+        '<div id="syn-media-placeholder">' +
+          '<div style="font-size:1.8rem;margin-bottom:.4rem">📸</div>' +
+          '<div style="font-size:.82rem;color:#9A8FAE;line-height:1.5">Add photo or video<br><span style="font-size:.72rem;color:rgba(154,143,174,.6)">JPG, PNG, GIF, MP4, MOV · Max 10MB photo / 100MB video</span></div>' +
+        '</div>' +
+        '<div id="syn-media-preview" style="display:none"></div>' +
+        '<input type="file" id="syn-media-input" accept="image/*,video/*" style="display:none" onchange="handleMediaSelect(this)">' +
+      '</div>' +
+
+      // Tag
+      '<input id="syn-post-tag" placeholder="Event tag (optional, e.g. Art Basel)" style="width:100%;background:#0a0a0a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.6rem 1rem;color:#fff;font-family:DM Sans,sans-serif;font-size:.82rem;margin-bottom:.75rem;outline:none" onfocus="this.style.borderColor='rgba(255,60,172,.4)'" onblur="this.style.borderColor='rgba(255,255,255,.1)'">' +
+
+      // Emojis
+      '<div style="display:flex;gap:.35rem;margin-bottom:1rem;flex-wrap:wrap">' +
+        emojiList.map(function(e){
+          return '<span onclick="selectEmoji(this,''+e+'')" data-emoji="'+e+'" style="font-size:1.25rem;cursor:pointer;padding:.25rem .3rem;border-radius:8px;transition:all .15s">'+e+'</span>';
+        }).join('') +
+      '</div>' +
+
+      '<div id="syn-post-error" style="color:#FF3CAC;font-size:.75rem;margin-bottom:.6rem;min-height:16px"></div>' +
+
+      // Upload progress
+      '<div id="syn-upload-progress" style="display:none;margin-bottom:.75rem">' +
+        '<div style="background:#1E1E1E;border-radius:999px;height:4px;overflow:hidden">' +
+          '<div id="syn-progress-bar" style="height:100%;background:linear-gradient(90deg,#FF3CAC,#B721FF);width:0%;transition:width .3s;border-radius:999px"></div>' +
+        '</div>' +
+        '<div id="syn-upload-status" style="font-size:.72rem;color:#9A8FAE;margin-top:.35rem;text-align:center">Uploading...</div>' +
+      '</div>' +
+
+      '<button onclick="submitPost()" id="syn-post-btn" style="width:100%;background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;padding:.85rem;border-radius:999px;font-size:.92rem;font-weight:600;cursor:pointer;font-family:DM Sans,sans-serif;transition:opacity .2s">Post ✦</button>' +
+      '<button onclick="document.getElementById('syn-post-modal').remove()" style="position:absolute;top:1.1rem;right:1.1rem;background:none;border:none;color:#9A8FAE;font-size:1.2rem;cursor:pointer;line-height:1">✕</button>' +
+    '</div>';
+
+  document.body.appendChild(modal);
+  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
+  setTimeout(function(){ var t=document.getElementById('syn-post-caption'); if(t) t.focus(); },100);
+}
+
+function triggerMediaPicker() {
+  var input = document.getElementById('syn-media-input');
+  if (input) input.click();
+}
+
+function handleMediaSelect(input) {
+  var file = input.files[0];
+  if (!file) return;
+
+  var isVideo = file.type.startsWith('video/');
+  var isImage = file.type.startsWith('image/');
+
+  if (!isImage && !isVideo) {
+    document.getElementById('syn-post-error').textContent = 'Only images and videos allowed';
+    return;
+  }
+
+  var maxSize = isVideo ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (file.size > maxSize) {
+    document.getElementById('syn-post-error').textContent = isVideo ? 'Video too large (max 100MB)' : 'Image too large (max 10MB)';
+    return;
+  }
+
+  // Show preview
+  var preview = document.getElementById('syn-media-preview');
+  var placeholder = document.getElementById('syn-media-placeholder');
+  var area = document.getElementById('syn-media-area');
+
+  if (isImage) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      preview.innerHTML = '<img src="'+e.target.result+'" style="max-width:100%;max-height:200px;border-radius:10px;object-fit:cover"><button onclick="clearMedia(event)" style="position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.7);border:none;color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:.8rem;line-height:1">✕</button>';
+      preview.style.display = 'block';
+      placeholder.style.display = 'none';
+      area.style.borderColor = 'rgba(255,60,172,.4)';
+    };
+    reader.readAsDataURL(file);
+  } else {
+    var objUrl = URL.createObjectURL(file);
+    preview.innerHTML = '<video src="'+objUrl+'" style="max-width:100%;max-height:200px;border-radius:10px" controls></video><button onclick="clearMedia(event)" style="position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.7);border:none;color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:.8rem;line-height:1">✕</button>';
+    preview.style.display = 'block';
+    placeholder.style.display = 'none';
+    area.style.borderColor = 'rgba(255,60,172,.4)';
+  }
+
+  // Store file for upload on post
+  area._pendingFile = file;
+  area._pendingType = isVideo ? 'video' : 'image';
+}
+
+function clearMedia(e) {
+  e.stopPropagation();
+  uploadedMedia = { url: '', public_id: '', type: '' };
+  document.getElementById('syn-media-preview').style.display = 'none';
+  document.getElementById('syn-media-preview').innerHTML = '';
+  document.getElementById('syn-media-placeholder').style.display = 'block';
+  document.getElementById('syn-media-area').style.borderColor = 'rgba(255,255,255,.1)';
+  document.getElementById('syn-media-area')._pendingFile = null;
+  document.getElementById('syn-media-input').value = '';
+}
+
+async function submitPost() {
+  var btn     = document.getElementById('syn-post-btn');
+  var errEl   = document.getElementById('syn-post-error');
+  var caption = (document.getElementById('syn-post-caption').value||'').trim();
+  var tag     = (document.getElementById('syn-post-tag').value||'').trim();
+  var area    = document.getElementById('syn-media-area');
+  var pendingFile = area ? area._pendingFile : null;
+  errEl.textContent = '';
+
+  if (!caption) { errEl.textContent = 'Write something first'; return; }
+  btn.disabled = true;
+
+  // Step 1: Upload media if present
+  if (pendingFile && !uploadedMedia.url) {
+    btn.textContent = 'Uploading media...';
+    var prog = document.getElementById('syn-upload-progress');
+    var bar  = document.getElementById('syn-progress-bar');
+    var stat = document.getElementById('syn-upload-status');
+    if (prog) prog.style.display = 'block';
+
+    try {
+      // Animate progress bar
+      var pct = 0;
+      var progInt = setInterval(function(){
+        pct = Math.min(pct + 3, 85);
+        if (bar) bar.style.width = pct + '%';
+      }, 200);
+
+      var formData = new FormData();
+      formData.append('file', pendingFile);
+
+      var headers = {};
+      if (SYN.token) headers['Authorization'] = 'Bearer ' + SYN.token;
+
+      var res = await fetch('/api/upload', { method:'POST', headers:headers, body:formData });
+      clearInterval(progInt);
+
+      if (!res.ok) {
+        var err = await res.json().catch(function(){return{detail:'Upload failed'};});
+        throw new Error(err.detail || 'Upload failed');
+      }
+
+      var mediaData = await res.json();
+      uploadedMedia = { url: mediaData.url, public_id: mediaData.public_id, type: mediaData.type };
+
+      if (bar) bar.style.width = '100%';
+      if (stat) stat.textContent = 'Upload complete ✓';
+      await new Promise(function(r){ setTimeout(r, 400); });
+      if (prog) prog.style.display = 'none';
+
+    } catch(e) {
+      errEl.textContent = e.message || 'Media upload failed. Try again.';
+      btn.disabled = false; btn.textContent = 'Post ✦';
+      var prog = document.getElementById('syn-upload-progress');
+      if (prog) prog.style.display = 'none';
+      return;
+    }
+  }
+
+  // Step 2: Submit post
+  btn.textContent = 'Posting...';
+  try {
+    var formData = new FormData();
+    formData.append('caption', caption);
+    formData.append('emoji', selectedEmoji);
+    formData.append('tag', tag);
+    formData.append('media_url', uploadedMedia.url || '');
+    formData.append('media_type', uploadedMedia.type || '');
+    formData.append('media_public_id', uploadedMedia.public_id || '');
+
+    var headers = {};
+    if (SYN.token) headers['Authorization'] = 'Bearer ' + SYN.token;
+    var res = await fetch('/api/posts', { method:'POST', headers:headers, body:formData });
+    if (!res.ok) {
+      var err = await res.json().catch(function(){return{detail:'Post failed'};});
+      throw new Error(err.detail || 'Post failed');
+    }
+    var post = await res.json();
+
+    document.getElementById('syn-post-modal').remove();
+    var reel = document.getElementById('reel');
+    if (reel) {
+      reel.insertAdjacentHTML('afterbegin', renderPost(post));
+      var newLikeBtn = reel.querySelector('[data-id="'+post.id+'"] .like-btn');
+      if (newLikeBtn) newLikeBtn.addEventListener('click', function(){ toggleLikeApi(post.id, newLikeBtn); });
+    }
+  } catch(e) {
+    errEl.textContent = e.message || 'Post failed';
+    btn.disabled = false; btn.textContent = 'Post ✦';
+  }
+}
+
+// ── BOOT ──
+window.addEventListener('load', function() {
+  if (SYN.token && SYN.user) {
+    // Verify token is still valid
+    SYN.fetch('/api/me').then(function(me) {
+      if (me) onLoggedIn(Object.assign({}, SYN.user, me));
+    }).catch(function() {
+      SYN.logout();
+    });
+  } else {
+    // Load feed for guests (read-only)
+    loadFeed();
+  }
+  // Wire post button
+  var postBtn = document.querySelector('.btn-post');
+  if (postBtn) postBtn.onclick = showPostModal;
+  // Wire sign-in buttons
+  document.querySelectorAll('.btn-ghost').forEach(function(btn){
+    if (btn.textContent.toLowerCase().includes('sign')) btn.onclick = function(){ showAuthModal('login'); };
+  });
+  document.querySelectorAll('.btn-hot').forEach(function(btn){
+    if (btn.textContent.toLowerCase().includes('join') || btn.textContent.toLowerCase().includes('portal')) btn.onclick = handleJoin;
+  });
+});
+
 </script>
 </body>
 </html>
