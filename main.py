@@ -213,6 +213,12 @@ def logo_svg(): return FileResponse("/app/logo.svg", media_type="image/svg+xml")
 @app.get("/logo.jpg")
 def logo_jpg(): return FileResponse("/app/logo.jpg", media_type="image/jpeg")
 
+@app.get("/synfluencer.css")
+def synf_css(): return FileResponse("/app/synfluencer.css", media_type="text/css")
+
+@app.get("/synfluencer.js")
+def synf_js(): return FileResponse("/app/synfluencer.js", media_type="application/javascript")
+
 @app.get("/health")
 def health(): return {"status": "ok"}
 
