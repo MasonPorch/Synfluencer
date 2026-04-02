@@ -66,11 +66,7 @@ function synNav(panel) {
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
-    if (p === panel) {
-      el.classList.add('visible');
-    } else {
-      el.classList.remove('visible');
-    }
+    el.classList.toggle('visible', p === panel);
   });
 
   // Panel-specific init
@@ -537,7 +533,7 @@ function renderScorecard() {
   const ptsNeeded = Math.max(0, nextTierPts - score);
   const dashOffset = Math.round(345 - (345 * Math.min(score, 10000) / 10000));
 
-  panel.querySelector('.scroll-main').innerHTML = `
+  const sm = panel.querySelector('.scroll-main'); if(!sm) return; sm.innerHTML = `
     <div class="score-hero">
       <div class="score-ring-wrap">
         <svg class="score-ring-svg" viewBox="0 0 130 130">
@@ -677,7 +673,7 @@ function renderLeaderboard() {
       </div>`;
     }).join('');
   }
-  panel.querySelector('.lb-list').innerHTML = html;
+  const lbList = panel.querySelector('.lb-list'); if(lbList) lbList.innerHTML = html;
 }
 
 function filterLb(btn, filter) {
@@ -982,9 +978,9 @@ function updateNavButtons() {
     const initials = (currentUser.display_name||currentUser.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
     nb.innerHTML = `
       <div style="display:flex;align-items:center;gap:.6rem">
-        <div style="width:28px;height:28px;border-radius:50%;background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;cursor:pointer" onclick="synNav('scorecard')">${initials}</div>
-        <span style="font-size:.8rem;color:var(--muted)">${escHtml(currentUser.display_name||currentUser.username)}</span>
-        <button onclick="doLogout()" class="btn-ghost" style="font-size:.75rem;padding:.3rem .7rem">Sign out</button>
+        <div style="width:26px;height:26px;border-radius:50%;background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;cursor:pointer" onclick="synNav('scorecard')">${initials}</div>
+        <span style="font-size:.78rem;color:var(--muted)">${escHtml(currentUser.display_name||currentUser.username)}</span>
+        <button onclick="doLogout()" class="btn-ghost" style="font-size:.72rem;padding:.28rem .65rem">Sign out</button>
       </div>`;
   } else {
     nb.innerHTML = `
@@ -995,13 +991,7 @@ function updateNavButtons() {
 
 /* ── LANDING JOIN ── */
 function handleJoin() {
-  const heroEmail = document.getElementById('heroEmail');
-  const email = heroEmail ? heroEmail.value.trim() : '';
   openModal('register');
-  setTimeout(() => {
-    const authEmail = document.getElementById('authEmail');
-    if (authEmail && email) authEmail.value = email;
-  }, 100);
 }
 
 /* ══════════════════════════════════════════════
