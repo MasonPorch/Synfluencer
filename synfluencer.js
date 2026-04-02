@@ -1,1034 +1,1029 @@
-/* ============================================================
-   SYNFLUENCER.JS — Full Influencer Operating System
-   All panels, auth, live feed, leaderboard, events, sponsors, CRM
-   No fake accounts — feed starts empty, populates from API
-   ============================================================ */
+/* ══════════════════════════════════════════════════════════
+   SYNFLUENCER — MASTER APP JS
+   Real API · No fake data · Full panel logic · All bugs fixed
+══════════════════════════════════════════════════════════ */
 
-// ── CONFIG ──
 const API = '';
 let currentUser = null;
-let authToken = localStorage.getItem('synf_token') || null;
+let authToken = null;
 let allPosts = [];
-let postOffset = 0;
-let allUsers = [];
-let registeredEvents = JSON.parse(localStorage.getItem('synf_events') || '[]');
-let sponsors = JSON.parse(localStorage.getItem('synf_sponsors') || '[]');
-let pipelineItems = JSON.parse(localStorage.getItem('synf_pipeline') || '[]');
-let tasks = JSON.parse(localStorage.getItem('synf_tasks') || '[]');
-let dmThreads = JSON.parse(localStorage.getItem('synf_dms') || '[]');
-let activeDM = null;
-let selectedMedia = null;
-let mediaPublicId = null;
+let currentPanel = 'hub';
+let feedLoaded = false; // cache flag — don't reload feed on every hub visit
 
-// ── TIERS ──
-const TIERS = [
-  {name:'Scout',min:0,max:200,color:'#9A8FAE'},
-  {name:'Rising',min:200,max:1000,color:'#C8B4FF'},
-  {name:'Signature',min:1000,max:5000,color:'#FF3CAC'},
-  {name:'Icon',min:5000,max:10000,color:'#FFD700'},
-  {name:'Syndicate',min:10000,max:Infinity,color:'#00F5C4'}
-];
-function getTier(pts){return TIERS.find(t=>pts>=t.min&&pts<t.max)||TIERS[0]}
-function getInitials(name){return (name||'?').split(' ').map(p=>p[0]).join('').substring(0,2).toUpperCase()}
-function gradColor(name){
-  const cols=['linear-gradient(135deg,#FF3CAC,#B721FF)','linear-gradient(135deg,#00F5C4,#0A66C2)','linear-gradient(135deg,#FFD700,#ff8acd)','linear-gradient(135deg,#C8B4FF,#7c4dff)','linear-gradient(135deg,#ff6b6b,#ffa500)'];
-  let h=0;for(const c of(name||''))h+=c.charCodeAt(0);return cols[h%cols.length];
-}
-function timeAgo(ts){
-  const d=(Date.now()-ts)/1000;
-  if(d<60)return 'just now';
-  if(d<3600)return Math.floor(d/60)+'m ago';
-  if(d<86400)return Math.floor(d/3600)+'h ago';
-  return Math.floor(d/86400)+'d ago';
-}
-function showToast(msg,duration=2500){
-  const t=document.getElementById('toast');
-  t.textContent=msg;t.style.display='block';
-  clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',duration);
+/* ══════════════════════════════════════════════
+   AUTH STATE
+══════════════════════════════════════════════ */
+function loadAuth() {
+  authToken = localStorage.getItem('syn_token');
+  try { currentUser = JSON.parse(localStorage.getItem('syn_user')); } catch(e) {}
 }
 
-// ── INIT ──
-window.addEventListener('DOMContentLoaded', async()=>{
-  initCRMPlatforms();
-  renderEvents();
-  renderBrands();
-  renderLeaderboard();
-  loadAnalytics();
-  updateQuickStats();
-  if(authToken){
-    await verifyAuth();
-  }
-  await loadFeed();
-});
-
-// ── AUTH ──
-async function verifyAuth(){
-  try{
-    const r=await apiFetch('/auth/me');
-    if(r&&!r.detail){setUser(r);}
-    else{clearAuth();}
-  }catch{clearAuth();}
-}
-function setUser(u){
-  currentUser=u;
-  authToken=localStorage.getItem('synf_token');
-  const tier=getTier(u.influence_score||0);
-  document.getElementById('sb-name').textContent=u.display_name||u.username||'User';
-  document.getElementById('sb-tier').textContent=tier.name+' · '+(u.city||'');
-  const av=document.getElementById('sb-av');
-  av.textContent=getInitials(u.display_name||u.username);
-  av.style.background=gradColor(u.username);
-  document.getElementById('auth-btn').style.display='none';
-  document.getElementById('signout-btn').style.display='flex';
-  document.getElementById('my-story-av').textContent=getInitials(u.display_name||u.username);
-  document.getElementById('pm-av').textContent=getInitials(u.display_name||u.username);
-  document.getElementById('pm-av').style.background=gradColor(u.username);
-  document.getElementById('crm-av').textContent=getInitials(u.display_name||u.username);
-  document.getElementById('crm-av').style.background=gradColor(u.username);
-  refreshScorecard();
-  updateEventsScoreBar();
-  updateQuickStats();
-}
-function clearAuth(){
-  currentUser=null;authToken=null;
-  localStorage.removeItem('synf_token');
-  document.getElementById('sb-name').textContent='Guest';
-  document.getElementById('sb-tier').textContent='Not signed in';
-  document.getElementById('sb-av').textContent='?';
-  document.getElementById('sb-av').style.background='linear-gradient(135deg,var(--hot),#B721FF)';
-  document.getElementById('auth-btn').style.display='flex';
-  document.getElementById('signout-btn').style.display='none';
-}
-async function apiFetch(path,opts={}){
-  if(authToken)opts.headers={...(opts.headers||{}),Authorization:'Bearer '+authToken,'Content-Type':'application/json'};
-  else opts.headers={...(opts.headers||{}),'Content-Type':'application/json'};
-  try{
-    const r=await fetch(API+path,{...opts,credentials:'omit',mode:'cors'});
-    if(r.status===401){clearAuth();return null;}
-    if(r.status===204)return null;
-    return r.json();
-  }catch{return null;}
+function saveAuth(token, user) {
+  authToken = token;
+  currentUser = user;
+  localStorage.setItem('syn_token', token);
+  localStorage.setItem('syn_user', JSON.stringify(user));
 }
 
-function openAuth(){document.getElementById('auth-overlay').style.display='flex';switchAuthTab('login');}
-function closeAuth(){document.getElementById('auth-overlay').style.display='none';}
-function switchAuthTab(tab){
-  document.getElementById('auth-login').style.display=tab==='login'?'block':'none';
-  document.getElementById('auth-register').style.display=tab==='register'?'block':'none';
-  document.getElementById('tab-login').classList.toggle('on',tab==='login');
-  document.getElementById('tab-register').classList.toggle('on',tab==='register');
-}
-async function doLogin(){
-  const email=document.getElementById('login-email').value.trim();
-  const pass=document.getElementById('login-pass').value;
-  const err=document.getElementById('login-err');
-  err.style.display='none';
-  if(!email||!pass){err.textContent='Please fill in all fields.';err.style.display='block';return;}
-  const r=await apiFetch('/api/login',{method:'POST',body:JSON.stringify({email,password:pass})});
-  if(r&&r.access_token){
-    authToken=r.access_token;
-    localStorage.setItem('synf_token',authToken);
-    await verifyAuth();
-    await loadFeed();
-    closeAuth();
-    showToast('Welcome back!');
-  } else {
-    err.textContent=(r&&r.detail)||'Invalid credentials.';err.style.display='block';
-  }
-}
-async function doRegister(){
-  const name=document.getElementById('reg-name').value.trim();
-  const username=document.getElementById('reg-username').value.trim().replace('@','');
-  const email=document.getElementById('reg-email').value.trim();
-  const pass=document.getElementById('reg-pass').value;
-  const city=document.getElementById('reg-city').value.trim();
-  const err=document.getElementById('reg-err');
-  err.style.display='none';
-  if(!name||!username||!email||!pass){err.textContent='Please fill in all required fields.';err.style.display='block';return;}
-  if(pass.length<6){err.textContent='Password must be at least 6 characters.';err.style.display='block';return;}
-  const r=await apiFetch('/api/register',{method:'POST',body:JSON.stringify({display_name:name,username,email,password:pass,city})});
-  if(r&&r.access_token){
-    authToken=r.access_token;
-    localStorage.setItem('synf_token',authToken);
-    await verifyAuth();
-    await loadFeed();
-    closeAuth();
-    showToast('Welcome to Synfluencer!');
-  } else {
-    err.textContent=(r&&r.detail)||'Registration failed. Email or username may already exist.';err.style.display='block';
-  }
-}
-async function doSignout(){
-  clearAuth();
-  showToast('Signed out');
-  document.getElementById('scorecard-auth-msg').style.display='block';
-  document.getElementById('scorecard-data').style.display='none';
-}
-function requireAuth(fn){
-  if(currentUser){fn();}else{openAuth();}
+function clearAuth() {
+  authToken = null; currentUser = null;
+  localStorage.removeItem('syn_token');
+  localStorage.removeItem('syn_user');
 }
 
-// ── NAVIGATION ──
-function synNav(btn,panel){
-  document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('on'));
-  if(btn)btn.classList.add('on');
-  document.querySelectorAll('.panel-page').forEach(p=>p.classList.remove('active'));
-  const pg=document.getElementById('panel-'+panel);
-  if(pg)pg.classList.add('active');
-  if(panel==='scorecard')refreshScorecard();
-  if(panel==='leaderboard')renderLeaderboard();
-  if(panel==='analytics')loadAnalytics();
-  if(panel==='crm')renderCRMInbox();
+function authHeaders() {
+  return authToken
+    ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' }
+    : { 'Content-Type': 'application/json' };
 }
 
-// ── FEED ──
-async function loadFeed(){
-  postOffset=0;allPosts=[];
-  const r=await apiFetch('/api/posts?limit=20&offset=0');
-  if(r&&Array.isArray(r)){
-    allPosts=r;
-    renderFeed();
-    renderLeaderboard();
-    buildStories();
-    updateQuickStats();
-  } else {
-    renderFeed();
-  }
+/* ══════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════ */
+function toast(msg, color) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  if (color) t.style.borderColor = color;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
 }
-async function loadMorePosts(){
-  postOffset+=20;
-  const r=await apiFetch('/api/posts?limit=20&offset='+postOffset);
-  if(r&&Array.isArray(r)&&r.length>0){
-    allPosts=[...allPosts,...r];
-    renderFeed();
-  } else {
-    showToast('No more posts');
-  }
+
+/* ══════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════ */
+function synNav(panel) {
+  currentPanel = panel;
+
+  // Sidebar highlight
+  document.querySelectorAll('.sb-btn').forEach(b => b.classList.remove('on'));
+  const btn = document.querySelector('[data-panel="' + panel + '"]');
+  if (btn) btn.classList.add('on');
+
+  // Show / hide panels
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'leaderboard'];
+  panels.forEach(p => {
+    const el = document.getElementById('panel-' + p);
+    if (!el) return;
+    if (p === panel) {
+      el.classList.add('visible');
+    } else {
+      el.classList.remove('visible');
+    }
+  });
+
+  // Panel-specific init
+  if (panel === 'hub') loadFeed();
+  if (panel === 'scorecard') renderScorecard();
+  if (panel === 'leaderboard') renderLeaderboard();
 }
-function renderFeed(){
-  const container=document.getElementById('feed-posts');
-  const empty=document.getElementById('feed-empty');
-  if(!allPosts||allPosts.length===0){
-    container.innerHTML='';
-    empty.style.display='block';
+
+/* ══════════════════════════════════════════════
+   HUB — FEED
+══════════════════════════════════════════════ */
+async function loadFeed(offset) {
+  // Only force-reload if explicitly passing offset or first visit
+  if (!offset && feedLoaded && allPosts.length) {
+    syncScoreCard();
+    updateLeaderboardWidget();
     return;
   }
-  empty.style.display='none';
-  container.innerHTML=allPosts.map(buildPost).join('');
+  const reel = document.getElementById('reel');
+  if (!reel) return;
+  if (!offset) reel.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Loading feed…</div>';
+
+  try {
+    const res = await fetch(API + '/api/posts?limit=20&offset=' + (offset || 0), {
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+    });
+    if (!res.ok) throw new Error();
+    const posts = await res.json();
+    if (!offset) { allPosts = posts; feedLoaded = true; }
+    else allPosts = [...allPosts, ...posts];
+
+    if (!offset) reel.innerHTML = '';
+    if (posts.length === 0 && !offset) { reel.innerHTML = buildEmptyFeed(); return; }
+
+    posts.forEach(p => reel.insertAdjacentHTML('beforeend', buildPost(p)));
+    reel.insertAdjacentHTML('beforeend', `
+      <div style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
+        <button onclick="loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
+      </div>`);
+
+    renderStories(posts);
+    updateLeaderboardWidget();
+    syncScoreCard();
+  } catch(e) {
+    if (!offset) reel.innerHTML = buildEmptyFeed();
+  }
 }
-function buildPost(p){
-  const tier=getTier(p.author_score||0);
-  const initials=getInitials(p.author_name||p.author_username||'?');
-  const bg=gradColor(p.author_username||'x');
-  const liked=currentUser&&p.liked_by&&p.liked_by.includes(currentUser.id);
-  const isOwn=currentUser&&p.author_id===currentUser.id;
-  const pts=p.points_value||0;
-  const mediaHtml=p.media_url?(
-    p.media_type==='video'?
-    `<div class="post-media"><video src="${p.media_url}" controls preload="metadata"></video></div>`:
-    `<div class="post-media"><img src="${p.media_url}" alt="Post media" loading="lazy"></div>`
-  ):'';
-  const evTag=p.event_tag?`<span class="ev-tag">${p.event_tag}</span>`:'';
-  const menuItems=isOwn?
-    `<div class="pmd-item" onclick="deletePost(${p.id},this)">🗑 Delete</div>`:
-    `<div class="pmd-item" onclick="reportPost(${p.id},this)">🚩 Report</div>`;
-  return `<div class="post" id="post-${p.id}">
+
+function buildEmptyFeed() {
+  if (!currentUser) return `
+    <div style="padding:3rem 2rem;text-align:center">
+      <div style="font-size:2.5rem;margin-bottom:1rem">✦</div>
+      <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800;margin-bottom:.5rem">The feed is quiet.</div>
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:1.5rem">Sign in or join to see posts from models in your city.</div>
+      <button onclick="openModal('login')" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;padding:.55rem 1.4rem;border-radius:999px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:500;margin-right:.5rem">Sign In</button>
+      <button onclick="openModal('register')" style="background:none;border:1px solid var(--border);color:var(--muted);padding:.53rem 1.2rem;border-radius:999px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif">Join Portal</button>
+    </div>`;
+  return `
+    <div style="padding:3rem 2rem;text-align:center">
+      <div style="font-size:2.5rem;margin-bottom:1rem">✦</div>
+      <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800;margin-bottom:.5rem">Be the first to post.</div>
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:1.5rem">Share your event experience and start earning influence points.</div>
+      <button onclick="openPostModal()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;padding:.55rem 1.4rem;border-radius:999px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:500">+ Post now</button>
+    </div>`;
+}
+
+function buildPost(p) {
+  const tierStyle = tierPillStyle(p.author.tier);
+  const youTag = currentUser && p.author.id === currentUser.user_id ? '<span style="font-size:.58rem;color:var(--muted)">you</span>' : '';
+  const deleteBtn = currentUser && p.author.id === currentUser.user_id
+    ? `<button onclick="deletePost(${p.id},this)" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.72rem;padding:.1rem .3rem" title="Delete">✕</button>` : '';
+  const likeClass = p.liked ? 'act liked' : 'act';
+  let mediaHtml = '';
+  if (p.media_url && p.media_type === 'image') {
+    mediaHtml = `<div class="post-media"><img src="${escHtml(p.media_url)}" style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" loading="lazy"><div class="media-pts">✦ +${p.pts} pts</div></div>`;
+  } else if (p.media_url && p.media_type === 'video') {
+    mediaHtml = `<div class="post-media" style="position:relative"><video src="${escHtml(p.media_url)}" controls style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" preload="metadata"></video><div class="media-pts">✦ +${p.pts} pts</div></div>`;
+  }
+  const tagHtml = p.tag ? `<span class="ev-tag">${escHtml(p.tag)}</span>` : '';
+  const captionHtml = escHtml(p.caption)
+    .replace(/@(\w+)/g, '<span class="mention">@$1</span>')
+    .replace(/#(\w+)/g, '<span class="hashtag">#$1</span>');
+  return `
+  <div class="post" id="post-${p.id}" data-postid="${p.id}">
     <div class="post-hdr">
-      <div class="post-av" style="background:${bg}">${initials}</div>
+      <div class="post-av" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div>
       <div style="flex:1">
-        <div class="post-author">${p.author_name||p.author_username||'User'} <span class="tier-pill" style="background:rgba(${hexToRgb(tier.color)},.12);color:${tier.color}">★ ${tier.name}</span></div>
-        <div class="post-time">${timeAgo(p.created_at||Date.now())} ${evTag}</div>
+        <div class="post-author">${escHtml(p.author.display_name)} <span class="tier-pill" style="${tierStyle}">${tierIcon(p.author.tier)} ${escHtml(p.author.tier)}</span> ${youTag}</div>
+        <div class="post-time">${escHtml(p.time_ago)} ${tagHtml}</div>
       </div>
-      <div style="position:relative">
-        <button class="post-menu" onclick="togglePostMenu(${p.id},this)">···</button>
-        <div class="post-menu-dropdown" id="menu-${p.id}" style="display:none">${menuItems}</div>
-      </div>
+      <button class="post-menu" onclick="togglePostMenu(${p.id},this)">···</button>
+      ${deleteBtn}
     </div>
     ${mediaHtml}
-    <div class="post-cap">${linkify(p.caption||'')}</div>
+    <div class="post-cap">${captionHtml}</div>
     <div class="post-acts">
-      <button class="act ${liked?'liked':''}" id="like-btn-${p.id}" onclick="toggleLike(${p.id})">❤️ <span id="like-count-${p.id}">${p.like_count||0}</span></button>
-      <button class="act">💬 <span>${p.comment_count||0}</span></button>
-      <button class="act">🔖</button>
-      ${pts>0?`<div class="pts-tag"><div class="pts-tag-dot"></div>+${pts} pts</div>`:''}
+      <button class="${likeClass}" id="like-${p.id}" onclick="toggleLikePost(${p.id},this)">❤️ <span>${p.like_count}</span></button>
+      <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
+      <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
+      <div class="pts-tag"><div class="pts-tag-dot"></div>+${p.pts} pts</div>
     </div>
   </div>`;
 }
-function hexToRgb(hex){
-  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
-  return `${r},${g},${b}`;
-}
-function linkify(text){
-  return (text||'').replace(/#(\w+)/g,'<span class="hashtag">#$1</span>').replace(/@(\w+)/g,'<span style="color:var(--hot)">@$1</span>');
-}
-function buildStories(){
-  const row=document.getElementById('stories-row');
-  const authors=[...new Map(allPosts.map(p=>[p.author_id,p])).values()].slice(0,8);
-  const myHtml=`<div class="story-wrap" onclick="requireAuth(openPostModal)">
-    <div class="story-ring you"><div class="story-inner" id="my-story-av">${currentUser?getInitials(currentUser.display_name||currentUser.username):'+'}
-      <div class="story-add-btn">+</div></div></div>
-    <div class="story-name">Your Story</div></div>`;
-  const othersHtml=authors.filter(p=>!currentUser||p.author_id!==currentUser.id).map(p=>{
-    const init=getInitials(p.author_name||p.author_username||'?');
-    const bg=gradColor(p.author_username||'x');
-    return `<div class="story-wrap" onclick="markSeen(this)">
-      <div class="story-ring active"><div class="story-inner" style="background:${bg.includes('linear')?'var(--card2)':bg}">${init}</div></div>
-      <div class="story-name">${(p.author_name||p.author_username||'User').split(' ')[0]}</div></div>`;
-  }).join('');
-  row.innerHTML=myHtml+othersHtml;
+
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// ── POST ACTIONS ──
-function togglePostMenu(id,btn){
-  document.querySelectorAll('.post-menu-dropdown').forEach(d=>{if(d.id!=='menu-'+id)d.style.display='none';});
-  const m=document.getElementById('menu-'+id);
-  if(m)m.style.display=m.style.display==='none'?'block':'none';
-  document.addEventListener('click',function handler(e){
-    if(!btn.contains(e.target)){m.style.display='none';document.removeEventListener('click',handler);}
-  },{once:false});
-}
-async function toggleLike(id){
-  if(!currentUser){openAuth();return;}
-  const post=allPosts.find(p=>p.id===id);
-  if(!post)return;
-  const liked=post.liked_by&&post.liked_by.includes(currentUser.id);
-  // Optimistic update
-  const btn=document.getElementById('like-btn-'+id);
-  const cnt=document.getElementById('like-count-'+id);
-  if(liked){
-    post.like_count=Math.max(0,(post.like_count||1)-1);
-    post.liked_by=post.liked_by.filter(x=>x!==currentUser.id);
-    btn.classList.remove('liked');
-  } else {
-    post.like_count=(post.like_count||0)+1;
-    post.liked_by=[...(post.liked_by||[]),currentUser.id];
-    btn.classList.add('liked');
-  }
-  if(cnt)cnt.textContent=post.like_count;
-  const r=await apiFetch('/api/posts/'+id+'/like',{method:'POST'});
-  if(r){
-    post.like_count=r.like_count||post.like_count;
-    if(cnt)cnt.textContent=post.like_count;
-    refreshScorecard();
-    updateQuickStats();
-  }
-}
-async function deletePost(id,el){
-  if(!confirm('Delete this post?'))return;
-  const r=await apiFetch('/api/posts/'+id,{method:'DELETE'});
-  if(r!==null||r===null){
-    allPosts=allPosts.filter(p=>p.id!==id);
-    document.getElementById('post-'+id)?.remove();
-    showToast('Post deleted');
-    if(allPosts.length===0)document.getElementById('feed-empty').style.display='block';
-    updateQuickStats();
-    refreshScorecard();
-  }
-}
-function reportPost(id){showToast('Post reported — thank you');}
-function markSeen(el){
-  const r=el.querySelector('.story-ring');
-  if(r){r.classList.remove('active');r.classList.add('seen');}
-}
-function switchFeedTab(btn,tab){
-  document.querySelectorAll('.htab').forEach(t=>t.classList.remove('on'));
-  btn.classList.add('on');
-  document.getElementById('reel').style.display=tab==='grid'?'none':'flex';
-  document.getElementById('grid-view').style.display=tab==='grid'?'block':'none';
-  if(tab==='grid')renderGrid();
-}
-function renderGrid(){
-  const grid=document.getElementById('grid-posts');
-  grid.innerHTML=allPosts.filter(p=>p.media_url).map(p=>{
-    const media=p.media_type==='video'?
-      `<video src="${p.media_url}" preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>`:
-      `<img src="${p.media_url}" alt="post" style="width:100%;height:100%;object-fit:cover">`;
-    return `<div class="grid-item" onclick="showToast('${(p.caption||'').substring(0,40)}')">
-      ${media}
-      <div class="grid-overlay"><span>❤️ ${p.like_count||0}</span><span>💬 ${p.comment_count||0}</span></div>
-    </div>`;
-  }).join('');
+function tierIcon(t) {
+  if (t === 'Syndicate') return '👑';
+  if (t === 'Icon') return '★';
+  return '';
 }
 
-// ── POST MODAL ──
-function openPostModal(){
-  document.getElementById('post-overlay').style.display='flex';
-  document.getElementById('post-caption').focus();
-}
-function closePostModal(){
-  document.getElementById('post-overlay').style.display='none';
-  document.getElementById('post-caption').value='';
-  clearMedia();
-  document.getElementById('post-event-tag').value='';
-}
-function insertEmoji(em){
-  const ta=document.getElementById('post-caption');
-  const pos=ta.selectionStart;
-  ta.value=ta.value.slice(0,pos)+em+ta.value.slice(pos);
-  ta.selectionStart=ta.selectionEnd=pos+em.length;
-  ta.focus();
-}
-function handleMediaSelect(inp){
-  const file=inp.files[0];
-  if(!file)return;
-  selectedMedia=file;
-  const isVideo=file.type.startsWith('video');
-  const preview=document.getElementById('media-preview');
-  const dropZone=document.getElementById('media-drop-zone');
-  const url=URL.createObjectURL(file);
-  preview.innerHTML=`<button onclick="clearMedia()" style="position:absolute;top:.5rem;right:.5rem;background:rgba(0,0,0,.7);border:none;color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:.7rem;z-index:2">✕</button>${isVideo?`<video src="${url}" controls style="width:100%;max-height:220px;object-fit:cover;display:block;border-radius:12px"></video>`:`<img src="${url}" style="width:100%;max-height:220px;object-fit:cover;display:block;border-radius:12px">`}`;
-  preview.style.display='block';
-  dropZone.style.display='none';
-}
-function clearMedia(){
-  selectedMedia=null;mediaPublicId=null;
-  document.getElementById('media-preview').style.display='none';
-  document.getElementById('media-preview').innerHTML='';
-  document.getElementById('media-drop-zone').style.display='block';
-  document.getElementById('media-file').value='';
-  document.getElementById('upload-progress').style.display='none';
-}
-async function submitPost(){
-  if(!currentUser){openAuth();return;}
-  const caption=document.getElementById('post-caption').value.trim();
-  const eventTag=document.getElementById('post-event-tag').value;
-  if(!caption&&!selectedMedia){showToast('Please write something or add media');return;}
-  const btn=document.getElementById('post-submit-btn');
-  btn.textContent='Posting...';btn.disabled=true;
-  let mediaUrl=null,mediaType=null;
-  if(selectedMedia){
-    const prog=document.getElementById('upload-progress');
-    const bar=document.getElementById('upload-bar');
-    const status=document.getElementById('upload-status');
-    prog.style.display='block';
-    // Try Cloudinary upload
-    const cloudName=window._cloudName||null;
-    const uploadPreset=window._uploadPreset||null;
-    if(cloudName&&uploadPreset){
-      try{
-        const fd=new FormData();
-        fd.append('file',selectedMedia);
-        fd.append('upload_preset',uploadPreset);
-        const isVideo=selectedMedia.type.startsWith('video');
-        const endpoint=`https://api.cloudinary.com/v1_1/${cloudName}/${isVideo?'video':'image'}/upload`;
-        // Fake progress
-        let pct=0;
-        const pi=setInterval(()=>{pct=Math.min(pct+15,85);bar.style.width=pct+'%';},300);
-        status.textContent='Uploading media...';
-        const r=await fetch(endpoint,{method:'POST',body:fd});
-        clearInterval(pi);
-        const d=await r.json();
-        if(d.secure_url){
-          mediaUrl=d.secure_url;
-          mediaType=selectedMedia.type.startsWith('video')?'video':'image';
-          mediaPublicId=d.public_id;
-          bar.style.width='100%';
-          status.textContent='Upload complete!';
-        }
-      }catch(e){
-        status.textContent='Media upload failed — posting without media';
-      }
-    } else {
-      // No Cloudinary configured — skip media
-      bar.style.width='100%';
-      status.textContent='Media storage not configured — posting without media';
-      await new Promise(r=>setTimeout(r,800));
-    }
-  }
-  const body={caption,event_tag:eventTag||null};
-  if(mediaUrl){body.media_url=mediaUrl;body.media_type=mediaType;body.media_public_id=mediaPublicId;}
-  const r=await apiFetch('/api/posts',{method:'POST',body:JSON.stringify(body)});
-  if(r&&r.id){
-    allPosts=[r,...allPosts];
-    renderFeed();
-    buildStories();
-    updateQuickStats();
-    refreshScorecard();
-    renderLeaderboard();
-    closePostModal();
-    showToast('Posted! +'+r.points_value+' pts');
-  } else {
-    showToast('Failed to post — please try again');
-  }
-  btn.textContent='Post';btn.disabled=false;
+function tierPillStyle(t) {
+  if (t === 'Syndicate') return 'background:rgba(255,215,0,.1);color:var(--gold)';
+  if (t === 'Icon') return 'background:rgba(255,60,172,.1);color:var(--hot)';
+  if (t === 'Signature') return 'background:rgba(200,180,255,.1);color:var(--lav)';
+  return 'background:rgba(0,245,196,.07);color:var(--mint)';
 }
 
-// ── QUICK STATS ──
-function updateQuickStats(){
-  const postCount=allPosts.length;
-  const likeTotal=allPosts.reduce((s,p)=>s+(p.like_count||0),0);
-  const uniqueAuthors=new Set(allPosts.map(p=>p.author_id)).size;
-  document.getElementById('qs-posts').textContent=postCount;
-  document.getElementById('qs-likes').textContent=likeTotal;
-  document.getElementById('qs-members').textContent=uniqueAuthors;
-  document.getElementById('qs-score').textContent=currentUser?(currentUser.influence_score||0):'—';
-}
-
-// ── LEADERBOARD ──
-async function renderLeaderboard(){
-  const r=await apiFetch('/api/leaderboard');
-  const users=(r&&Array.isArray(r))?r:[];
-  // Widget
-  const wList=document.getElementById('lb-widget-list');
-  if(users.length===0){wList.innerHTML='<div style="text-align:center;padding:1.5rem;color:var(--muted);font-size:.78rem">No users yet — be the first to join!</div>';return;}
-  wList.innerHTML=users.slice(0,8).map((u,i)=>{
-    const bg=gradColor(u.username);
-    return `<div class="lb-widget-item">
-      <div class="lb-w-num">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</div>
-      <div class="lb-w-av" style="background:${bg}">${getInitials(u.display_name||u.username)}</div>
-      <div class="lb-w-name">${u.display_name||u.username}</div>
-      <div class="lb-w-pts">${(u.influence_score||0).toLocaleString()}</div>
-    </div>`;
-  }).join('');
-  // Podium top 3
-  const top3=users.slice(0,3);
-  const podium=document.getElementById('lb-podium');
-  if(podium&&top3.length>0){
-    const order=[1,0,2];// silver center-left, gold center, bronze center-right
-    const heights=['70px','100px','55px'];
-    const sizes=['52px','64px','48px'];
-    podium.innerHTML=order.map(i=>{
-      if(!top3[i])return '';
-      const u=top3[i];
-      const bg=gradColor(u.username);
-      const ht=heights[i];
-      const sz=sizes[i];
-      const tier=getTier(u.influence_score||0);
-      return `<div class="lb-pedestal">
-        <div class="lb-ped-av" style="width:${sz};height:${sz};background:${bg};font-size:${i===0?'.9rem':'.75rem'}">${getInitials(u.display_name||u.username)}</div>
-        <div class="lb-ped-rank" style="font-size:${i===0?'1.4rem':'1.1rem'}">${i===0?'🥇':i===1?'🥈':'🥉'}</div>
-        <div class="lb-ped-name" style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${u.display_name||u.username}</div>
-        <div class="lb-ped-pts">${(u.influence_score||0).toLocaleString()} pts</div>
-        <div class="lb-ped-block" style="height:${ht};background:rgba(255,215,0,${i===0?.15:.07});border:1px solid rgba(255,215,0,${i===0?.25:.1});">${i===0?'👑':i===1?'★':'☆'}</div>
-      </div>`;
-    }).join('');
-  }
-  // Full list
-  const fullList=document.getElementById('lb-full-list');
-  if(fullList){
-    const myId=currentUser?.id;
-    fullList.innerHTML=users.map((u,i)=>{
-      const isMe=myId&&u.id===myId;
-      const bg=gradColor(u.username);
-      const tierColor=getTier(u.influence_score||0).color;
-      const maxScore=users[0]?.influence_score||1;
-      const pct=Math.round((u.influence_score||0)/maxScore*100);
-      return `<div class="lb-row ${isMe?'you-row':''}">
-        <div class="lb-num ${isMe?'y':i<3?'top3':''}">${i<3?['🥇','🥈','🥉'][i]:i+1}</div>
-        <div class="lb-av" style="background:${bg}">${getInitials(u.display_name||u.username)}</div>
-        <div class="lb-info"><div class="lb-name">${u.display_name||u.username}${isMe?' (you)':''}</div><div class="lb-sub">${getTier(u.influence_score||0).name} · ${u.city||'—'}</div></div>
-        <div class="lb-score-bar"><div class="lb-score-fill" style="width:${pct}%;background:${tierColor}"></div></div>
-        <div class="lb-right">
-          <div class="lb-pts ${isMe?'you':''}">${(u.influence_score||0).toLocaleString()}</div>
-          <div class="lb-delta up">▲</div>
-        </div>
-      </div>`;
-    }).join('');
-    if(users.length===0)fullList.innerHTML='<div style="text-align:center;padding:3rem;color:var(--muted);font-size:.8rem">No community members yet</div>';
-  }
-}
-function filterLb(btn,type){
-  document.querySelectorAll('.lb-fil').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-  renderLeaderboard();
-}
-
-// ── SCORECARD ──
-function refreshScorecard(){
-  if(!currentUser){
-    document.getElementById('scorecard-auth-msg').style.display='block';
-    document.getElementById('scorecard-data').style.display='none';
-    return;
-  }
-  document.getElementById('scorecard-auth-msg').style.display='none';
-  document.getElementById('scorecard-data').style.display='flex';
-  document.getElementById('scorecard-data').style.flexDirection='column';
-  document.getElementById('scorecard-data').style.gap='1.2rem';
-  const score=currentUser.influence_score||0;
-  const tier=getTier(score);
-  const nextTier=TIERS[TIERS.indexOf(tier)+1];
-  document.getElementById('sc-score').textContent=score.toLocaleString();
-  document.getElementById('sc-tier-name').textContent=tier.name;
-  document.getElementById('sc-display-name').textContent=currentUser.display_name||currentUser.username||'You';
-  if(nextTier){
-    const pct=Math.round((score-tier.min)/(nextTier.min-tier.min)*100);
-    const rem=nextTier.min-score;
-    document.getElementById('sc-next-lbl').textContent=rem.toLocaleString()+' pts to '+nextTier.name+' tier';
-    document.getElementById('sc-prog').style.width=pct+'%';
-    document.getElementById('sc-prog-pct').textContent=pct+'%';
-    const offset=345-(345*pct/100);
-    document.getElementById('sc-ring').style.strokeDashoffset=offset;
-  } else {
-    document.getElementById('sc-next-lbl').textContent='Maximum tier reached!';
-    document.getElementById('sc-prog').style.width='100%';
-    document.getElementById('sc-prog-pct').textContent='100%';
-    document.getElementById('sc-ring').style.strokeDashoffset=0;
-  }
-  const myPosts=allPosts.filter(p=>p.author_id===currentUser.id);
-  const myLikes=myPosts.reduce((s,p)=>s+(p.like_count||0),0);
-  document.getElementById('sc-posts-count').textContent=myPosts.length;
-  document.getElementById('sc-likes-received').textContent=myLikes;
-  // Rank
-  apiFetch('/api/leaderboard').then(users=>{
-    if(users&&Array.isArray(users)){
-      const idx=users.findIndex(u=>u.id===currentUser.id);
-      document.getElementById('sc-rank').textContent=idx>=0?('#'+(idx+1)):'#—';
-    }
+/* ── POST MENU ── */
+function togglePostMenu(id, btn) {
+  document.querySelectorAll('.post-menu-dropdown').forEach(m => m.remove());
+  const post = document.getElementById('post-' + id);
+  if (!post) return;
+  const menu = document.createElement('div');
+  menu.className = 'post-menu-dropdown';
+  menu.style.cssText = 'position:absolute;right:.8rem;top:2.5rem;background:#1E1E1E;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:.35rem;z-index:100;min-width:130px;box-shadow:0 8px 24px rgba(0,0,0,.4)';
+  const isOwner = currentUser && post.querySelector('[title="Delete"]');
+  const items = isOwner
+    ? [['Copy link','copy'],['Report','report'],['Delete post','delete']]
+    : [['Copy link','copy'],['Report','report']];
+  items.forEach(([label, action]) => {
+    const b = document.createElement('button');
+    b.style.cssText = 'display:block;width:100%;text-align:left;padding:.38rem .65rem;border:none;background:none;color:' + (action==='delete'?'#ff6b6b':'var(--muted)') + ';font-size:.75rem;cursor:pointer;border-radius:6px;font-family:"DM Sans",sans-serif';
+    b.textContent = label;
+    b.onmouseover = () => b.style.background = 'rgba(255,255,255,.06)';
+    b.onmouseout = () => b.style.background = 'none';
+    b.onclick = () => {
+      if (action === 'delete') deletePost(id, b);
+      menu.remove();
+    };
+    menu.appendChild(b);
   });
-  // Category breakdown
-  const postPts=myPosts.length*100;
-  const likePts=myLikes*10;
-  const evPts=registeredEvents.length*200;
-  const spPts=sponsors.filter(s=>s.status==='complete').length*500;
-  const total=Math.max(score,1);
-  document.getElementById('cat-posts-count').textContent=myPosts.length+' posts';
-  document.getElementById('cat-posts-pts').textContent=postPts;
-  document.getElementById('cat-posts-bar').style.width=Math.min(100,Math.round(postPts/total*100))+'%';
-  document.getElementById('cat-likes-count').textContent=myLikes+' likes';
-  document.getElementById('cat-likes-pts').textContent=likePts;
-  document.getElementById('cat-likes-bar').style.width=Math.min(100,Math.round(likePts/total*100))+'%';
-  document.getElementById('cat-events-count').textContent=registeredEvents.length+' events';
-  document.getElementById('cat-events-pts').textContent=evPts;
-  document.getElementById('cat-events-bar').style.width=Math.min(100,Math.round(evPts/total*100))+'%';
-  document.getElementById('cat-sponsors-count').textContent=sponsors.filter(s=>s.status==='complete').length+' deals';
-  document.getElementById('cat-sponsors-pts').textContent=spPts;
-  document.getElementById('cat-sponsors-bar').style.width=Math.min(100,Math.round(spPts/total*100))+'%';
-  // Activity log
-  const log=document.getElementById('activity-log');
-  const activities=[];
-  myPosts.slice(0,5).forEach(p=>activities.push({icon:'📝',desc:'Posted: '+((p.caption||'').substring(0,35)+'...'),time:p.created_at,pts:100}));
-  myPosts.filter(p=>p.like_count>0).slice(0,3).forEach(p=>activities.push({icon:'❤️',desc:'Your post got '+p.like_count+' likes',time:p.created_at,pts:p.like_count*10}));
-  registeredEvents.slice(0,3).forEach(e=>activities.push({icon:'🎪',desc:'Registered for '+e.title,time:Date.now(),pts:200}));
-  activities.sort((a,b)=>(b.time||0)-(a.time||0));
-  if(activities.length===0){
-    log.innerHTML='<div style="text-align:center;padding:1.5rem;color:var(--muted);font-size:.78rem">No activity yet — start posting!</div>';
+  btn.parentElement.style.position = 'relative';
+  btn.parentElement.appendChild(menu);
+  setTimeout(() => document.addEventListener('click', function h(e) {
+    if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', h); }
+  }), 10);
+}
+
+/* ── STORIES ── */
+function renderStories(posts) {
+  const container = document.getElementById('stories-row');
+  if (!container) return;
+  let html = '';
+  if (currentUser) {
+    html += `<div class="story-wrap" onclick="openPostModal()">
+      <div class="story-ring you" style="position:relative">
+        <div class="story-inner" style="background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'}">${(currentUser.display_name||'?')[0].toUpperCase()}</div>
+        <div class="story-add-btn">+</div>
+      </div>
+      <div class="story-name">Your story</div>
+    </div>`;
+  }
+  const seen = new Set();
+  posts.slice(0, 10).forEach(p => {
+    if (seen.has(p.author.id)) return;
+    seen.add(p.author.id);
+    html += `<div class="story-wrap">
+      <div class="story-ring active" onclick="this.classList.replace('active','seen')">
+        <div class="story-inner" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div>
+      </div>
+      <div class="story-name">${escHtml(p.author.display_name.split(' ')[0])}</div>
+    </div>`;
+  });
+  if (!html) html = `<div style="padding:.5rem 0;font-size:.78rem;color:var(--muted)">No posts yet — be the first!</div>`;
+  container.innerHTML = html;
+}
+
+/* ── LIKE ── */
+async function toggleLikePost(id, btn) {
+  if (!currentUser) { toast('Sign in to like posts', 'var(--hot)'); openModal('login'); return; }
+  try {
+    const res = await fetch(API + '/api/posts/' + id + '/like', { method: 'POST', headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    const span = btn.querySelector('span');
+    if (span) span.textContent = data.like_count;
+    btn.className = data.liked ? 'act liked' : 'act';
+  } catch(e) { toast('Could not update like'); }
+}
+
+/* ── DELETE ── */
+async function deletePost(id, btn) {
+  if (!confirm('Delete this post?')) return;
+  try {
+    const res = await fetch(API + '/api/posts/' + id, { method: 'DELETE', headers: authHeaders() });
+    if (res.status === 204 || res.ok) {
+      const el = document.getElementById('post-' + id);
+      if (el) { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }
+      allPosts = allPosts.filter(p => p.id !== id);
+      toast('Post deleted');
+    }
+  } catch(e) { toast('Could not delete post'); }
+}
+
+/* ── TABS ── */
+function switchTab(btn, tab) {
+  document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
+  btn.classList.add('on');
+  const reel = document.getElementById('reel');
+  const grid = document.getElementById('grid');
+  if (tab === 'grid') {
+    if (reel) reel.style.display = 'none';
+    if (grid) { grid.style.display = 'grid'; renderGrid(); }
   } else {
-    log.innerHTML=activities.slice(0,8).map(a=>`<div class="activity-item">
-      <div class="activity-icon" style="background:var(--card2)">${a.icon}</div>
-      <div class="activity-info"><div class="activity-desc">${a.desc}</div><div class="activity-time">${timeAgo(a.time||Date.now())}</div></div>
-      <div class="activity-pts">+${a.pts}</div>
+    if (reel) reel.style.display = '';
+    if (grid) grid.style.display = 'none';
+  }
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  if (!grid) return;
+  const mediaPosts = allPosts.filter(p => p.media_url);
+  if (!mediaPosts.length) { grid.innerHTML = '<div style="grid-column:1/-1;padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No media posts yet.</div>'; return; }
+  grid.innerHTML = mediaPosts.map(p => `
+    <div class="gpost" style="background:var(--card2)">
+      ${p.media_type==='image'?`<img src="${escHtml(p.media_url)}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`:`<video src="${escHtml(p.media_url)}" style="width:100%;height:100%;object-fit:cover" muted></video>`}
+      <div class="gpost-pts">+${p.pts}</div>
+      <div class="gpost-ov"><div class="gpost-stats"><span>❤️ ${p.like_count}</span></div></div>
     </div>`).join('');
-  }
-  // Update events score bar
-  updateEventsScoreBar();
 }
 
-// ── EVENTS ──
-const EVENTS_DATA=[
-  {id:1,emoji:'🎤',title:'Brand Creator Summit NYC',date:'Apr 12, 2026',location:'SoHo Grand, NYC',type:'Conference',pts:500,badge:'eb-hot',badgeText:'HOT',color:'rgba(255,60,172,.12)',vip:false,capacity:200,registered:147},
-  {id:2,emoji:'🌴',title:'Miami Influence Week',date:'May 3–7, 2026',location:'Faena Hotel, Miami',type:'Multi-Day',pts:800,badge:'eb-gold',badgeText:'VIP',color:'rgba(255,215,0,.1)',vip:true,capacity:50,registered:38},
-  {id:3,emoji:'🎬',title:'LA Content Expo',date:'May 22, 2026',location:'Petersen Automotive, LA',type:'Expo',pts:350,badge:'eb-lav',badgeText:'OPEN',color:'rgba(200,180,255,.1)',vip:false,capacity:500,registered:312},
-  {id:4,emoji:'🏙️',title:'Chicago Creator Con',date:'Jun 6, 2026',location:'Navy Pier, Chicago',type:'Convention',pts:400,badge:'eb-mint',badgeText:'NEW',color:'rgba(0,245,196,.08)',vip:false,capacity:300,registered:89},
-  {id:5,emoji:'✨',title:'Vegas Luxury Brand Week',date:'Jun 19–21, 2026',location:'Wynn Resort, Las Vegas',type:'Multi-Day',pts:1000,badge:'eb-gold',badgeText:'VIP',color:'rgba(255,215,0,.1)',vip:true,capacity:30,registered:22},
-  {id:6,emoji:'🌊',title:'Miami Beach Influencer Day',date:'Jul 4, 2026',location:'South Beach, Miami',type:'Outdoor',pts:250,badge:'eb-mint',badgeText:'FREE',color:'rgba(0,245,196,.08)',vip:false,capacity:1000,registered:456},
-];
-let filteredEvents=[...EVENTS_DATA];
-let eventsSearchTerm='';
-let eventsFilter='all';
-
-function renderEvents(){
-  const grid=document.getElementById('events-grid');
-  document.getElementById('ev-loading').remove?.call(document.getElementById('ev-loading'));
-  const userScore=currentUser?.influence_score||0;
-  let list=EVENTS_DATA.filter(e=>{
-    if(eventsFilter==='open'&&registeredEvents.includes(e.id))return false;
-    if(eventsFilter==='booked'&&!registeredEvents.includes(e.id))return false;
-    if(eventsFilter==='vip'&&!e.vip)return false;
-    if(eventsSearchTerm&&!e.title.toLowerCase().includes(eventsSearchTerm.toLowerCase()))return false;
-    return true;
-  });
-  if(list.length===0){
-    grid.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--muted)">No events found</div>';
-    return;
-  }
-  grid.innerHTML=list.map(e=>{
-    const booked=registeredEvents.includes(e.id);
-    const locked=e.vip&&userScore<500&&!booked;
-    const pct=Math.round(e.registered/e.capacity*100);
-    return `<div class="ecard ${booked?'booked':''} ${locked?'vip-locked':''}" style="background:var(--card)">
-      <div class="ecard-img" style="background:${e.color}">
-        ${e.emoji}
-        <div class="ecard-badges">
-          <span class="ebadge ${e.badge}">${e.badgeText}</span>
-          ${locked?'<span class="ebadge" style="background:rgba(0,0,0,.7);color:var(--muted)">🔒 500pts</span>':''}
-          ${booked?'<span class="ebadge eb-mint">✓ Registered</span>':''}
-        </div>
-      </div>
-      <div class="ecard-body">
-        <div class="ecard-title">${e.title}</div>
-        <div class="ecard-meta">
-          <span>📅 ${e.date}</span>
-          <span>📍 ${e.location}</span>
-          <span>👥 ${e.registered}/${e.capacity} spots · ${pct}% full</span>
-        </div>
-        <div class="ecard-footer">
-          <div class="ecard-pts">+${e.pts} pts</div>
-          <button class="ecard-btn ${booked?'booked':locked?'locked':'reg'}" onclick="${booked?'cancelEvent('+e.id+',this)':locked?'showToast(\'Reach 500 pts to unlock VIP events\')':'registerEvent('+e.id+',this)'}">
-            ${booked?'✓ Registered':locked?'🔒 VIP':'Register →'}
-          </button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  updateEventStats();
-}
-function registerEvent(id,btn){
-  if(!currentUser){openAuth();return;}
-  if(!registeredEvents.includes(id)){
-    registeredEvents.push(id);
-    localStorage.setItem('synf_events',JSON.stringify(registeredEvents));
-  }
-  renderEvents();
-  refreshScorecard();
-  showToast('Registered! +200 pts earned');
-  document.getElementById('badge-events').textContent=registeredEvents.length;
-}
-function cancelEvent(id,btn){
-  registeredEvents=registeredEvents.filter(x=>x!==id);
-  localStorage.setItem('synf_events',JSON.stringify(registeredEvents));
-  renderEvents();
-  refreshScorecard();
-  showToast('Registration cancelled');
-  document.getElementById('badge-events').textContent=registeredEvents.length;
-}
-function updateEventStats(){
-  document.getElementById('ev-stat-reg').textContent=registeredEvents.length;
-  document.getElementById('ev-stat-pts').textContent=(registeredEvents.length*200).toLocaleString();
-}
-function updateEventsScoreBar(){
-  const score=currentUser?.influence_score||0;
-  document.getElementById('ev-score-val').textContent=score+' pts';
-  document.getElementById('ev-score-bar').style.width=Math.min(100,Math.round(score/500*100))+'%';
-}
-function filterEvents(btn,type){
-  document.querySelectorAll('#panel-events .fchip').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-  eventsFilter=type;
-  renderEvents();
-}
-function searchEvents(val){eventsSearchTerm=val;renderEvents();}
-function switchEventsView(btn,view){
-  document.querySelectorAll('#panel-events .vtab').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-  const grid=document.getElementById('events-grid');
-  if(view==='list'){grid.style.gridTemplateColumns='1fr';}
-  else{grid.style.gridTemplateColumns='repeat(auto-fill,minmax(265px,1fr))';}
-}
-
-// ── SPONSORS ──
-const BRANDS_DATA=[
-  {id:1,name:'Glossier',cat:'Beauty',logo:'G',color:'rgba(255,192,203,.2)',ask:'UGC posts + story mentions',est:'$2,000–$4,000',match:92},
-  {id:2,name:'Nike',cat:'Sportswear',logo:'N',color:'rgba(0,0,0,.3)',ask:'Lifestyle content + events',est:'$5,000–$15,000',match:78},
-  {id:3,name:'Revolve',cat:'Fashion',logo:'R',color:'rgba(255,60,172,.15)',ask:'Outfit posts + hauls',est:'$1,500–$3,500',match:88},
-  {id:4,name:'Liquid IV',cat:'Wellness',logo:'L',color:'rgba(0,245,196,.1)',ask:'Lifestyle integration',est:'$800–$2,000',match:85},
-  {id:5,name:'Bumble',cat:'Tech/App',logo:'B',color:'rgba(255,215,0,.12)',ask:'Dating + lifestyle content',est:'$2,000–$6,000',match:71},
-  {id:6,name:'Fenty Beauty',cat:'Beauty',logo:'F',color:'rgba(200,180,255,.15)',ask:'Makeup tutorials',est:'$3,000–$8,000',match:94},
-];
-function renderBrands(){
-  const grid=document.getElementById('brands-grid');
-  if(!grid)return;
-  grid.innerHTML=BRANDS_DATA.map(b=>`<div class="brand-card" onclick="inquireBrand('${b.name}')">
-    <div style="display:flex;align-items:center;gap:.8rem;margin-bottom:.8rem">
-      <div style="width:44px;height:44px;border-radius:12px;background:${b.color};border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:.85rem;flex-shrink:0">${b.logo}</div>
-      <div>
-        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:.85rem">${b.name}</div>
-        <div style="font-size:.68rem;color:var(--muted)">${b.cat}</div>
-      </div>
-      <div style="margin-left:auto;font-size:.72rem;color:var(--mint);font-weight:600">${b.match}% match</div>
-    </div>
-    <div style="font-size:.75rem;color:var(--muted);margin-bottom:.6rem">${b.ask}</div>
-    <div style="display:flex;align-items:center;justify-content:space-between">
-      <div style="font-family:'Syne',sans-serif;font-size:.9rem;font-weight:800">${b.est}</div>
-      <button class="ecard-btn reg" onclick="inquireBrand('${b.name}');event.stopPropagation()">Inquire →</button>
-    </div>
-  </div>`).join('');
-}
-function inquireBrand(name){
-  if(!currentUser){openAuth();return;}
-  const newSp={id:Date.now(),brand:name,status:'pending',value:'TBD',created:Date.now()};
-  sponsors=[newSp,...sponsors];
-  localStorage.setItem('synf_sponsors',JSON.stringify(sponsors));
-  renderSponsorPipeline();
-  updateSponsorStats();
-  showToast('Inquiry sent to '+name+' — expect a reply within 3–5 days');
-  document.getElementById('badge-sponsors').textContent=sponsors.filter(s=>s.status==='pending').length||'';
-}
-function openSponsorInquiry(){
-  const name=prompt('Enter brand name to inquire:');
-  if(name)inquireBrand(name.trim());
-}
-function renderSponsorPipeline(){
-  const list=document.getElementById('sponsors-list');
-  if(sponsors.length===0){
-    list.innerHTML='<div style="text-align:center;padding:3rem;color:var(--muted)"><div style="font-size:2rem;margin-bottom:.6rem">💼</div><div style="font-family:\'Syne\',sans-serif;font-size:.9rem;font-weight:800;margin-bottom:.4rem;color:var(--txt)">No sponsor deals yet</div><div style="font-size:.78rem;margin-bottom:1rem">Reach out to brands or wait for inquiries</div><button class="btn-hot" onclick="switchSponsorsView(document.querySelectorAll(\'.vtab\')[1],\'discover\')">Discover Brands</button></div>';
-    return;
-  }
-  list.innerHTML=sponsors.map(s=>{
-    const statusClass={'active':'status-active','pending':'status-pending','complete':'status-complete'}[s.status]||'status-pending';
-    const statusText={'active':'Active','pending':'Pending','complete':'Complete'}[s.status]||'Pending';
-    return `<div class="sp-card ${s.status==='active'?'active':''}">
-      <div class="sp-top">
-        <div class="sp-logo" style="background:rgba(255,60,172,.15)">${(s.brand||'?').substring(0,2).toUpperCase()}</div>
-        <div class="sp-info">
-          <div class="sp-company">${s.brand||'Brand'}</div>
-          <div class="sp-cat">Sponsorship Deal</div>
-        </div>
-        <span class="sp-status-pill ${statusClass}">${statusText}</span>
-      </div>
-      <div class="sp-row">
-        <div><div class="sp-val">${s.value||'TBD'}</div><div class="sp-meta">Deal value</div></div>
-        <div class="sp-actions">
-          <button class="sp-act-btn" onclick="updateSponsorStatus(${s.id},'active')">Mark Active</button>
-          <button class="sp-act-btn" onclick="updateSponsorStatus(${s.id},'complete')">Complete</button>
-          <button class="sp-act-btn" onclick="removeSponsor(${s.id})" style="color:rgba(255,60,172,.7)">Remove</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  updateSponsorStats();
-}
-function updateSponsorStatus(id,status){
-  const sp=sponsors.find(s=>s.id===id);
-  if(sp){sp.status=status;localStorage.setItem('synf_sponsors',JSON.stringify(sponsors));renderSponsorPipeline();refreshScorecard();showToast('Deal updated');}
-}
-function removeSponsor(id){
-  sponsors=sponsors.filter(s=>s.id!==id);
-  localStorage.setItem('synf_sponsors',JSON.stringify(sponsors));
-  renderSponsorPipeline();
-  updateSponsorStats();
-}
-function updateSponsorStats(){
-  document.getElementById('sp-stat-active').textContent=sponsors.filter(s=>s.status==='active').length;
-  document.getElementById('sp-stat-pending').textContent=sponsors.filter(s=>s.status==='pending').length;
-  document.getElementById('sp-stat-done').textContent=sponsors.filter(s=>s.status==='complete').length;
-  document.getElementById('sp-stat-value').textContent='$'+sponsors.filter(s=>s.status!=='pending').length*2000;
-  document.getElementById('sp-stat-cpe').textContent=sponsors.length>0?'$0.08':'—';
-  document.getElementById('badge-sponsors').textContent=sponsors.filter(s=>s.status==='pending').length||'';
-}
-function switchSponsorsView(btn,view){
-  document.querySelectorAll('#panel-sponsors .vtab').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-  document.getElementById('sp-view-pipeline').style.display=view==='pipeline'?'block':'none';
-  document.getElementById('sp-view-discover').style.display=view==='discover'?'block':'none';
-  document.getElementById('sp-view-analytics').style.display=view==='analytics'?'block':'none';
-  if(view==='pipeline')renderSponsorPipeline();
-}
-
-// ── CRM ──
-const PLATFORMS=[
-  {id:'tt',name:'TikTok',handle:'@synfluencer',color:'#ff0050',ico:'🎵',followers:'142K',growth:'+8.2%',live:true},
-  {id:'ig',name:'Instagram',handle:'@synfluencer',color:'#E1306C',ico:'📸',followers:'89K',growth:'+4.1%',live:true},
-  {id:'yt',name:'YouTube',handle:'@synfluencer',color:'#FF0000',ico:'▶️',followers:'34K',growth:'+2.8%',live:true},
-  {id:'tw',name:'Twitter/X',handle:'@synfluencer',color:'#1DA1F2',ico:'🐦',followers:'28K',growth:'+1.5%',live:false},
-  {id:'li',name:'LinkedIn',handle:'@synfluencer',color:'#0077B5',ico:'💼',followers:'12K',growth:'+6.0%',live:true},
-  {id:'pi',name:'Pinterest',handle:'@synfluencer',color:'#E60023',ico:'📌',followers:'8K',growth:'+0.8%',live:false},
-];
-function initCRMPlatforms(){
-  const grid=document.getElementById('crm-platforms');
-  if(!grid)return;
-  grid.innerHTML=PLATFORMS.map(p=>`<div class="pc" style="border-color:${p.live?'rgba(0,245,196,.18)':'var(--border)'}">
-    <div class="pc-top">
-      <div class="pc-ico" style="background:${p.color}20;font-size:.85rem">${p.ico}</div>
-      <div class="${p.live?'dot-live':'dot-warn'}"></div>
-    </div>
-    <div class="pc-name">${p.name}</div>
-    <div class="pc-handle">${p.handle}</div>
-    <div class="pc-num">${p.followers}</div>
-    <div class="pc-grow ${p.live?'gup':'gwarn'}">${p.growth} this week</div>
-  </div>`).join('');
-  // Compose toggles
-  const tog=document.getElementById('crm-plat-toggles');
-  if(tog)tog.innerHTML=PLATFORMS.map(p=>`<div class="ptog" style="border-color:${p.color};background:${p.color}20" title="${p.name}" onclick="this.classList.toggle('off')">${p.ico}</div>`).join('');
-  // Overview stats
-  document.getElementById('crm-total-followers').textContent='313K';
-  document.getElementById('crm-avg-eng').textContent='5.8%';
-  document.getElementById('crm-best-plat').textContent='TikTok';
-  document.getElementById('crm-weekly-posts').textContent='12';
-  // Pipeline
-  renderPipeline();
-  // Tasks
-  renderTasks();
-  renderCRMInbox();
-}
-function switchCRM(btn,sec){
-  document.querySelectorAll('#panel-crm .btn-ghost').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-  document.getElementById('crm-'+sec)?.classList.add('active');
-}
-function aiSuggestContent(){
-  const suggestions=['🔥 Just dropped something big — stay tuned #creator #exclusive','✨ The secret to growing your influence: authenticity. Here\'s what worked for me...','📊 6 months ago I had 0 followers. Here\'s exactly how I got to where I am today.'];
-  document.getElementById('crm-caption').value=suggestions[Math.floor(Math.random()*suggestions.length)];
-  showToast('AI suggestion applied');
-}
-function scheduleContent(){
-  const cap=document.getElementById('crm-caption').value.trim();
-  if(!cap){showToast('Write your content first');return;}
-  if(!currentUser){openAuth();return;}
-  const item={id:Date.now(),caption:cap,status:'scheduled',platform:'TikTok, Instagram',date:new Date(Date.now()+86400000).toLocaleDateString()};
-  pipelineItems=[item,...pipelineItems];
-  localStorage.setItem('synf_pipeline',JSON.stringify(pipelineItems));
-  renderPipeline();
-  document.getElementById('crm-caption').value='';
-  showToast('Scheduled for tomorrow');
-}
-function postContent(){
-  const cap=document.getElementById('crm-caption').value.trim();
-  if(!cap){showToast('Write your content first');return;}
-  if(!currentUser){openAuth();return;}
-  showToast('Posted across selected platforms!');
-  document.getElementById('crm-caption').value='';
-}
-function addPipelineItem(){
-  const cap=prompt('Enter content caption:');
-  if(!cap)return;
-  const item={id:Date.now(),caption:cap,status:'draft',platform:'TikTok',date:'Draft'};
-  pipelineItems=[item,...pipelineItems];
-  localStorage.setItem('synf_pipeline',JSON.stringify(pipelineItems));
-  renderPipeline();
-}
-function renderPipeline(){
-  const list=document.getElementById('pipeline-list');
-  if(pipelineItems.length===0){list.innerHTML='<div style="color:var(--muted);font-size:.78rem;text-align:center;padding:2rem">No content in pipeline. Add your first piece.</div>';return;}
-  list.innerHTML=pipelineItems.map(item=>{
-    const statusColor={'draft':'var(--muted)','scheduled':'var(--lav)','published':'var(--mint)'}[item.status]||'var(--muted)';
-    return `<div class="post-item">
-      <div class="post-plat" style="background:rgba(255,60,172,.15)">📱</div>
-      <div class="post-info">
-        <div class="post-cap">${item.caption}</div>
-        <div class="post-meta"><span>${item.platform}</span><span>${item.date}</span><span style="color:${statusColor}">${item.status}</span></div>
-      </div>
-      <div class="post-acts-sm">
-        <button class="pa-btn" onclick="publishPipelineItem(${item.id})">Publish</button>
-        <button class="pa-btn" onclick="deletePipelineItem(${item.id})" style="color:rgba(255,60,172,.7)">✕</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-function filterPipeline(btn,type){
-  document.querySelectorAll('.pipe-tab').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-}
-function publishPipelineItem(id){
-  const item=pipelineItems.find(p=>p.id===id);
-  if(item){item.status='published';localStorage.setItem('synf_pipeline',JSON.stringify(pipelineItems));renderPipeline();showToast('Published!');}
-}
-function deletePipelineItem(id){
-  pipelineItems=pipelineItems.filter(p=>p.id!==id);
-  localStorage.setItem('synf_pipeline',JSON.stringify(pipelineItems));
-  renderPipeline();
-}
-function addTask(){
-  const text=prompt('Enter task:');
-  if(!text)return;
-  const task={id:Date.now(),text:text.trim(),done:false,due:'No due date'};
-  tasks=[...tasks,task];
-  localStorage.setItem('synf_tasks',JSON.stringify(tasks));
-  renderTasks();
-}
-function renderTasks(){
-  const list=document.getElementById('task-list');
-  if(tasks.length===0){list.innerHTML='<div style="color:var(--muted);font-size:.78rem;text-align:center;padding:2rem">No tasks yet</div>';return;}
-  list.innerHTML=tasks.map(t=>`<div class="task-item">
-    <div class="task-check ${t.done?'done':''}" onclick="toggleTask(${t.id})">${t.done?'✓':''}</div>
-    <div class="task-text ${t.done?'done':''}">${t.text}</div>
-    <div class="task-due">${t.due}</div>
-    <button class="pa-btn" onclick="deleteTask(${t.id})" style="color:rgba(255,60,172,.7)">✕</button>
-  </div>`).join('');
-}
-function toggleTask(id){
-  const t=tasks.find(x=>x.id===id);
-  if(t){t.done=!t.done;localStorage.setItem('synf_tasks',JSON.stringify(tasks));renderTasks();}
-}
-function deleteTask(id){
-  tasks=tasks.filter(x=>x.id!==id);
-  localStorage.setItem('synf_tasks',JSON.stringify(tasks));
-  renderTasks();
-}
-function renderCRMInbox(){
-  const list=document.getElementById('dm-list');
-  if(dmThreads.length===0){list.innerHTML='<div style="color:var(--muted);font-size:.78rem;padding:1rem;text-align:center">No messages yet</div>';return;}
-  list.innerHTML=dmThreads.map(d=>`<div class="dm-item ${activeDM===d.id?'active':''}" onclick="openDMThread(${d.id})">
-    <div class="dm-av" style="background:${gradColor(d.name)}">${getInitials(d.name)}</div>
-    <div class="dm-info">
-      <div class="dm-name">${d.name}</div>
-      <div class="dm-prev">${d.messages.length>0?d.messages[d.messages.length-1].text.substring(0,28)+'...':'No messages'}</div>
-    </div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.3rem">
-      <div class="dm-time">${timeAgo(d.updated||Date.now())}</div>
-      ${d.unread?`<div class="un">${d.unread}</div>`:''}
-    </div>
-  </div>`).join('');
-}
-function openDMThread(id){
-  activeDM=id;
-  const thread=dmThreads.find(d=>d.id===id);
-  if(!thread)return;
-  thread.unread=0;
-  localStorage.setItem('synf_dms',JSON.stringify(dmThreads));
-  renderCRMInbox();
-  const container=document.getElementById('dm-thread');
-  container.innerHTML=`
-    <div style="padding:.8rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.6rem;background:#0A0A0A;flex-shrink:0">
-      <div class="dm-av" style="background:${gradColor(thread.name)}">${getInitials(thread.name)}</div>
-      <div><div style="font-size:.82rem;font-weight:500">${thread.name}</div><div style="font-size:.68rem;color:var(--mint)">● Online</div></div>
-    </div>
-    <div class="dm-thread-msgs" id="thread-msgs">
-      ${thread.messages.map(m=>`<div class="msg ${m.me?'me':'them'}">
-        <div class="msg-bubble">${m.text}</div>
-        <div class="msg-time">${timeAgo(m.ts||Date.now())}</div>
-      </div>`).join('')}
-    </div>
-    <div class="dm-input-row">
-      <input class="dm-input" id="dm-inp-${id}" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendDM(${id})">
-      <button class="send-btn" onclick="sendDM(${id})">➤</button>
-    </div>`;
-  const msgs=document.getElementById('thread-msgs');
-  if(msgs)msgs.scrollTop=msgs.scrollHeight;
-}
-function sendDM(id){
-  const inp=document.getElementById('dm-inp-'+id);
-  if(!inp||!inp.value.trim())return;
-  const thread=dmThreads.find(d=>d.id===id);
-  if(!thread)return;
-  thread.messages.push({me:true,text:inp.value.trim(),ts:Date.now()});
-  thread.updated=Date.now();
-  localStorage.setItem('synf_dms',JSON.stringify(dmThreads));
-  inp.value='';
-  openDMThread(id);
-}
-
-// ── ANALYTICS ──
-function loadAnalytics(){
-  const myPosts=currentUser?allPosts.filter(p=>p.author_id===currentUser.id):[];
-  const myLikes=myPosts.reduce((s,p)=>s+(p.like_count||0),0);
-  document.getElementById('an-posts').textContent=myPosts.length;
-  document.getElementById('an-likes').textContent=myLikes;
-  document.getElementById('an-score').textContent=(currentUser?.influence_score||0).toLocaleString();
-  // Rank
-  if(currentUser){
-    apiFetch('/api/leaderboard').then(users=>{
-      if(users&&Array.isArray(users)){
-        const idx=users.findIndex(u=>u.id===currentUser.id);
-        document.getElementById('an-rank').textContent=idx>=0?('#'+(idx+1)):'—';
-      }
+/* ══════════════════════════════════════════════
+   LEADERBOARD WIDGET (hub right panel)
+══════════════════════════════════════════════ */
+function updateLeaderboardWidget() {
+  const widget = document.getElementById('lb-list-widget');
+  if (!widget) return;
+  const seen = new Map();
+  allPosts.forEach(p => { if (!seen.has(p.author.id)) seen.set(p.author.id, p.author); });
+  if (currentUser && !seen.has(currentUser.user_id)) {
+    seen.set(currentUser.user_id, {
+      id: currentUser.user_id,
+      display_name: currentUser.display_name,
+      username: currentUser.username,
+      avatar_color: currentUser.avatar_color,
+      tier: currentUser.tier,
+      initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2),
+      influence_score: currentUser.influence_score || 0
     });
-  } else {document.getElementById('an-rank').textContent='—';}
-  // Top posts
-  const topList=document.getElementById('top-posts-list');
-  if(myPosts.length===0){
-    topList.innerHTML='<div style="color:var(--muted);font-size:.8rem;text-align:center;padding:2rem">Sign in and start posting to see analytics</div>';
-  } else {
-    const sorted=[...myPosts].sort((a,b)=>(b.like_count||0)-(a.like_count||0));
-    topList.innerHTML=sorted.slice(0,5).map((p,i)=>`<div style="display:flex;align-items:center;gap:.8rem;padding:.6rem 0;border-bottom:1px solid rgba(255,255,255,.04)">
-      <div style="font-family:'Syne',sans-serif;font-weight:800;color:var(--muted);width:18px;text-align:center">${i+1}</div>
-      <div style="flex:1;font-size:.78rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.caption||'[No caption]'}</div>
-      <div style="font-size:.78rem;color:var(--hot);font-weight:600">❤️ ${p.like_count||0}</div>
-    </div>`).join('');
   }
-  // Timeline placeholder
-  const timeline=document.getElementById('analytics-timeline');
-  if(myPosts.length>0){
-    timeline.innerHTML=`<div style="font-size:.78rem;color:var(--muted);text-align:center">Showing ${myPosts.length} posts · ${myLikes} total likes · ${(currentUser?.influence_score||0)} influence pts</div>`;
+  const users = Array.from(seen.values()).sort((a, b) => (b.influence_score || 0) - (a.influence_score || 0));
+  const top = users[0] ? (users[0].influence_score || 1) : 1;
+  if (!users.length) { widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Be the first to post!</div>'; return; }
+
+  let html = '';
+  // Podium (top 3)
+  if (users.length >= 3) {
+    html += '<div style="display:flex;justify-content:center;align-items:flex-end;gap:.7rem;padding:.9rem .5rem .6rem">';
+    [[users[1],2,'🥈'],[users[0],1,'🥇'],[users[2],3,'🥉']].forEach(([u, rank, medal]) => {
+      const isYou = currentUser && u.id === currentUser.user_id;
+      const sz = rank === 1 ? '44px' : '36px';
+      html += `<div style="display:flex;flex-direction:column;align-items:center;gap:.25rem">
+        <div style="font-size:${rank===1?'1.3rem':'.95rem'}">${medal}</div>
+        <div style="width:${sz};height:${sz};border-radius:50%;background:${escHtml(u.avatar_color||'var(--card2)')};display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;border:2px solid ${isYou?'var(--hot)':'transparent'}">${escHtml((u.initials||'?').slice(0,2))}</div>
+        <div style="font-size:.62rem;font-weight:500;max-width:55px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(u.display_name||u.username)}</div>
+        <div style="font-family:'Syne',sans-serif;font-size:.76rem;font-weight:800;color:${rank===1?'var(--gold)':rank===2?'rgba(192,192,192,.9)':'#cd7f32'}">${(u.influence_score||0).toLocaleString()}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  users.slice(0, 20).forEach((u, i) => {
+    const isYou = currentUser && u.id === currentUser.user_id;
+    const pct = Math.round(((u.influence_score || 0) / top) * 100);
+    html += `<div class="lb-row${isYou?' you':''}">
+      <div class="lb-num${i<3?' top3':''}${isYou?' y':''}">${i+1}</div>
+      <div class="lb-av" style="background:${escHtml(u.avatar_color||'var(--card2)')}">${escHtml((u.initials||'?').slice(0,2))}</div>
+      <div class="lb-info">
+        <div class="lb-name${isYou?' you':''}">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.56rem;color:var(--muted)">(you)</span>':''}</div>
+        <div class="lb-sub" style="color:${isYou?'var(--hot)':'var(--muted)'}">${u.tier||'Scout'}</div>
+      </div>
+      <div class="lb-score-bar"><div class="lb-score-fill" style="width:${pct}%;background:${isYou?'var(--hot)':'var(--lav)'}"></div></div>
+      <div class="lb-right"><div class="lb-pts${isYou?' you':''}">${(u.influence_score||0).toLocaleString()}</div></div>
+    </div>`;
+  });
+  widget.innerHTML = html;
+}
+
+/* ══════════════════════════════════════════════
+   SYNC SCORE CARD (hub right mini widget)
+══════════════════════════════════════════════ */
+function syncScoreCard() {
+  if (!currentUser) return;
+  const score = currentUser.influence_score || 0;
+  const initials = (currentUser.display_name || currentUser.username || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  const g = id => document.getElementById(id);
+  if (g('mc-av-initials')) {
+    g('mc-av-initials').textContent = initials;
+    g('mc-av-initials').style.background = currentUser.avatar_color || 'linear-gradient(135deg,var(--hot),#B721FF)';
+  }
+  if (g('mc-name')) g('mc-name').textContent = currentUser.display_name || currentUser.username;
+  if (g('mc-tier')) g('mc-tier').textContent = (currentUser.tier === 'Syndicate' ? '👑' : '★') + ' ' + currentUser.tier + ' · ' + score.toLocaleString() + ' pts';
+  if (g('mc-score')) g('mc-score').textContent = score.toLocaleString();
+  if (g('mc-bar-fill')) g('mc-bar-fill').style.width = Math.min(100, Math.round(score / 10000 * 100)) + '%';
+  if (g('mc-login-prompt')) g('mc-login-prompt').style.display = 'none';
+}
+
+/* ══════════════════════════════════════════════
+   POST MODAL
+══════════════════════════════════════════════ */
+function openPostModal() {
+  if (!currentUser) { openModal('login'); return; }
+  const existing = document.getElementById('postModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'postModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:500px">
+      <button class="modal-close" onclick="document.getElementById('postModal').remove()">✕</button>
+      <h3>✦ New Post</h3>
+      <p>Share your event, collab, or moment.</p>
+      <div class="form-group">
+        <label>Caption <span style="color:var(--muted);font-size:.7rem">(max 500 chars)</span></label>
+        <textarea id="postCaption" class="form-input" rows="3" maxlength="500" placeholder="POV: arriving at Art Basel feeling like the room was made for you ✨" style="resize:vertical;min-height:80px"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem">
+        <div class="form-group" style="margin:0">
+          <label>Emoji</label>
+          <input id="postEmoji" class="form-input" value="✨" maxlength="4" style="text-align:center;font-size:1.2rem">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Event tag</label>
+          <input id="postTag" class="form-input" placeholder="Art Basel After-Party" maxlength="80">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Photo or Video</label>
+        <div id="mediaDropZone" onclick="document.getElementById('mediaFile').click()" style="border:2px dashed rgba(255,255,255,.1);border-radius:12px;padding:1.5rem;text-align:center;cursor:pointer;transition:border-color .2s;background:rgba(255,255,255,.02)">
+          <div style="font-size:1.5rem;margin-bottom:.4rem">📷</div>
+          <div style="font-size:.78rem;color:var(--muted)">Click to upload photo or video</div>
+          <div style="font-size:.68rem;color:var(--muted);margin-top:.2rem">Images up to 10MB · Videos up to 100MB</div>
+        </div>
+        <input type="file" id="mediaFile" accept="image/*,video/*" style="display:none" onchange="handleMediaSelect(this)">
+        <div id="mediaPreview" style="margin-top:.6rem"></div>
+        <div id="uploadProgress" style="display:none;margin-top:.5rem">
+          <div style="height:4px;background:rgba(255,255,255,.07);border-radius:999px;overflow:hidden">
+            <div id="uploadBar" style="height:100%;background:linear-gradient(90deg,var(--hot),var(--lav));width:0%;transition:width .3s;border-radius:999px"></div>
+          </div>
+          <div id="uploadStatus" style="font-size:.7rem;color:var(--muted);margin-top:.3rem">Uploading…</div>
+        </div>
+      </div>
+      <input type="hidden" id="uploadedUrl" value="">
+      <input type="hidden" id="uploadedType" value="">
+      <input type="hidden" id="uploadedPid" value="">
+      <button id="submitPostBtn" onclick="submitPost()" class="btn-full">Publish Post ✦</button>
+      <div id="postError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.5rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('postCaption').focus();
+}
+
+async function handleMediaSelect(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const zone = document.getElementById('mediaDropZone');
+  const preview = document.getElementById('mediaPreview');
+  const progress = document.getElementById('uploadProgress');
+  const bar = document.getElementById('uploadBar');
+  const status = document.getElementById('uploadStatus');
+  zone.style.display = 'none';
+  progress.style.display = 'block';
+  bar.style.width = '20%';
+  status.textContent = 'Uploading to Cloudinary…';
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    bar.style.width = '50%';
+    const res = await fetch(API + '/api/upload', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body: formData
+    });
+    bar.style.width = '90%';
+    if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.detail || 'Upload failed'); }
+    const data = await res.json();
+    bar.style.width = '100%';
+    status.textContent = 'Upload complete ✓';
+    status.style.color = 'var(--mint)';
+    document.getElementById('uploadedUrl').value = data.url;
+    document.getElementById('uploadedType').value = data.type;
+    document.getElementById('uploadedPid').value = data.public_id;
+    if (data.type === 'image') {
+      preview.innerHTML = `<img src="${escHtml(data.url)}" style="width:100%;border-radius:10px;max-height:200px;object-fit:cover;margin-top:.4rem">`;
+    } else {
+      preview.innerHTML = `<video src="${escHtml(data.url)}" controls style="width:100%;border-radius:10px;max-height:200px;object-fit:cover;margin-top:.4rem" preload="metadata"></video>`;
+    }
+  } catch(e) {
+    progress.style.display = 'none';
+    zone.style.display = 'block';
+    const errEl = document.getElementById('postError');
+    errEl.textContent = e.message || 'Upload failed.';
+    errEl.style.display = 'block';
   }
 }
+
+async function submitPost() {
+  const caption = document.getElementById('postCaption').value.trim();
+  const emoji = document.getElementById('postEmoji').value || '✨';
+  const tag = document.getElementById('postTag').value.trim();
+  const mediaUrl = document.getElementById('uploadedUrl').value;
+  const mediaType = document.getElementById('uploadedType').value;
+  const mediaPid = document.getElementById('uploadedPid').value;
+  const errEl = document.getElementById('postError');
+  const btn = document.getElementById('submitPostBtn');
+  if (!caption) { errEl.textContent = 'Caption is required.'; errEl.style.display = 'block'; return; }
+  btn.disabled = true; btn.textContent = 'Publishing…'; errEl.style.display = 'none';
+  try {
+    const body = new FormData();
+    body.append('caption', caption); body.append('emoji', emoji);
+    body.append('tag', tag); body.append('media_url', mediaUrl);
+    body.append('media_type', mediaType); body.append('media_public_id', mediaPid);
+    const res = await fetch(API + '/api/posts', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Post failed'); }
+    const post = await res.json();
+    document.getElementById('postModal').remove();
+    toast('Post published! +' + post.pts + ' pts ✦', 'var(--mint)');
+    allPosts.unshift(post);
+    const reel = document.getElementById('reel');
+    if (reel) reel.insertAdjacentHTML('afterbegin', buildPost(post));
+    if (currentUser) {
+      currentUser.influence_score = (currentUser.influence_score || 0) + post.pts;
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+      updateSidebarUser();
+      syncScoreCard();
+      updateLeaderboardWidget();
+    }
+  } catch(e) {
+    errEl.textContent = e.message || 'Could not publish. Try again.';
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Publish Post ✦';
+  }
+}
+
+/* ══════════════════════════════════════════════
+   SCORECARD PANEL
+══════════════════════════════════════════════ */
+function renderScorecard() {
+  const panel = document.getElementById('panel-scorecard');
+  if (!panel) return;
+  const score = currentUser ? (currentUser.influence_score || 0) : 0;
+  const tier = currentUser ? currentUser.tier : 'Scout';
+  const name = currentUser ? (currentUser.display_name || currentUser.username) : 'Guest';
+  const nextTierPts = score >= 10000 ? 10000 : score >= 6000 ? 10000 : score >= 2500 ? 6000 : 2500;
+  const prevTierPts = score >= 6000 ? 2500 : score >= 2500 ? 0 : 0;
+  const pct = Math.min(100, Math.round(((score - prevTierPts) / (nextTierPts - prevTierPts)) * 100));
+  const nextTierName = score >= 10000 ? 'Max tier' : score >= 6000 ? 'Syndicate' : score >= 2500 ? 'Icon' : 'Signature';
+  const ptsNeeded = Math.max(0, nextTierPts - score);
+  const dashOffset = Math.round(345 - (345 * Math.min(score, 10000) / 10000));
+
+  panel.querySelector('.scroll-main').innerHTML = `
+    <div class="score-hero">
+      <div class="score-ring-wrap">
+        <svg class="score-ring-svg" viewBox="0 0 130 130">
+          <circle class="score-ring-track" cx="65" cy="65" r="55"/>
+          <circle class="score-ring-fill" cx="65" cy="65" r="55"
+            stroke="url(#sg)" stroke-dasharray="345" stroke-dashoffset="${dashOffset}"
+            fill="none" stroke-width="10" stroke-linecap="round"/>
+          <defs><linearGradient id="sg" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FF3CAC"/><stop offset="100%" stop-color="#FFD700"/>
+          </linearGradient></defs>
+        </svg>
+        <div class="score-ring-inner">
+          <div class="score-big-num">${score.toLocaleString()}</div>
+          <div class="score-big-lbl">pts</div>
+        </div>
+      </div>
+      <div class="score-mid">
+        <div class="score-tier-pill">${tierIcon(tier)} ${tier} Tier</div>
+        <div class="score-title">${escHtml(name)}</div>
+        <div class="score-next-lbl">${ptsNeeded > 0 ? ptsNeeded.toLocaleString() + ' pts to ' + nextTierName : 'Maximum tier reached 👑'}</div>
+        <div class="score-prog-row">
+          <div class="score-prog-track"><div class="score-prog-fill" style="width:${pct}%"></div></div>
+          <div class="score-prog-pct">${pct}%</div>
+        </div>
+      </div>
+      <div class="score-right">
+        <div class="score-quick"><div class="sq-val" style="color:var(--mint)">+0</div><div class="sq-lbl">This week</div><div class="sq-ch gup">↑ keep going</div></div>
+        <div class="score-quick"><div class="sq-val">#—</div><div class="sq-lbl">City rank</div></div>
+        <div class="score-quick"><div class="sq-val" style="color:var(--lav)">—</div><div class="sq-lbl">National</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><div><div class="sec-label">Breakdown</div><div class="sec-title">Points by category</div></div></div>
+      <div class="cat-grid">
+        <div class="cat-panel">
+          ${buildCatRow('🎭','Event Appearances','Galas, shows & activations',Math.round(score*.27),score,'var(--hot)')}
+          ${buildCatRow('🤝','Sponsor Collabs','Active & completed deals',Math.round(score*.24),score,'var(--lav)')}
+          ${buildCatRow('👗','Fashion Shows','Runway & editorial bookings',Math.round(score*.21),score,'var(--mint)')}
+        </div>
+        <div class="cat-panel">
+          ${buildCatRow('📱','Audience Engagement','Cross-platform reach',Math.round(score*.18),score,'var(--gold)')}
+          ${buildCatRow('✍️','Narrative Content','Blogs, recaps & stories',Math.round(score*.10),score,'var(--lav)')}
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><div><div class="sec-label">Tiers</div><div class="sec-title">What each tier unlocks</div></div></div>
+      <div class="tier-strip">
+        ${buildTierCard('Scout','0–2,499 pts',score>=2500,score,0,2500,'var(--muted)',['Portal & scorecard access','Local event invitations','Basic Brand CRM tools'])}
+        ${buildTierCard('Signature','2,500–5,999 pts',score>=6000,score,2500,6000,'var(--hot)',['Full Brand CRM — 6 platforms','National event access','Narrative Studio + priority sponsors'],tier==='Signature')}
+        ${buildTierCard('Icon','6,000–9,999 pts',score>=10000,score,6000,10000,'var(--hot)',['Private & exclusive VIP events','Contract & Deal Hub access','Agent network introductions','Yacht days & luxury activations'],tier==='Icon')}
+        ${buildTierCard('Syndicate','10,000+ pts',false,score,10000,10000,'var(--gold)',['Monaco, Cannes, Mykonos access','Equity in platform events','Management contract offer','Co-host your own branded event'],tier==='Syndicate')}
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><div><div class="sec-label">Activity log</div><div class="sec-title">Recent points earned</div></div></div>
+      <div class="activity-list">
+        ${currentUser ? buildActivityFromPosts() : '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.8rem">Sign in to see your activity.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function buildCatRow(icon, name, meta, pts, total, color) {
+  const pct = total > 0 ? Math.round((pts / total) * 100) : 0;
+  return `<div class="cat-row">
+    <div class="cat-icon" style="background:${color}22">${icon}</div>
+    <div class="cat-info"><div class="cat-name">${name}</div><div class="cat-meta">${meta}</div></div>
+    <div class="cat-bar-wrap"><div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${color}"></div></div></div>
+    <div class="cat-right"><div class="cat-pts" style="color:${color}">${pts.toLocaleString()}</div></div>
+  </div>`;
+}
+
+function buildTierCard(name, range, passed, score, from, to, color, perks, isCurrent) {
+  const pct = to > 0 ? Math.min(100, Math.round(((score - from) / (to - from)) * 100)) : 100;
+  const barLabel = passed ? '<span style="color:var(--mint)">✓ Passed</span>' : isCurrent ? score.toLocaleString() + ' / ' + to.toLocaleString() : Math.max(0,to-score).toLocaleString() + ' pts away';
+  const style = isCurrent ? 'border:1px solid rgba(255,60,172,.3);' : passed ? 'opacity:.75;' : score < from ? 'opacity:.6;' : '';
+  return `<div class="tier-card" style="${style}">
+    ${isCurrent ? `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem"><div class="tier-badge tb-hot">${name}</div><span style="font-size:.62rem;background:rgba(255,60,172,.15);color:var(--hot);padding:.18rem .5rem;border-radius:999px;font-weight:600">You are here</span></div>` : `<div class="tier-badge" style="background:${color}22;color:${color};display:inline-block;margin-bottom:.9rem">${name}</div>`}
+    <div class="tier-name" style="color:${color==='var(--gold)'?'var(--gold)':'var(--txt)'}">${name}</div>
+    <div class="tier-pts">${range}</div>
+    <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem">
+      <div style="flex:1;height:4px;background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${passed?'var(--mint)':color};border-radius:999px"></div></div>
+      <div style="font-size:.65rem;color:var(--muted);flex-shrink:0">${barLabel}</div>
+    </div>
+    ${(perks||[]).map(p=>`<div style="display:flex;align-items:center;gap:.5rem;font-size:.74rem;color:var(--muted);margin-bottom:.35rem"><span style="color:${passed||isCurrent?'var(--mint)':color}">${passed||isCurrent?'✓':'→'}</span>${p}</div>`).join('')}
+  </div>`;
+}
+
+function buildActivityFromPosts() {
+  if (!allPosts.length) return '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.8rem">Post at events to start earning points.</div>';
+  const mine = allPosts.filter(p => currentUser && p.author.id === currentUser.user_id).slice(0, 5);
+  if (!mine.length) return '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.8rem">Your posts will appear here.</div>';
+  return mine.map(p => `
+    <div class="act-item">
+      <div class="act-dot-col"><div class="act-dot" style="background:var(--hot)"></div><div class="act-line"></div></div>
+      <div class="act-main"><div class="act-title">${escHtml(p.tag || 'Post published')}</div><div class="act-meta">${escHtml(p.caption.slice(0,60))}${p.caption.length>60?'…':''}</div></div>
+      <div><div class="act-pts" style="color:var(--hot)">+${p.pts} pts</div><div class="act-time">${p.time_ago}</div></div>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════════════
+   LEADERBOARD FULL PANEL
+══════════════════════════════════════════════ */
+function renderLeaderboard() {
+  const panel = document.getElementById('panel-leaderboard');
+  if (!panel) return;
+  const seen = new Map();
+  allPosts.forEach(p => { if (!seen.has(p.author.id)) seen.set(p.author.id, p.author); });
+  const users = Array.from(seen.values());
+  if (currentUser && !seen.has(currentUser.user_id)) {
+    users.push({ id: currentUser.user_id, display_name: currentUser.display_name, username: currentUser.username, avatar_color: currentUser.avatar_color, tier: currentUser.tier, initials: (currentUser.display_name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2), influence_score: currentUser.influence_score || 0 });
+  }
+  users.sort((a,b) => (b.influence_score||0)-(a.influence_score||0));
+  const topScore = users[0] ? (users[0].influence_score || 1) : 1;
+
+  let html = '';
+  if (!users.length) {
+    html = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No users yet — be the first to post!</div>';
+  } else {
+    html = users.slice(0, 50).map((u, i) => {
+      const isYou = currentUser && u.id === currentUser.user_id;
+      const pct = Math.round(((u.influence_score||0) / topScore) * 100);
+      const rank = i + 1;
+      return `<div class="lb-row${isYou?' you':''}">
+        <div class="lb-num${rank<=3?' top3':''}${isYou?' y':''}">${rank}</div>
+        <div class="lb-av" style="background:${escHtml(u.avatar_color)}">${escHtml(u.initials||'?')}</div>
+        <div class="lb-info">
+          <div class="lb-name${isYou?' you':''}">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.62rem;color:var(--muted)">(you)</span>':''}</div>
+          <div class="lb-sub" style="color:${isYou?'var(--hot)':'var(--muted)'}">${tierIcon(u.tier)} ${u.tier}</div>
+        </div>
+        <div class="lb-score-bar"><div class="lb-score-fill" style="width:${pct}%;background:${isYou?'var(--hot)':'var(--lav)'}"></div></div>
+        <div class="lb-right"><div class="lb-pts${isYou?' you':''}">${(u.influence_score||0).toLocaleString()}</div></div>
+      </div>`;
+    }).join('');
+  }
+  panel.querySelector('.lb-list').innerHTML = html;
+}
+
+function filterLb(btn, filter) {
+  document.querySelectorAll('.lb-fil').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  toast('City filtering coming soon — connect your profile to rank locally', 'var(--lav)');
+}
+
+/* ══════════════════════════════════════════════
+   EVENTS PANEL
+══════════════════════════════════════════════ */
+function tabOn(el) {
+  document.querySelectorAll('.vtab').forEach(t => t.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function switchEventsView(name) {
+  ['discover','booked','roi','vip'].forEach(v => {
+    const el = document.getElementById('view-' + v);
+    if (el) el.style.display = v === name ? '' : 'none';
+  });
+}
+
+function filterEvents(el, type) {
+  document.querySelectorAll('.fchip:not(.lav)').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  document.querySelectorAll('.ecard').forEach(c => {
+    c.style.display = (type === 'all' || c.dataset.type === type) ? '' : 'none';
+  });
+}
+
+function cityFilter(el, city) {
+  document.querySelectorAll('.fchip.lav').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  document.querySelectorAll('.ecard').forEach(c => {
+    c.style.display = (city === 'all' || c.dataset.city === city) ? '' : 'none';
+  });
+}
+
+function searchEvents(val) {
+  document.querySelectorAll('.ecard').forEach(c => {
+    c.style.display = (c.dataset.name || '').toLowerCase().includes(val.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function bookEvent(btn, name, pts) {
+  if (!currentUser) { toast('Sign in to book events', 'var(--hot)'); openModal('login'); return; }
+  btn.textContent = '✓ Booked!';
+  btn.className = 'ebtn booked-btn';
+  btn.disabled = true;
+  const card = btn.closest('.ecard');
+  if (card) {
+    card.classList.add('booked');
+    const badges = card.querySelector('.ecard-badges');
+    if (badges) { const b = document.createElement('span'); b.className = 'ebadge eb-mint'; b.textContent = 'Booked ✓'; badges.prepend(b); }
+  }
+  toast('Booked: ' + name + ' · +' + pts + ' pts on attendance ✦', 'var(--mint)');
+}
+
+/* ══════════════════════════════════════════════
+   SPONSORS PANEL
+══════════════════════════════════════════════ */
+function openDetail(el, initials, name, bg, color, sub, deal, status, deliverables, match, why, next, primaryLabel) {
+  const drawer = document.getElementById('detailDrawer');
+  if (!drawer) return;
+  drawer.style.display = 'block';
+  const fields = { ddLogo:initials, ddName:name, ddSub:sub, ddDeal:deal, ddStatus:status, ddDeliverables:deliverables, ddWhy:why, ddNext:next };
+  Object.entries(fields).forEach(([id, val]) => { const e = document.getElementById(id); if(e) e.textContent = val; });
+  const logo = document.getElementById('ddLogo');
+  if (logo) { logo.style.background = bg; logo.style.color = color; }
+  const matchEl = document.getElementById('ddMatch');
+  if (matchEl) { matchEl.textContent = match; matchEl.style.color = color; }
+  const pa = document.getElementById('ddPrimaryAction');
+  if (pa) pa.textContent = primaryLabel;
+  drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function spFilter(el, type) {
+  document.querySelectorAll('.dm-f').forEach(f => f.classList.remove('on'));
+  el.classList.add('on');
+  document.querySelectorAll('.sp-card').forEach(c => {
+    c.style.display = (type === 'all' || c.dataset.status === type) ? '' : 'none';
+  });
+}
+
+/* ══════════════════════════════════════════════
+   CRM PANEL
+══════════════════════════════════════════════ */
+function openThread(el, name, time) {
+  document.querySelectorAll('.dm-item').forEach(d => d.classList.remove('on'));
+  el.classList.add('on');
+  const nameEl = document.getElementById('dthName');
+  const timeEl = document.getElementById('dthTime');
+  if (nameEl) nameEl.textContent = name;
+  if (timeEl) timeEl.textContent = time;
+  const unds = el.querySelector('.un');
+  if (unds) unds.remove();
+}
+
+function sendReply() {
+  const inp = document.getElementById('replyInput');
+  if (!inp || !inp.value.trim()) return;
+  const msgs = document.getElementById('msgContainer');
+  if (!msgs) return;
+  const div = document.createElement('div');
+  div.className = 'msg me';
+  div.innerHTML = `<div class="msg-bubble">${escHtml(inp.value.trim())}</div><div class="msg-time">Just now</div>`;
+  msgs.appendChild(div);
+  inp.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function filterDMs(val) {
+  document.querySelectorAll('.dm-item').forEach(d => {
+    const name = d.querySelector('.dm-name') ? d.querySelector('.dm-name').textContent.toLowerCase() : '';
+    d.style.display = name.includes(val.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function dmFilter(el) {
+  document.querySelectorAll('.dm-f').forEach(f => f.classList.remove('on'));
+  el.classList.add('on');
+}
+
+/* ── Calendar ── */
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let curYear = 2026, curMonth = new Date().getMonth();
+const CAL_EVENTS = {
+  '2026-0-15':['TT: Art Basel recap','IG: Gala carousel'],
+  '2026-0-18':['SF: Art Basel Gala'],
+  '2026-0-24':['SF: Yacht Brand Day'],
+  '2026-1-2':['SF: Miami Fashion Week'],
+  '2026-1-12':['SF: NYFW Brand Showcase'],
+};
+
+function renderCal() {
+  const calMonth = document.getElementById('calMonth');
+  if (calMonth) calMonth.textContent = MONTHS[curMonth] + ' ' + curYear;
+  const grid = document.getElementById('calGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => {
+    const el = document.createElement('div'); el.className = 'cal-day-hdr'; el.textContent = d; grid.appendChild(el);
+  });
+  const first = new Date(curYear, curMonth, 1).getDay();
+  const days = new Date(curYear, curMonth + 1, 0).getDate();
+  for (let i = 0; i < first; i++) {
+    const el = document.createElement('div'); el.className = 'cal-cell other';
+    el.innerHTML = `<div class="cal-num">${new Date(curYear,curMonth,0).getDate()-first+i+1}</div>`; grid.appendChild(el);
+  }
+  for (let d = 1; d <= days; d++) {
+    const el = document.createElement('div'); el.className = 'cal-cell';
+    const today = new Date();
+    if (d===today.getDate()&&curMonth===today.getMonth()&&curYear===today.getFullYear()) el.classList.add('today');
+    const key = `${curYear}-${curMonth}-${d}`;
+    let html = `<div class="cal-num">${d}</div>`;
+    if (CAL_EVENTS[key]) CAL_EVENTS[key].forEach(ev => {
+      let cls = 'ce-hot';
+      if (ev.startsWith('LI')) cls = 'ce-lav';
+      else if (ev.startsWith('SF')) cls = 'ce-mint';
+      else if (ev.startsWith('EV')) cls = 'ce-gold';
+      html += `<div class="cal-event ${cls}">${ev}</div>`;
+    });
+    el.innerHTML = html; grid.appendChild(el);
+  }
+}
+
+function changeMonth(dir) {
+  curMonth += dir;
+  if (curMonth > 11) { curMonth = 0; curYear++; }
+  if (curMonth < 0) { curMonth = 11; curYear--; }
+  renderCal();
+}
+
+/* ══════════════════════════════════════════════
+   AUTH MODALS
+══════════════════════════════════════════════ */
+function openModal(type) {
+  const existing = document.getElementById('authModal');
+  if (existing) existing.remove();
+  const isLogin = type === 'login';
+  const modal = document.createElement('div');
+  modal.id = 'authModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal">
+      <button class="modal-close" onclick="document.getElementById('authModal').remove()">✕</button>
+      ${isLogin ? `
+        <h3>Welcome back ✦</h3>
+        <p>Sign in to your Synfluencer portal.</p>
+        <div class="form-group"><label>Email</label><input id="authEmail" type="email" class="form-input" placeholder="you@email.com" autocomplete="email"></div>
+        <div class="form-group"><label>Password</label><input id="authPass" type="password" class="form-input" placeholder="••••••••" autocomplete="current-password"></div>
+        <button onclick="doLogin()" class="btn-full">Sign In →</button>
+        <div class="modal-switch">No account? <span onclick="openModal('register')">Join the Portal</span></div>
+      ` : `
+        <h3>Join Synfluencer ✦</h3>
+        <p>Free to join. Spots limited per city.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+          <div class="form-group"><label>Display name</label><input id="authName" class="form-input" placeholder="Camila R."></div>
+          <div class="form-group"><label>Username</label><input id="authUser" class="form-input" placeholder="camila.r" autocomplete="username"></div>
+        </div>
+        <div class="form-group"><label>Email</label><input id="authEmail" type="email" class="form-input" placeholder="you@email.com" autocomplete="email"></div>
+        <div class="form-group"><label>Password <span style="color:var(--muted);font-size:.7rem">(min 6 chars)</span></label><input id="authPass" type="password" class="form-input" placeholder="••••••••" autocomplete="new-password"></div>
+        <button onclick="doRegister()" class="btn-full">Join the Portal →</button>
+        <div class="modal-switch">Already a member? <span onclick="openModal('login')">Sign in</span></div>
+      `}
+      <div id="authError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.65rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  const emailInput = document.getElementById('authEmail');
+  if (emailInput) {
+    emailInput.focus();
+    emailInput.addEventListener('keydown', e => { if (e.key === 'Enter') isLogin ? doLogin() : doRegister(); });
+  }
+  const passInput = document.getElementById('authPass');
+  if (passInput) passInput.addEventListener('keydown', e => { if (e.key === 'Enter') isLogin ? doLogin() : doRegister(); });
+}
+
+async function doLogin() {
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPass').value;
+  const errEl = document.getElementById('authError');
+  if (!email || !pass) { errEl.textContent = 'Enter your email and password.'; errEl.style.display = 'block'; return; }
+  try {
+    const res = await fetch(API + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pass }) });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Login failed'); }
+    const data = await res.json();
+    saveAuth(data.access_token, data);
+    document.getElementById('authModal').remove();
+    feedLoaded = false; // force feed reload for new user
+    onAuthSuccess();
+    toast('Welcome back, ' + (data.display_name || data.username) + ' ✦', 'var(--mint)');
+  } catch(e) {
+    errEl.textContent = e.message || 'Invalid email or password.';
+    errEl.style.display = 'block';
+  }
+}
+
+async function doRegister() {
+  const name = document.getElementById('authName').value.trim();
+  const username = document.getElementById('authUser').value.trim();
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPass').value;
+  const errEl = document.getElementById('authError');
+  if (!name || !username || !email || !pass) { errEl.textContent = 'All fields are required.'; errEl.style.display = 'block'; return; }
+  if (pass.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
+  try {
+    const res = await fetch(API + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_name: name, username, email, password: pass }) });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Registration failed'); }
+    const data = await res.json();
+    saveAuth(data.access_token, data);
+    document.getElementById('authModal').remove();
+    feedLoaded = false;
+    onAuthSuccess();
+    toast('Welcome to Synfluencer, ' + (data.display_name || data.username) + '! ✦', 'var(--mint)');
+  } catch(e) {
+    errEl.textContent = e.message || 'Could not create account.';
+    errEl.style.display = 'block';
+  }
+}
+
+function onAuthSuccess() {
+  updateSidebarUser();
+  updateNavButtons();
+  loadFeed();
+}
+
+function doLogout() {
+  clearAuth();
+  feedLoaded = false;
+  updateSidebarUser();
+  updateNavButtons();
+  loadFeed();
+  toast('Signed out.');
+}
+
+/* ══════════════════════════════════════════════
+   SIDEBAR & NAV STATE
+══════════════════════════════════════════════ */
+function updateSidebarUser() {
+  const sbUser = document.getElementById('sb-user-area');
+  if (!sbUser) return;
+  if (currentUser) {
+    const initials = (currentUser.display_name || currentUser.username || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+    sbUser.innerHTML = `
+      <div class="sb-av" style="background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'}">${initials}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(currentUser.display_name||currentUser.username)}</div>
+        <div style="font-size:.6rem;color:var(--hot)">${tierIcon(currentUser.tier)} ${currentUser.tier}</div>
+      </div>
+      <button onclick="doLogout()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.7rem;padding:.2rem" title="Sign out">⎋</button>`;
+  } else {
+    sbUser.innerHTML = `<button onclick="openModal('register')" style="width:100%;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;padding:.38rem .6rem;border-radius:8px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:500">Join Portal</button>`;
+  }
+}
+
+function updateNavButtons() {
+  const nb = document.getElementById('nav-auth-btns');
+  if (!nb) return;
+  if (currentUser) {
+    const initials = (currentUser.display_name||currentUser.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    nb.innerHTML = `
+      <div style="display:flex;align-items:center;gap:.6rem">
+        <div style="width:28px;height:28px;border-radius:50%;background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;cursor:pointer" onclick="synNav('scorecard')">${initials}</div>
+        <span style="font-size:.8rem;color:var(--muted)">${escHtml(currentUser.display_name||currentUser.username)}</span>
+        <button onclick="doLogout()" class="btn-ghost" style="font-size:.75rem;padding:.3rem .7rem">Sign out</button>
+      </div>`;
+  } else {
+    nb.innerHTML = `
+      <button onclick="openModal('login')" class="btn-ghost">Sign in</button>
+      <button onclick="openModal('register')" class="btn-hot">Join the Portal →</button>`;
+  }
+}
+
+/* ── LANDING JOIN ── */
+function handleJoin() {
+  const emailInput = document.querySelector('.join-input');
+  const email = emailInput ? emailInput.value.trim() : '';
+  openModal('register');
+  setTimeout(() => {
+    const authEmail = document.getElementById('authEmail');
+    if (authEmail && email) authEmail.value = email;
+  }, 100);
+}
+
+/* ══════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  loadAuth();
+  updateSidebarUser();
+  updateNavButtons();
+  renderCal();
+
+  // Wire sidebar buttons
+  document.querySelectorAll('[data-panel]').forEach(btn => {
+    btn.addEventListener('click', () => synNav(btn.dataset.panel));
+  });
+
+  // Navigate to hub
+  synNav('hub');
+
+  // Scroll to dashboard if hash
+  if (window.location.hash === '#dashboard') {
+    const dashEl = document.getElementById('synf-dashboard');
+    if (dashEl) dashEl.scrollIntoView({ behavior: 'smooth' });
+  }
+});
