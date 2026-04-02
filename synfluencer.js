@@ -995,8 +995,8 @@ function updateNavButtons() {
 
 /* ── LANDING JOIN ── */
 function handleJoin() {
-  const emailInput = document.querySelector('.join-input');
-  const email = emailInput ? emailInput.value.trim() : '';
+  const heroEmail = document.getElementById('heroEmail');
+  const email = heroEmail ? heroEmail.value.trim() : '';
   openModal('register');
   setTimeout(() => {
     const authEmail = document.getElementById('authEmail');
