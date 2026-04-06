@@ -8,7 +8,10 @@ let currentUser = null;
 let authToken = null;
 let allPosts = [];
 let currentPanel = 'hub';
-let feedLoaded = false; // cache flag — don't reload feed on every hub visit
+let feedLoaded = false;
+let currentThreadId = null;
+let allSponsors = [];
+let allThreads = [];
 
 /* ══════════════════════════════════════════════
    AUTH STATE
@@ -23,12 +26,16 @@ function saveAuth(token, user) {
   currentUser = user;
   localStorage.setItem('syn_token', token);
   localStorage.setItem('syn_user', JSON.stringify(user));
+  // Persist admin flag separately for quick check
+  if (user.is_admin) localStorage.setItem('syn_admin', '1');
+  else localStorage.removeItem('syn_admin');
 }
 
 function clearAuth() {
   authToken = null; currentUser = null;
   localStorage.removeItem('syn_token');
   localStorage.removeItem('syn_user');
+  localStorage.removeItem('syn_admin');
 }
 
 function authHeaders() {
@@ -73,6 +80,8 @@ function synNav(panel) {
   if (panel === 'hub') loadFeed();
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'leaderboard') renderLeaderboard();
+  if (panel === 'sponsors') loadSponsors();
+  if (panel === 'crm') loadDMThreads();
 }
 
 /* ══════════════════════════════════════════════
@@ -734,68 +743,401 @@ function bookEvent(btn, name, pts) {
 }
 
 /* ══════════════════════════════════════════════
-   SPONSORS PANEL
+   SPONSORS PANEL — real API
 ══════════════════════════════════════════════ */
-function openDetail(el, initials, name, bg, color, sub, deal, status, deliverables, match, why, next, primaryLabel) {
+async function loadSponsors() {
+  const grid = document.getElementById('sponsorGrid');
+  if (!grid) return;
+  if (!currentUser) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)"><div style="font-size:1.8rem;margin-bottom:.6rem">🤝</div>Sign in to manage your brand deals.</div>';
+    return;
+  }
+  try {
+    const res = await fetch(API + '/api/sponsors', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    allSponsors = await res.json();
+    renderSponsors(allSponsors);
+  } catch(e) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:2rem;text-align:center;font-size:.8rem;color:var(--muted)">Could not load sponsors.</div>';
+  }
+}
+
+function renderSponsors(list) {
+  const grid = document.getElementById('sponsorGrid');
+  if (!grid) return;
+  if (!list.length) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;padding:3rem 2rem;text-align:center">
+        <div style="font-size:2rem;margin-bottom:.7rem">🤝</div>
+        <div style="font-family:'Syne',sans-serif;font-size:.92rem;font-weight:700;margin-bottom:.4rem">No sponsors yet</div>
+        <div style="font-size:.78rem;color:var(--muted);margin-bottom:1.1rem">${currentSpFilter !== 'all' ? 'No sponsors with this status.' : 'Add your first brand deal or pitch to track it here.'}</div>
+        ${currentSpFilter === 'all' ? '<button class="btn-hot" style="font-size:.78rem;padding:.42rem 1rem" onclick="openAddSponsorModal()">+ Add Sponsor</button>' : ''}
+      </div>`;
+    return;
+  }
+  const statusLabels = { new:'New', open:'Active', pend:'Pending', done:'Closed' };
+  const statusClasses = { new:'ss-new', open:'ss-open', pend:'ss-pend', done:'ss-done' };
+  grid.innerHTML = list.map(sp => `
+    <div class="sp-card" data-id="${sp.id}" data-status="${escHtml(sp.status)}">
+      <div class="sp-top">
+        <div class="sp-logo-box" style="background:${escHtml(sp.logo_color)};color:${escHtml(sp.logo_text_color)}">${escHtml(sp.initials)}</div>
+        <div><div class="sp-company">${escHtml(sp.company)}</div><div class="sp-category">${escHtml(sp.category)}</div></div>
+        <span class="sp-status ${statusClasses[sp.status]||'ss-new'}">${statusLabels[sp.status]||sp.status}</span>
+      </div>
+      <div class="sp-deal">${escHtml(sp.deal_summary)}</div>
+      ${sp.platform ? `<div class="sp-meta"><span>📱 ${escHtml(sp.platform)}</span></div>` : ''}
+      <div class="sp-actions">
+        <button class="sp-btn primary" onclick="openDetailById(${sp.id})">View ↗</button>
+        <select onchange="updateSponsorStatus(${sp.id},this.value)" style="font-size:.62rem;background:var(--card3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:.2rem .4rem;cursor:pointer;font-family:'DM Sans',sans-serif">
+          <option value="new" ${sp.status==='new'?'selected':''}>New</option>
+          <option value="open" ${sp.status==='open'?'selected':''}>Active</option>
+          <option value="pend" ${sp.status==='pend'?'selected':''}>Pending</option>
+          <option value="done" ${sp.status==='done'?'selected':''}>Closed</option>
+        </select>
+        <button class="sp-btn" onclick="deleteSponsor(${sp.id})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function openDetailById(id) {
+  const sp = allSponsors.find(s => s.id === id);
+  if (!sp) return;
   const drawer = document.getElementById('detailDrawer');
   if (!drawer) return;
   drawer.style.display = 'block';
-  const fields = { ddLogo:initials, ddName:name, ddSub:sub, ddDeal:deal, ddStatus:status, ddDeliverables:deliverables, ddWhy:why, ddNext:next };
-  Object.entries(fields).forEach(([id, val]) => { const e = document.getElementById(id); if(e) e.textContent = val; });
-  const logo = document.getElementById('ddLogo');
-  if (logo) { logo.style.background = bg; logo.style.color = color; }
-  const matchEl = document.getElementById('ddMatch');
-  if (matchEl) { matchEl.textContent = match; matchEl.style.color = color; }
-  const pa = document.getElementById('ddPrimaryAction');
-  if (pa) pa.textContent = primaryLabel;
+  const g = id2 => document.getElementById(id2);
+  if(g('ddLogo')) { g('ddLogo').textContent = sp.initials; g('ddLogo').style.background = sp.logo_color; g('ddLogo').style.color = sp.logo_text_color; }
+  if(g('ddName')) g('ddName').textContent = sp.company;
+  if(g('ddSub')) g('ddSub').textContent = sp.category;
+  if(g('ddDeal')) g('ddDeal').textContent = sp.deal_summary;
+  if(g('ddStatus')) g('ddStatus').textContent = { new:'New Offer', open:'Active', pend:'Pending', done:'Closed' }[sp.status] || sp.status;
+  if(g('ddDeliverables')) g('ddDeliverables').textContent = sp.platform || '—';
+  if(g('ddMatch')) g('ddMatch').textContent = '—';
+  if(g('ddWhy')) g('ddWhy').textContent = sp.notes || '—';
+  if(g('ddNext')) g('ddNext').textContent = 'Follow up';
+  if(g('ddPrimaryAction')) g('ddPrimaryAction').textContent = 'Message';
   drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+async function updateSponsorStatus(id, status) {
+  try {
+    const res = await fetch(API + '/api/sponsors/' + id, {
+      method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status })
+    });
+    if (!res.ok) throw new Error();
+    const updated = await res.json();
+    allSponsors = allSponsors.map(s => s.id === id ? updated : s);
+    renderSponsors(getFilteredSponsors());
+    toast('Status updated ✓', 'var(--mint)');
+  } catch(e) { toast('Could not update status'); }
+}
+
+async function deleteSponsor(id) {
+  if (!confirm('Remove this sponsor?')) return;
+  try {
+    await fetch(API + '/api/sponsors/' + id, { method: 'DELETE', headers: authHeaders() });
+    allSponsors = allSponsors.filter(s => s.id !== id);
+    renderSponsors(getFilteredSponsors());
+    const drawer = document.getElementById('detailDrawer');
+    if (drawer) drawer.style.display = 'none';
+    toast('Sponsor removed');
+  } catch(e) { toast('Could not delete'); }
+}
+
+let currentSpFilter = 'all';
 function spFilter(el, type) {
-  document.querySelectorAll('.dm-f').forEach(f => f.classList.remove('on'));
-  el.classList.add('on');
-  document.querySelectorAll('.sp-card').forEach(c => {
-    c.style.display = (type === 'all' || c.dataset.status === type) ? '' : 'none';
-  });
+  document.querySelectorAll('#panel-sponsors .dm-f').forEach(f => f.classList.remove('on'));
+  if (el) el.classList.add('on');
+  currentSpFilter = type || 'all';
+  renderSponsors(getFilteredSponsors());
+}
+
+function getFilteredSponsors() {
+  if (currentSpFilter === 'all') return allSponsors;
+  return allSponsors.filter(s => s.status === currentSpFilter);
+}
+
+function openAddSponsorModal() {
+  if (!currentUser) { toast('Sign in to add sponsors', 'var(--hot)'); openModal('login'); return; }
+  const existing = document.getElementById('addSponsorModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'addSponsorModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:460px">
+      <button class="modal-close" onclick="document.getElementById('addSponsorModal').remove()">✕</button>
+      <h3>🤝 Add Sponsor</h3><p>Track a brand deal or pitch.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Company name *</label><input id="spCompany" class="form-input" placeholder="Nexora Beauty"></div>
+        <div class="form-group"><label>Category</label><input id="spCategory" class="form-input" placeholder="Beauty &amp; Skincare"></div>
+      </div>
+      <div class="form-group"><label>Deal summary</label><input id="spDeal" class="form-input" placeholder="Brand ambassador · $1,200/mo"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Platform / source</label><input id="spPlatform" class="form-input" placeholder="Via Instagram"></div>
+        <div class="form-group"><label>Status</label>
+          <select id="spStatus" class="form-input" style="cursor:pointer">
+            <option value="new">New</option><option value="open">Active</option>
+            <option value="pend">Pending</option><option value="done">Closed</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="spNotes" class="form-input" rows="2" placeholder="Any extra details…" style="resize:vertical"></textarea></div>
+      <button onclick="submitAddSponsor()" class="btn-full">Add Sponsor ✦</button>
+      <div id="spError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.5rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('spCompany').focus();
+}
+
+async function submitAddSponsor() {
+  const company = document.getElementById('spCompany').value.trim();
+  const category = document.getElementById('spCategory').value.trim();
+  const deal = document.getElementById('spDeal').value.trim();
+  const platform = document.getElementById('spPlatform').value.trim();
+  const status = document.getElementById('spStatus').value;
+  const notes = document.getElementById('spNotes').value.trim();
+  const errEl = document.getElementById('spError');
+  if (!company) { errEl.textContent = 'Company name is required.'; errEl.style.display='block'; return; }
+  const colors = { new:['rgba(255,60,172,.1)','var(--hot)'], open:['rgba(0,245,196,.08)','var(--mint)'], pend:['rgba(255,215,0,.08)','var(--gold)'], done:['rgba(255,255,255,.05)','var(--muted)'] };
+  const [bg, fg] = colors[status] || colors.new;
+  try {
+    const res = await fetch(API + '/api/sponsors', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ company, category, initials: company.slice(0,2).toUpperCase(), logo_color:bg, logo_text_color:fg, deal_summary:deal, status, platform, notes })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'Failed'); }
+    const sp = await res.json();
+    allSponsors.unshift(sp);
+    document.getElementById('addSponsorModal').remove();
+    renderSponsors(getFilteredSponsors());
+    toast('Sponsor added ✦', 'var(--mint)');
+  } catch(e) { errEl.textContent = e.message || 'Could not add.'; errEl.style.display='block'; }
 }
 
 /* ══════════════════════════════════════════════
-   CRM PANEL
+   CRM PANEL — real API
 ══════════════════════════════════════════════ */
-function openThread(el, name, time) {
-  document.querySelectorAll('.dm-item').forEach(d => d.classList.remove('on'));
-  el.classList.add('on');
-  const nameEl = document.getElementById('dthName');
-  const timeEl = document.getElementById('dthTime');
-  if (nameEl) nameEl.textContent = name;
-  if (timeEl) timeEl.textContent = time;
-  const unds = el.querySelector('.un');
-  if (unds) unds.remove();
+async function loadDMThreads() {
+  const scroll = document.getElementById('dm-list-scroll');
+  if (!scroll) return;
+  if (!currentUser) {
+    scroll.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Sign in to view messages</div>';
+    return;
+  }
+  try {
+    const res = await fetch(API + '/api/dms', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    allThreads = await res.json();
+    renderThreadList(allThreads);
+  } catch(e) {
+    scroll.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Could not load messages.</div>';
+  }
 }
 
-function sendReply() {
+function renderThreadList(threads) {
+  const scroll = document.getElementById('dm-list-scroll');
+  if (!scroll) return;
+  if (!threads.length) {
+    scroll.innerHTML = `<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">
+      <div style="margin-bottom:.5rem">💬</div>No conversations yet.<br>
+      <span style="color:var(--hot);cursor:pointer" onclick="openNewThreadModal()">Start one →</span></div>`;
+    return;
+  }
+  scroll.innerHTML = threads.map(t => `
+    <div class="dm-item${currentThreadId===t.id?' on':''}" data-tid="${t.id}" onclick="openThreadById(${t.id})">
+      <div class="dm-av" style="background:${escHtml(t.avatar_color)};color:${escHtml(t.avatar_text_color)}">${escHtml(t.initials)}</div>
+      <div class="dm-info">
+        <div class="dm-name">${escHtml(t.contact_name)} <span class="dm-badge" style="background:${escHtml(t.platform_color)}">${escHtml(t.platform)}</span></div>
+        <div class="dm-prev">${escHtml(t.last_preview||'No messages yet')}</div>
+      </div>
+      <div class="dm-meta">
+        <div class="dm-time">${escHtml(t.time_ago)}</div>
+        ${t.unread ? '<div class="un"></div>' : ''}
+      </div>
+    </div>`).join('');
+}
+
+async function openThreadById(id) {
+  currentThreadId = id;
+  // Update active state in list
+  document.querySelectorAll('.dm-item').forEach(d => d.classList.remove('on'));
+  const el = document.querySelector(`[data-tid="${id}"]`);
+  if (el) el.classList.add('on');
+  // Show delete button
+  const ddb = document.getElementById('dthDeleteBtn');
+  if (ddb) ddb.style.display = 'inline';
+  try {
+    const res = await fetch(API + '/api/dms/' + id, { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const thread = await res.json();
+    const nameEl = document.getElementById('dthName');
+    const timeEl = document.getElementById('dthTime');
+    if (nameEl) nameEl.textContent = thread.contact_name;
+    if (timeEl) timeEl.textContent = thread.time_ago;
+    renderMessages(thread.messages || []);
+    // Mark as read in list
+    allThreads = allThreads.map(t => t.id === id ? {...t, unread: false} : t);
+    renderThreadList(allThreads);
+  } catch(e) { toast('Could not load thread'); }
+}
+
+function renderMessages(messages) {
+  const container = document.getElementById('msgContainer');
+  if (!container) return;
+  if (!messages.length) {
+    container.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No messages yet. Say hello!</div>';
+    return;
+  }
+  container.innerHTML = messages.map(m => `
+    <div class="msg ${m.from_me?'me':'them'}">
+      <div class="msg-bubble">${escHtml(m.body)}</div>
+      <div class="msg-time">${escHtml(m.time_ago)}</div>
+    </div>`).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+async function sendReply() {
   const inp = document.getElementById('replyInput');
   if (!inp || !inp.value.trim()) return;
-  const msgs = document.getElementById('msgContainer');
-  if (!msgs) return;
-  const div = document.createElement('div');
-  div.className = 'msg me';
-  div.innerHTML = `<div class="msg-bubble">${escHtml(inp.value.trim())}</div><div class="msg-time">Just now</div>`;
-  msgs.appendChild(div);
+  const body = inp.value.trim();
+  if (!currentUser) { toast('Sign in to send messages', 'var(--hot)'); openModal('login'); return; }
+  if (!currentThreadId) { toast('Select a conversation first'); return; }
   inp.value = '';
-  msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const res = await fetch(API + '/api/dms/' + currentThreadId + '/messages', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ body, from_me: true })
+    });
+    if (!res.ok) throw new Error();
+    const msg = await res.json();
+    const container = document.getElementById('msgContainer');
+    // Remove empty state
+    const emptyEl = container.querySelector('#msg-empty');
+    if (emptyEl) emptyEl.remove();
+    const noMsgEl = container.querySelector('div[style*="No messages"]');
+    if (noMsgEl) noMsgEl.remove();
+    const div = document.createElement('div');
+    div.className = 'msg me';
+    div.innerHTML = `<div class="msg-bubble">${escHtml(msg.body)}</div><div class="msg-time">${escHtml(msg.time_ago)}</div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    // Update preview in list
+    allThreads = allThreads.map(t => t.id === currentThreadId ? {...t, last_preview:body.slice(0,80), time_ago:'Just now'} : t);
+    renderThreadList(allThreads);
+  } catch(e) { toast('Could not send message'); inp.value = body; }
+}
+
+async function deleteCurrentThread() {
+  if (!currentThreadId) return;
+  if (!confirm('Delete this conversation?')) return;
+  try {
+    await fetch(API + '/api/dms/' + currentThreadId, { method:'DELETE', headers: authHeaders() });
+    allThreads = allThreads.filter(t => t.id !== currentThreadId);
+    currentThreadId = null;
+    renderThreadList(allThreads);
+    const nameEl = document.getElementById('dthName');
+    const timeEl = document.getElementById('dthTime');
+    if (nameEl) nameEl.textContent = '—';
+    if (timeEl) timeEl.textContent = '';
+    const container = document.getElementById('msgContainer');
+    if (container) container.innerHTML = '<div id="msg-empty" style="padding:2rem;text-align:center;font-size:.78rem;color:var(--muted)">Select a conversation</div>';
+    const ddb = document.getElementById('dthDeleteBtn');
+    if (ddb) ddb.style.display = 'none';
+    toast('Conversation deleted');
+  } catch(e) { toast('Could not delete thread'); }
 }
 
 function filterDMs(val) {
-  document.querySelectorAll('.dm-item').forEach(d => {
-    const name = d.querySelector('.dm-name') ? d.querySelector('.dm-name').textContent.toLowerCase() : '';
-    d.style.display = name.includes(val.toLowerCase()) ? '' : 'none';
-  });
+  if (!val) { renderThreadList(allThreads); return; }
+  const filtered = allThreads.filter(t => t.contact_name.toLowerCase().includes(val.toLowerCase()));
+  renderThreadList(filtered);
 }
 
-function dmFilter(el) {
-  document.querySelectorAll('.dm-f').forEach(f => f.classList.remove('on'));
-  el.classList.add('on');
+function dmFilter(el, type) {
+  document.querySelectorAll('#panel-crm .dm-f').forEach(f => f.classList.remove('on'));
+  if (el) el.classList.add('on');
+  if (type === 'unread') renderThreadList(allThreads.filter(t => t.unread));
+  else renderThreadList(allThreads);
+}
+
+function openNewThreadModal() {
+  if (!currentUser) { toast('Sign in to start conversations', 'var(--hot)'); openModal('login'); return; }
+  const existing = document.getElementById('newThreadModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'newThreadModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:420px">
+      <button class="modal-close" onclick="document.getElementById('newThreadModal').remove()">✕</button>
+      <h3>💬 New Conversation</h3>
+      <p>Add a DM thread to track in your CRM.</p>
+      <div class="form-group"><label>Contact name *</label><input id="ntName" class="form-input" placeholder="Nexora Beauty"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Platform</label>
+          <select id="ntPlatform" class="form-input" style="cursor:pointer">
+            <option value="SF">Synfluencer (SF)</option>
+            <option value="IG">Instagram (IG)</option>
+            <option value="TT">TikTok (TT)</option>
+            <option value="LI">LinkedIn (LI)</option>
+            <option value="FB">Facebook (FB)</option>
+            <option value="SC">Snapchat (SC)</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Initials</label><input id="ntInitials" class="form-input" placeholder="NX" maxlength="2"></div>
+      </div>
+      <div class="form-group"><label>Opening message (optional)</label><textarea id="ntMessage" class="form-input" rows="2" placeholder="Hey! We loved your Art Basel content…" style="resize:vertical"></textarea></div>
+      <button onclick="submitNewThread()" class="btn-full">Create Thread →</button>
+      <div id="ntError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.5rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('ntName').focus();
+}
+
+const PLAT_COLORS = {
+  SF: 'linear-gradient(135deg,var(--hot),#B721FF)',
+  IG: 'linear-gradient(135deg,#f09433,#dc2743)',
+  TT: '#000000',
+  LI: '#0A66C2',
+  FB: '#1877F2',
+  SC: '#FFFC00',
+};
+const PLAT_AV_COLORS = {
+  SF: 'rgba(255,60,172,.15)', IG: '#E1306C', TT: '#161823', LI: '#0A66C2', FB: '#1877F2', SC: '#FFFC00',
+};
+const PLAT_AV_TEXT = {
+  SF: 'var(--hot)', IG: '#fff', TT: '#fff', LI: '#fff', FB: '#fff', SC: '#000',
+};
+
+async function submitNewThread() {
+  const name = document.getElementById('ntName').value.trim();
+  const platform = document.getElementById('ntPlatform').value;
+  const initials = (document.getElementById('ntInitials').value.trim() || name.slice(0,2)).toUpperCase();
+  const message = document.getElementById('ntMessage').value.trim();
+  const errEl = document.getElementById('ntError');
+  if (!name) { errEl.textContent = 'Contact name is required.'; errEl.style.display='block'; return; }
+  try {
+    const res = await fetch(API + '/api/dms', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({
+        contact_name: name, platform, initials,
+        platform_color: PLAT_COLORS[platform] || 'var(--card3)',
+        avatar_color: PLAT_AV_COLORS[platform] || 'var(--card2)',
+        avatar_text_color: PLAT_AV_TEXT[platform] || 'var(--txt)',
+        first_message: message,
+      })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'Failed'); }
+    const thread = await res.json();
+    allThreads.unshift(thread);
+    document.getElementById('newThreadModal').remove();
+    renderThreadList(allThreads);
+    openThreadById(thread.id);
+    toast('Conversation created ✦', 'var(--mint)');
+  } catch(e) { errEl.textContent = e.message || 'Could not create thread.'; errEl.style.display='block'; }
 }
 
 /* ── Calendar ── */
@@ -939,15 +1281,24 @@ async function doRegister() {
 function onAuthSuccess() {
   updateSidebarUser();
   updateNavButtons();
+  feedLoaded = false;
   loadFeed();
+  // Reload current panel data if needed
+  if (currentPanel === 'sponsors') loadSponsors();
+  if (currentPanel === 'crm') loadDMThreads();
 }
 
 function doLogout() {
   clearAuth();
   feedLoaded = false;
+  allSponsors = [];
+  allThreads = [];
+  currentThreadId = null;
   updateSidebarUser();
   updateNavButtons();
   loadFeed();
+  if (currentPanel === 'sponsors') loadSponsors();
+  if (currentPanel === 'crm') loadDMThreads();
   toast('Signed out.');
 }
 
@@ -957,6 +1308,12 @@ function doLogout() {
 function updateSidebarUser() {
   const sbUser = document.getElementById('sb-user-area');
   if (!sbUser) return;
+  // Show/hide admin nav links
+  const isAdmin = currentUser && currentUser.is_admin;
+  ['sb-admin-sec','sb-command','sb-studio'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = isAdmin ? '' : 'none';
+  });
   if (currentUser) {
     const initials = (currentUser.display_name || currentUser.username || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
     sbUser.innerHTML = `
@@ -972,8 +1329,14 @@ function updateSidebarUser() {
 }
 
 function updateNavButtons() {
-  const nb = document.getElementById('nav-auth-btns');
-  if (!nb) return;
+  // Update both the landing nav and the app topbar
+  ['nav-auth-btns', 'nav-auth-btns-app'].forEach(bid => {
+    const nb = document.getElementById(bid);
+    if (!nb) return;
+    updateNavBar(nb);
+  });
+}
+function updateNavBar(nb) {
   if (currentUser) {
     const initials = (currentUser.display_name||currentUser.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
     nb.innerHTML = `
@@ -991,7 +1354,13 @@ function updateNavButtons() {
 
 /* ── LANDING JOIN ── */
 function handleJoin() {
+  const heroEmail = document.getElementById('heroEmail');
+  const email = heroEmail ? heroEmail.value.trim() : '';
   openModal('register');
+  setTimeout(() => {
+    const authEmail = document.getElementById('authEmail');
+    if (authEmail && email) authEmail.value = email;
+  }, 100);
 }
 
 /* ══════════════════════════════════════════════

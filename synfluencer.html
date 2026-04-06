@@ -3,32 +3,311 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Synfluencer — The Influencer OS</title>
-<meta name="description" content="Get booked for galas, manage brand deals, and grow your influence score.">
+<title>Synfluencer — The Influencer Operating System</title>
+<meta name="description" content="The portal for models & influencers. Get booked for galas, manage brand deals, grow your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/synfluencer.css">
 </head>
 <body>
 
-<!-- ══════════════════════════════════════════════
-     THE APP — full screen, no landing page
-══════════════════════════════════════════════ -->
-<div class="app-root">
+<!-- ══ NAV ══ -->
+<nav class="nav" id="mainNav">
+  <div class="nav-logo">synfluencer</div>
+  <ul class="nav-links">
+    <li><a onclick="scrollToSection('landing-features')">Features</a></li>
+    <li><a onclick="scrollToSection('landing-tiers')">Tiers</a></li>
+    <li><a onclick="scrollToSection('landing-stats')">Platform</a></li>
+    <li><a onclick="scrollToApp()">Dashboard</a></li>
+  </ul>
+  <div class="nav-right" id="nav-auth-btns">
+    <button class="btn-ghost" onclick="openModal('login')">Sign in</button>
+    <button class="btn-hot" onclick="openModal('register')">Join Portal →</button>
+  </div>
+</nav>
 
-  <!-- ── TOPBAR ── -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="topbar-logo">synfluencer</div>
-      <div class="topbar-tagline">The Influencer OS</div>
+<!-- ══════════════════════════════════════════
+     LANDING — SECTION 1: HERO
+══════════════════════════════════════════ -->
+<section class="landing-hero" id="landing-hero">
+  <!-- ambient glows -->
+  <div class="hero-glow g1"></div>
+  <div class="hero-glow g2"></div>
+  <div class="hero-glow g3"></div>
+  <!-- grid lines -->
+  <div class="hero-grid"></div>
+
+  <div class="hero-inner">
+    <div class="hero-eyebrow">
+      <span class="live-dot-wrap"><span class="live-dot"></span></span>
+      340+ exclusive events active now
     </div>
-    <div class="topbar-right" id="nav-auth-btns">
-      <button class="btn-ghost" onclick="openModal('login')">Sign in</button>
-      <button class="btn-hot" onclick="openModal('register')">Join Portal →</button>
+
+    <h1 class="hero-h1">
+      The portal for<br>
+      models who <span class="hero-grad">build empires.</span>
+    </h1>
+
+    <p class="hero-sub">
+      Get booked for galas, fashion shows &amp; brand activations. Match with strategic sponsors. Track your influence score. All from one OS.
+    </p>
+
+    <div class="hero-tags">
+      <span class="htag">✦ Galas &amp; Luxury Events</span>
+      <span class="htag htag2">✦ Fashion Shows &amp; Runway</span>
+      <span class="htag htag3">✦ Brand Activations</span>
+      <span class="htag htag4">✦ VIP Experiences</span>
+      <span class="htag htag5">✦ Sponsor Deals</span>
+    </div>
+
+    <div class="hero-cta">
+      <div class="hero-email-row">
+        <input id="heroEmail" class="hero-input" type="email" placeholder="Enter your email to apply…">
+        <button class="hero-btn" onclick="handleJoin()">Join the Portal →</button>
+      </div>
+      <div class="hero-fine">Free to apply · No credit card · Spots limited per city</div>
+    </div>
+
+    <div class="hero-proof">
+      <div class="hero-av-stack">
+        <div class="hav" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">MV</div>
+        <div class="hav" style="background:linear-gradient(135deg,#B721FF,#5B4FD9)">SA</div>
+        <div class="hav" style="background:linear-gradient(135deg,#00F5C4,#0A66C2)">JL</div>
+        <div class="hav" style="background:linear-gradient(135deg,#FFD700,#FF3CAC)">KR</div>
+        <div class="hav" style="background:var(--card2);color:var(--muted);font-size:.48rem;font-weight:600">+2K</div>
+      </div>
+      <span class="hproof-text"><b>2,400+ models</b> already in</span>
+      <span class="hproof-div"></span>
+      <span class="hproof-stars">★★★★★</span>
+      <span class="hproof-text"><b>4.9</b> · 800+ reviews</span>
+      <span class="hproof-div"></span>
+      <span class="hproof-text"><b style="color:var(--mint)">$1.2M+</b> deals facilitated</span>
+    </div>
+  </div>
+
+  <!-- floating score card preview -->
+  <div class="hero-float-card">
+    <div class="hfc-header">
+      <div class="hfc-av">CR</div>
+      <div>
+        <div class="hfc-name">Camila Rodriguez</div>
+        <div class="hfc-tier">★ Icon Tier · Miami</div>
+      </div>
+      <div class="hfc-badge">🏆 #14</div>
+    </div>
+    <div class="hfc-score">8,740</div>
+    <div class="hfc-lbl">Influence Score</div>
+    <div class="hfc-bar-track"><div class="hfc-bar-fill" style="width:87%"></div></div>
+    <div class="hfc-bar-lbls"><span>Icon</span><span style="color:var(--gold)">→ Syndicate</span></div>
+    <div class="hfc-stats">
+      <div class="hfc-stat"><span style="color:var(--hot);font-weight:800;font-family:'Syne',sans-serif;font-size:.95rem">+340</span><span>This week</span></div>
+      <div class="hfc-stat"><span style="color:var(--mint);font-weight:800;font-family:'Syne',sans-serif;font-size:.95rem">$4.2K</span><span>Active deals</span></div>
+      <div class="hfc-stat"><span style="color:var(--gold);font-weight:800;font-family:'Syne',sans-serif;font-size:.95rem">12</span><span>Events</span></div>
+    </div>
+    <div class="hfc-event">
+      <span class="hfc-event-dot"></span>
+      Art Basel After-Party · Jan 18 · +500 pts
+    </div>
+  </div>
+
+  <div class="hero-scroll-cue" onclick="scrollToSection('landing-stats')">
+    <span>See what's inside</span>
+    <div class="scroll-arrow">↓</div>
+  </div>
+</section>
+
+<!-- ══ TICKER ══ -->
+<div class="ticker"><div class="ti" id="tickerEl"></div></div>
+
+<!-- ══════════════════════════════════════════
+     LANDING — SECTION 2: PLATFORM STATS
+══════════════════════════════════════════ -->
+<section class="landing-stats" id="landing-stats">
+  <div class="lsec-inner">
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--hot)">340+</div>
+      <div class="stat-lbl">Exclusive events</div>
+      <div class="stat-sub">Galas, yacht days, fashion shows, brand activations</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--lav)">180+</div>
+      <div class="stat-lbl">Sponsor brands</div>
+      <div class="stat-sub">Beauty, fashion, lifestyle, luxury accessories</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--mint)">$4.2K</div>
+      <div class="stat-lbl">Avg. deal value</div>
+      <div class="stat-sub">Per sponsored event or ambassador campaign</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--gold)">12</div>
+      <div class="stat-lbl">Cities active</div>
+      <div class="stat-sub">Miami · NYC · LA · London · Paris and more</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+     LANDING — SECTION 3: FEATURES
+══════════════════════════════════════════ -->
+<section class="landing-features" id="landing-features">
+  <div class="lf-hdr">
+    <span class="lbadge">Why Synfluencer</span>
+    <h2 class="lsec-h">One OS.<br>Every opportunity.</h2>
+    <p class="lsec-p">We built the infrastructure that turns a model's presence into a business — from the first event to the management contract.</p>
+  </div>
+
+  <div class="features-grid">
+    <div class="feat-card feat-big">
+      <div class="feat-ico" style="background:rgba(255,60,172,.12)">🎪</div>
+      <div class="feat-kicker">Smart Matching</div>
+      <div class="feat-title">Get booked for the right events</div>
+      <p class="feat-body">We match you to galas, fashion shows, brand activations, and VIP experiences based on your profile, score, and goals — not luck.</p>
+      <div class="feat-tag" style="color:var(--hot);border-color:rgba(255,60,172,.2);background:rgba(255,60,172,.06)">Event intelligence</div>
+    </div>
+
+    <div class="feat-card">
+      <div class="feat-ico" style="background:rgba(200,180,255,.1)">🤝</div>
+      <div class="feat-kicker">Score-Verified</div>
+      <div class="feat-title">Strategic sponsors, right-fit deals</div>
+      <p class="feat-body">Brands match to you based on aesthetic, audience, and score. Every deal is the right fit, at the right price.</p>
+      <div class="feat-tag" style="color:var(--lav);border-color:rgba(200,180,255,.2);background:rgba(200,180,255,.06)">Sponsor matching</div>
+    </div>
+
+    <div class="feat-card">
+      <div class="feat-ico" style="background:rgba(0,245,196,.08)">📈</div>
+      <div class="feat-kicker">Gamified</div>
+      <div class="feat-title">Earn points, unlock rooms</div>
+      <p class="feat-body">Every event, collab, and post feeds your score. The higher you rank, the more exclusive the access.</p>
+      <div class="feat-tag" style="color:var(--mint);border-color:rgba(0,245,196,.2);background:rgba(0,245,196,.05)">Influence scorecard</div>
+    </div>
+
+    <div class="feat-card">
+      <div class="feat-ico" style="background:rgba(255,215,0,.07)">📱</div>
+      <div class="feat-kicker">Brand CRM</div>
+      <div class="feat-title">All your platforms, one hub</div>
+      <p class="feat-body">TikTok, Instagram, Facebook, Snapchat, LinkedIn — managed from a single CRM built for models.</p>
+      <div class="feat-tag" style="color:var(--gold);border-color:rgba(255,215,0,.2);background:rgba(255,215,0,.05)">6-platform CRM</div>
+    </div>
+
+    <div class="feat-card">
+      <div class="feat-ico" style="background:rgba(255,60,172,.08)">✍️</div>
+      <div class="feat-kicker">AI Tools</div>
+      <div class="feat-title">Turn moments into narrative</div>
+      <p class="feat-body">Narrative Studio converts event presence into blog posts, branding content, and press-ready stories.</p>
+      <div class="feat-tag" style="color:var(--hot);border-color:rgba(255,60,172,.2);background:rgba(255,60,172,.06)">AI narrative</div>
+    </div>
+
+    <div class="feat-card feat-big-gold">
+      <div class="feat-ico" style="background:rgba(255,215,0,.1)">💼</div>
+      <div class="feat-kicker">Top Earners</div>
+      <div class="feat-title">Grow into management</div>
+      <p class="feat-body">Top-scoring models unlock real management contracts, agent network access, and co-hosted branded events.</p>
+      <div class="feat-tag" style="color:var(--gold);border-color:rgba(255,215,0,.25);background:rgba(255,215,0,.07)">Management contracts</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+     LANDING — SECTION 4: TIERS
+══════════════════════════════════════════ -->
+<section class="landing-tiers" id="landing-tiers">
+  <div class="lf-hdr">
+    <span class="lbadge">The Tier System</span>
+    <h2 class="lsec-h">Your score unlocks<br><span class="hero-grad">everything.</span></h2>
+    <p class="lsec-p">Start as a Scout. Earn points through events, collabs, and posts. Rise through tiers. Reach Syndicate — and the world's best rooms open.</p>
+  </div>
+
+  <div class="tiers-track">
+    <div class="tier-node tn-scout">
+      <div class="tn-badge">Scout</div>
+      <div class="tn-range">0 – 2,499 pts</div>
+      <ul class="tn-perks">
+        <li>✓ Portal &amp; scorecard access</li>
+        <li>✓ Local event invitations</li>
+        <li>✓ Basic Brand CRM tools</li>
+      </ul>
+    </div>
+    <div class="tier-arrow">→</div>
+    <div class="tier-node tn-sig">
+      <div class="tn-badge">Signature</div>
+      <div class="tn-range">2,500 – 5,999 pts</div>
+      <ul class="tn-perks">
+        <li>✓ Full CRM — 6 platforms</li>
+        <li>✓ National event access</li>
+        <li>✓ Narrative Studio</li>
+      </ul>
+    </div>
+    <div class="tier-arrow">→</div>
+    <div class="tier-node tn-icon">
+      <div class="tn-badge">★ Icon</div>
+      <div class="tn-range">6,000 – 9,999 pts</div>
+      <ul class="tn-perks">
+        <li>✓ Private VIP events</li>
+        <li>✓ Contract &amp; Deal Hub</li>
+        <li>✓ Agent network access</li>
+        <li>✓ Yacht days &amp; luxury</li>
+      </ul>
+    </div>
+    <div class="tier-arrow" style="color:var(--gold)">→</div>
+    <div class="tier-node tn-syndicate">
+      <div class="tn-synbadge">👑 Syndicate</div>
+      <div class="tn-range" style="color:var(--gold)">10,000+ pts</div>
+      <ul class="tn-perks">
+        <li>✓ Monaco, Cannes, Mykonos</li>
+        <li>✓ Equity in platform events</li>
+        <li>✓ Management contract offer</li>
+        <li>✓ Co-host branded events</li>
+      </ul>
+      <div class="tn-glow"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+     LANDING — SECTION 5: FINAL CTA
+══════════════════════════════════════════ -->
+<section class="landing-cta" id="landing-cta">
+  <div class="cta-glow"></div>
+  <div class="cta-inner">
+    <div class="cta-eyebrow">Ready to rise?</div>
+    <h2 class="cta-h">The right room is<br><span class="hero-grad">waiting for you.</span></h2>
+    <p class="cta-sub">Join the portal. Attend the events. Build the empire.</p>
+    <div class="cta-btns">
+      <button class="cta-btn-primary" onclick="handleJoin()">Join the Portal — it's free →</button>
+      <button class="cta-btn-ghost" onclick="scrollToApp()">Open Dashboard ↓</button>
+    </div>
+    <div class="cta-dots">
+      <span class="cdot"></span>Free to apply
+      <span class="cdot"></span>No credit card needed
+      <span class="cdot"></span>Limited spots per city
+      <span class="cdot"></span>Results in 30 days
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+     THE PLATFORM APP
+══════════════════════════════════════════ -->
+<div class="app-anchor" id="app-anchor"></div>
+<div class="app-root" id="app-root">
+
+  <!-- APP TOPBAR -->
+  <header class="app-topbar">
+    <div class="app-topbar-left">
+      <div class="app-topbar-logo">synfluencer</div>
+      <div class="app-topbar-tag">Dashboard</div>
+    </div>
+    <div class="app-topbar-right" id="nav-auth-btns-app">
+      <button class="btn-ghost" onclick="openModal('login')" style="font-size:.75rem;padding:.3rem .75rem">Sign in</button>
+      <button class="btn-hot" onclick="openModal('register')" style="font-size:.75rem;padding:.3rem .85rem">Join Portal →</button>
     </div>
   </header>
 
-  <!-- ── APP SHELL ── -->
+  <!-- APP SHELL -->
   <div class="app-shell">
 
     <!-- SIDEBAR -->
@@ -43,19 +322,20 @@
       <button class="sb-btn" data-panel="sponsors">🤝 Sponsors</button>
       <div class="sb-sec">Earn</div>
       <button class="sb-btn" data-panel="leaderboard">🏆 Leaderboard</button>
+      <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
+      <a class="sb-btn" id="sb-command" href="/command" style="display:none;text-decoration:none">⬡ Command Center</a>
+      <a class="sb-btn" id="sb-studio" href="/studio" style="display:none;text-decoration:none">🎬 Studio</a>
       <div class="sb-footer" id="sb-user-area">
         <button onclick="openModal('register')" class="btn-join-sb">Join Portal →</button>
       </div>
     </nav>
 
-    <!-- PANEL AREA -->
+    <!-- PANELS -->
     <main class="panel-area">
 
       <!-- ══ HUB ══ -->
       <div id="panel-hub" class="panel visible">
         <div class="panel-two-col">
-
-          <!-- FEED -->
           <div class="feed-col">
             <div class="feed-top">
               <div class="feed-title">The Hub ✦</div>
@@ -72,8 +352,6 @@
             <div class="reel" id="reel"></div>
             <div class="grid-view" id="grid"></div>
           </div>
-
-          <!-- RIGHT: SCORE + LEADERBOARD -->
           <aside class="hub-right">
             <div class="my-card" id="my-score-card">
               <div class="mc-top">
@@ -119,9 +397,7 @@
           <div><div class="panel-title">Scorecard</div><div class="panel-sub">Your influence, fully quantified</div></div>
           <button class="btn-ghost" onclick="renderScorecard()">↻ Refresh</button>
         </div>
-        <div class="scroll-main">
-          <div class="loading-msg">Loading scorecard…</div>
-        </div>
+        <div class="scroll-main"><div class="loading-msg">Loading scorecard…</div></div>
       </div>
 
       <!-- ══ EVENTS ══ -->
@@ -139,8 +415,6 @@
           </div>
         </div>
         <div class="scroll-main">
-
-          <!-- DISCOVER -->
           <div id="view-discover">
             <div class="filter-row">
               <div class="chip-group">
@@ -160,116 +434,38 @@
             </div>
             <div class="events-grid">
               <div class="ecard" data-type="gala" data-city="miami" data-name="Art Basel After-Party">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0a1a,#2d1030)"><span>🎭</span>
-                  <div class="ecard-badges"><span class="ebadge eb-hot">Hot</span><span class="ebadge eb-gold">+500 pts</span></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--hot)">Gala / Luxury Event</div>
-                  <div class="ecard-name">Art Basel After-Party</div>
-                  <div class="ecard-loc">📍 Faena Hotel, Miami · Jan 18</div>
-                  <div class="ecard-meta"><div class="emeta-item">👥 200+ guests</div><div class="emeta-item">🤝 12 sponsors</div></div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--hot)">+500 pts</div><div class="espots">8 spots left</div></div>
-                    <div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Art Basel After-Party',500)">Book →</button><button class="ebtn">Info</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0a1a,#2d1030)"><span>🎭</span><div class="ecard-badges"><span class="ebadge eb-hot">Hot</span><span class="ebadge eb-gold">+500 pts</span></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--hot)">Gala / Luxury Event</div><div class="ecard-name">Art Basel After-Party</div><div class="ecard-loc">📍 Faena Hotel, Miami · Jan 18</div><div class="ecard-meta"><div class="emeta-item">👥 200+ guests</div><div class="emeta-item">🤝 12 sponsors</div></div><div class="ecard-footer"><div><div class="epts" style="color:var(--hot)">+500 pts</div><div class="espots">8 spots left</div></div><div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Art Basel After-Party',500)">Book →</button><button class="ebtn">Info</button></div></div></div>
               </div>
               <div class="ecard" data-type="yacht" data-city="miami" data-name="Luxury Yacht Brand Day">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0a1525,#0d2040)"><span>⛵</span>
-                  <div class="ecard-badges"><span class="ebadge eb-mint">Booked ✓</span></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--mint)">Yacht Day / Brand Event</div>
-                  <div class="ecard-name">Luxury Yacht Brand Day</div>
-                  <div class="ecard-loc">📍 Miami Marina · Jan 24</div>
-                  <div class="ecard-meta"><div class="emeta-item">👥 40 guests</div><div class="emeta-item">🤝 4 sponsors</div></div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--mint)">+600 pts</div><div class="espots">Confirmed</div></div>
-                    <div class="ecard-btns"><button class="ebtn booked-btn" disabled>✓ Booked</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0a1525,#0d2040)"><span>⛵</span><div class="ecard-badges"><span class="ebadge eb-mint">Booked ✓</span></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--mint)">Yacht Day / Brand Event</div><div class="ecard-name">Luxury Yacht Brand Day</div><div class="ecard-loc">📍 Miami Marina · Jan 24</div><div class="ecard-meta"><div class="emeta-item">👥 40 guests</div><div class="emeta-item">🤝 4 sponsors</div></div><div class="ecard-footer"><div><div class="epts" style="color:var(--mint)">+600 pts</div><div class="espots">Confirmed</div></div><div class="ecard-btns"><button class="ebtn booked-btn" disabled>✓ Booked</button></div></div></div>
               </div>
               <div class="ecard" data-type="fashion" data-city="miami" data-name="Miami Fashion Week Runway">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#150520,#200a30)"><span>👗</span>
-                  <div class="ecard-badges"><span class="ebadge eb-lav">+420 pts</span></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--lav)">Fashion Show / Runway</div>
-                  <div class="ecard-name">Miami Fashion Week Runway</div>
-                  <div class="ecard-loc">📍 Wynwood Arts District · Feb 2</div>
-                  <div class="ecard-meta"><div class="emeta-item">👥 300 attendees</div><div class="emeta-item">🤝 8 sponsors</div></div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--lav)">+420 pts</div><div class="espots">5 spots left</div></div>
-                    <div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Miami Fashion Week',420)">Book →</button><button class="ebtn">Info</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#150520,#200a30)"><span>👗</span><div class="ecard-badges"><span class="ebadge eb-lav">+420 pts</span></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--lav)">Fashion Show / Runway</div><div class="ecard-name">Miami Fashion Week Runway</div><div class="ecard-loc">📍 Wynwood Arts District · Feb 2</div><div class="ecard-meta"><div class="emeta-item">👥 300 attendees</div><div class="emeta-item">🤝 8 sponsors</div></div><div class="ecard-footer"><div><div class="epts" style="color:var(--lav)">+420 pts</div><div class="espots">5 spots left</div></div><div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Miami Fashion Week',420)">Book →</button><button class="ebtn">Info</button></div></div></div>
               </div>
               <div class="ecard" data-type="fashion" data-city="nyc" data-name="NYFW Brand Showcase">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0820,#1a1030)"><span>🎀</span>
-                  <div class="ecard-badges"><span class="ebadge eb-lav">+450 pts</span></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--lav)">Fashion Show / Brand</div>
-                  <div class="ecard-name">NYFW Brand Showcase</div>
-                  <div class="ecard-loc">📍 Spring Studios, NYC · Feb 12</div>
-                  <div class="ecard-meta"><div class="emeta-item">👥 250 guests</div><div class="emeta-item">🤝 6 sponsors</div></div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--lav)">+450 pts</div><div class="espots">3 spots left</div></div>
-                    <div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'NYFW Brand Showcase',450)">Book →</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0820,#1a1030)"><span>🎀</span><div class="ecard-badges"><span class="ebadge eb-lav">+450 pts</span></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--lav)">Fashion Show / Brand</div><div class="ecard-name">NYFW Brand Showcase</div><div class="ecard-loc">📍 Spring Studios, NYC · Feb 12</div><div class="ecard-meta"><div class="emeta-item">👥 250 guests</div><div class="emeta-item">🤝 6 sponsors</div></div><div class="ecard-footer"><div><div class="epts" style="color:var(--lav)">+450 pts</div><div class="espots">3 spots left</div></div><div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'NYFW Brand Showcase',450)">Book →</button></div></div></div>
               </div>
               <div class="ecard" data-type="brand" data-city="nyc" data-name="Brand Creator Summit NYC">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0a1510,#0d2518)"><span>🌟</span>
-                  <div class="ecard-badges"><span class="ebadge eb-gold">+380 pts</span></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--gold)">Brand Activation / Summit</div>
-                  <div class="ecard-name">Brand Creator Summit NYC</div>
-                  <div class="ecard-loc">📍 SoHo Grand Hotel · Feb 14</div>
-                  <div class="ecard-meta"><div class="emeta-item">👥 180 attendees</div><div class="emeta-item">🤝 10+ brands</div></div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--gold)">+380 pts</div><div class="espots">12 spots left</div></div>
-                    <div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Brand Creator Summit',380)">Book →</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0a1510,#0d2518)"><span>🌟</span><div class="ecard-badges"><span class="ebadge eb-gold">+380 pts</span></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--gold)">Brand Activation / Summit</div><div class="ecard-name">Brand Creator Summit NYC</div><div class="ecard-loc">📍 SoHo Grand Hotel · Feb 14</div><div class="ecard-meta"><div class="emeta-item">👥 180 attendees</div><div class="emeta-item">🤝 10+ brands</div></div><div class="ecard-footer"><div><div class="epts" style="color:var(--gold)">+380 pts</div><div class="espots">12 spots left</div></div><div class="ecard-btns"><button class="ebtn primary" onclick="bookEvent(this,'Brand Creator Summit',380)">Book →</button></div></div></div>
               </div>
               <div class="ecard vip-locked" data-type="yacht" data-city="monaco" data-name="Monaco Yacht Week">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1000,#2d2000)"><span>🛥</span>
-                  <div class="ecard-badges"><span class="ebadge eb-gold">+1,200 pts</span><span class="ebadge eb-locked">🔒 Syndicate</span></div>
-                  <div class="lock-overlay"><div class="lock-icon">🔒</div><div class="lock-txt">Syndicate tier required</div></div>
-                </div>
-                <div class="ecard-body">
-                  <div class="ecard-type" style="color:var(--gold)">VIP / International</div>
-                  <div class="ecard-name">Monaco Yacht Week</div>
-                  <div class="ecard-loc">📍 Port Hercule · Monaco · July</div>
-                  <div class="ecard-footer">
-                    <div><div class="epts" style="color:var(--gold)">+1,200 pts</div><div class="espots">6 invites only</div></div>
-                    <div class="ecard-btns"><button class="ebtn locked-btn" disabled>🔒 Locked</button></div>
-                  </div>
-                </div>
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1000,#2d2000)"><span>🛥</span><div class="ecard-badges"><span class="ebadge eb-gold">+1,200 pts</span><span class="ebadge eb-locked">🔒 Syndicate</span></div><div class="lock-overlay"><div class="lock-icon">🔒</div><div class="lock-txt">Syndicate tier required</div></div></div>
+                <div class="ecard-body"><div class="ecard-type" style="color:var(--gold)">VIP / International</div><div class="ecard-name">Monaco Yacht Week</div><div class="ecard-loc">📍 Port Hercule · Monaco · July</div><div class="ecard-footer"><div><div class="epts" style="color:var(--gold)">+1,200 pts</div><div class="espots">6 invites only</div></div><div class="ecard-btns"><button class="ebtn locked-btn" disabled>🔒 Locked</button></div></div></div>
               </div>
             </div>
-          </div><!-- /view-discover -->
-
-          <!-- BOOKED -->
+          </div>
           <div id="view-booked" style="display:none">
             <div class="booked-list">
-              <div class="booked-item">
-                <div class="bi-date"><div class="bi-day">24</div><div class="bi-mo">Jan</div></div>
-                <div class="bi-info"><div class="bi-name">Luxury Yacht Brand Day</div><div class="bi-meta"><span>📍 Miami Marina</span><span>⛵ Yacht Day</span><span>+600 pts</span></div></div>
-                <div class="bi-right"><div class="bi-pts">+600 pts</div><div class="bi-status bs-confirmed">Confirmed</div></div>
-              </div>
+              <div class="booked-item"><div class="bi-date"><div class="bi-day">24</div><div class="bi-mo">Jan</div></div><div class="bi-info"><div class="bi-name">Luxury Yacht Brand Day</div><div class="bi-meta"><span>📍 Miami Marina</span><span>⛵ Yacht Day</span><span>+600 pts</span></div></div><div class="bi-right"><div class="bi-pts">+600 pts</div><div class="bi-status bs-confirmed">Confirmed</div></div></div>
             </div>
             <div class="empty-note">Book events from Discover to see them here.</div>
           </div>
-
-          <!-- ROI -->
-          <div id="view-roi" style="display:none">
-            <div class="empty-note">Book events and attend them to see ROI data here.</div>
-          </div>
-
-          <!-- VIP -->
+          <div id="view-roi" style="display:none"><div class="empty-note">Book events and attend them to see ROI data here.</div></div>
           <div id="view-vip" style="display:none">
             <div class="vip-section">
               <div class="section-label" style="color:var(--mint)">✓ Unlocked — Icon tier</div>
@@ -282,78 +478,39 @@
               <div class="vip-card"><div class="vip-emoji" style="background:rgba(255,215,0,.08)">🎬</div><div class="vip-info"><div class="vip-name">Cannes Film Festival — Red Carpet Access</div><div class="vip-meta">Syndicate only · 4 invites · Press + brand exposure</div><div class="vip-req"><div class="vip-req-track"><div class="vip-req-fill" style="width:87%;background:linear-gradient(90deg,var(--hot),var(--gold))"></div></div><div class="vip-req-lbl">1,260 pts away</div></div></div><div class="vip-right"><div class="vip-pts" style="color:var(--gold)">+900 pts</div><div class="vip-lock">🔒 Syndicate only</div></div></div>
             </div>
           </div>
-
-        </div><!-- /scroll-main events -->
-      </div><!-- /panel-events -->
+        </div>
+      </div>
 
       <!-- ══ CRM ══ -->
       <div id="panel-crm" class="panel">
         <div class="panel-header">
           <div><div class="panel-title">Platform CRM</div><div class="panel-sub">All your platforms, one command center</div></div>
-          <div class="tab-group">
-            <button class="dm-f on" onclick="dmFilter(this)">All</button>
-            <button class="dm-f" onclick="dmFilter(this)">Unread</button>
-            <button class="dm-f" onclick="dmFilter(this)">Brands</button>
+          <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+            <div class="tab-group">
+              <button class="dm-f on" onclick="dmFilter(this,'all')">All</button>
+              <button class="dm-f" onclick="dmFilter(this,'unread')">Unread</button>
+            </div>
+            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .85rem" onclick="openNewThreadModal()">+ New</button>
           </div>
         </div>
         <div class="crm-body">
-          <!-- DM LIST -->
           <div class="dm-list-col">
-            <div class="dm-search-wrap">
-              <input class="search-box" style="width:100%" placeholder="Search messages…" oninput="filterDMs(this.value)">
-            </div>
-            <div class="dm-scroll">
-              <div class="dm-item on" onclick="openThread(this,'Nexora Beauty','2 min ago')">
-                <div class="dm-av" style="background:rgba(255,60,172,.15);color:var(--hot)">NX</div>
-                <div class="dm-info">
-                  <div class="dm-name">Nexora Beauty <span class="dm-badge" style="background:linear-gradient(135deg,var(--hot),#B721FF)">SF</span></div>
-                  <div class="dm-prev">Hey! We loved your Art Basel content...</div>
-                </div>
-                <div class="dm-meta"><div class="dm-time">2m</div><div class="un"></div></div>
-              </div>
-              <div class="dm-item" onclick="openThread(this,'Jade M.','1h ago')">
-                <div class="dm-av" style="background:#E1306C">JM</div>
-                <div class="dm-info">
-                  <div class="dm-name">Jade M. <span class="dm-badge" style="background:linear-gradient(135deg,#f09433,#dc2743)">IG</span></div>
-                  <div class="dm-prev">omg your carousel got 8K likes?? 🔥</div>
-                </div>
-                <div class="dm-meta"><div class="dm-time">1h</div><div class="un"></div></div>
-              </div>
-              <div class="dm-item" onclick="openThread(this,'StyleTalks','3h ago')">
-                <div class="dm-av" style="background:#000">ST</div>
-                <div class="dm-info">
-                  <div class="dm-name">StyleTalks <span class="dm-badge" style="background:#000">TT</span></div>
-                  <div class="dm-prev">We'd love to feature you in our collab</div>
-                </div>
-                <div class="dm-meta"><div class="dm-time">3h</div></div>
-              </div>
-              <div class="dm-item" onclick="openThread(this,'Marcus R.','Yesterday')">
-                <div class="dm-av" style="background:#0A66C2">MR</div>
-                <div class="dm-info">
-                  <div class="dm-name">Marcus R. <span class="dm-badge" style="background:#0A66C2">LI</span></div>
-                  <div class="dm-prev">Your event presence is remarkable.</div>
-                </div>
-                <div class="dm-meta"><div class="dm-time">1d</div></div>
-              </div>
-            </div>
+            <div class="dm-search-wrap"><input class="search-box" style="width:100%" placeholder="Search messages…" oninput="filterDMs(this.value)"></div>
+            <div class="dm-scroll" id="dm-list-scroll"><div id="dm-loading" style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Sign in to view messages</div></div>
           </div>
-          <!-- MESSAGE THREAD -->
           <div class="dm-thread-col">
             <div class="dm-thread-header">
-              <div class="dm-thread-name" id="dthName">Nexora Beauty</div>
-              <div class="dm-thread-time" id="dthTime">2 min ago</div>
+              <div class="dm-thread-name" id="dthName">—</div>
+              <div class="dm-thread-time" id="dthTime"></div>
+              <button id="dthDeleteBtn" onclick="deleteCurrentThread()" style="margin-left:auto;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.72rem;display:none">✕ Delete</button>
             </div>
-            <div id="msgContainer" class="messages">
-              <div class="msg them"><div class="msg-bubble">Hey! We absolutely loved your Art Basel content. Your aesthetic is exactly what we're looking for — would you be open to an ambassador conversation?</div><div class="msg-time">2 min ago</div></div>
-              <div class="msg me"><div class="msg-bubble">Thank you so much! I'd love to connect. What does the partnership look like?</div><div class="msg-time">Just now</div></div>
-            </div>
+            <div id="msgContainer" class="messages"><div id="msg-empty" style="padding:2rem;text-align:center;font-size:.78rem;color:var(--muted)">Select a conversation</div></div>
             <div class="dm-reply-bar">
               <input id="replyInput" class="search-box" style="flex:1" placeholder="Reply…" onkeydown="if(event.key==='Enter')sendReply()">
               <button class="send-btn" onclick="sendReply()">→</button>
             </div>
           </div>
         </div>
-        <!-- CALENDAR -->
         <div class="cal-wrap">
           <div class="cal-header">
             <button class="cal-btn" onclick="changeMonth(-1)">←</button>
@@ -362,49 +519,47 @@
           </div>
           <div class="cal-grid" id="calGrid"></div>
         </div>
-      </div><!-- /panel-crm -->
+      </div>
 
       <!-- ══ SPONSORS ══ -->
       <div id="panel-sponsors" class="panel">
         <div class="panel-header">
           <div><div class="panel-title">Sponsors</div><div class="panel-sub">Manage your brand deals &amp; pitches</div></div>
-          <div class="tab-group">
-            <button class="dm-f on" onclick="spFilter(this,'all')">All</button>
-            <button class="dm-f" onclick="spFilter(this,'new')">New</button>
-            <button class="dm-f" onclick="spFilter(this,'open')">Active</button>
-            <button class="dm-f" onclick="spFilter(this,'pend')">Pending</button>
-            <button class="dm-f" onclick="spFilter(this,'done')">Closed</button>
+          <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+            <div class="tab-group">
+              <button class="dm-f on" onclick="spFilter(this,'all')">All</button>
+              <button class="dm-f" onclick="spFilter(this,'new')">New</button>
+              <button class="dm-f" onclick="spFilter(this,'open')">Active</button>
+              <button class="dm-f" onclick="spFilter(this,'pend')">Pending</button>
+              <button class="dm-f" onclick="spFilter(this,'done')">Closed</button>
+            </div>
+            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .85rem" onclick="openAddSponsorModal()">+ Add</button>
           </div>
         </div>
         <div class="scroll-main">
           <div class="sponsors-layout">
-            <div class="sponsor-grid" id="sponsorGrid">
-              <div class="sp-card" data-status="new"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(255,60,172,.1);color:var(--hot)">NX</div><div><div class="sp-company">Nexora Beauty</div><div class="sp-category">Beauty &amp; Skincare</div></div><span class="sp-status ss-new">New</span></div><div class="sp-deal">Brand ambassador · $1,200 / month</div><div class="sp-meta"><span>📱 Via Synfluencer</span><span>📅 Today</span></div><div class="sp-actions"><button class="sp-btn primary" onclick="openDetail(this.closest('.sp-card'),'NX','Nexora Beauty','rgba(255,60,172,.15)','var(--hot)','Beauty &amp; Skincare','Ambassador · $1,200/mo','New Offer','3 posts/month','97% match','Beauty aesthetic aligns','Reply this week','Message now')">Reply ↗</button><button class="sp-btn">View deal</button><button class="sp-btn">Decline</button></div></div>
-              <div class="sp-card" data-status="open"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(200,180,255,.1);color:var(--lav)">LX</div><div><div class="sp-company">Luxe Apparel Co.</div><div class="sp-category">Fashion &amp; Style</div></div><span class="sp-status ss-open">Active</span></div><div class="sp-deal">Event collab · $800 flat per event</div><div class="sp-meta"><span>📱 Via Synfluencer</span><span>📅 Started Jan 5</span></div><div class="sp-actions"><button class="sp-btn primary">Message</button><button class="sp-btn">View contract</button></div></div>
-              <div class="sp-card" data-status="pend"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(255,215,0,.1);color:var(--gold)">VR</div><div><div class="sp-company">Verge Spirits</div><div class="sp-category">Lifestyle &amp; Beverage</div></div><span class="sp-status ss-pend">Pending</span></div><div class="sp-deal">Collab post · $450 flat</div><div class="sp-meta"><span>📱 Via Facebook</span><span>📅 Contract sent Jan 14</span></div><div class="sp-actions"><button class="sp-btn primary">Review contract</button><button class="sp-btn">Negotiate</button></div></div>
-              <div class="sp-card" data-status="open"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(0,245,196,.08);color:var(--mint)">AU</div><div><div class="sp-company">Aura Wellness</div><div class="sp-category">Health &amp; Wellness</div></div><span class="sp-status ss-open">Active</span></div><div class="sp-deal">3-month ambassador · $2,400 total</div><div class="sp-meta"><span>📱 Via Instagram</span><span>📅 Running Dec–Feb</span></div><div class="sp-actions"><button class="sp-btn primary">Submit content</button><button class="sp-btn">View brief</button></div></div>
-              <div class="sp-card" data-status="done"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(255,255,255,.05);color:var(--muted)">VS</div><div><div class="sp-company">VOSS Water</div><div class="sp-category">Beverage</div></div><span class="sp-status ss-done">Closed</span></div><div class="sp-deal">Event activation · $600 flat</div><div class="sp-meta"><span>📅 Completed Jan 10</span></div><div class="sp-actions"><button class="sp-btn">View recap</button><button class="sp-btn">Re-engage</button></div></div>
-              <div class="sp-card" data-status="new"><div class="sp-top"><div class="sp-logo-box" style="background:rgba(91,79,217,.12);color:#a78bff">MX</div><div><div class="sp-company">Maximo Watches</div><div class="sp-category">Luxury Accessories</div></div><span class="sp-status ss-new">New</span></div><div class="sp-deal">Brand feature · $1,800 flat</div><div class="sp-meta"><span>📱 Via Synfluencer</span><span>📅 Today</span></div><div class="sp-actions"><button class="sp-btn primary">Reply ↗</button><button class="sp-btn">View deal</button></div></div>
+            <div id="sponsorGrid" class="sponsor-grid">
+              <div id="sp-loading" style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)">Sign in to manage sponsors</div>
             </div>
             <div id="detailDrawer" class="detail-drawer">
               <div class="dd-hdr">
                 <div id="ddLogo" class="dd-logo">NX</div>
-                <div><div id="ddName" class="dd-name">Nexora Beauty</div><div id="ddSub" class="dd-sub">Beauty &amp; Skincare</div></div>
+                <div><div id="ddName" class="dd-name">—</div><div id="ddSub" class="dd-sub">—</div></div>
                 <button onclick="document.getElementById('detailDrawer').style.display='none'" class="dd-close">✕</button>
               </div>
               <div class="dd-rows">
-                <div class="dd-row"><span class="dd-key">Deal</span><span id="ddDeal" class="dd-val">Ambassador · $1,200/mo</span></div>
-                <div class="dd-row"><span class="dd-key">Status</span><span id="ddStatus" class="dd-val" style="color:var(--mint)">New Offer</span></div>
-                <div class="dd-row"><span class="dd-key">Deliverables</span><span id="ddDeliverables" class="dd-val">3 posts/month</span></div>
-                <div class="dd-row"><span class="dd-key">Match</span><span id="ddMatch" class="dd-val" style="font-weight:700">97%</span></div>
-                <div class="dd-row"><span class="dd-key">Why</span><span id="ddWhy" class="dd-val">Beauty aesthetic aligns</span></div>
-                <div class="dd-row"><span class="dd-key">Next step</span><span id="ddNext" class="dd-val">Reply this week</span></div>
+                <div class="dd-row"><span class="dd-key">Deal</span><span id="ddDeal" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Status</span><span id="ddStatus" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Platform</span><span id="ddDeliverables" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Match</span><span id="ddMatch" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Notes</span><span id="ddWhy" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Next step</span><span id="ddNext" class="dd-val">—</span></div>
               </div>
-              <button id="ddPrimaryAction" class="btn-full" style="padding:.5rem;font-size:.82rem">Message now</button>
+              <button id="ddPrimaryAction" class="btn-full" style="padding:.5rem;font-size:.82rem">Message</button>
             </div>
           </div>
         </div>
-      </div><!-- /panel-sponsors -->
+      </div>
 
       <!-- ══ LEADERBOARD ══ -->
       <div id="panel-leaderboard" class="panel">
@@ -416,15 +571,50 @@
             <button class="lb-fil" onclick="filterLb(this,'week')">This week</button>
           </div>
         </div>
-        <div class="scroll-main">
-          <div class="lb-list" style="gap:.3rem"></div>
-        </div>
+        <div class="scroll-main"><div class="lb-list" style="gap:.3rem"></div></div>
       </div>
 
-    </main><!-- /panel-area -->
-  </div><!-- /app-shell -->
-</div><!-- /app-root -->
+    </main>
+  </div>
+</div>
 
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="footer-logo">synfluencer</div>
+  <div class="footer-links">
+    <a onclick="scrollToSection('landing-features')">Features</a>
+    <a onclick="scrollToSection('landing-tiers')">Tiers</a>
+    <a onclick="scrollToApp()">Dashboard</a>
+    <a>Privacy</a>
+    <a>Terms</a>
+  </div>
+  <div class="footer-copy">© 2026 Synfluencer Inc. · The Influencer Operating System</div>
+</footer>
+
+<script>
+// Ticker
+(function(){
+  var items=['✦ Art Basel Miami','✦ Cannes Film Festival','✦ Dubai Fashion Week','✦ NYFW Afterparty','✦ Monaco Grand Prix','✦ LA Brand Summit','✦ Ibiza Luxury Retreat','✦ London Pop-Up Gala','✦ Paris Editorial Shoot','✦ Vegas VIP Activation','✦ Coachella Brand House','✦ Mykonos Yacht Week','✦ Milan Fashion Week','✦ Dubai Creator Summit'];
+  var t=document.getElementById('tickerEl');
+  if(t){var txt=items.join('   ');t.textContent=txt+'   '+txt;}
+})();
+
+// Scroll utility
+function scrollToSection(id){ document.getElementById(id).scrollIntoView({behavior:'smooth'}); }
+function scrollToApp(){ document.getElementById('app-anchor').scrollIntoView({behavior:'smooth'}); }
+
+// Sticky nav changes on scroll
+window.addEventListener('scroll', function(){
+  var nav = document.getElementById('mainNav');
+  if(window.scrollY > 60){ nav.classList.add('nav-scrolled'); } else { nav.classList.remove('nav-scrolled'); }
+});
+
+// Entrance animations via IntersectionObserver
+var observer = new IntersectionObserver(function(entries){
+  entries.forEach(function(e){ if(e.isIntersecting) e.target.classList.add('revealed'); });
+}, {threshold:0.12});
+document.querySelectorAll('.feat-card, .tier-node, .stat-card, .hfc-bar-fill').forEach(function(el){ observer.observe(el); });
+</script>
 <script src="/synfluencer.js"></script>
 </body>
 </html>

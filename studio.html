@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synfluencer — Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#04050a;--surface:#0e101c;--surface2:#151829;
+  --border:rgba(138,116,255,.18);--border-dim:rgba(255,255,255,.07);
+  --accent:#7C5CFC;--accent2:#A78BFA;--glow:rgba(124,92,252,.15);
+  --text:#F0EEFF;--muted:#8B88AA;--success:#34D399;--warning:#FBBF24;
+  --hot:#FF3CAC;--gold:#f0c060;
+}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+#space-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.page{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:0 0 40px}
+
+/* NAV */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:11px 22px;border-bottom:1px solid var(--border-dim);background:rgba(4,5,10,.82);backdrop-filter:blur(16px);position:sticky;top:0;z-index:100;margin:0 -22px 0}
+.nav-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:6px}
+.nav-btn{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:6px;cursor:pointer;border:1px solid var(--border-dim);background:none;color:var(--muted);transition:all .12s;text-decoration:none}
+.nav-btn:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+.nav-btn.active{background:rgba(124,92,252,.1);color:var(--accent2);border-color:rgba(124,92,252,.3)}
+
+/* ACCESS GATE */
+.gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;gap:1rem}
+.gate h2{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800}
+.gate p{font-size:.85rem;color:var(--muted)}
+
+/* MAIN LAYOUT */
+.studio-layout{display:grid;grid-template-columns:1fr 320px;gap:16px;padding:20px 22px 0}
+
+/* SECTION HEADERS */
+.sec-hd{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+
+/* SCRIPT PANEL */
+.script-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.sp-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);background:rgba(124,92,252,.04)}
+.sp-title{display:flex;align-items:center;gap:8px}
+.sp-icon{width:28px;height:28px;border-radius:8px;background:var(--glow);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.sp-label{font-size:13px;font-weight:600}
+.status-pill{font-size:9px;font-weight:600;padding:3px 9px;border-radius:20px;background:rgba(52,211,153,.1);color:var(--success);border:1px solid rgba(52,211,153,.25);letter-spacing:.04em}
+.tab-row{display:flex;gap:2px;padding:10px 16px 0;border-bottom:1px solid var(--border)}
+.tab{padding:6px 12px;font-size:11px;font-weight:500;border-radius:6px 6px 0 0;cursor:pointer;color:var(--muted);background:transparent;border:1px solid transparent;border-bottom:none;transition:all .15s;font-family:'DM Sans',sans-serif}
+.tab.active{color:var(--text);background:var(--surface);border-color:var(--border);border-bottom-color:var(--surface)}
+.tab-content{display:none;padding:14px 16px;border-bottom:1px solid var(--border)}
+.tab-content.active{display:block}
+
+/* TODAY TAB */
+.post-card{background:var(--surface2);border:1px solid var(--border-dim);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.post-card.primary{border-color:rgba(124,92,252,.35)}
+.post-card.posted{border-color:rgba(52,211,153,.25)}
+.pc-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pc-type{font-size:11px;font-weight:500;color:var(--accent2)}
+.pc-badge{font-size:9px;padding:2px 7px;border-radius:20px;background:rgba(124,92,252,.12);color:var(--accent2);border:1px solid var(--border)}
+.posted-row{display:flex;align-items:center;gap:8px}
+.check{color:var(--success);font-size:13px}
+.posted-label{font-size:12px;font-weight:500;color:var(--success)}
+.posted-time{font-size:10px;color:var(--muted);margin-left:auto}
+.feedback{font-size:10px;color:var(--muted);margin-top:5px;padding-left:21px}
+.feedback span{color:var(--success)}
+.post-prompt{font-size:12px;color:var(--text);margin-bottom:6px;line-height:1.5}
+.post-purpose{font-size:10px;color:var(--muted)}
+.post-actions{display:flex;gap:6px;margin-top:10px}
+.btn{flex:1;padding:7px 10px;border-radius:7px;font-size:11px;font-weight:500;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-family:'DM Sans',sans-serif;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#6B4EE0}
+.btn-ghost{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text);border-color:var(--accent)}
+.insight-row{margin-top:8px}
+.insight-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:10px;background:rgba(124,92,252,.1);color:var(--accent2);margin:3px 3px 0 0;border:1px solid var(--border)}
+
+/* SCRIPT TAB */
+.pill-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.spill{padding:5px 11px;border-radius:20px;font-size:10px;font-weight:500;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif}
+.spill:hover{border-color:var(--accent);color:var(--accent2)}
+.script-block{background:var(--surface2);border:1px solid var(--border-dim);border-radius:10px;padding:14px;margin-bottom:10px}
+.slabel{font-size:9px;color:var(--muted);margin-bottom:4px;margin-top:10px;letter-spacing:.06em;text-transform:uppercase;font-family:'DM Mono',monospace}
+.slabel:first-child{margin-top:0}
+.shook{font-size:12px;font-weight:500;color:var(--text);line-height:1.5}
+.spoints{list-style:none;padding:0}
+.spoints li{font-size:11px;color:var(--muted);padding:3px 0;display:flex;gap:6px}
+.spoints li::before{content:"·";color:var(--accent)}
+.sending{font-size:11px;color:var(--accent2);font-style:italic}
+
+/* CHAT */
+.chat-wrap{padding:14px 16px;border-bottom:1px solid var(--border)}
+.chat-msgs{background:var(--surface2);border:1px solid var(--border-dim);border-radius:10px;padding:10px;min-height:80px;max-height:200px;overflow-y:auto;margin-bottom:8px;display:flex;flex-direction:column;gap:8px}
+.chat-msgs::-webkit-scrollbar{width:2px}
+.chat-msgs::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
+.cmsg{display:flex;flex-direction:column;gap:2px}
+.cmsg-agent .cbubble{background:var(--surface);border:1px solid var(--border-dim);border-radius:8px 8px 8px 2px;padding:8px 10px;font-size:11px;color:var(--text);line-height:1.6;max-width:92%}
+.cmsg-user .cbubble{background:var(--glow);border:1px solid rgba(124,92,252,.25);border-radius:8px 8px 2px 8px;padding:8px 10px;font-size:11px;color:var(--accent2);line-height:1.6;max-width:92%;margin-left:auto}
+.cname{font-size:9px;color:var(--muted);letter-spacing:.04em;font-family:'DM Mono',monospace}
+.cmsg-user .cname{text-align:right}
+.typing{display:none;align-items:center;gap:4px;padding:4px 2px 8px}
+.typing span{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:tblink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes tblink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.chat-input-row{display:flex;gap:6px;align-items:flex-end}
+.chat-input{flex:1;background:var(--surface2);border:1px solid var(--border-dim);border-radius:8px;padding:9px 12px;font-size:12px;color:var(--text);font-family:'DM Sans',sans-serif;resize:none;line-height:1.5;outline:none;transition:border-color .15s}
+.chat-input::placeholder{color:var(--muted)}
+.chat-input:focus{border-color:rgba(124,92,252,.5)}
+.send-btn{width:34px;height:34px;border-radius:8px;background:var(--accent);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s}
+.send-btn:hover{background:#6B4EE0}
+.send-btn:disabled{opacity:.4;cursor:default}
+
+/* UPCOMING */
+.upcoming-section{padding:14px 16px 18px}
+.upcoming-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface2);border:1px solid var(--border-dim);border-radius:8px;margin-bottom:6px}
+.day-num{font-size:10px;font-weight:500;color:var(--accent2);min-width:36px;font-family:'DM Mono',monospace}
+.day-task{font-size:11px;color:var(--text);flex:1}
+.day-dot{width:6px;height:6px;border-radius:50%;background:var(--surface);border:1px solid var(--border);flex-shrink:0}
+.phase-alert{margin-top:8px;padding:10px 12px;background:var(--surface2);border-radius:8px;border:1px solid rgba(251,191,36,.2)}
+.phase-title{font-size:10px;color:var(--warning);font-weight:600;margin-bottom:3px;font-family:'DM Mono',monospace}
+.phase-body{font-size:11px;color:var(--muted)}
+
+/* RIGHT PANEL */
+.right-col{display:flex;flex-direction:column;gap:12px}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+.ic-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;margin-bottom:10px;color:var(--accent2)}
+.ic-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.ic-row:last-child{border-bottom:none}
+.ic-key{color:var(--muted)}
+.ic-val{font-weight:500;color:var(--text)}
+.ic-val.green{color:var(--success)}
+.ic-val.gold{color:var(--gold)}
+.streak-num{font-family:'Syne',sans-serif;font-size:2.5rem;font-weight:800;background:linear-gradient(135deg,var(--hot),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;margin-bottom:.15rem}
+.streak-lbl{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-family:'DM Mono',monospace}
+</style>
+</head>
+<body>
+<canvas id="space-canvas"></canvas>
+
+<div class="page">
+  <div class="nav">
+    <div class="nav-logo">synfluencer</div>
+    <div class="nav-links">
+      <a class="nav-btn" href="/command">Command</a>
+      <a class="nav-btn active" href="/studio">Studio</a>
+      <a class="nav-btn" href="/">Platform</a>
+    </div>
+  </div>
+
+  <!-- ACCESS GATE -->
+  <div id="studio-gate" class="gate">
+    <div style="font-size:2.5rem">🎬</div>
+    <h2>Studio</h2>
+    <p>Admin access required. Checking credentials…</p>
+  </div>
+
+  <!-- STUDIO CONTENT -->
+  <div id="studio-content" style="display:none">
+    <div class="studio-layout">
+
+      <!-- LEFT: SCRIPT PANEL -->
+      <div>
+        <div class="script-panel">
+          <div class="sp-header">
+            <div class="sp-title">
+              <div class="sp-icon">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 3h12M2 6h8M2 9h10M2 12h6" stroke="#A78BFA" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <div><div class="sp-label">Studio</div></div>
+            </div>
+            <div class="status-pill">On Track</div>
+          </div>
+
+          <div class="tab-row">
+            <div class="tab active" onclick="switchTab('today')">Today</div>
+            <div class="tab" onclick="switchTab('script')">Script</div>
+          </div>
+
+          <!-- TODAY -->
+          <div id="tab-today" class="tab-content active">
+            <div class="sec-hd">Today's posts</div>
+            <div class="post-card posted">
+              <div class="pc-hdr"><span class="pc-type">Talking video</span><span class="pc-badge">Primary</span></div>
+              <div class="posted-row"><span class="check">✓</span><span class="posted-label">Posted</span><span class="posted-time">2h ago · auto-detected</span></div>
+              <div class="feedback"><span>Good — consistency maintained</span></div>
+            </div>
+            <div class="post-card primary">
+              <div class="pc-hdr"><span class="pc-type">Optional clip</span><span class="pc-badge">Boosts reach</span></div>
+              <div class="post-prompt">"Show a 30-second moment from your day — no script needed"</div>
+              <div class="post-purpose">Purpose: Familiarity</div>
+              <div class="post-actions">
+                <button class="btn btn-primary" onclick="switchTab('script')">Generate Script ↗</button>
+                <button class="btn btn-ghost">Post Now</button>
+              </div>
+            </div>
+            <div class="insight-row">
+              <div class="insight-pill">📊 You post most in evenings</div>
+              <div class="insight-pill">🎙 Talking videos dominate</div>
+              <div class="insight-pill">🔥 <span id="streak-inline">5</span>-day streak</div>
+            </div>
+          </div>
+
+          <!-- SCRIPT -->
+          <div id="tab-script" class="tab-content">
+            <div class="sec-hd">Generated script</div>
+            <div class="pill-row">
+              <div class="spill" onclick="quickPrompt('Make it more casual')">More casual</div>
+              <div class="spill" onclick="quickPrompt('Make it shorter')">Shorter</div>
+              <div class="spill" onclick="quickPrompt('Make it more energetic')">More energetic</div>
+              <div class="spill" onclick="quickPrompt('Remove the hook, go straight in')">No hook</div>
+            </div>
+            <div class="script-block">
+              <div class="slabel">Hook</div>
+              <div class="shook" id="hook-text">"I almost didn't post today — here's what changed my mind."</div>
+              <div class="slabel">Talking points</div>
+              <ul class="spoints" id="points-list">
+                <li>What I was doing when I decided to record</li>
+                <li>One thing that felt real and unplanned</li>
+                <li>What I want to keep doing this week</li>
+              </ul>
+              <div class="slabel">Ending</div>
+              <div class="sending" id="ending-text">"That's it — see you tomorrow."</div>
+            </div>
+          </div>
+
+          <!-- CHAT -->
+          <div class="chat-wrap">
+            <div class="sec-hd">Refine your style</div>
+            <div class="chat-msgs" id="chat-messages">
+              <div class="cmsg cmsg-agent">
+                <div class="cname">Studio</div>
+                <div class="cbubble">Script's ready. Tell me your tone, what to cut, or how you naturally talk — I'll rewrite it to match you.</div>
+              </div>
+            </div>
+            <div class="typing" id="typing"><span></span><span></span><span></span></div>
+            <div class="chat-input-row">
+              <textarea class="chat-input" id="chat-input" rows="1" placeholder="e.g. make it sound like I'm talking to a friend..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+              <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M7 2l5 5-5 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- UPCOMING -->
+          <div class="upcoming-section">
+            <div class="sec-hd">Upcoming</div>
+            <div class="upcoming-row"><span class="day-num">Day 7</span><span class="day-task">Daily check-in video</span><span class="day-dot"></span></div>
+            <div class="upcoming-row"><span class="day-num">Day 8</span><span class="day-task">Routine clip · repeat format</span><span class="day-dot"></span></div>
+            <div class="upcoming-row"><span class="day-num">Day 9</span><span class="day-task">Personal moment · no script</span><span class="day-dot"></span></div>
+            <div class="phase-alert">
+              <div class="phase-title">Phase shift incoming</div>
+              <div class="phase-body">Formats start repeating from Day 7 — keep it consistent.</div>
+            </div>
+          </div>
+
+        </div><!-- /script-panel -->
+      </div><!-- /left col -->
+
+      <!-- RIGHT: INFO -->
+      <div class="right-col">
+        <div class="info-card" style="text-align:center">
+          <div class="streak-num" id="streak-num">5</div>
+          <div class="streak-lbl">Day streak 🔥</div>
+        </div>
+        <div class="info-card">
+          <div class="ic-title">Content stats</div>
+          <div class="ic-row"><span class="ic-key">Posts this week</span><span class="ic-val green">6</span></div>
+          <div class="ic-row"><span class="ic-key">Avg views</span><span class="ic-val">24.3K</span></div>
+          <div class="ic-row"><span class="ic-key">Best format</span><span class="ic-val">Talking video</span></div>
+          <div class="ic-row"><span class="ic-key">Best time</span><span class="ic-val">7–9 PM</span></div>
+          <div class="ic-row"><span class="ic-key">Saves rate</span><span class="ic-val green">4.2%</span></div>
+        </div>
+        <div class="info-card">
+          <div class="ic-title">Influence score</div>
+          <div class="ic-row"><span class="ic-key">Current</span><span class="ic-val gold" id="score-display">—</span></div>
+          <div class="ic-row"><span class="ic-key">Tier</span><span class="ic-val" id="tier-display">—</span></div>
+          <div class="ic-row"><span class="ic-key">This week</span><span class="ic-val green">+340 pts</span></div>
+          <div class="ic-row"><span class="ic-key">City rank</span><span class="ic-val">#14</span></div>
+        </div>
+      </div>
+
+    </div><!-- /studio-layout -->
+  </div><!-- /studio-content -->
+</div><!-- /page -->
+
+<script>
+/* ── ADMIN AUTH CHECK ── */
+async function checkAdminAccess() {
+  const token = localStorage.getItem('syn_token');
+  if (!token) {
+    showGate('You must be signed in to access Studio. <a href="/" style="color:#FF3CAC">Sign in →</a>');
+    return;
+  }
+  try {
+    const res = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (!res.ok) { showGate('Session expired. <a href="/" style="color:#FF3CAC">Sign in again →</a>'); return; }
+    const user = await res.json();
+    if (!user.is_admin) {
+      showGate('Studio is for admins only. Your account does not have admin access.');
+      return;
+    }
+    document.getElementById('studio-gate').style.display = 'none';
+    document.getElementById('studio-content').style.display = 'block';
+    document.getElementById('score-display').textContent = (user.influence_score || 0).toLocaleString() + ' pts';
+    document.getElementById('tier-display').textContent = user.tier || '—';
+  } catch(e) {
+    showGate('Could not verify access. <a href="/" style="color:#FF3CAC">Return to platform →</a>');
+  }
+}
+function showGate(msg) {
+  document.getElementById('studio-gate').innerHTML =
+    '<div style="font-size:2.5rem">🎬</div>' +
+    '<h2 style="font-family:Syne,sans-serif;font-size:1.4rem;font-weight:800">Studio</h2>' +
+    '<p style="font-size:.85rem;color:var(--muted)">' + msg + '</p>';
+}
+checkAdminAccess();
+
+/* ── SPACE BG ── */
+(function(){
+  var sc=document.getElementById('space-canvas'),sx=sc.getContext('2d'),sw,sh;
+  var STARS=[];
+  for(var i=0;i<280;i++) STARS.push({x:Math.random(),y:Math.random(),r:.3+Math.random()*1.1,base:.25+Math.random()*.5,speed:.4+Math.random()*1.2,phase:Math.random()*Math.PI*2});
+  function resize(){sw=window.innerWidth;sh=document.body.scrollHeight;sc.width=sw*devicePixelRatio;sc.height=sh*devicePixelRatio;sc.style.width=sw+'px';sc.style.height=sh+'px';sx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+  var st=0;
+  function draw(){
+    sx.clearRect(0,0,sw,sh);sx.fillStyle='#04050a';sx.fillRect(0,0,sw,sh);
+    for(var i=0;i<STARS.length;i++){var s=STARS[i],f=s.base+.15*Math.sin(st*s.speed*.025+s.phase),px=s.x*sw,py=s.y*sh;sx.beginPath();sx.arc(px,py,s.r,0,Math.PI*2);sx.fillStyle='rgba(200,195,255,'+f+')';sx.fill()}
+    st++;requestAnimationFrame(draw);
+  }
+  resize();window.addEventListener('resize',resize);draw();
+})();
+
+/* ── TABS ── */
+function switchTab(name) {
+  ['today','script'].forEach(function(t) {
+    var el = document.getElementById('tab-' + t);
+    el.style.display = t === name ? 'block' : 'none';
+    el.classList.toggle('active', t === name);
+  });
+  document.querySelectorAll('.tab').forEach(function(tab, i) {
+    tab.classList.toggle('active', ['today','script'][i] === name);
+  });
+}
+
+/* ── CHAT WITH CLAUDE ── */
+const SYSTEM_PROMPT = `You are a script refinement agent inside Studio, a content planning tool for social media creators.
+
+The current script for today's post is:
+Hook: "I almost didn't post today — here's what changed my mind."
+Talking points: What I was doing when I decided to record / One thing that felt real and unplanned / What I want to keep doing this week
+Ending: "That's it — see you tomorrow."
+
+Your job: rewrite or tweak the script based on the user's style preferences, tone requests, or feedback. Always respond with the updated script in this exact format:
+HOOK: [hook line]
+POINTS: [point 1] / [point 2] / [point 3]
+ENDING: [ending line]
+NOTES: [one short sentence explaining what you changed and why]
+
+Keep scripts short, conversational, and easy to say on camera. Never over-produce them.`;
+
+let chatHistory = [];
+let isLoading = false;
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 80) + 'px';
+}
+function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+function quickPrompt(text) { document.getElementById('chat-input').value = text; sendMessage(); }
+
+function addMessage(role, text) {
+  var box = document.getElementById('chat-messages');
+  var div = document.createElement('div');
+  div.className = 'cmsg cmsg-' + (role === 'user' ? 'user' : 'agent');
+  div.innerHTML = '<div class="cname">' + (role === 'user' ? 'You' : 'Studio') + '</div><div class="cbubble">' + text + '</div>';
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function parseAndUpdateScript(text) {
+  var hookMatch = text.match(/HOOK:\s*(.+)/i);
+  var pointsMatch = text.match(/POINTS:\s*(.+)/i);
+  var endingMatch = text.match(/ENDING:\s*(.+)/i);
+  var notesMatch = text.match(/NOTES:\s*(.+)/i);
+  if (hookMatch) document.getElementById('hook-text').textContent = hookMatch[1].replace(/^"|"$/g,'');
+  if (pointsMatch) {
+    var pts = pointsMatch[1].split('/').map(function(p){return p.trim()}).filter(Boolean);
+    document.getElementById('points-list').innerHTML = pts.map(function(p){return '<li>'+p+'</li>'}).join('');
+  }
+  if (endingMatch) document.getElementById('ending-text').textContent = endingMatch[1].replace(/^"|"$/g,'');
+  if (hookMatch || pointsMatch || endingMatch) { switchTab('script'); return notesMatch ? notesMatch[1] : 'Script updated.'; }
+  return text;
+}
+
+async function sendMessage() {
+  if (isLoading) return;
+  var input = document.getElementById('chat-input');
+  var text = input.value.trim();
+  if (!text) return;
+  input.value = ''; input.style.height = 'auto';
+  addMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('typing').style.display = 'flex';
+  try {
+    var res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: SYSTEM_PROMPT, messages: chatHistory })
+    });
+    var data = await res.json();
+    var reply = (data.content && data.content.find(function(b){return b.type==='text'})) ? data.content.find(function(b){return b.type==='text'}).text : 'Something went wrong.';
+    chatHistory.push({ role: 'assistant', content: reply });
+    document.getElementById('typing').style.display = 'none';
+    addMessage('agent', parseAndUpdateScript(reply));
+  } catch(e) {
+    document.getElementById('typing').style.display = 'none';
+    addMessage('agent', 'Something went wrong — try again.');
+  }
+  isLoading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
