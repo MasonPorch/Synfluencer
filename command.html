@@ -1,35 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Synfluencer — Command Center</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/synfluencer.css">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
 <style>
-/* ── COMMAND CENTER OVERRIDES ── */
 *{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#04050a;--border:rgba(255,255,255,.07);--text:#e8e4dc;
-  --muted:rgba(232,228,220,.38);--gold:#f0c060;--blue:#4a9eff;
-  --green:#3dd68c;--pink:#ff6b9d;--purple:#a78bfa;--teal:#2dd4bf;
-  --red:#f87171;--yellow:#fbbf24;--indigo:#818cf8;--violet:#9f7aea;
-}
+:root{--bg:#04050a;--border:rgba(255,255,255,.07);--text:#e8e4dc;--muted:rgba(232,228,220,.38);--gold:#f0c060;--blue:#4a9eff;--green:#3dd68c;--pink:#ff6b9d;--purple:#a78bfa;--teal:#2dd4bf;--red:#f87171;--yellow:#fbbf24;--indigo:#818cf8;--violet:#9f7aea;--hot:#FF3CAC}
 html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
 #space-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .page-content{position:relative;z-index:1}
-.hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 22px;border-bottom:1px solid var(--border);background:rgba(4,5,10,.82);backdrop-filter:blur(16px);position:sticky;top:0;z-index:100}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 22px;border-bottom:1px solid var(--border);background:rgba(4,5,10,.88);backdrop-filter:blur(16px);position:sticky;top:0;z-index:100}
 .hdr-l{display:flex;align-items:center;gap:10px}
-.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;letter-spacing:.06em;opacity:.8;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;letter-spacing:.06em;background:linear-gradient(90deg,#FF3CAC,#C8B4FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .hdiv{width:1px;height:16px;background:var(--border)}
 .htitle{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
 .hdr-nav{display:flex;gap:6px}
-.hnav-btn{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:none;color:var(--muted);transition:all .12s;text-decoration:none}
-.hnav-btn:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
-.hnav-btn.active{background:rgba(255,60,172,.1);color:#FF3CAC;border-color:rgba(255,60,172,.3)}
+.hnav{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:none;color:var(--muted);transition:all .12s;text-decoration:none;display:inline-block}
+.hnav:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+.hnav.on{background:rgba(255,60,172,.1);color:var(--hot);border-color:rgba(255,60,172,.3)}
 .live{display:flex;align-items:center;gap:5px;font-family:'DM Mono',monospace;font-size:10px;color:var(--green);letter-spacing:.08em}
-.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
-@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 8px var(--green)}50%{opacity:.3;box-shadow:none}}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:gblink 2s infinite}
+@keyframes gblink{0%,100%{opacity:1;box-shadow:0 0 8px var(--green)}50%{opacity:.3;box-shadow:none}}
 .sbar{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);background:rgba(4,5,10,.6);backdrop-filter:blur(12px)}
 .si{padding:12px 18px;border-right:1px solid var(--border);position:relative;overflow:hidden}
 .si:last-child{border-right:none}
@@ -42,56 +35,35 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .slbl{font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
 .sval{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;line-height:1}
 .ssub{font-size:9px;color:var(--muted);margin-top:3px;font-family:'DM Mono',monospace}
-.cc{position:relative;width:100%;height:520px;overflow:hidden}
-.cc-canvas{position:absolute;inset:0;width:100%;height:100%}
-.master{position:absolute;transform:translate(-50%,-50%);z-index:15;cursor:default;display:flex;flex-direction:column;align-items:center;gap:8px}
-.master-rings{position:absolute;inset:0;top:0;left:50%;transform:translateX(-50%)}
-.mr1{position:absolute;width:166px;height:166px;top:50%;left:50%;transform:translate(-50%,-54%);border-radius:50%;border:1px solid rgba(147,129,255,.1);animation:spin 44s linear infinite}
-.mr2{position:absolute;width:148px;height:148px;top:50%;left:50%;transform:translate(-50%,-54%);border-radius:50%;border:1px dashed rgba(147,129,255,.16);animation:spin 28s linear infinite reverse}
-.mr3{position:absolute;width:132px;height:132px;top:50%;left:50%;transform:translate(-50%,-54%);border-radius:50%;border:1.5px solid rgba(147,129,255,.24);animation:spin 16s linear infinite}
-@keyframes spin{from{transform:translate(-50%,-54%) rotate(0deg)}to{transform:translate(-50%,-54%) rotate(360deg)}}
-.avatar-wrap{position:relative;width:96px;height:96px;border-radius:50%;border:2px solid rgba(147,129,255,.45);box-shadow:0 0 40px rgba(147,129,255,.2),0 0 80px rgba(147,129,255,.08),inset 0 0 30px rgba(147,129,255,.06);overflow:hidden;background:#10102a;flex-shrink:0}
-.avatar-wrap svg{width:100%;height:100%}
-.master-info{text-align:center}
-.master-name{font-family:'Syne',sans-serif;font-weight:800;font-size:13px;letter-spacing:.07em;color:#c4b5fd;text-transform:uppercase}
-.master-pts{font-family:'DM Mono',monospace;font-size:9px;color:rgba(196,181,253,.45);letter-spacing:.08em;margin-top:2px}
-.pn{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:10}
-.pr{position:absolute;inset:-5px;border-radius:50%;animation:spinpn 8s linear infinite;opacity:.5;pointer-events:none}
-@keyframes spinpn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.pb{width:100%;height:100%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;z-index:2;transition:transform .18s}
-.pn:hover .pb,.pn.act .pb{transform:scale(1.12)}
-.pname{font-family:'Syne',sans-serif;font-weight:800;font-size:8px;letter-spacing:.05em;text-align:center;line-height:1.25;text-transform:uppercase}
-.pval{font-family:'DM Mono',monospace;font-size:8px;margin-top:2px;opacity:.85}
-.ain{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:20}
-.ar1{position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(240,192,96,.24);animation:spinpn 6s linear infinite}
-.ar2{position:absolute;inset:-12px;border-radius:50%;border:1px dashed rgba(240,192,96,.11);animation:spinpn 12s linear infinite reverse}
-.ab{width:62px;height:62px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 38% 32%,#221b07,#130e03);border:1.5px solid rgba(240,192,96,.3);box-shadow:0 0 28px rgba(240,192,96,.14),inset 0 0 20px rgba(240,192,96,.04);transition:transform .18s;position:relative;z-index:2}
-.ain:hover .ab{transform:scale(1.1);box-shadow:0 0 42px rgba(240,192,96,.26)}
-.aico{font-size:19px;line-height:1;color:var(--gold)}
-.albl{font-family:'DM Mono',monospace;font-size:7px;color:rgba(240,192,96,.52);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
-.abadge{position:absolute;top:-2px;right:-1px;width:15px;height:15px;border-radius:50%;background:var(--red);font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;color:#fff;border:1.5px solid var(--bg);z-index:3}
-.taphint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;animation:fdhint 3s ease-in-out infinite;white-space:nowrap}
-@keyframes fdhint{0%,100%{opacity:.18}50%{opacity:.55}}
-.aipanel{position:fixed;right:20px;bottom:20px;width:295px;background:rgba(10,10,20,.95);border:1px solid rgba(240,192,96,.2);border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.85);display:none;flex-direction:column;z-index:300;max-height:400px;backdrop-filter:blur(20px)}
-.aipanel.open{display:flex}
-.aiphd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(240,192,96,.04)}
-.aipav{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#f0c060,#e8803a);display:flex;align-items:center;justify-content:center;font-size:13px;color:#1a1200;font-weight:800;flex-shrink:0}
-.aipnm{font-family:'Syne',sans-serif;font-size:12px;font-weight:700}
-.aipsb{font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:.04em}
-.aipcl{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;margin-left:auto;line-height:1}
-.aimsgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px}
-.aimsgs::-webkit-scrollbar{width:2px}
-.aimsgs::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
-.am{max-width:88%;padding:7px 10px;border-radius:9px;font-size:11px;line-height:1.55}
-.am.ai{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);color:rgba(232,228,220,.82);border-radius:9px 9px 9px 2px;align-self:flex-start}
-.am.us{background:rgba(240,192,96,.13);border:1px solid rgba(240,192,96,.18);color:var(--text);border-radius:9px 9px 2px 9px;align-self:flex-end}
-.am b{color:var(--gold);font-weight:500}
-.aiirow{display:flex;gap:5px;padding:7px 10px;border-top:1px solid rgba(255,255,255,.06)}
-.aiinp{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:7px;padding:5px 8px;font-family:'DM Sans',sans-serif;font-size:11px;color:var(--text);outline:none}
-.aiinp::placeholder{color:rgba(232,228,220,.18)}
-.aiinp:focus{border-color:rgba(240,192,96,.3)}
-.aisend{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#f0c060,#e8803a);border:none;cursor:pointer;font-size:11px;font-weight:700;color:#1a1200;flex-shrink:0}
-.dfbar{display:flex;align-items:center;justify-content:space-between;padding:13px 22px 9px;border-top:1px solid var(--border);background:rgba(4,5,10,.5);backdrop-filter:blur(12px)}
+@keyframes dataflow{0%{stroke-dashoffset:60}100%{stroke-dashoffset:0}}
+@keyframes dataflow2{0%{stroke-dashoffset:0}100%{stroke-dashoffset:60}}
+@keyframes fadeInP{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes pulseRing{0%,100%{opacity:.3}50%{opacity:.7}}
+@keyframes tw1{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes tw2{0%,100%{opacity:.7}50%{opacity:.1}}
+@keyframes tw3{0%,100%{opacity:.5}50%{opacity:.9}}
+@keyframes tw4{0%,100%{opacity:.6}50%{opacity:.1}}
+@keyframes tw5{0%,100%{opacity:.4}50%{opacity:.8}}
+@keyframes nebAnim{0%,100%{opacity:.07}50%{opacity:.14}}
+@keyframes coreGlow{0%,100%{opacity:.4}50%{opacity:.85}}
+@keyframes blinkCur{0%,49%{opacity:1}50%,100%{opacity:0}}
+.fl{stroke-dasharray:8 4;animation:dataflow 1.2s linear infinite}
+.fl2{stroke-dasharray:8 4;animation:dataflow2 1.4s linear infinite}
+.fls{stroke-dasharray:8 4;animation:dataflow 2s linear infinite}
+.fls2{stroke-dasharray:8 4;animation:dataflow2 2.2s linear infinite}
+.nbt{cursor:pointer;transition:filter .2s}.nbt:hover{filter:brightness(1.28)}
+.svgpanel{animation:fadeInP .2s ease}
+.pring{animation:pulseRing 2.5s ease-in-out infinite}
+.ctw1{animation:tw1 2.1s ease-in-out infinite}.ctw2{animation:tw2 3.4s ease-in-out infinite}
+.ctw3{animation:tw3 1.8s ease-in-out infinite}.ctw4{animation:tw4 4.2s ease-in-out infinite}
+.ctw5{animation:tw5 2.7s ease-in-out infinite}
+.cneb{animation:nebAnim 4s ease-in-out infinite}
+.cglow{animation:coreGlow 3s ease-in-out infinite}
+.dcur{animation:blinkCur 1.2s step-end infinite}
+.cc-map{position:relative;width:100%;background:#03040f;overflow:hidden}
+.cc-map svg{display:block;width:100%}
+.apanel-outer{padding:0 16px 16px;background:rgba(4,5,10,.4)}
+.dfbar{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:rgba(4,5,10,.5);backdrop-filter:blur(12px)}
 .dfleft{display:flex;align-items:center;gap:8px;flex:1}
 .dflbl{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .dfline{flex:1;height:1px;background:var(--border);margin:0 12px}
@@ -99,7 +71,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .dp{display:flex;align-items:center;gap:4px;font-family:'DM Mono',monospace;font-size:9px;padding:3px 9px;border-radius:999px;letter-spacing:.05em}
 .dp-g{background:rgba(61,214,140,.08);color:var(--green);border:1px solid rgba(61,214,140,.16)}
 .dp-y{background:rgba(240,192,96,.08);color:var(--gold);border:1px solid rgba(240,192,96,.16)}
-.kanban{display:flex;gap:10px;padding:0 22px 16px;overflow-x:auto;background:transparent}
+.kanban{display:flex;gap:10px;padding:0 22px 16px;overflow-x:auto}
 .kanban::-webkit-scrollbar{height:3px}
 .kanban::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
 .col{flex:0 0 210px;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:10px;backdrop-filter:blur(8px)}
@@ -109,28 +81,25 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .cn .clbl{color:var(--blue)}.cn .cct{background:rgba(74,158,255,.12);color:var(--blue)}
 .cp .clbl{color:var(--gold)}.cp .cct{background:rgba(240,192,96,.12);color:var(--gold)}
 .ca .clbl{color:var(--green)}.ca .cct{background:rgba(61,214,140,.12);color:var(--green)}
-.dc{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:8px;padding:9px;margin-bottom:7px;cursor:pointer;transition:background .12s,border-color .12s,transform .1s}
+.dc{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:8px;padding:9px;margin-bottom:7px;cursor:pointer;transition:all .12s}
 .dc:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.13);transform:translateY(-1px)}
 .dc.sel{border-color:rgba(240,192,96,.45)!important;background:rgba(240,192,96,.04)!important}
 .dt{display:flex;align-items:center;gap:7px;margin-bottom:5px}
 .bav{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:9px;font-weight:800;flex-shrink:0}
 .dn{font-size:11px;font-weight:600;flex:1;line-height:1.2}
 .ds{font-family:'Syne',sans-serif;font-size:12px;font-weight:800;padding:1px 5px;border-radius:5px}
-.ds.hi{background:rgba(61,214,140,.1);color:var(--green)}
-.ds.md{background:rgba(240,192,96,.1);color:var(--gold)}
-.ds.lo{background:rgba(248,113,113,.09);color:var(--red)}
+.ds.hi{background:rgba(61,214,140,.1);color:var(--green)}.ds.md{background:rgba(240,192,96,.1);color:var(--gold)}.ds.lo{background:rgba(248,113,113,.09);color:var(--red)}
 .dtp{font-size:9px;color:var(--muted);margin-bottom:3px;font-family:'DM Mono',monospace}
 .dv{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;margin-bottom:4px}
 .dtags{display:flex;gap:4px;flex-wrap:wrap}
 .tg{font-size:8px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.05);color:var(--muted);font-family:'DM Mono',monospace}
 .aif{font-size:9px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace}
-.analytics{padding:0 22px 22px}
-.dpanel{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:14px;animation:su .18s ease;backdrop-filter:blur(8px)}
-@keyframes su{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.deal-analytics{padding:0 22px 22px}
+@keyframes dslide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.dpanel{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:14px;backdrop-filter:blur(8px);animation:dslide .18s ease}
 .dhd{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .davlg{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:12px;font-weight:800;flex-shrink:0}
-.dbrand{font-family:'Syne',sans-serif;font-size:14px;font-weight:700}
-.dsubs{font-size:10px;color:var(--muted);margin-top:1px}
+.dbrand{font-family:'Syne',sans-serif;font-size:14px;font-weight:700}.dsubs{font-size:10px;color:var(--muted);margin-top:1px}
 .dscbig{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;padding:3px 9px;border-radius:7px;margin-left:auto}
 .dg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:11px}
 .scard{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.055);border-radius:7px;padding:9px}
@@ -141,7 +110,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .d3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .dsec{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);border-radius:8px;padding:9px}
 .dstitle{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
-.tb{color:var(--blue)}.tg2{color:var(--gold)}.tr{color:var(--red)}
+.dtb{color:var(--blue)}.dtg2{color:var(--gold)}.dtr{color:var(--red)}
 .drow{display:flex;justify-content:space-between;align-items:center;font-size:10px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)}
 .drow:last-child{border-bottom:none}
 .drl{color:var(--muted)}.drv{font-weight:500;color:var(--text)}
@@ -150,33 +119,49 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .fi:last-child{border-bottom:none}
 .fd{width:5px;height:5px;border-radius:50%;flex-shrink:0;margin-top:3px}
 .fd.g{background:var(--green)}.fd.r{background:var(--red)}.fd.a{background:var(--gold)}
-.acts{display:flex;gap:7px;margin-top:10px}
-.act{flex:1;padding:8px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:500;cursor:pointer;border:none;transition:opacity .12s}
-.act:hover{opacity:.8}
-.atake{background:linear-gradient(135deg,#3dd68c,#27a862);color:#071a0f}
-.actr{background:rgba(240,192,96,.12);color:var(--gold);border:1px solid rgba(240,192,96,.2)}
-.apass{background:rgba(255,255,255,.05);color:rgba(232,228,220,.38);border:1px solid rgba(255,255,255,.07)}
-/* Admin gate */
-.admin-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;gap:1rem}
-.admin-gate h2{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--text)}
-.admin-gate p{font-size:.85rem;color:var(--muted)}
+.dacts{display:flex;gap:7px;margin-top:10px}
+.dact{flex:1;padding:8px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:500;cursor:pointer;border:none;transition:opacity .12s}
+.dact:hover{opacity:.8}
+.datake{background:linear-gradient(135deg,#3dd68c,#27a862);color:#071a0f}
+.dactr{background:rgba(240,192,96,.12);color:var(--gold);border:1px solid rgba(240,192,96,.2)}
+.dapass{background:rgba(255,255,255,.05);color:rgba(232,228,220,.38);border:1px solid rgba(255,255,255,.07)}
+.aipanel{position:fixed;right:20px;bottom:76px;width:295px;background:rgba(10,10,20,.95);border:1px solid rgba(240,192,96,.2);border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.85);display:none;flex-direction:column;z-index:300;max-height:420px;backdrop-filter:blur(20px)}
+.aipanel.open{display:flex}
+.aiphd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(240,192,96,.04)}
+.aipav{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#f0c060,#e8803a);display:flex;align-items:center;justify-content:center;font-size:13px;color:#1a1200;font-weight:800;flex-shrink:0}
+.aipnm{font-family:'Syne',sans-serif;font-size:12px;font-weight:700}.aipsb{font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:.04em}
+.aipcl{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;margin-left:auto;line-height:1}
+.aimsgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px;min-height:80px}
+.aimsgs::-webkit-scrollbar{width:2px}
+.aimsgs::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
+.am{max-width:88%;padding:7px 10px;border-radius:9px;font-size:11px;line-height:1.55}
+.am.ai{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);color:rgba(232,228,220,.82);border-radius:9px 9px 9px 2px;align-self:flex-start}
+.am.us{background:rgba(240,192,96,.13);border:1px solid rgba(240,192,96,.18);color:var(--text);border-radius:9px 9px 2px 9px;align-self:flex-end}
+.am b{color:var(--gold);font-weight:500}
+.aiirow{display:flex;gap:5px;padding:7px 10px;border-top:1px solid rgba(255,255,255,.06)}
+.aiinp{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:7px;padding:5px 8px;font-family:'DM Sans',sans-serif;font-size:11px;color:var(--text);outline:none}
+.aiinp::placeholder{color:rgba(232,228,220,.18)}.aiinp:focus{border-color:rgba(240,192,96,.3)}
+.aisend{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#f0c060,#e8803a);border:none;cursor:pointer;font-size:11px;font-weight:700;color:#1a1200;flex-shrink:0}
+.ai-fab{position:fixed;right:20px;bottom:20px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#f0c060,#e8803a);border:none;cursor:pointer;display:none;align-items:center;justify-content:center;font-size:20px;box-shadow:0 8px 30px rgba(240,192,96,.35);z-index:299;transition:transform .18s}
+.ai-fab:hover{transform:scale(1.08)}
+.ai-badge{position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:var(--red);font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;color:#fff;border:2px solid var(--bg)}
+.admin-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;gap:1rem;padding:2rem}
+.admin-gate h2{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800}
+.admin-gate p{font-size:.85rem;color:var(--muted);max-width:340px}
 </style>
 </head>
 <body>
 <canvas id="space-canvas"></canvas>
-<div class="page-content" id="page-content">
+<div class="page-content">
 
-<!-- ACCESS GATE (shown until auth verified) -->
 <div id="admin-gate" class="admin-gate">
   <div style="font-size:2.5rem">🔒</div>
   <h2>Command Center</h2>
-  <p>Admin access required. Checking credentials…</p>
+  <p>Verifying admin credentials…</p>
 </div>
 
-<!-- MAIN CONTENT (hidden until admin verified) -->
 <div id="cc-content" style="display:none">
 
-<!-- HEADER -->
 <div class="hdr">
   <div class="hdr-l">
     <span class="logo">synfluencer</span>
@@ -184,155 +169,189 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
     <span class="htitle">Command Center</span>
   </div>
   <div class="hdr-nav">
-    <a class="hnav-btn active" href="/command">Command</a>
-    <a class="hnav-btn" href="/studio">Studio</a>
-    <a class="hnav-btn" href="/">Platform</a>
+    <a class="hnav on" href="/command">Command</a>
+    <a class="hnav" href="/studio">Studio</a>
+    <a class="hnav" href="/">Platform</a>
   </div>
   <div class="live"><div class="ldot"></div>LIVE</div>
 </div>
 
-<!-- STAT BAR -->
-<div class="sbar" id="stat-bar">
+<div class="sbar">
   <div class="si c1"><div class="slbl">Platform users</div><div class="sval" style="color:var(--blue)" id="stat-users">—</div><div class="ssub">registered accounts</div></div>
   <div class="si c2"><div class="slbl">Total posts</div><div class="sval" style="color:var(--teal)" id="stat-posts">—</div><div class="ssub">hub feed</div></div>
   <div class="si c3"><div class="slbl">Total likes</div><div class="sval" style="color:var(--pink)" id="stat-likes">—</div><div class="ssub">all posts</div></div>
-  <div class="si c4"><div class="slbl">Sponsor deals</div><div class="sval" style="color:var(--purple)" id="stat-sponsors">—</div><div class="ssub">tracked deals</div></div>
+  <div class="si c4"><div class="slbl">Brand deals</div><div class="sval" style="color:var(--purple)" id="stat-sponsors">—</div><div class="ssub">tracked sponsors</div></div>
   <div class="si c5"><div class="slbl">DM threads</div><div class="sval" style="color:var(--gold)" id="stat-threads">—</div><div class="ssub">CRM conversations</div></div>
 </div>
 
-<!-- COMMAND CENTER -->
-<div class="cc" id="cc">
-  <canvas class="cc-canvas" id="cc-canvas"></canvas>
-  <div class="ain" id="ain" style="left:91%;top:16%" onclick="toggleAI()">
-    <div class="ar1"></div><div class="ar2"></div>
-    <div class="ab"><div class="aico">✦</div><div class="albl">Syn AI</div></div>
-    <div class="abadge" id="abadge">3</div>
-  </div>
-  <div class="master" id="master" style="left:50%;top:46%">
-    <div class="mr1"></div><div class="mr2"></div><div class="mr3"></div>
-    <div class="avatar-wrap">
-      <svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
-        <rect width="96" height="96" fill="#10102a"/>
-        <ellipse cx="48" cy="90" rx="28" ry="5" fill="rgba(147,129,255,.12)"/>
-        <rect x="26" y="54" width="44" height="42" rx="4" fill="#f0f0f8"/>
-        <polygon points="48,58 36,54 38,72" fill="#d8d8ee"/>
-        <polygon points="48,58 60,54 58,72" fill="#d8d8ee"/>
-        <rect x="44" y="58" width="8" height="18" rx="2" fill="#c4b5fd" opacity=".8"/>
-        <rect x="14" y="54" width="14" height="30" rx="5" fill="#f0f0f8"/>
-        <rect x="68" y="54" width="14" height="30" rx="5" fill="#f0f0f8"/>
-        <ellipse cx="21" cy="86" rx="6" ry="5" fill="#f5cba7"/>
-        <ellipse cx="75" cy="86" rx="6" ry="5" fill="#f5cba7"/>
-        <rect x="41" y="43" width="14" height="14" rx="4" fill="#f5cba7"/>
-        <ellipse cx="48" cy="36" rx="18" ry="20" fill="#f5cba7"/>
-        <ellipse cx="48" cy="18" rx="18" ry="10" fill="#2c1810"/>
-        <rect x="30" y="18" width="36" height="8" fill="#2c1810"/>
-        <ellipse cx="41" cy="34" rx="3" ry="3.5" fill="#fff"/>
-        <ellipse cx="55" cy="34" rx="3" ry="3.5" fill="#fff"/>
-        <ellipse cx="41" cy="34.5" rx="1.8" ry="2" fill="#1a0a00"/>
-        <ellipse cx="55" cy="34.5" rx="1.8" ry="2" fill="#1a0a00"/>
-        <rect x="37" y="29" width="8" height="2" rx="1" fill="#2c1810"/>
-        <rect x="51" y="29" width="8" height="2" rx="1" fill="#2c1810"/>
-        <ellipse cx="48" cy="39" rx="2" ry="1.5" fill="#e8a882"/>
-        <path d="M43 44 Q48 48 53 44" stroke="#c0785a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-        <polygon points="56,58 62,58 61,63 57,62" fill="#c4b5fd" opacity=".7"/>
-      </svg>
-    </div>
-    <div class="master-info">
-      <div class="master-name" id="master-name">Loading…</div>
-      <div class="master-pts" id="master-pts">9 nodes · platform admin</div>
-    </div>
-  </div>
-  <div class="pn" id="n-ig" style="left:9%;top:30%" onclick="selectNode('ig')">
-    <div class="pr" style="border:1.5px dashed var(--pink)"></div>
-    <div class="pb" style="width:72px;height:72px;background:radial-gradient(circle at 35% 32%,#2a0f1a,#160810);border:1.5px solid rgba(255,107,157,.32);box-shadow:0 0 22px rgba(255,107,157,.18)">
-      <div class="pname" style="color:var(--pink)">INSTA<br>GRAM</div><div class="pval" style="color:var(--pink)">218K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-sc" style="left:7%;top:56%" onclick="selectNode('sc')">
-    <div class="pr" style="border:1.5px dashed var(--yellow)"></div>
-    <div class="pb" style="width:64px;height:64px;background:radial-gradient(circle at 35% 32%,#1a1500,#0e0b00);border:1.5px solid rgba(251,191,36,.32);box-shadow:0 0 20px rgba(251,191,36,.16)">
-      <div class="pname" style="color:var(--yellow)">SNAP<br>CHAT</div><div class="pval" style="color:var(--yellow)">42K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-tw" style="left:18%;top:82%" onclick="selectNode('tw')">
-    <div class="pr" style="border:1.5px dashed rgba(232,228,220,.4)"></div>
-    <div class="pb" style="width:60px;height:60px;background:radial-gradient(circle at 35% 32%,#141416,#090909);border:1.5px solid rgba(232,228,220,.18);box-shadow:0 0 14px rgba(232,228,220,.07)">
-      <div class="pname" style="color:rgba(232,228,220,.7)">TWITTER<br>/ X</div><div class="pval" style="color:rgba(232,228,220,.5)">14K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-li" style="left:5%;top:80%" onclick="selectNode('li')">
-    <div class="pr" style="border:1.5px dashed var(--blue)"></div>
-    <div class="pb" style="width:58px;height:58px;background:radial-gradient(circle at 35% 32%,#061020,#030b16);border:1.5px solid rgba(74,158,255,.3);box-shadow:0 0 16px rgba(74,158,255,.13)">
-      <div class="pname" style="color:var(--blue)">LINKED<br>IN</div><div class="pval" style="color:var(--blue)">8.4K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-yt" style="left:88%;top:30%" onclick="selectNode('yt')">
-    <div class="pr" style="border:1.5px dashed var(--red)"></div>
-    <div class="pb" style="width:72px;height:72px;background:radial-gradient(circle at 35% 32%,#220b0b,#130606);border:1.5px solid rgba(248,113,113,.32);box-shadow:0 0 22px rgba(248,113,113,.18)">
-      <div class="pname" style="color:var(--red)">YOU<br>TUBE</div><div class="pval" style="color:var(--red)">24K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-tt" style="left:91%;top:56%" onclick="selectNode('tt')">
-    <div class="pr" style="border:1.5px dashed var(--teal)"></div>
-    <div class="pb" style="width:76px;height:76px;background:radial-gradient(circle at 35% 32%,#071c1a,#040f0e);border:1.5px solid rgba(45,212,191,.32);box-shadow:0 0 24px rgba(45,212,191,.18)">
-      <div class="pname" style="color:var(--teal)">TIK<br>TOK</div><div class="pval" style="color:var(--teal)">492.9K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-syn" style="left:79%;top:82%" onclick="selectNode('syn')">
-    <div class="pr" style="border:1.5px dashed var(--purple)"></div>
-    <div class="pb" style="width:64px;height:64px;background:radial-gradient(circle at 35% 32%,#150f22,#0c0816);border:1.5px solid rgba(167,139,250,.3);box-shadow:0 0 20px rgba(167,139,250,.15)">
-      <div class="pname" style="color:var(--purple)">SYN<br>HUB</div><div class="pval" style="color:var(--purple)" id="syn-pts">— pts</div>
-    </div>
-  </div>
-  <div class="pn" id="n-fb" style="left:93%;top:80%" onclick="selectNode('fb')">
-    <div class="pr" style="border:1.5px dashed var(--indigo)"></div>
-    <div class="pb" style="width:58px;height:58px;background:radial-gradient(circle at 35% 32%,#0a0d22,#060916);border:1.5px solid rgba(129,140,248,.28);box-shadow:0 0 16px rgba(129,140,248,.12)">
-      <div class="pname" style="color:var(--indigo)">FACE<br>BOOK</div><div class="pval" style="color:var(--indigo)">31K</div>
-    </div>
-  </div>
-  <div class="pn" id="n-twch" style="left:33%;top:10%" onclick="selectNode('twch')">
-    <div class="pr" style="border:1.5px dashed var(--violet)"></div>
-    <div class="pb" style="width:62px;height:62px;background:radial-gradient(circle at 35% 32%,#160a2c,#0c061c);border:1.5px solid rgba(159,122,234,.3);box-shadow:0 0 18px rgba(159,122,234,.14)">
-      <div class="pname" style="color:var(--violet)">TWITCH</div><div class="pval" style="color:var(--violet)">9.2K</div>
-    </div>
-  </div>
-  <div class="taphint">↑ tap any node to view platform analytics ↑</div>
+<!-- SVG COMMAND MAP -->
+<div class="cc-map">
+<svg width="100%" viewBox="0 0 680 580" style="font-family:'DM Mono',monospace;display:block">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <radialGradient id="rg1" cx="30%" cy="40%" r="50%"><stop offset="0%" stop-color="#3B1F6A" stop-opacity="0.5"/><stop offset="100%" stop-color="#03040f" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rg2" cx="70%" cy="60%" r="50%"><stop offset="0%" stop-color="#0A2A4A" stop-opacity="0.5"/><stop offset="100%" stop-color="#03040f" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rg3" cx="50%" cy="20%" r="40%"><stop offset="0%" stop-color="#2A0A3A" stop-opacity="0.4"/><stop offset="100%" stop-color="#03040f" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cgr" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#9F8FFF" stop-opacity="0.35"/><stop offset="100%" stop-color="#534AB7" stop-opacity="0"/></radialGradient>
+    <filter id="sg"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="ng"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="680" height="580" fill="#03040f"/>
+  <ellipse class="cneb" cx="170" cy="220" rx="220" ry="180" fill="url(#rg1)"/>
+  <ellipse class="cneb" cx="510" cy="340" rx="200" ry="160" fill="url(#rg2)" style="animation-delay:1.5s"/>
+  <ellipse cx="340" cy="120" rx="180" ry="120" fill="url(#rg3)"/>
+  <g stroke="#ffffff" stroke-width="0.3" opacity="0.1">
+    <line x1="40" y1="80" x2="120" y2="55"/><line x1="120" y1="55" x2="190" y2="90"/><line x1="190" y1="90" x2="230" y2="50"/>
+    <line x1="230" y1="50" x2="310" y2="70"/><line x1="310" y1="70" x2="380" y2="45"/><line x1="380" y1="45" x2="450" y2="75"/>
+    <line x1="450" y1="75" x2="520" y2="55"/><line x1="520" y1="55" x2="600" y2="80"/><line x1="600" y1="80" x2="650" y2="60"/>
+    <line x1="40" y1="80" x2="60" y2="150"/><line x1="60" y1="150" x2="30" y2="210"/><line x1="30" y1="210" x2="70" y2="270"/>
+    <line x1="650" y1="60" x2="640" y2="140"/><line x1="640" y1="140" x2="660" y2="200"/><line x1="660" y1="200" x2="630" y2="270"/>
+    <line x1="70" y1="270" x2="50" y2="350"/><line x1="50" y1="350" x2="80" y2="420"/><line x1="80" y1="420" x2="40" y2="490"/>
+    <line x1="630" y1="270" x2="650" y2="360"/><line x1="650" y1="360" x2="620" y2="430"/><line x1="620" y1="430" x2="645" y2="510"/>
+    <line x1="40" y1="490" x2="110" y2="530"/><line x1="110" y1="530" x2="200" y2="545"/><line x1="200" y1="545" x2="300" y2="555"/>
+    <line x1="300" y1="555" x2="400" y2="548"/><line x1="400" y1="548" x2="500" y2="540"/><line x1="500" y1="540" x2="580" y2="525"/>
+    <line x1="580" y1="525" x2="645" y2="510"/>
+  </g>
+  <g fill="#ffffff" filter="url(#sg)">
+    <circle class="ctw1" cx="40" cy="80" r="1.2" opacity=".9"/><circle class="ctw1" cx="120" cy="55" r="1" opacity=".8"/>
+    <circle class="ctw1" cx="310" cy="70" r="1.4" opacity=".9"/><circle class="ctw1" cx="600" cy="80" r="1.1" opacity=".85"/>
+    <circle class="ctw2" cx="190" cy="90" r="1.3" opacity=".85"/><circle class="ctw2" cx="450" cy="75" r="1.2" opacity=".8"/>
+    <circle class="ctw2" cx="520" cy="55" r="1.1" opacity=".85"/><circle class="ctw3" cx="380" cy="45" r="1.5" opacity=".95"/>
+    <circle class="ctw3" cx="650" cy="60" r="1.2" opacity=".85"/><circle class="ctw4" cx="155" cy="130" r=".8" opacity=".6"/>
+    <circle class="ctw4" cx="430" cy="140" r=".7" opacity=".6"/><circle class="ctw5" cx="90" cy="120" r=".6" opacity=".5"/>
+    <circle class="ctw1" cx="30" cy="210" r="1"/><circle class="ctw1" cx="660" cy="200" r="1.2"/>
+    <circle class="ctw2" cx="80" cy="420" r="1.1"/><circle class="ctw3" cx="50" cy="350" r=".9"/>
+    <circle class="ctw3" cx="650" cy="360" r="1"/><circle class="ctw5" cx="280" cy="520" r=".6"/>
+  </g>
+  <circle class="ctw1" cx="250" cy="130" r="1.8" fill="#ffe8b0" opacity=".9" filter="url(#sg)"/>
+  <circle class="ctw3" cx="470" cy="160" r="1.6" fill="#b0d8ff" opacity=".85" filter="url(#sg)"/>
+  <circle class="ctw2" cx="170" cy="170" r="1.5" fill="#ffd0f0" opacity=".8" filter="url(#sg)"/>
+  <!-- halos -->
+  <circle class="cglow" cx="84" cy="228" r="62" fill="#D4537E" fill-opacity=".06"/>
+  <circle class="cglow" cx="596" cy="228" r="62" fill="#E24B4A" fill-opacity=".06" style="animation-delay:1s"/>
+  <circle class="cglow" cx="552" cy="356" r="54" fill="#1D9E75" fill-opacity=".06" style="animation-delay:.5s"/>
+  <circle class="cglow" cx="340" cy="295" r="100" fill="url(#cgr)" opacity=".8"/>
+  <!-- header bar -->
+  <rect x="0" y="0" width="680" height="34" fill="#03040f" fill-opacity=".88" stroke="#ffffff" stroke-opacity=".1" stroke-width=".5"/>
+  <text font-size="11" x="14" y="21" fill="#8888aa">SYNFLUENCER // PLATFORM COMMAND CENTER // SELECT A NODE</text>
+  <circle cx="614" cy="17" r="4" fill="#3dd68c"/>
+  <text font-size="11" x="623" y="21" fill="#3dd68c">LIVE</text>
+  <text font-size="11" class="dcur" x="652" y="21" fill="#3dd68c">_</text>
+  <!-- stat pills -->
+  <rect x="12" y="42" width="110" height="34" rx="4" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".12" stroke-width=".5"/>
+  <text font-size="9" x="67" y="56" text-anchor="middle" fill="#8888aa">TOTAL REACH</text>
+  <text font-size="13" font-weight="500" x="67" y="69" text-anchor="middle" fill="#ffffff">753K+</text>
+  <rect x="130" y="42" width="110" height="34" rx="4" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".12" stroke-width=".5"/>
+  <text font-size="9" x="185" y="56" text-anchor="middle" fill="#8888aa">TT LIKES</text>
+  <text font-size="13" font-weight="500" x="185" y="69" text-anchor="middle" fill="#ffffff">20.4M</text>
+  <rect x="248" y="42" width="110" height="34" rx="4" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".12" stroke-width=".5"/>
+  <text font-size="9" x="303" y="56" text-anchor="middle" fill="#8888aa">IG AVG LIKES</text>
+  <text font-size="13" font-weight="500" x="303" y="69" text-anchor="middle" fill="#ffffff">15K+/post</text>
+  <rect x="366" y="42" width="110" height="34" rx="4" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".12" stroke-width=".5"/>
+  <text font-size="9" x="421" y="56" text-anchor="middle" fill="#8888aa">ACTIVE NODES</text>
+  <text font-size="13" font-weight="500" x="421" y="69" text-anchor="middle" fill="#ffffff">8 PLATFORMS</text>
+  <!-- flow lines -->
+  <path class="fl"  d="M295 270 Q200 285 128 248" fill="none" stroke="#D4537E" stroke-width="1.4" opacity=".85" marker-end="url(#arr)"/>
+  <path class="fls" d="M290 284 Q240 316 145 352" fill="none" stroke="#EF9F27" stroke-width="1.4" opacity=".85" marker-end="url(#arr)"/>
+  <path class="fl"  d="M385 284 Q430 316 518 352" fill="none" stroke="#1D9E75" stroke-width="1.4" opacity=".85" marker-end="url(#arr)"/>
+  <path class="fl2" d="M385 270 Q480 285 552 248" fill="none" stroke="#E24B4A" stroke-width="1.4" opacity=".85" marker-end="url(#arr)"/>
+  <path class="fls2" d="M300 322 Q238 375 152 434" fill="none" stroke="#378ADD" stroke-width="1.1" opacity=".7" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+  <path class="fls"  d="M380 322 Q430 375 518 434" fill="none" stroke="#7F77DD" stroke-width="1.1" opacity=".7" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+  <path class="fl2"  d="M318 328 Q255 415 140 494" fill="none" stroke="#378ADD" stroke-width=".9" opacity=".6" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+  <path class="fls2" d="M362 328 Q418 415 524 494" fill="none" stroke="#3366CC" stroke-width=".9" opacity=".6" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+  <!-- pulse rings -->
+  <circle class="pring" cx="340" cy="295" r="62" fill="none" stroke="#7F77DD" stroke-width=".6" opacity=".5"/>
+  <circle cx="340" cy="295" r="78" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width=".5" stroke-dasharray="3 5"/>
+  <!-- core -->
+  <circle cx="340" cy="295" r="56" fill="#0d0b1f" stroke="#7F77DD" stroke-width="1.2"/>
+  <circle cx="340" cy="295" r="52" fill="#16124a" stroke="#AFA9EC" stroke-width=".4" opacity=".5"/>
+  <text font-size="11" font-weight="500" x="340" y="287" text-anchor="middle" fill="#EEEDFE" id="core-name">SYNFLUENCER</text>
+  <line x1="308" y1="295" x2="372" y2="295" stroke="#AFA9EC" stroke-width=".4" opacity=".6"/>
+  <text font-size="9" x="340" y="306" text-anchor="middle" fill="#AFA9EC">COMMAND CORE</text>
+  <text font-size="9" x="340" y="319" text-anchor="middle" fill="#7F77DD">8-PLATFORM</text>
+  <path d="M278 233 L264 233 L264 247" fill="none" stroke="#AFA9EC" stroke-width=".5" opacity=".4"/>
+  <path d="M402 233 L416 233 L416 247" fill="none" stroke="#AFA9EC" stroke-width=".5" opacity=".4"/>
+  <path d="M278 357 L264 357 L264 343" fill="none" stroke="#AFA9EC" stroke-width=".5" opacity=".4"/>
+  <path d="M402 357 L416 357 L416 343" fill="none" stroke="#AFA9EC" stroke-width=".5" opacity=".4"/>
+  <!-- INSTAGRAM -->
+  <g class="nbt" onclick="showPlat('instagram')" filter="url(#ng)">
+    <circle cx="84" cy="228" r="46" fill="#1a0612" stroke="#D4537E" stroke-width="1.5"/>
+    <circle cx="84" cy="228" r="40" fill="#D4537E" fill-opacity=".18"/>
+    <text font-size="11" font-weight="500" x="84" y="221" text-anchor="middle" fill="#F4C0D1">INSTA</text>
+    <text font-size="11" font-weight="500" x="84" y="234" text-anchor="middle" fill="#F4C0D1">GRAM</text>
+    <text font-size="10" x="84" y="249" text-anchor="middle" fill="#D4537E">218K</text>
+  </g>
+  <!-- SNAPCHAT -->
+  <g class="nbt" onclick="showPlat('snapchat')" filter="url(#ng)">
+    <circle cx="108" cy="356" r="38" fill="#130b00" stroke="#EF9F27" stroke-width="1.5"/>
+    <circle cx="108" cy="356" r="33" fill="#EF9F27" fill-opacity=".15"/>
+    <text font-size="10" font-weight="500" x="108" y="350" text-anchor="middle" fill="#FAC775">SNAP</text>
+    <text font-size="10" font-weight="500" x="108" y="363" text-anchor="middle" fill="#FAC775">CHAT</text>
+    <text font-size="10" x="108" y="376" text-anchor="middle" fill="#EF9F27">42K</text>
+  </g>
+  <!-- YOUTUBE -->
+  <g class="nbt" onclick="showPlat('youtube')" filter="url(#ng)">
+    <circle cx="596" cy="228" r="46" fill="#1a0505" stroke="#E24B4A" stroke-width="1.5"/>
+    <circle cx="596" cy="228" r="40" fill="#E24B4A" fill-opacity=".18"/>
+    <text font-size="11" font-weight="500" x="596" y="221" text-anchor="middle" fill="#F7C1C1">YOU</text>
+    <text font-size="11" font-weight="500" x="596" y="234" text-anchor="middle" fill="#F7C1C1">TUBE</text>
+    <text font-size="10" x="596" y="249" text-anchor="middle" fill="#E24B4A">ACTIVE</text>
+  </g>
+  <!-- TIKTOK -->
+  <g class="nbt" onclick="showPlat('tiktok')" filter="url(#ng)">
+    <circle cx="552" cy="356" r="38" fill="#001a12" stroke="#1D9E75" stroke-width="1.5"/>
+    <circle cx="552" cy="356" r="33" fill="#1D9E75" fill-opacity=".15"/>
+    <text font-size="10" font-weight="500" x="552" y="350" text-anchor="middle" fill="#9FE1CB">TIK</text>
+    <text font-size="10" font-weight="500" x="552" y="363" text-anchor="middle" fill="#9FE1CB">TOK</text>
+    <text font-size="10" x="552" y="376" text-anchor="middle" fill="#1D9E75">492.9K</text>
+  </g>
+  <!-- TWITTER -->
+  <g class="nbt" onclick="showPlat('twitter')" filter="url(#ng)">
+    <circle cx="124" cy="444" r="36" fill="#000d1a" stroke="#378ADD" stroke-width="1.5"/>
+    <circle cx="124" cy="444" r="31" fill="#378ADD" fill-opacity=".14"/>
+    <text font-size="9" font-weight="500" x="124" y="438" text-anchor="middle" fill="#B5D4F4">TWITTER</text>
+    <text font-size="9" font-weight="500" x="124" y="451" text-anchor="middle" fill="#B5D4F4">/ X</text>
+    <text font-size="9" x="124" y="464" text-anchor="middle" fill="#378ADD">CLOUT</text>
+  </g>
+  <!-- SYNFLUENCER HUB -->
+  <g class="nbt" onclick="showPlat('synfluencer')" filter="url(#ng)">
+    <circle cx="548" cy="444" r="36" fill="#08061a" stroke="#7F77DD" stroke-width="1.5"/>
+    <circle cx="548" cy="444" r="31" fill="#7F77DD" fill-opacity=".14"/>
+    <text font-size="9" font-weight="500" x="548" y="438" text-anchor="middle" fill="#CECBF6">SYN</text>
+    <text font-size="9" font-weight="500" x="548" y="450" text-anchor="middle" fill="#CECBF6">FLUENCER</text>
+    <text font-size="9" x="548" y="463" text-anchor="middle" fill="#7F77DD" id="syn-score-txt">MAX</text>
+  </g>
+  <!-- LINKEDIN -->
+  <g class="nbt" onclick="showPlat('linkedin')" filter="url(#ng)">
+    <circle cx="112" cy="508" r="30" fill="#00060f" stroke="#185FA5" stroke-width="1.5"/>
+    <circle cx="112" cy="508" r="26" fill="#185FA5" fill-opacity=".15"/>
+    <text font-size="9" font-weight="500" x="112" y="503" text-anchor="middle" fill="#B5D4F4">LINKED</text>
+    <text font-size="9" font-weight="500" x="112" y="515" text-anchor="middle" fill="#B5D4F4">IN</text>
+    <text font-size="9" x="112" y="527" text-anchor="middle" fill="#378ADD">B2B</text>
+  </g>
+  <!-- FACEBOOK -->
+  <g class="nbt" onclick="showPlat('facebook')" filter="url(#ng)">
+    <circle cx="548" cy="508" r="30" fill="#000614" stroke="#3366CC" stroke-width="1.5"/>
+    <circle cx="548" cy="508" r="26" fill="#3366CC" fill-opacity=".15"/>
+    <text font-size="9" font-weight="500" x="548" y="503" text-anchor="middle" fill="#B5D4F4">FACE</text>
+    <text font-size="9" font-weight="500" x="548" y="515" text-anchor="middle" fill="#B5D4F4">BOOK</text>
+    <text font-size="9" x="548" y="527" text-anchor="middle" fill="#3366CC">HUB</text>
+  </g>
+  <text font-size="10" x="340" y="568" text-anchor="middle" fill="#444466">↑ TAP ANY NODE TO VIEW PLATFORM ANALYTICS ↑</text>
+</svg>
+<div id="analytics-panel" style="display:none;padding:0 16px 16px"></div>
 </div>
 
-<!-- AI PANEL -->
-<div class="aipanel" id="aipanel">
-  <div class="aiphd">
-    <div class="aipav">✦</div>
-    <div><div class="aipnm">Syn Agent</div><div class="aipsb">deal intelligence · always on</div></div>
-    <button class="aipcl" onclick="toggleAI()">×</button>
-  </div>
-  <div class="aimsgs" id="aimsgs">
-    <div class="am ai"><b>3 new deals</b> flagged. Nexora Beauty is a 97% match — move fast.</div>
-    <div class="am ai">Maximo Watches has an <b>exclusivity clause</b> conflicting with Luxe Apparel. Flagged.</div>
-    <div class="am us">What should I counter Lumina with?</div>
-    <div class="am ai">Counter at <b>$750–$900</b> with a 6-month usage cap. Want me to draft it?</div>
-  </div>
-  <div class="aiirow">
-    <input class="aiinp" id="aiinp" placeholder="Ask about any deal..." onkeydown="if(event.key==='Enter')sendAI()">
-    <button class="aisend" onclick="sendAI()">↑</button>
-  </div>
-</div>
-
-<!-- DEAL FLOW BAR -->
 <div class="dfbar">
   <div class="dfleft"><span class="dflbl">Deal Flow</span><div class="dfline"></div></div>
-  <div class="dfmeta">
-    <div class="dp dp-g">● 2 active deals</div>
-    <div class="dp dp-y">◈ $8,850 pipeline</div>
-  </div>
+  <div class="dfmeta"><div class="dp dp-g">● 2 active deals</div><div class="dp dp-y">◈ $8,850 pipeline</div></div>
 </div>
 
-<!-- KANBAN -->
 <div class="kanban">
   <div class="col cn">
     <div class="chd"><span class="clbl">New</span><span class="cct">3</span></div>
     <div class="dc sel" id="c-nx" onclick="selDeal('nx')"><div class="dt"><div class="bav" style="background:rgba(74,158,255,.15);color:var(--blue)">NX</div><div class="dn">Nexora Beauty</div><div class="ds hi">97</div></div><div class="dtp">Beauty &amp; Skincare · Ambassador</div><div class="dv">$1,200 / mo</div><div class="dtags"><span class="tg">3 posts/mo</span><span class="tg">6-month</span></div><div class="aif">★ Strong match — take it</div></div>
-    <div class="dc" id="c-mx" onclick="selDeal('mx')"><div class="dt"><div class="bav" style="background:rgba(232,228,220,.07);color:rgba(232,228,220,.5)">MX</div><div class="dn">Maximo Watches</div><div class="ds md">74</div></div><div class="dtp">Luxury Accessories · Feature</div><div class="dv">$1,800 flat</div><div class="dtags"><span class="tg">1 post</span><span class="tg">exclusivity risk</span></div><div class="aif">⚠ Exclusivity conflict — review</div></div>
+    <div class="dc" id="c-mx" onclick="selDeal('mx')"><div class="dt"><div class="bav" style="background:rgba(232,228,220,.07);color:rgba(232,228,220,.5)">MX</div><div class="dn">Maximo Watches</div><div class="ds md">74</div></div><div class="dtp">Luxury Accessories · Feature</div><div class="dv">$1,800 flat</div><div class="dtags"><span class="tg">1 post</span><span class="tg">exclusivity risk</span></div><div class="aif">⚠ Exclusivity conflict</div></div>
     <div class="dc" id="c-lm" onclick="selDeal('lm')"><div class="dt"><div class="bav" style="background:rgba(200,150,240,.12);color:#c896f0">LM</div><div class="dn">Lumina Skin</div><div class="ds lo">51</div></div><div class="dtp">Skincare · Collab post</div><div class="dv">$400 flat</div><div class="dtags"><span class="tg">underpaid</span><span class="tg">no brief</span></div><div class="aif">✕ Low value — pass or counter</div></div>
   </div>
   <div class="col cp">
@@ -347,139 +366,80 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
   </div>
 </div>
 
-<!-- ANALYTICS -->
 <div class="dfbar" style="padding-top:4px"><div class="dfleft"><span class="dflbl">Deal Analytics</span><div class="dfline"></div></div></div>
-<div class="analytics" id="analytics"></div>
+<div class="deal-analytics" id="deal-analytics"></div>
 
 </div><!-- /cc-content -->
 </div><!-- /page-content -->
 
+<button class="ai-fab" id="ai-fab" onclick="toggleAI()">✦<div class="ai-badge">3</div></button>
+<div class="aipanel" id="aipanel">
+  <div class="aiphd"><div class="aipav">✦</div><div><div class="aipnm">Syn Agent</div><div class="aipsb">deal intelligence · always on</div></div><button class="aipcl" onclick="toggleAI()">×</button></div>
+  <div class="aimsgs" id="aimsgs">
+    <div class="am ai"><b>3 new deals</b> flagged. Nexora Beauty is a 97% match — move fast.</div>
+    <div class="am ai">Maximo Watches has an <b>exclusivity clause</b> conflicting with Luxe Apparel. Flagged.</div>
+    <div class="am us">What should I counter Lumina with?</div>
+    <div class="am ai">Counter at <b>$750–$900</b> with a 6-month usage cap. Want me to draft it?</div>
+  </div>
+  <div class="aiirow"><input class="aiinp" id="aiinp" placeholder="Ask about any deal…" onkeydown="if(event.key==='Enter')sendAI()"><button class="aisend" onclick="sendAI()">↑</button></div>
+</div>
+
 <script>
-/* ── ADMIN AUTH CHECK ── */
-async function checkAdminAccess() {
-  const token = localStorage.getItem('syn_token');
-  if (!token) {
-    showGate('You must be signed in to access the Command Center. <a href="/" style="color:#FF3CAC">Sign in →</a>');
-    return false;
-  }
-  try {
-    const res = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + token } });
-    if (!res.ok) { showGate('Session expired. <a href="/" style="color:#FF3CAC">Sign in again →</a>'); return false; }
-    const user = await res.json();
-    if (!user.is_admin) {
-      showGate('This page is for admins only. Your account does not have admin access.');
-      return false;
-    }
-    // Granted — show content, update UI
-    document.getElementById('admin-gate').style.display = 'none';
-    document.getElementById('cc-content').style.display = 'block';
-    document.getElementById('master-name').textContent = (user.display_name || user.username).toUpperCase();
-    document.getElementById('syn-pts').textContent = (user.influence_score || 0).toLocaleString() + ' pts';
-    // Load real stats
-    loadAdminStats(token);
-    return true;
-  } catch(e) {
-    showGate('Could not verify access. <a href="/" style="color:#FF3CAC">Return to platform →</a>');
-    return false;
-  }
+async function checkAdmin(){
+  const token=localStorage.getItem('syn_token');
+  if(!token){showGate('Sign in to access the Command Center. <a href="/" style="color:#FF3CAC">Sign in →</a>');return}
+  try{
+    const res=await fetch('/api/me',{headers:{'Authorization':'Bearer '+token}});
+    if(!res.ok){showGate('Session expired. <a href="/" style="color:#FF3CAC">Sign in again →</a>');return}
+    const user=await res.json();
+    if(!user.is_admin){showGate('Admin access required.');return}
+    document.getElementById('admin-gate').style.display='none';
+    document.getElementById('cc-content').style.display='block';
+    document.getElementById('ai-fab').style.display='flex';
+    var n=(user.display_name||user.username||'SYNFLUENCER').toUpperCase();
+    var ce=document.getElementById('core-name');if(ce)ce.textContent=n.slice(0,11);
+    var st=document.getElementById('syn-score-txt');if(st)st.textContent=(user.influence_score||0).toLocaleString()+' pts';
+    loadStats(token);selDeal('nx');
+  }catch(e){showGate('Could not verify. <a href="/" style="color:#FF3CAC">Return →</a>')}
 }
-
-function showGate(msg) {
-  document.getElementById('admin-gate').innerHTML =
-    '<div style="font-size:2.5rem">🔒</div>' +
-    '<h2 style="font-family:Syne,sans-serif;font-size:1.4rem;font-weight:800;color:#e8e4dc">Command Center</h2>' +
-    '<p style="font-size:.85rem;color:rgba(232,228,220,.4);">' + msg + '</p>';
+function showGate(msg){document.getElementById('admin-gate').innerHTML='<div style="font-size:2.5rem">🔒</div><h2 style="font-family:Syne,sans-serif;font-size:1.5rem;font-weight:800;color:#e8e4dc">Command Center</h2><p style="font-size:.85rem;color:rgba(232,228,220,.4);max-width:340px">'+msg+'</p>'}
+async function loadStats(token){
+  try{const r=await fetch('/api/admin/stats',{headers:{'Authorization':'Bearer '+token}});if(!r.ok)return;const d=await r.json();
+  document.getElementById('stat-users').textContent=d.total_users.toLocaleString();
+  document.getElementById('stat-posts').textContent=d.total_posts.toLocaleString();
+  document.getElementById('stat-likes').textContent=d.total_likes.toLocaleString();
+  document.getElementById('stat-sponsors').textContent=d.total_sponsors.toLocaleString();
+  document.getElementById('stat-threads').textContent=d.total_threads.toLocaleString();
+  }catch(e){}
 }
+checkAdmin();
 
-async function loadAdminStats(token) {
-  try {
-    const res = await fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + token } });
-    if (!res.ok) return;
-    const d = await res.json();
-    document.getElementById('stat-users').textContent = d.total_users.toLocaleString();
-    document.getElementById('stat-posts').textContent = d.total_posts.toLocaleString();
-    document.getElementById('stat-likes').textContent = d.total_likes.toLocaleString();
-    document.getElementById('stat-sponsors').textContent = d.total_sponsors.toLocaleString();
-    document.getElementById('stat-threads').textContent = d.total_threads.toLocaleString();
-  } catch(e) {}
-}
-
-checkAdminAccess();
-
-/* ── SPACE BACKGROUND ── */
+/* SPACE BG */
 (function(){
-  var sc=document.getElementById('space-canvas'),sx=sc.getContext('2d'),sw,sh;
-  var STARS=[];
-  for(var i=0;i<320;i++) STARS.push({x:Math.random(),y:Math.random(),r:.3+Math.random()*1.2,base:.3+Math.random()*.55,speed:.4+Math.random()*1.2,phase:Math.random()*Math.PI*2});
-  for(var i=0;i<18;i++) STARS.push({x:Math.random(),y:Math.random(),r:1.4+Math.random()*1,base:.6+Math.random()*.3,speed:.3+Math.random()*.6,phase:Math.random()*Math.PI*2,hero:true});
+  var sc=document.getElementById('space-canvas'),sx=sc.getContext('2d'),sw,sh,S=[];
+  for(var i=0;i<320;i++)S.push({x:Math.random(),y:Math.random(),r:.3+Math.random()*1.2,base:.3+Math.random()*.55,speed:.4+Math.random()*1.2,phase:Math.random()*Math.PI*2});
+  for(var i=0;i<18;i++)S.push({x:Math.random(),y:Math.random(),r:1.4+Math.random(),base:.6+Math.random()*.3,speed:.3+Math.random()*.6,phase:Math.random()*Math.PI*2,hero:true});
   function resize(){sw=window.innerWidth;sh=document.body.scrollHeight;sc.width=sw*devicePixelRatio;sc.height=sh*devicePixelRatio;sc.style.width=sw+'px';sc.style.height=sh+'px';sx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
-  var st=0;
-  function draw(){
-    sx.clearRect(0,0,sw,sh);sx.fillStyle='#04050a';sx.fillRect(0,0,sw,sh);
-    for(var i=0;i<STARS.length;i++){
-      var s=STARS[i],f=s.base+.18*Math.sin(st*s.speed*.025+s.phase),px=s.x*sw,py=s.y*sh;
+  var t=0;
+  function draw(){sx.clearRect(0,0,sw,sh);sx.fillStyle='#04050a';sx.fillRect(0,0,sw,sh);
+    for(var i=0;i<S.length;i++){var s=S[i],f=s.base+.18*Math.sin(t*s.speed*.025+s.phase),px=s.x*sw,py=s.y*sh;
       if(s.hero){var g=sx.createRadialGradient(px,py,0,px,py,s.r*5);g.addColorStop(0,'rgba(200,210,255,'+(f*.4)+')');g.addColorStop(1,'rgba(0,0,0,0)');sx.fillStyle=g;sx.beginPath();sx.arc(px,py,s.r*5,0,Math.PI*2);sx.fill()}
-      sx.beginPath();sx.arc(px,py,s.r,0,Math.PI*2);sx.fillStyle='rgba(220,225,255,'+f+')';sx.fill();
-    }
-    st++;requestAnimationFrame(draw);
-  }
+      sx.beginPath();sx.arc(px,py,s.r,0,Math.PI*2);sx.fillStyle='rgba(220,225,255,'+f+')';sx.fill()}
+    t++;requestAnimationFrame(draw)}
   resize();window.addEventListener('resize',resize);draw();
 })();
 
-/* ── COMMAND CENTER LINES ── */
-var ccCnv=document.getElementById('cc-canvas'),ccEl=document.getElementById('cc'),ctx=ccCnv.getContext('2d');
-var PLATS=[{id:'n-ig',col:[255,107,157]},{id:'n-sc',col:[251,191,36]},{id:'n-tw',col:[200,200,200]},{id:'n-li',col:[74,158,255]},{id:'n-yt',col:[248,113,113]},{id:'n-tt',col:[45,212,191]},{id:'n-syn',col:[167,139,250]},{id:'n-fb',col:[129,140,248]},{id:'n-twch',col:[159,122,234]}];
-function rgba(c,a){return'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
-function resizeCC(){var r=ccEl.getBoundingClientRect(),dpr=devicePixelRatio||1;ccCnv.width=r.width*dpr;ccCnv.height=r.height*dpr;ccCnv.style.width=r.width+'px';ccCnv.style.height=r.height+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
-function getCenter(el){var cr=ccEl.getBoundingClientRect(),er=el.getBoundingClientRect();return{x:er.left-cr.left+er.width/2,y:er.top-cr.top+er.height/2}}
-var ct=0;
-function drawCC(){
-  var r=ccEl.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
-  var mEl=document.getElementById('master');if(!mEl){ct++;requestAnimationFrame(drawCC);return}
-  var mC=getCenter(mEl);
-  var aiEl=document.getElementById('ain');
-  if(aiEl){var aC=getCenter(aiEl);ctx.save();ctx.setLineDash([3,7]);ctx.lineDashOffset=-ct*.3;ctx.lineWidth=.8;var ag=ctx.createLinearGradient(aC.x,aC.y,mC.x,mC.y);ag.addColorStop(0,'rgba(240,192,96,.44)');ag.addColorStop(1,'rgba(240,192,96,.05)');ctx.strokeStyle=ag;ctx.beginPath();ctx.moveTo(aC.x,aC.y);ctx.lineTo(mC.x,mC.y);ctx.stroke();ctx.restore()}
-  PLATS.forEach(function(p,i){
-    var el=document.getElementById(p.id);if(!el)return;var nC=getCenter(el);
-    ctx.save();ctx.setLineDash([]);ctx.lineWidth=1;var g=ctx.createLinearGradient(nC.x,nC.y,mC.x,mC.y);g.addColorStop(0,rgba(p.col,.55));g.addColorStop(1,rgba(p.col,.04));ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(nC.x,nC.y);ctx.lineTo(mC.x,mC.y);ctx.stroke();ctx.restore();
-    [0,.5].forEach(function(off){var frac=((ct*.006+off+i*.11)%1),px=nC.x+(mC.x-nC.x)*frac,py=nC.y+(mC.y-nC.y)*frac,alpha=.5+.5*Math.sin(frac*Math.PI);ctx.beginPath();ctx.arc(px,py,2.2,0,Math.PI*2);ctx.fillStyle=rgba(p.col,alpha);ctx.fill()});
-  });
-  ct++;requestAnimationFrame(drawCC);
-}
-window.addEventListener('resize',resizeCC);
-setTimeout(function(){resizeCC();drawCC()},150);
-
-function selectNode(id){document.querySelectorAll('.pn').forEach(function(n){n.classList.remove('act')});var el=document.getElementById('n-'+id);if(el)el.classList.add('act')}
-
 var aiOpen=false;
-function toggleAI(){aiOpen=!aiOpen;document.getElementById('aipanel').classList.toggle('open',aiOpen);if(aiOpen){var b=document.getElementById('abadge');if(b)b.style.display='none'}}
-function sendAI(){var inp=document.getElementById('aiinp'),v=inp.value.trim();if(!v)return;var m=document.getElementById('aimsgs');var u=document.createElement('div');u.className='am us';u.textContent=v;m.appendChild(u);inp.value='';setTimeout(function(){var a=document.createElement('div');a.className='am ai';a.innerHTML='Scanning pipeline… <b>Want me to draft a counter-offer?</b>';m.appendChild(a);m.scrollTop=m.scrollHeight},700);m.scrollTop=m.scrollHeight}
+function toggleAI(){aiOpen=!aiOpen;document.getElementById('aipanel').classList.toggle('open',aiOpen);document.getElementById('ai-fab').style.display=aiOpen?'none':'flex';if(aiOpen){var b=document.querySelector('.ai-badge');if(b)b.remove()}}
+function sendAI(){var i=document.getElementById('aiinp'),v=i.value.trim();if(!v)return;var m=document.getElementById('aimsgs');var u=document.createElement('div');u.className='am us';u.textContent=v;m.appendChild(u);i.value='';setTimeout(function(){var a=document.createElement('div');a.className='am ai';a.innerHTML='Scanning pipeline… <b>Want me to draft a counter-offer?</b>';m.appendChild(a);m.scrollTop=m.scrollHeight},700);m.scrollTop=m.scrollHeight}
 
-/* ── DEAL DATA ── */
-var D={
-  nx:{av:'NX',bg:'rgba(74,158,255,.15)',tc:'#4a9eff',brand:'Nexora Beauty',sub:'Beauty & Skincare · Ambassador · New',score:97,sc:'',stats:[{l:'Deal value',v:'$1,200/mo',d:'+18% vs avg',u:1},{l:'Duration',v:'6 months',d:'$7,200 total',u:1},{l:'Deliverables',v:'3 posts/mo',d:'18 total',u:null},{l:'Brand rep',v:'94/100',d:'Top 5% sponsors',u:1}],con:[{l:'Usage rights',v:'12 months',c:'a'},{l:'Exclusivity',v:'None',c:'g'},{l:'Kill clause',v:'30-day notice',c:'g'},{l:'Late penalty',v:'$200/day',c:'r'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Avg reach',v:'8,100'},{l:'Story views',v:'3,400'}],flags:[{c:'g',t:'4 successful collabs on Synfluencer'},{c:'g',t:'Payment on delivery — no net-30'},{c:'a',t:'Usage rights 12 mo — negotiate to 6'},{c:'r',t:'$200/day late penalty — flag before signing'}],rec:'take'},
-  mx:{av:'MX',bg:'rgba(232,228,220,.07)',tc:'rgba(232,228,220,.5)',brand:'Maximo Watches',sub:'Luxury Accessories · Feature · New',score:74,sc:'md',stats:[{l:'Deal value',v:'$1,800 flat',d:'-8% vs avg',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 grid post',d:'+ story tag',u:null},{l:'Brand rep',v:'77/100',d:'Avg sponsor',u:null}],con:[{l:'Exclusivity',v:'6 months',c:'r'},{l:'Usage rights',v:'Unlimited',c:'r'},{l:'Kill clause',v:'None',c:'a'},{l:'Payment',v:'Net-45',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Avg reach',v:'8,100'},{l:'TikTok avg',v:'24K views'}],flags:[{c:'r',t:'6-mo exclusivity conflicts with Luxe Apparel'},{c:'r',t:'Unlimited usage rights — no expiry'},{c:'a',t:'Net-45 — request 50% upfront'},{c:'a',t:'No kill clause — add mutual 14-day exit'}],rec:'counter'},
-  lm:{av:'LM',bg:'rgba(200,150,240,.12)',tc:'#c896f0',brand:'Lumina Skin',sub:'Skincare · Collab post · New',score:51,sc:'lo',stats:[{l:'Deal value',v:'$400 flat',d:'-47% vs rate card',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 grid post',d:'No brief sent',u:null},{l:'Brand rep',v:'55/100',d:'Below avg',u:0}],con:[{l:'Brief',v:'Not provided',c:'r'},{l:'Usage rights',v:'Unlimited',c:'r'},{l:'Payment',v:'Net-60',c:'r'},{l:'Exclusivity',v:'Not stated',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Skincare reach',v:'6,800'},{l:'Saves rate',v:'3.9%'}],flags:[{c:'r',t:'Net-60 payment — request 50% upfront'},{c:'r',t:'Unlimited usage rights with no expiry'},{c:'r',t:'No creative brief — cannot proceed'},{c:'a',t:'Counter at $750–$900 with 6-mo usage cap'}],rec:'pass'},
-  vr:{av:'VR',bg:'rgba(240,192,96,.1)',tc:'#f0c060',brand:'Verge Spirits',sub:'Lifestyle & Bev · Collab post · Pending',score:68,sc:'md',stats:[{l:'Deal value',v:'$450 flat',d:'-22% vs rate card',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 reel',d:'No story req.',u:null},{l:'Brand rep',v:'81/100',d:'Good sponsor',u:1}],con:[{l:'Exclusivity',v:'None',c:'g'},{l:'Usage rights',v:'3 months',c:'g'},{l:'Payment',v:'On delivery',c:'g'},{l:'Creative approval',v:'Brand holds',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Reel avg views',v:'18K'},{l:'Saves rate',v:'4.1%'}],flags:[{c:'a',t:'$450 below your $600 floor for reels'},{c:'a',t:'Brand holds creative approval — negotiate'},{c:'g',t:'Clean contract — payment on delivery'},{c:'g',t:'No exclusivity conflicts'}],rec:'counter'},
-  au:{av:'AU',bg:'rgba(61,214,140,.1)',tc:'#3dd68c',brand:'Aura Wellness',sub:'Health & Wellness · Ambassador · Pending',score:88,sc:'',stats:[{l:'Deal value',v:'$2,400 total',d:'+6% vs rate card',u:1},{l:'Duration',v:'3 months',d:'Dec–Feb',u:null},{l:'Deliverables',v:'2 posts/mo',d:'6 total',u:null},{l:'Brand rep',v:'91/100',d:'Top 10% sponsors',u:1}],con:[{l:'Exclusivity',v:'Category only',c:'a'},{l:'Usage rights',v:'6 months',c:'g'},{l:'Kill clause',v:'14-day mutual',c:'g'},{l:'Payment',v:'Monthly',c:'g'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Wellness reach',v:'7,200'},{l:'Story CTR',v:'3.8%'}],flags:[{c:'g',t:'Monthly payment — consistent cash flow'},{c:'g',t:'Strong brand rep, 3 successful collabs'},{c:'a',t:'Category exclusivity — check active deals'},{c:'g',t:'Fair kill clause, mutual 14-day exit'}],rec:'take'},
-  lx:{av:'LX',bg:'rgba(240,192,96,.1)',tc:'#f0c060',brand:'Luxe Apparel Co.',sub:'Fashion · Event collab · Active',score:82,sc:'',stats:[{l:'Deal value',v:'$800/event',d:'+12% vs last deal',u:1},{l:'Events done',v:'2 of 4',d:'On schedule',u:1},{l:'Total earned',v:'$1,600',d:'$1,600 pending',u:null},{l:'Content score',v:'91/100',d:'All approved',u:1}],con:[{l:'Events left',v:'2',c:'g'},{l:'Next event',v:'Feb 8',c:'g'},{l:'Usage rights',v:'Event only',c:'g'},{l:'Renewal option',v:'Yes',c:'g'}],plat:[{l:'Event reach',v:'22K avg'},{l:'Collab saves',v:'1,240'},{l:'Brand reposts',v:'6'},{l:'Conversion est.',v:'$4,800'}],flags:[{c:'g',t:'All deliverables on time'},{c:'g',t:'Brand exercised renewal option'},{c:'g',t:'No disputes or payment delays'},{c:'a',t:'Feb 8 event — confirm by Jan 30'}],rec:'take'},
-  vs:{av:'VS',bg:'rgba(74,158,255,.1)',tc:'#4a9eff',brand:'VOSS Water',sub:'Beverage · Event activation · Active',score:71,sc:'md',stats:[{l:'Deal value',v:'$600 flat',d:'Below rate card',u:0},{l:'Due date',v:'Jan 28',d:'6 days left',u:null},{l:'Deliverable',v:'1 story set',d:'+ tag in post',u:null},{l:'Brand rep',v:'79/100',d:'Avg sponsor',u:null}],con:[{l:'Content due',v:'Jan 28',c:'a'},{l:'Usage rights',v:'90 days',c:'g'},{l:'Exclusivity',v:'None',c:'g'},{l:'Payment',v:'On delivery',c:'g'}],plat:[{l:'Story views avg',v:'3,400'},{l:'Link clicks est.',v:'180'},{l:'Profile visits',v:'420'},{l:'IG reach est.',v:'5,200'}],flags:[{c:'a',t:'Content due Jan 28 — 6 days — now'},{c:'g',t:'Payment on delivery, no delays'},{c:'g',t:'No exclusivity conflicts'},{c:'a',t:'Rate below floor — negotiate at renewal'}],rec:'counter'}
-};
+var PLAT={instagram:{color:'#D4537E',label:'INSTAGRAM',rows:[['FOLLOWERS','218K'],['POSTS','102'],['FOLLOWING','749'],['PIN #1 LIKES','21.4K'],['PIN #2 LIKES','7,174'],['HIGHEST POST','24.9K'],['AVG LIKES','15K+']],bars:[{l:'ENGAGEMENT RATE',v:88},{l:'LIKES SPREAD',v:76},{l:'STORY REACH',v:82},{l:'FOLLOWER GROWTH',v:70}],note:'102 posts · avg 15K likes · top post 24.9K · elite engagement tier'},snapchat:{color:'#EF9F27',label:'SNAPCHAT',rows:[['FOLLOWERS','42K'],['VIEW CLASS','VIRAL'],['STORY REACH','HIGH'],['VIEW MULTIPLIER','3–5x'],['SNAP SCORE','ELITE'],['OPEN RATE','90%']],bars:[{l:'VIEW SATURATION',v:80},{l:'STORY OPEN RATE',v:90},{l:'REPLY RATE',v:60},{l:'SHARE VELOCITY',v:70}],note:'42K direct followers · massive view amplification · viral story class'},tiktok:{color:'#1D9E75',label:'TIKTOK',rows:[['FOLLOWERS','492.9K'],['TOTAL LIKES','20.4M'],['LIKE/FOLLOW RATIO','41.4x'],['VIRALITY CLASS','ELITE'],['CATEGORY','CREATOR'],['MONTHLY VIEWS','HIGH VOL']],bars:[{l:'VIRALITY INDEX',v:96},{l:'SHARE RATIO',v:90},{l:'MONTHLY VIEWS',v:84},{l:'GROWTH CURVE',v:92}],note:'492.9K followers · 20.4M total likes · 41.4x like-to-follower ratio — elite tier'},youtube:{color:'#E24B4A',label:'YOUTUBE',rows:[['STATUS','ACTIVE'],['ROLE','LONGFORM'],['CONTENT','VLOGS'],['FUNNEL','TT → YT'],['MONETIZATION','ELIGIBLE'],['RETENTION','79%']],bars:[{l:'RETENTION RATE',v:79},{l:'CTR ESTIMATE',v:63},{l:'LIKE RATE',v:85},{l:'COMMENT ACTIVITY',v:58}],note:'Longform funnel — TikTok virality feeds YouTube growth · 79% retention'},twitter:{color:'#378ADD',label:'TWITTER / X',rows:[['PLATFORM','X (TWITTER)'],['ROLE','COMMS / CLOUT'],['CONTENT','POSTS / CLIPS'],['VIRALITY TOOL','REPOSTS'],['AUDIENCE OVERLAP','TT + IG'],['STATUS','ACTIVE']],bars:[{l:'IMPRESSIONS',v:75},{l:'REPLY ENGAGEMENT',v:60},{l:'REPOST VELOCITY',v:84},{l:'BRAND MENTIONS',v:45}],note:'Cross-platform clout driver · audience overlap with TT + IG'},synfluencer:{color:'#7F77DD',label:'SYNFLUENCER HUB',rows:[['CLASS','INFLUENCER NET'],['ROLE','BRAND DEALS'],['DEAL TYPE','SPONSORED'],['NETWORK TIER','MID-MACRO'],['RATE CLASS','NEGOTIABLE'],['LEVERAGE','MAX']],bars:[{l:'DEAL POTENTIAL',v:89},{l:'AUDIENCE QUALITY',v:80},{l:'CROSS-PLATFORM PULL',v:96},{l:'RATE LEVERAGE',v:75}],note:'753K+ cross-network leverage · mid-macro tier · max cross-platform pull score'},linkedin:{color:'#185FA5',label:'LINKEDIN',rows:[['STATUS','ACTIVE'],['ROLE','PROFESSIONAL NET'],['CONTENT','BRAND / BIZ'],['AUDIENCE','INDUSTRY'],['DEAL CHANNEL','B2B OUTREACH'],['VERIFIED','PENDING']],bars:[{l:'PROFILE STRENGTH',v:65},{l:'CONNECTION REACH',v:55},{l:'POST ENGAGEMENT',v:50},{l:'BRAND AUTHORITY',v:72}],note:'LinkedIn connects brand partnerships to professional network'},facebook:{color:'#3366CC',label:'FACEBOOK',rows:[['STATUS','ACTIVE'],['ROLE','COMMUNITY HUB'],['CONTENT','MIXED MEDIA'],['AUDIENCE TYPE','BROAD'],['AD REACH','HIGH'],['FUNNEL','IG → FB']],bars:[{l:'REACH POTENTIAL',v:80},{l:'AD AMPLIFICATION',v:74},{l:'GROUP ENGAGEMENT',v:58},{l:'CROSS-POST PULL',v:68}],note:'Facebook community hub · broad demographic reach · IG → FB cross-post funnel active'}};
 
-function selDeal(id){
-  document.querySelectorAll('.dc').forEach(function(c){c.classList.remove('sel')});
-  var card=document.getElementById('c-'+id);if(card)card.classList.add('sel');
-  var d=D[id];if(!d)return;
-  var rcMap={take:'<button class="act atake">✓ Accept deal</button><button class="act actr">Draft counter</button><button class="act apass">Pass</button>',counter:'<button class="act actr" style="flex:2">✶ Draft counter-offer</button><button class="act atake">Accept as-is</button><button class="act apass">Pass</button>',pass:'<button class="act apass" style="flex:2">Pass on deal</button><button class="act actr">Counter anyway</button><button class="act atake">Accept as-is</button>'};
-  var sc=d.sc==='md'?'background:rgba(240,192,96,.1);color:#f0c060':d.sc==='lo'?'background:rgba(248,113,113,.09);color:#f87171':'background:rgba(61,214,140,.1);color:#3dd68c';
-  var statsHtml=d.stats.map(function(s){return'<div class="scard"><div class="sclbl">'+s.l+'</div><div class="scval">'+s.v+'</div>'+(s.d?'<div class="scdelta '+(s.u===1?'pos':s.u===0?'neg':'')+'">'+(s.d)+'</div>':'')+'</div>'}).join('');
-  var platHtml=d.plat.map(function(p){return'<div class="drow"><span class="drl">'+p.l+'</span><span class="drv">'+p.v+'</span></div>'}).join('');
-  var conHtml=d.con.map(function(c){return'<div class="drow"><span class="drl">'+c.l+'</span><span class="drv '+c.c+'">'+c.v+'</span></div>'}).join('');
-  var flagHtml=d.flags.map(function(f){return'<div class="fi"><div class="fd '+f.c+'"></div><span>'+f.t+'</span></div>'}).join('');
-  document.getElementById('analytics').innerHTML='<div class="dpanel"><div class="dhd"><div class="davlg" style="background:'+d.bg+';color:'+d.tc+'">'+d.av+'</div><div style="flex:1"><div class="dbrand">'+d.brand+'</div><div class="dsubs">'+d.sub+'</div></div><div class="dscbig" style="'+sc+'">'+d.score+'<span style="font-size:10px;opacity:.4">/100</span></div></div><div class="dg4">'+statsHtml+'</div><div class="d3"><div class="dsec"><div class="dstitle tb">Platform metrics</div>'+platHtml+'</div><div class="dsec"><div class="dstitle tg2">Contract terms</div>'+conHtml+'</div><div class="dsec"><div class="dstitle tr">AI flags</div>'+flagHtml+'</div></div><div class="acts">'+rcMap[d.rec]+'</div></div>';
-  document.getElementById('analytics').scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-selDeal('nx');
+function showPlat(id){var p=PLAT[id];if(!p)return;var panel=document.getElementById('analytics-panel');var rows=p.rows.map(function(r){return'<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:.5px solid '+p.color+'44"><span style="font-size:11px;color:#aaaacc;font-family:DM Mono,monospace">'+r[0]+'</span><span style="font-size:12px;font-weight:500;color:'+p.color+';font-family:DM Mono,monospace">'+r[1]+'</span></div>'}).join('');var bars=p.bars.map(function(b){return'<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="font-size:10px;color:#aaaacc;font-family:DM Mono,monospace">'+b.l+'</span><span style="font-size:10px;font-weight:500;color:'+p.color+';font-family:DM Mono,monospace">'+b.v+'%</span></div><div style="height:6px;border-radius:3px;background:'+p.color+'22;overflow:hidden"><div style="height:6px;width:'+b.v+'%;border-radius:3px;background:'+p.color+';transition:width .6s ease"></div></div></div>'}).join('');panel.innerHTML='<div class="svgpanel" style="border:1px solid '+p.color+'55;border-radius:10px;overflow:hidden;background:#07071a;margin-top:4px"><div style="background:'+p.color+'22;border-bottom:1px solid '+p.color+'44;padding:10px 16px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:500;color:'+p.color+';font-family:DM Mono,monospace;letter-spacing:.05em">'+p.label+' — ANALYTICS</span><button onclick="document.getElementById(\'analytics-panel\').style.display=\'none\'" style="background:'+p.color+'33;border:1px solid '+p.color+'55;color:'+p.color+';font-size:12px;cursor:pointer;padding:2px 8px;border-radius:4px">✕</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px;padding:12px 16px 4px"><div>'+rows+'</div><div style="padding-top:4px">'+bars+'</div></div><div style="padding:8px 16px 12px"><div style="background:'+p.color+'18;border:.5px solid '+p.color+'44;border-radius:4px;padding:7px 10px"><span style="font-size:10px;color:#8888aa;font-family:DM Mono,monospace">INTEL: '+p.note+'</span></div></div></div>';panel.style.display='block';panel.scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+var D={nx:{av:'NX',bg:'rgba(74,158,255,.15)',tc:'#4a9eff',brand:'Nexora Beauty',sub:'Beauty & Skincare · Ambassador · New',score:97,sc:'',stats:[{l:'Deal value',v:'$1,200/mo',d:'+18% vs avg',u:1},{l:'Duration',v:'6 months',d:'$7,200 total',u:1},{l:'Deliverables',v:'3 posts/mo',d:'18 total',u:null},{l:'Brand rep',v:'94/100',d:'Top 5% sponsors',u:1}],con:[{l:'Usage rights',v:'12 months',c:'a'},{l:'Exclusivity',v:'None',c:'g'},{l:'Kill clause',v:'30-day notice',c:'g'},{l:'Late penalty',v:'$200/day',c:'r'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Avg reach',v:'8,100'},{l:'Story views',v:'3,400'}],flags:[{c:'g',t:'4 successful collabs on Synfluencer'},{c:'g',t:'Payment on delivery — no net-30'},{c:'a',t:'Usage rights 12 mo — negotiate to 6'},{c:'r',t:'$200/day late penalty — flag before signing'}],rec:'take'},mx:{av:'MX',bg:'rgba(232,228,220,.07)',tc:'rgba(232,228,220,.5)',brand:'Maximo Watches',sub:'Luxury Accessories · Feature · New',score:74,sc:'md',stats:[{l:'Deal value',v:'$1,800 flat',d:'-8% vs avg',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 grid post',d:'+ story tag',u:null},{l:'Brand rep',v:'77/100',d:'Avg sponsor',u:null}],con:[{l:'Exclusivity',v:'6 months',c:'r'},{l:'Usage rights',v:'Unlimited',c:'r'},{l:'Kill clause',v:'None',c:'a'},{l:'Payment',v:'Net-45',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Avg reach',v:'8,100'},{l:'TikTok avg',v:'24K views'}],flags:[{c:'r',t:'6-mo exclusivity conflicts with Luxe Apparel'},{c:'r',t:'Unlimited usage rights — no expiry'},{c:'a',t:'Net-45 — request 50% upfront'},{c:'a',t:'No kill clause — add mutual 14-day exit'}],rec:'counter'},lm:{av:'LM',bg:'rgba(200,150,240,.12)',tc:'#c896f0',brand:'Lumina Skin',sub:'Skincare · Collab post · New',score:51,sc:'lo',stats:[{l:'Deal value',v:'$400 flat',d:'-47% vs rate card',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 grid post',d:'No brief sent',u:null},{l:'Brand rep',v:'55/100',d:'Below avg',u:0}],con:[{l:'Brief',v:'Not provided',c:'r'},{l:'Usage rights',v:'Unlimited',c:'r'},{l:'Payment',v:'Net-60',c:'r'},{l:'Exclusivity',v:'Not stated',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Skincare reach',v:'6,800'},{l:'Saves rate',v:'3.9%'}],flags:[{c:'r',t:'Net-60 payment — request 50% upfront'},{c:'r',t:'Unlimited usage rights with no expiry'},{c:'r',t:'No creative brief — cannot proceed'},{c:'a',t:'Counter at $750–$900 with 6-mo usage cap'}],rec:'pass'},vr:{av:'VR',bg:'rgba(240,192,96,.1)',tc:'#f0c060',brand:'Verge Spirits',sub:'Lifestyle & Bev · Collab post · Pending',score:68,sc:'md',stats:[{l:'Deal value',v:'$450 flat',d:'-22% vs rate card',u:0},{l:'Duration',v:'One-off',d:'Single post',u:null},{l:'Deliverables',v:'1 reel',d:'No story req.',u:null},{l:'Brand rep',v:'81/100',d:'Good sponsor',u:1}],con:[{l:'Exclusivity',v:'None',c:'g'},{l:'Usage rights',v:'3 months',c:'g'},{l:'Payment',v:'On delivery',c:'g'},{l:'Creative approval',v:'Brand holds',c:'a'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Reel avg views',v:'18K'},{l:'Saves rate',v:'4.1%'}],flags:[{c:'a',t:'$450 below your $600 floor for reels'},{c:'a',t:'Brand holds creative approval — negotiate'},{c:'g',t:'Clean contract — payment on delivery'},{c:'g',t:'No exclusivity conflicts'}],rec:'counter'},au:{av:'AU',bg:'rgba(61,214,140,.1)',tc:'#3dd68c',brand:'Aura Wellness',sub:'Health & Wellness · Ambassador · Pending',score:88,sc:'',stats:[{l:'Deal value',v:'$2,400 total',d:'+6% vs rate card',u:1},{l:'Duration',v:'3 months',d:'Dec–Feb',u:null},{l:'Deliverables',v:'2 posts/mo',d:'6 total',u:null},{l:'Brand rep',v:'91/100',d:'Top 10% sponsors',u:1}],con:[{l:'Exclusivity',v:'Category only',c:'a'},{l:'Usage rights',v:'6 months',c:'g'},{l:'Kill clause',v:'14-day mutual',c:'g'},{l:'Payment',v:'Monthly',c:'g'}],plat:[{l:'IG followers',v:'12.4K'},{l:'Eng. rate',v:'6.2%'},{l:'Wellness reach',v:'7,200'},{l:'Story CTR',v:'3.8%'}],flags:[{c:'g',t:'Monthly payment — consistent cash flow'},{c:'g',t:'Strong brand rep, 3 successful collabs'},{c:'a',t:'Category exclusivity — check active deals'},{c:'g',t:'Fair kill clause, mutual 14-day exit'}],rec:'take'},lx:{av:'LX',bg:'rgba(240,192,96,.1)',tc:'#f0c060',brand:'Luxe Apparel Co.',sub:'Fashion · Event collab · Active',score:82,sc:'',stats:[{l:'Deal value',v:'$800/event',d:'+12% vs last deal',u:1},{l:'Events done',v:'2 of 4',d:'On schedule',u:1},{l:'Total earned',v:'$1,600',d:'$1,600 pending',u:null},{l:'Content score',v:'91/100',d:'All approved',u:1}],con:[{l:'Events left',v:'2',c:'g'},{l:'Next event',v:'Feb 8',c:'g'},{l:'Usage rights',v:'Event only',c:'g'},{l:'Renewal option',v:'Yes',c:'g'}],plat:[{l:'Event reach',v:'22K avg'},{l:'Collab saves',v:'1,240'},{l:'Brand reposts',v:'6'},{l:'Conversion est.',v:'$4,800'}],flags:[{c:'g',t:'All deliverables on time'},{c:'g',t:'Brand exercised renewal option'},{c:'g',t:'No disputes or payment delays'},{c:'a',t:'Feb 8 event — confirm by Jan 30'}],rec:'take'},vs:{av:'VS',bg:'rgba(74,158,255,.1)',tc:'#4a9eff',brand:'VOSS Water',sub:'Beverage · Event activation · Active',score:71,sc:'md',stats:[{l:'Deal value',v:'$600 flat',d:'Below rate card',u:0},{l:'Due date',v:'Jan 28',d:'6 days left',u:null},{l:'Deliverable',v:'1 story set',d:'+ tag in post',u:null},{l:'Brand rep',v:'79/100',d:'Avg sponsor',u:null}],con:[{l:'Content due',v:'Jan 28',c:'a'},{l:'Usage rights',v:'90 days',c:'g'},{l:'Exclusivity',v:'None',c:'g'},{l:'Payment',v:'On delivery',c:'g'}],plat:[{l:'Story views avg',v:'3,400'},{l:'Link clicks est.',v:'180'},{l:'Profile visits',v:'420'},{l:'IG reach est.',v:'5,200'}],flags:[{c:'a',t:'Content due Jan 28 — 6 days — now'},{c:'g',t:'Payment on delivery, no delays'},{c:'g',t:'No exclusivity conflicts'},{c:'a',t:'Rate below floor — negotiate at renewal'}],rec:'counter'}};
+
+function selDeal(id){document.querySelectorAll('.dc').forEach(function(c){c.classList.remove('sel')});var card=document.getElementById('c-'+id);if(card)card.classList.add('sel');var d=D[id];if(!d)return;var rcMap={take:'<button class="dact datake">✓ Accept deal</button><button class="dact dactr">Draft counter</button><button class="dact dapass">Pass</button>',counter:'<button class="dact dactr" style="flex:2">✶ Draft counter-offer</button><button class="dact datake">Accept as-is</button><button class="dact dapass">Pass</button>',pass:'<button class="dact dapass" style="flex:2">Pass on deal</button><button class="dact dactr">Counter anyway</button><button class="dact datake">Accept as-is</button>'};var sc=d.sc==='md'?'background:rgba(240,192,96,.1);color:#f0c060':d.sc==='lo'?'background:rgba(248,113,113,.09);color:#f87171':'background:rgba(61,214,140,.1);color:#3dd68c';var statsH=d.stats.map(function(s){return'<div class="scard"><div class="sclbl">'+s.l+'</div><div class="scval">'+s.v+'</div>'+(s.d?'<div class="scdelta '+(s.u===1?'pos':s.u===0?'neg':'')+'">'+(s.d)+'</div>':'')+'</div>'}).join('');var platH=d.plat.map(function(p){return'<div class="drow"><span class="drl">'+p.l+'</span><span class="drv">'+p.v+'</span></div>'}).join('');var conH=d.con.map(function(c){return'<div class="drow"><span class="drl">'+c.l+'</span><span class="drv '+c.c+'">'+c.v+'</span></div>'}).join('');var flagH=d.flags.map(function(f){return'<div class="fi"><div class="fd '+f.c+'"></div><span>'+f.t+'</span></div>'}).join('');document.getElementById('deal-analytics').innerHTML='<div class="dpanel"><div class="dhd"><div class="davlg" style="background:'+d.bg+';color:'+d.tc+'">'+d.av+'</div><div style="flex:1"><div class="dbrand">'+d.brand+'</div><div class="dsubs">'+d.sub+'</div></div><div class="dscbig" style="'+sc+'">'+d.score+'<span style="font-size:10px;opacity:.4">/100</span></div></div><div class="dg4">'+statsH+'</div><div class="d3"><div class="dsec"><div class="dstitle dtb">Platform metrics</div>'+platH+'</div><div class="dsec"><div class="dstitle dtg2">Contract terms</div>'+conH+'</div><div class="dsec"><div class="dstitle dtr">AI flags</div>'+flagH+'</div></div><div class="dacts">'+rcMap[d.rec]+'</div></div>';document.getElementById('deal-analytics').scrollIntoView({behavior:'smooth',block:'nearest'})}
 </script>
 </body>
 </html>

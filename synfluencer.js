@@ -85,9 +85,86 @@ function synNav(panel) {
 }
 
 /* ══════════════════════════════════════════════
+   FEED AUTH GATE — sneak peek for logged-out users
+══════════════════════════════════════════════ */
+const SNEAK_POSTS = [
+  { initials:'CR', color:'linear-gradient(135deg,#FF3CAC,#B721FF)', name:'Camila Rodriguez', tier:'★ Icon', tierBg:'rgba(255,215,0,.12)', tierFg:'#FFD700', time:'2h ago', tag:'Art Basel Miami', caption:'The energy at Faena last night was something else. 12 sponsors, 200+ people, and a moment that changed everything. This is what Synfluencer gets you. 🎭', pts:'+500 pts', likes:'847', comments:'94' },
+  { initials:'MV', color:'linear-gradient(135deg,#B721FF,#5B4FD9)', name:'Marcus V.', tier:'Signature', tierBg:'rgba(255,60,172,.1)', tierFg:'var(--hot)', time:'4h ago', tag:'Yacht Day', caption:'Luxury Yacht Brand Day with @LuxeApparel. $800 per event, 4 booked back to back. Platform CRM is the only reason I can manage all of this. ⛵', pts:'+600 pts', likes:'1.2K', comments:'138' },
+  { initials:'SA', color:'linear-gradient(135deg,#00F5C4,#0A66C2)', name:'Sofia A.', tier:'Rising', tierBg:'rgba(0,245,196,.08)', tierFg:'var(--mint)', time:'6h ago', tag:'NYFW', caption:'NYFW Brand Showcase → 3 new sponsor inquiries in 48 hours. Being in the right room changes everything. Score just hit 2,400. 👗', pts:'+420 pts', likes:'632', comments:'71' }
+];
+
+function renderFeedGate() {
+  const reel = document.getElementById('reel');
+  const storiesRow = document.getElementById('stories-row');
+  if (!reel) return;
+
+  // Show blurred story rings
+  if (storiesRow) {
+    storiesRow.innerHTML = ['You','Event','Gala','Yacht','NYFW'].map((n,i) => `
+      <div class="story-wrap" style="filter:${i>0?'blur(3px)':'none'};pointer-events:${i>0?'none':'auto'}" onclick="${i===0?'openModal(\'register\')':''}">
+        <div class="story-ring ${i===0?'you':'active'}">
+          <div class="story-inner" style="${i===0?'background:linear-gradient(135deg,var(--hot),#B721FF)':''}">
+            ${i===0?'<span style="font-size:.9rem">+</span>':n[0]}
+          </div>
+          ${i===0?'<div class="story-add-btn">+</div>':''}
+        </div>
+        <div class="story-name">${i===0?'Add story':n}</div>
+      </div>`).join('');
+  }
+
+  // 3 sneak peek posts — increasingly blurred
+  reel.innerHTML = SNEAK_POSTS.map((p, i) => {
+    const blur = [0, 4, 12][i];
+    return `<div class="post" style="${blur?'filter:blur('+blur+'px);pointer-events:none;user-select:none':''}">
+      <div class="post-hdr">
+        <div class="post-av" style="background:${p.color}">${p.initials}</div>
+        <div>
+          <div class="post-author">${p.name}<span class="tier-pill" style="background:${p.tierBg};color:${p.tierFg}">${p.tier}</span></div>
+          <div class="post-time">${p.time}<span class="ev-tag">${p.tag}</span></div>
+        </div>
+        <button class="post-menu">···</button>
+      </div>
+      <p class="post-cap">${escHtml(p.caption)}</p>
+      <div class="post-acts">
+        <button class="act">♡ ${p.likes}</button>
+        <button class="act">💬 ${p.comments}</button>
+        <button class="act">↗ Share</button>
+        <div class="pts-tag"><div class="pts-tag-dot"></div>${p.pts}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Gate overlay anchored to bottom of feed column
+  const feedCol = reel.closest('.feed-col');
+  if (feedCol && !document.getElementById('feed-gate-overlay')) {
+    feedCol.style.position = 'relative';
+    const gate = document.createElement('div');
+    gate.id = 'feed-gate-overlay';
+    gate.style.cssText = 'position:absolute;bottom:0;left:0;right:0;height:74%;background:linear-gradient(to bottom,transparent 0%,rgba(10,10,10,.75) 18%,rgba(10,10,10,.97) 48%,#0A0A0A 100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:2.5rem;z-index:50';
+    gate.innerHTML = `
+      <div style="text-align:center;max-width:310px;padding:0 1.2rem">
+        <div style="font-size:1.5rem;margin-bottom:.55rem;background:linear-gradient(135deg,var(--hot),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent">✦</div>
+        <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:800;margin-bottom:.4rem;color:#F5F0FF">Join to see the full feed</div>
+        <div style="font-size:.77rem;color:rgba(154,143,174,.72);line-height:1.65;margin-bottom:1.3rem">2,400+ models posting event moments, sponsor wins, and influence milestones. Free to join.</div>
+        <div style="display:flex;gap:.6rem;justify-content:center">
+          <button onclick="openModal('register')" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;padding:.6rem 1.5rem;border-radius:10px;font-size:.82rem;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;box-shadow:0 0 28px rgba(255,60,172,.28)">Join free →</button>
+          <button onclick="openModal('login')" style="background:none;border:1px solid rgba(255,255,255,.15);color:rgba(245,240,255,.65);padding:.6rem 1.1rem;border-radius:10px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in</button>
+        </div>
+        <div style="font-size:.67rem;color:rgba(154,143,174,.4);margin-top:.75rem">No credit card · Spots limited per city</div>
+      </div>`;
+    feedCol.appendChild(gate);
+  }
+}
+
+/* ══════════════════════════════════════════════
    HUB — FEED
 ══════════════════════════════════════════════ */
 async function loadFeed(offset) {
+  // Show sneak peek gate for logged-out users
+  if (!currentUser && !offset) {
+    renderFeedGate();
+    return;
+  }
   // Only force-reload if explicitly passing offset or first visit
   if (!offset && feedLoaded && allPosts.length) {
     syncScoreCard();
@@ -1282,6 +1359,14 @@ function onAuthSuccess() {
   updateSidebarUser();
   updateNavButtons();
   feedLoaded = false;
+  // Remove gate if shown
+  const gate = document.getElementById('feed-gate-overlay');
+  if (gate) gate.remove();
+  // Clear sneak peek posts
+  const reel = document.getElementById('reel');
+  if (reel) reel.innerHTML = '';
+  const stories = document.getElementById('stories-row');
+  if (stories) stories.innerHTML = '';
   loadFeed();
   // Reload current panel data if needed
   if (currentPanel === 'sponsors') loadSponsors();
