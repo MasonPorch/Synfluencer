@@ -61,6 +61,7 @@ class User(Base):
     likes     = relationship("Like",    back_populates="user",     cascade="all, delete-orphan")
     sponsors  = relationship("Sponsor", back_populates="owner",    cascade="all, delete-orphan")
     threads   = relationship("DMThread",back_populates="owner",    cascade="all, delete-orphan")
+    contacts  = relationship("Contact", back_populates="owner",    cascade="all, delete-orphan")
 
 class Post(Base):
     __tablename__ = "syn_posts"
@@ -131,6 +132,57 @@ class DMMessage(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     thread = relationship("DMThread", back_populates="messages")
 
+
+class Contact(Base):
+    """CRM contact — a brand, agent, or person the influencer manages."""
+    __tablename__ = "syn_contacts"
+    id            = Column(Integer, primary_key=True, index=True)
+    owner_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    name          = Column(String(120), nullable=False)
+    company       = Column(String(120), default="")
+    role          = Column(String(80),  default="")        # "Brand Manager", "Agent"
+    email         = Column(String(200), default="")
+    phone         = Column(String(50),  default="")
+    platform      = Column(String(20),  default="SF")      # primary platform
+    platform_color = Column(String(60), default="linear-gradient(135deg,var(--hot),#B721FF)")
+    avatar_color  = Column(String(60),  default="rgba(255,60,172,.15)")
+    avatar_text   = Column(String(30),  default="var(--hot)")
+    initials      = Column(String(4),   default="")
+    stage         = Column(String(30),  default="lead")    # lead | contacted | negotiating | active | closed | lost
+    deal_value    = Column(String(40),  default="")        # "$1,200/mo", "$800 flat"
+    deal_type     = Column(String(80),  default="")        # "Ambassador", "Event Collab"
+    follow_up_date = Column(String(20), default="")        # ISO date string
+    priority      = Column(String(10),  default="medium")  # high | medium | low
+    tags          = Column(String(200), default="")        # comma-sep tags
+    notes         = Column(Text,        default="")
+    last_contact  = Column(String(50),  default="")        # time_ago string, updated on message
+    unread        = Column(Boolean,     default=False)
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    owner    = relationship("User",     back_populates="contacts",  cascade="all, delete-orphan", single_parent=True)
+    messages = relationship("ContactMessage", back_populates="contact", cascade="all, delete-orphan", order_by="ContactMessage.created_at")
+    activities = relationship("ContactActivity", back_populates="contact", cascade="all, delete-orphan", order_by="ContactActivity.created_at.desc()")
+
+class ContactMessage(Base):
+    """A message/DM in a contact thread."""
+    __tablename__ = "syn_contact_messages"
+    id         = Column(Integer, primary_key=True, index=True)
+    contact_id = Column(Integer, ForeignKey("syn_contacts.id"), nullable=False)
+    body       = Column(Text, nullable=False)
+    from_me    = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    contact = relationship("Contact", back_populates="messages")
+
+class ContactActivity(Base):
+    """Activity log entry for a contact."""
+    __tablename__ = "syn_contact_activities"
+    id         = Column(Integer, primary_key=True, index=True)
+    contact_id = Column(Integer, ForeignKey("syn_contacts.id"), nullable=False)
+    type       = Column(String(30), default="note")   # note | message | stage_change | deal | call | email
+    body       = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    contact = relationship("Contact", back_populates="activities")
+
 # ══════════════════════════════════════════════
 # SCHEMAS
 # ══════════════════════════════════════════════
@@ -144,6 +196,48 @@ class RegisterReq(BaseModel):
 class LoginReq(BaseModel):
     email:    EmailStr
     password: str
+
+
+class ContactCreate(BaseModel):
+    name:          str
+    company:       Optional[str] = ""
+    role:          Optional[str] = ""
+    email:         Optional[str] = ""
+    phone:         Optional[str] = ""
+    platform:      Optional[str] = "SF"
+    stage:         Optional[str] = "lead"
+    deal_value:    Optional[str] = ""
+    deal_type:     Optional[str] = ""
+    follow_up_date: Optional[str] = ""
+    priority:      Optional[str] = "medium"
+    tags:          Optional[str] = ""
+    notes:         Optional[str] = ""
+    platform_color: Optional[str] = "linear-gradient(135deg,var(--hot),#B721FF)"
+    avatar_color:  Optional[str] = "rgba(255,60,172,.15)"
+    avatar_text:   Optional[str] = "var(--hot)"
+    initials:      Optional[str] = ""
+
+class ContactUpdate(BaseModel):
+    name:          Optional[str] = None
+    company:       Optional[str] = None
+    role:          Optional[str] = None
+    email:         Optional[str] = None
+    phone:         Optional[str] = None
+    stage:         Optional[str] = None
+    deal_value:    Optional[str] = None
+    deal_type:     Optional[str] = None
+    follow_up_date: Optional[str] = None
+    priority:      Optional[str] = None
+    tags:          Optional[str] = None
+    notes:         Optional[str] = None
+
+class ContactMessageCreate(BaseModel):
+    body:    str
+    from_me: Optional[bool] = True
+
+class ActivityCreate(BaseModel):
+    type: Optional[str] = "note"
+    body: str
 
 class SponsorCreate(BaseModel):
     company:      str
@@ -275,6 +369,43 @@ def fmt_post(post: Post, uid=None) -> dict:
                    "avatar_color": post.author.avatar_color, "tier": post.author.tier, "initials": initials}
     }
 
+
+def fmt_contact(c: Contact, include_detail: bool = False) -> dict:
+    d = c.updated_at or c.created_at
+    d = d.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    result = {
+        "id": c.id, "name": c.name, "company": c.company, "role": c.role,
+        "email": c.email, "phone": c.phone,
+        "platform": c.platform, "platform_color": c.platform_color,
+        "avatar_color": c.avatar_color, "avatar_text": c.avatar_text,
+        "initials": c.initials or (c.name[:2].upper() if c.name else "??"),
+        "stage": c.stage, "deal_value": c.deal_value, "deal_type": c.deal_type,
+        "follow_up_date": c.follow_up_date, "priority": c.priority,
+        "tags": c.tags, "notes": c.notes,
+        "last_contact": time_ago, "unread": c.unread,
+        "msg_count": len(c.messages),
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+    }
+    if include_detail:
+        result["messages"] = [fmt_contact_msg(m) for m in c.messages]
+        result["activities"] = [fmt_activity(a) for a in c.activities[:20]]
+    return result
+
+def fmt_contact_msg(m: ContactMessage) -> dict:
+    d = m.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    return {"id": m.id, "body": m.body, "from_me": m.from_me, "time_ago": time_ago,
+            "created_at": m.created_at.isoformat()}
+
+def fmt_activity(a: ContactActivity) -> dict:
+    d = a.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    return {"id": a.id, "type": a.type, "body": a.body, "time_ago": time_ago}
+
 def fmt_sponsor(sp: Sponsor) -> dict:
     return {
         "id": sp.id, "company": sp.company, "category": sp.category,
@@ -328,6 +459,8 @@ def startup():
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
+        # Contact CRM tables — created fresh by create_all if they don't exist
+        # (no ALTER needed since these are new tables)
     ]
     try:
         with engine.connect() as conn:
@@ -678,3 +811,115 @@ def admin_set_score(user_id: int, score: int, u: User = Depends(require_admin), 
     db.commit()
     return {"user_id": target.id, "influence_score": target.influence_score, "tier": target.tier}
 
+# ══════════════════════════════════════════════
+# CRM — CONTACTS
+# ══════════════════════════════════════════════
+
+@app.get("/api/crm/contacts")
+def list_contacts(
+    stage: Optional[str] = None,
+    priority: Optional[str] = None,
+    q: Optional[str] = None,
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(Contact).filter(Contact.owner_id == u.id)
+    if stage:    query = query.filter(Contact.stage == stage)
+    if priority: query = query.filter(Contact.priority == priority)
+    if q:        query = query.filter(Contact.name.ilike(f"%{q}%") | Contact.company.ilike(f"%{q}%"))
+    contacts = query.order_by(Contact.updated_at.desc()).all()
+    return [fmt_contact(c) for c in contacts]
+
+@app.post("/api/crm/contacts", status_code=201)
+def create_contact(req: ContactCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not req.name.strip(): raise HTTPException(400, "Name required")
+    c = Contact(
+        owner_id=u.id, name=req.name.strip(), company=req.company or "",
+        role=req.role or "", email=req.email or "", phone=req.phone or "",
+        platform=req.platform or "SF", platform_color=req.platform_color or "linear-gradient(135deg,var(--hot),#B721FF)",
+        avatar_color=req.avatar_color or "rgba(255,60,172,.15)",
+        avatar_text=req.avatar_text or "var(--hot)",
+        initials=(req.initials or req.name[:2]).upper(),
+        stage=req.stage or "lead", deal_value=req.deal_value or "",
+        deal_type=req.deal_type or "", follow_up_date=req.follow_up_date or "",
+        priority=req.priority or "medium", tags=req.tags or "", notes=req.notes or "",
+    )
+    db.add(c)
+    db.commit(); db.refresh(c)
+    # Log creation activity
+    act = ContactActivity(contact_id=c.id, type="note", body=f"Contact created")
+    db.add(act); db.commit()
+    return fmt_contact(c, include_detail=True)
+
+@app.get("/api/crm/contacts/{contact_id}")
+def get_contact(contact_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    if c.unread:
+        c.unread = False; db.commit()
+    return fmt_contact(c, include_detail=True)
+
+@app.patch("/api/crm/contacts/{contact_id}")
+def update_contact(contact_id: int, req: ContactUpdate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    old_stage = c.stage
+    for field, val in req.dict(exclude_none=True).items():
+        setattr(c, field, val)
+    # Log stage change
+    if req.stage and req.stage != old_stage:
+        act = ContactActivity(contact_id=c.id, type="stage_change",
+                              body=f"Stage changed: {old_stage} → {req.stage}")
+        db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(c)
+    return fmt_contact(c)
+
+@app.delete("/api/crm/contacts/{contact_id}", status_code=204)
+def delete_contact(contact_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    db.delete(c); db.commit()
+
+# ── MESSAGES ──
+@app.post("/api/crm/contacts/{contact_id}/messages", status_code=201)
+def send_contact_message(contact_id: int, req: ContactMessageCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    if not req.body.strip(): raise HTTPException(400, "Message required")
+    msg = ContactMessage(contact_id=contact_id, body=req.body.strip(), from_me=req.from_me if req.from_me is not None else True)
+    db.add(msg)
+    # Log activity
+    act = ContactActivity(contact_id=contact_id, type="message",
+                          body=f"{'Sent' if req.from_me else 'Received'}: {req.body.strip()[:80]}")
+    db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(msg)
+    return fmt_contact_msg(msg)
+
+# ── ACTIVITIES ──
+@app.post("/api/crm/contacts/{contact_id}/activities", status_code=201)
+def add_activity(contact_id: int, req: ActivityCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    act = ContactActivity(contact_id=contact_id, type=req.type or "note", body=req.body.strip())
+    db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(act)
+    return fmt_activity(act)
+
+# ── PIPELINE STATS ──
+@app.get("/api/crm/stats")
+def crm_stats(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    contacts = db.query(Contact).filter(Contact.owner_id == u.id).all()
+    stages = {}
+    for c in contacts:
+        stages[c.stage] = stages.get(c.stage, 0) + 1
+    total_unread = sum(1 for c in contacts if c.unread)
+    follow_ups_due = sum(1 for c in contacts if c.follow_up_date)
+    return {
+        "total": len(contacts),
+        "stages": stages,
+        "unread": total_unread,
+        "follow_ups_due": follow_ups_due,
+    }

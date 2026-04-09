@@ -80,7 +80,7 @@ function synNav(panel) {
   if (panel === 'hub') loadFeed();
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'sponsors') loadSponsors();
-  if (panel === 'crm') loadDMThreads();
+  if (panel === 'crm') loadCRM();
 }
 
 /* ══════════════════════════════════════════════
@@ -920,7 +920,719 @@ async function deleteSponsor(id) {
   } catch(e) { toast('Could not delete'); }
 }
 
-let currentSpFilter = 'all';
+function spFilter(el, type) {
+  document.querySelectorAll('#panel-sponsors .dm-f').forEach(f => f.classList.remove('on'));
+  if (el) el.classList.add('on');
+  currentSpFilter = type || 'all';
+  renderSponsors(getFilteredSponsors());
+}
+
+function getFilteredSponsors() {
+  if (currentSpFilter === 'all') return allSponsors;
+  return allSponsors.filter(s => s.status === currentSpFilter);
+}
+
+function openAddSponsorModal() {
+  if (!currentUser) { toast('Sign in to add sponsors', 'var(--hot)'); openModal('login'); return; }
+  const existing = document.getElementById('addSponsorModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'addSponsorModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:460px">
+      <button class="modal-close" onclick="document.getElementById('addSponsorModal').remove()">✕</button>
+      <h3>🤝 Add Sponsor</h3><p>Track a brand deal or pitch.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Company name *</label><input id="spCompany" class="form-input" placeholder="Nexora Beauty"></div>
+        <div class="form-group"><label>Category</label><input id="spCategory" class="form-input" placeholder="Beauty &amp; Skincare"></div>
+      </div>
+      <div class="form-group"><label>Deal summary</label><input id="spDeal" class="form-input" placeholder="Brand ambassador · $1,200/mo"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Platform / source</label><input id="spPlatform" class="form-input" placeholder="Via Instagram"></div>
+        <div class="form-group"><label>Status</label>
+          <select id="spStatus" class="form-input" style="cursor:pointer">
+            <option value="new">New</option><option value="open">Active</option>
+            <option value="pend">Pending</option><option value="done">Closed</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="spNotes" class="form-input" rows="2" placeholder="Any extra details…" style="resize:vertical"></textarea></div>
+      <button onclick="submitAddSponsor()" class="btn-full">Add Sponsor ✦</button>
+      <div id="spError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.5rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('spCompany').focus();
+}
+
+async function submitAddSponsor() {
+  const company = document.getElementById('spCompany').value.trim();
+  const category = document.getElementById('spCategory').value.trim();
+  const deal = document.getElementById('spDeal').value.trim();
+  const platform = document.getElementById('spPlatform').value.trim();
+  const status = document.getElementById('spStatus').value;
+  const notes = document.getElementById('spNotes').value.trim();
+  const errEl = document.getElementById('spError');
+  if (!company) { errEl.textContent = 'Company name is required.'; errEl.style.display='block'; return; }
+  const colors = { new:['rgba(255,60,172,.1)','var(--hot)'], open:['rgba(0,245,196,.08)','var(--mint)'], pend:['rgba(255,215,0,.08)','var(--gold)'], done:['rgba(255,255,255,.05)','var(--muted)'] };
+  const [bg, fg] = colors[status] || colors.new;
+  try {
+    const res = await fetch(API + '/api/sponsors', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ company, category, initials: company.slice(0,2).toUpperCase(), logo_color:bg, logo_text_color:fg, deal_summary:deal, status, platform, notes })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'Failed'); }
+    const sp = await res.json();
+    allSponsors.unshift(sp);
+    document.getElementById('addSponsorModal').remove();
+    renderSponsors(getFilteredSponsors());
+    toast('Sponsor added ✦', 'var(--mint)');
+  } catch(e) { errEl.textContent = e.message || 'Could not add.'; errEl.style.display='block'; }
+}
+
+/* ══════════════════════════════════════════════
+   CRM — FULL CONTACT MANAGEMENT SYSTEM
+══════════════════════════════════════════════ */
+
+let allContacts = [];
+let currentContactId = null;
+let crmCurrentStage = 'all';
+let crmSearchVal = '';
+let notesSaveTimer = null;
+
+/* ── LOAD + RENDER ── */
+async function loadCRM() {
+  if (!currentUser) {
+    const list = document.getElementById('crm-contact-list');
+    if (list) list.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Sign in to use the CRM</div>';
+    return;
+  }
+  try {
+    const [contactsRes, statsRes] = await Promise.all([
+      fetch(API + '/api/crm/contacts', { headers: authHeaders() }),
+      fetch(API + '/api/crm/stats', { headers: authHeaders() })
+    ]);
+    if (contactsRes.ok) {
+      allContacts = await contactsRes.json();
+      renderContactList();
+      renderPipeline();
+    }
+    if (statsRes.ok) {
+      const stats = await statsRes.json();
+      renderCRMStats(stats);
+    }
+  } catch(e) {
+    const list = document.getElementById('crm-contact-list');
+    if (list) list.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Could not load contacts</div>';
+  }
+}
+
+function renderCRMStats(s) {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set('cstat-total', s.total || 0);
+  set('cstat-leads', s.stages?.lead || 0);
+  set('cstat-negotiating', s.stages?.negotiating || 0);
+  set('cstat-active', s.stages?.active || 0);
+  set('cstat-followups', s.follow_ups_due || 0);
+  set('cstat-unread', s.unread || 0);
+}
+
+function getFilteredContacts() {
+  let list = allContacts;
+  if (crmCurrentStage !== 'all') list = list.filter(c => c.stage === crmCurrentStage);
+  if (crmSearchVal) {
+    const q = crmSearchVal.toLowerCase();
+    list = list.filter(c => c.name.toLowerCase().includes(q) || (c.company||'').toLowerCase().includes(q));
+  }
+  return list;
+}
+
+function renderContactList() {
+  const el = document.getElementById('crm-contact-list');
+  if (!el) return;
+  const list = getFilteredContacts();
+  if (!list.length) {
+    el.innerHTML = `<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">
+      <div style="margin-bottom:.5rem">👤</div>
+      ${crmCurrentStage !== 'all' || crmSearchVal ? 'No contacts match this filter.' : 'No contacts yet.'}
+      ${!crmCurrentStage && !crmSearchVal ? '<br><span style="color:var(--hot);cursor:pointer" onclick="openAddContactModal()">Add your first →</span>' : ''}
+    </div>`;
+    return;
+  }
+  el.innerHTML = list.map(c => {
+    const priClass = c.priority === 'high' ? 'crm-pri-high' : c.priority === 'low' ? 'crm-pri-low' : 'crm-pri-medium';
+    const stageClass = `stage-${c.stage}`;
+    return `<div class="crm-contact-item${currentContactId===c.id?' on':''}" data-cid="${c.id}" onclick="openContact(${c.id})">
+      <div class="crm-priority-bar ${priClass}"></div>
+      <div class="crm-ci-av" style="background:${escHtml(c.avatar_color)};color:${escHtml(c.avatar_text)}">${escHtml(c.initials)}</div>
+      <div class="crm-ci-body">
+        <div class="crm-ci-name">${escHtml(c.name)}</div>
+        <div class="crm-ci-sub">${escHtml(c.company || c.role || c.platform || '—')}</div>
+      </div>
+      <div class="crm-ci-right">
+        <span class="crm-ci-stage ${stageClass}">${c.stage}</span>
+        ${c.deal_value ? `<span style="font-size:.6rem;color:var(--mint);font-weight:600">${escHtml(c.deal_value)}</span>` : `<span class="crm-ci-time">${escHtml(c.last_contact||'')}</span>`}
+        ${c.unread ? '<div class="crm-ci-unread"></div>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPipeline() {
+  const el = document.getElementById('crm-pipeline');
+  if (!el) return;
+  const STAGES = [
+    { key:'lead', label:'Lead', color:'var(--hot)' },
+    { key:'contacted', label:'Contacted', color:'var(--lav)' },
+    { key:'negotiating', label:'Negotiating', color:'var(--gold)' },
+    { key:'active', label:'Active', color:'var(--mint)' },
+    { key:'closed', label:'Closed', color:'var(--muted)' },
+  ];
+  el.innerHTML = STAGES.map(s => {
+    const contacts = allContacts.filter(c => c.stage === s.key);
+    if (!contacts.length) return `
+      <div class="crm-pl-stage">
+        <div class="crm-pl-stage-hdr">
+          <span class="crm-pl-stage-name" style="color:${s.color}">${s.label}</span>
+          <span class="crm-pl-stage-ct" style="background:${s.color}18;color:${s.color}">0</span>
+        </div>
+      </div>`;
+    return `<div class="crm-pl-stage">
+      <div class="crm-pl-stage-hdr">
+        <span class="crm-pl-stage-name" style="color:${s.color}">${s.label}</span>
+        <span class="crm-pl-stage-ct" style="background:${s.color}18;color:${s.color}">${contacts.length}</span>
+      </div>
+      ${contacts.map(c => `
+        <div class="crm-pl-card${currentContactId===c.id?' selected':''}" onclick="openContact(${c.id})" style="border-left-color:${s.color}">
+          <div class="crm-pl-name">${escHtml(c.name)}</div>
+          ${c.deal_value ? `<div class="crm-pl-val">${escHtml(c.deal_value)}</div>` : ''}
+          ${c.company ? `<div class="crm-pl-co">${escHtml(c.company)}</div>` : ''}
+        </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+/* ── OPEN CONTACT ── */
+async function openContact(id) {
+  currentContactId = id;
+  // Highlight in list
+  document.querySelectorAll('.crm-contact-item').forEach(el => el.classList.remove('on'));
+  const listItem = document.querySelector(`[data-cid="${id}"]`);
+  if (listItem) listItem.classList.add('on');
+  // Highlight in pipeline
+  document.querySelectorAll('.crm-pl-card').forEach(el => el.classList.remove('selected'));
+
+  document.getElementById('crm-no-contact').style.display = 'none';
+  const view = document.getElementById('crm-contact-view');
+  view.style.display = 'flex';
+
+  try {
+    const res = await fetch(API + '/api/crm/contacts/' + id, { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const c = await res.json();
+    // Update local cache
+    allContacts = allContacts.map(x => x.id === id ? {...x, unread:false} : x);
+    renderContactList();
+    renderPipeline();
+    populateContactView(c);
+  } catch(e) { toast('Could not load contact'); }
+}
+
+function populateContactView(c) {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  // Header
+  const av = document.getElementById('crm-av-lg');
+  if (av) { av.textContent = c.initials; av.style.background = c.avatar_color; av.style.color = c.avatar_text; }
+  set('crm-contact-name', c.name);
+  document.getElementById('crm-contact-meta').textContent =
+    [c.company, c.role, c.email].filter(Boolean).join(' · ') || 'No details yet';
+  // Stage select
+  const stageEl = document.getElementById('crm-stage-select');
+  if (stageEl) stageEl.value = c.stage;
+  // Deal bar
+  const dealBar = document.getElementById('crm-deal-bar');
+  if (c.deal_value || c.deal_type || c.priority || c.follow_up_date) {
+    dealBar.style.display = 'flex';
+    set('crm-deal-val', c.deal_value || '—');
+    set('crm-deal-type', c.deal_type || '—');
+    const priEl = document.getElementById('crm-deal-priority');
+    if (priEl) {
+      priEl.textContent = c.priority || '—';
+      priEl.style.color = c.priority === 'high' ? 'var(--hot)' : c.priority === 'low' ? 'var(--muted)' : 'var(--gold)';
+    }
+    set('crm-followup', c.follow_up_date || '—');
+  } else {
+    dealBar.style.display = 'none';
+  }
+  // Notes
+  const notesArea = document.getElementById('crm-notes-area');
+  if (notesArea) notesArea.value = c.notes || '';
+  // Messages
+  renderContactMessages(c.messages || []);
+  // Activity
+  renderContactActivity(c.activities || []);
+  // Info
+  renderContactInfo(c);
+  // Reset to messages tab
+  crmSubTab(document.querySelector('.crm-stab'), 'messages');
+}
+
+function renderContactMessages(msgs) {
+  const el = document.getElementById('crm-messages');
+  if (!el) return;
+  if (!msgs.length) {
+    el.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No messages yet. Start the conversation.</div>';
+    return;
+  }
+  el.innerHTML = msgs.map(m => `
+    <div class="crm-msg ${m.from_me ? 'me' : 'them'}">
+      <div class="crm-msg-bubble">${escHtml(m.body)}</div>
+      <div class="crm-msg-time">${escHtml(m.time_ago)}</div>
+    </div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderContactActivity(activities) {
+  const el = document.getElementById('crm-activity-list');
+  if (!el) return;
+  if (!activities.length) {
+    el.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No activity logged yet</div>';
+    return;
+  }
+  const icons = { note:'📝', message:'💬', stage_change:'🔄', deal:'💰', call:'📞', email:'✉️' };
+  const colors = { note:'var(--muted)', message:'var(--lav)', stage_change:'var(--gold)', deal:'var(--mint)', call:'var(--hot)', email:'var(--blue,#4a9eff)' };
+  el.innerHTML = activities.map(a => `
+    <div class="crm-act-item">
+      <div class="crm-act-icon" style="background:${colors[a.type]||'var(--muted)'}18">${icons[a.type]||'📌'}</div>
+      <div class="crm-act-body">
+        <div class="crm-act-text">${escHtml(a.body)}</div>
+        <div class="crm-act-time">${escHtml(a.time_ago)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderContactInfo(c) {
+  const el = document.getElementById('crm-info-grid');
+  if (!el) return;
+  const fields = [
+    { l:'Company', v:c.company, e:'company' },
+    { l:'Role', v:c.role, e:'role' },
+    { l:'Email', v:c.email, e:'email' },
+    { l:'Phone', v:c.phone, e:'phone' },
+    { l:'Platform', v:c.platform, e:'platform' },
+    { l:'Deal type', v:c.deal_type, e:'deal_type' },
+    { l:'Deal value', v:c.deal_value, e:'deal_value' },
+    { l:'Follow-up', v:c.follow_up_date, e:'follow_up_date' },
+    { l:'Tags', v:c.tags, e:'tags' },
+  ];
+  el.innerHTML = fields.map(f => `
+    <div class="crm-info-cell">
+      <div class="crm-info-lbl">${f.l}</div>
+      <div class="crm-info-val" id="cinfo-${f.e}">${escHtml(f.v || '—')}</div>
+      <span class="crm-info-edit" onclick="editContactField('${f.e}','${escHtml(f.l)}','${escHtml(f.v||'')}')">Edit</span>
+    </div>`).join('');
+}
+
+/* ── SUB TABS ── */
+function crmSubTab(el, tab) {
+  document.querySelectorAll('.crm-stab').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('.crm-tab-content').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('on');
+  else {
+    const first = document.querySelector('.crm-stab');
+    if (first) first.classList.add('on');
+  }
+  const content = document.getElementById('crm-tab-' + tab);
+  if (content) content.classList.add('active');
+}
+
+/* ── STAGE FILTER ── */
+function crmStageFilter(el, stage) {
+  document.querySelectorAll('.crm-sp').forEach(b => b.classList.remove('on'));
+  if (el) el.classList.add('on');
+  crmCurrentStage = stage;
+  renderContactList();
+}
+
+function crmSearch(val) {
+  crmSearchVal = val;
+  renderContactList();
+}
+
+/* ── SEND MESSAGE ── */
+async function crmSendMessage() {
+  const inp = document.getElementById('crm-reply-input');
+  if (!inp || !inp.value.trim() || !currentContactId) return;
+  const body = inp.value.trim();
+  const fromMe = document.getElementById('crm-msg-direction')?.value !== 'false';
+  inp.value = '';
+  try {
+    const res = await fetch(API + '/api/crm/contacts/' + currentContactId + '/messages', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ body, from_me: fromMe })
+    });
+    if (!res.ok) throw new Error();
+    const msg = await res.json();
+    const el = document.getElementById('crm-messages');
+    const empty = el.querySelector('div[style*="No messages"]');
+    if (empty) empty.remove();
+    const div = document.createElement('div');
+    div.className = 'crm-msg ' + (fromMe ? 'me' : 'them');
+    div.innerHTML = `<div class="crm-msg-bubble">${escHtml(msg.body)}</div><div class="crm-msg-time">${escHtml(msg.time_ago)}</div>`;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+    // Update list preview
+    allContacts = allContacts.map(c => c.id === currentContactId ? {...c, last_contact:'Just now'} : c);
+    renderContactList();
+  } catch(e) { toast('Could not send message'); inp.value = body; }
+}
+
+/* ── ADD ACTIVITY ── */
+async function crmAddActivity() {
+  const inp = document.getElementById('crm-note-input');
+  if (!inp || !inp.value.trim() || !currentContactId) return;
+  const body = inp.value.trim();
+  const type = document.getElementById('crm-act-type')?.value || 'note';
+  inp.value = '';
+  try {
+    const res = await fetch(API + '/api/crm/contacts/' + currentContactId + '/activities', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ type, body })
+    });
+    if (!res.ok) throw new Error();
+    const act = await res.json();
+    const el = document.getElementById('crm-activity-list');
+    const empty = el.querySelector('div[style*="No activity"]');
+    if (empty) empty.remove();
+    const icons = { note:'📝', message:'💬', stage_change:'🔄', deal:'💰', call:'📞', email:'✉️' };
+    const colors = { note:'var(--muted)', message:'var(--lav)', stage_change:'var(--gold)', deal:'var(--mint)', call:'var(--hot)', email:'var(--blue,#4a9eff)' };
+    const div = document.createElement('div');
+    div.className = 'crm-act-item';
+    div.innerHTML = `<div class="crm-act-icon" style="background:${colors[type]||'var(--muted)'}18">${icons[type]||'📌'}</div><div class="crm-act-body"><div class="crm-act-text">${escHtml(act.body)}</div><div class="crm-act-time">Just now</div></div>`;
+    el.insertBefore(div, el.firstChild);
+    toast('Activity logged', 'var(--mint)');
+  } catch(e) { toast('Could not log activity'); inp.value = body; }
+}
+
+/* ── UPDATE STAGE ── */
+async function updateContactStage(stage) {
+  if (!currentContactId) return;
+  try {
+    const res = await fetch(API + '/api/crm/contacts/' + currentContactId, {
+      method: 'PATCH', headers: authHeaders(),
+      body: JSON.stringify({ stage })
+    });
+    if (!res.ok) throw new Error();
+    allContacts = allContacts.map(c => c.id === currentContactId ? {...c, stage} : c);
+    renderContactList();
+    renderPipeline();
+    toast('Stage updated → ' + stage, 'var(--mint)');
+  } catch(e) { toast('Could not update stage'); }
+}
+
+/* ── EDIT FIELD INLINE ── */
+function editContactField(field, label, currentVal) {
+  if (!currentContactId) return;
+  const val = prompt(`Edit ${label}:`, currentVal);
+  if (val === null) return;
+  const update = {};
+  update[field] = val.trim();
+  fetch(API + '/api/crm/contacts/' + currentContactId, {
+    method: 'PATCH', headers: authHeaders(),
+    body: JSON.stringify(update)
+  }).then(r => r.json()).then(c => {
+    allContacts = allContacts.map(x => x.id === currentContactId ? {...x, ...update} : x);
+    const el = document.getElementById('cinfo-' + field);
+    if (el) el.textContent = val.trim() || '—';
+    // Update deal bar if relevant fields
+    if (['deal_value','deal_type','follow_up_date','priority'].includes(field)) {
+      const full = allContacts.find(x => x.id === currentContactId);
+      if (full) {
+        const set = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v||'—'; };
+        set('crm-deal-val', full.deal_value);
+        set('crm-deal-type', full.deal_type);
+        set('crm-followup', full.follow_up_date);
+      }
+    }
+    renderPipeline();
+    toast('Updated', 'var(--mint)');
+  }).catch(() => toast('Could not save'));
+}
+
+/* ── NOTES AUTO-SAVE ── */
+function scheduleNotesSave() {
+  if (notesSaveTimer) clearTimeout(notesSaveTimer);
+  notesSaveTimer = setTimeout(saveNotes, 1200);
+  const st = document.getElementById('crm-notes-status');
+  if (st) st.textContent = 'Saving…';
+}
+
+async function saveNotes() {
+  if (!currentContactId) return;
+  const notes = document.getElementById('crm-notes-area')?.value || '';
+  try {
+    await fetch(API + '/api/crm/contacts/' + currentContactId, {
+      method: 'PATCH', headers: authHeaders(),
+      body: JSON.stringify({ notes })
+    });
+    allContacts = allContacts.map(c => c.id === currentContactId ? {...c, notes} : c);
+    const st = document.getElementById('crm-notes-status');
+    if (st) st.textContent = 'Saved ✓';
+  } catch(e) {
+    const st = document.getElementById('crm-notes-status');
+    if (st) st.textContent = 'Save failed';
+  }
+}
+
+/* ── DELETE CONTACT ── */
+async function deleteContact() {
+  if (!currentContactId) return;
+  const c = allContacts.find(x => x.id === currentContactId);
+  if (!confirm(`Delete ${c?.name || 'this contact'}? This cannot be undone.`)) return;
+  try {
+    await fetch(API + '/api/crm/contacts/' + currentContactId, { method: 'DELETE', headers: authHeaders() });
+    allContacts = allContacts.filter(x => x.id !== currentContactId);
+    currentContactId = null;
+    renderContactList();
+    renderPipeline();
+    // Reset detail panel
+    document.getElementById('crm-no-contact').style.display = 'flex';
+    document.getElementById('crm-contact-view').style.display = 'none';
+    // Refresh stats
+    fetch(API + '/api/crm/stats', { headers: authHeaders() })
+      .then(r => r.json()).then(renderCRMStats).catch(()=>{});
+    toast('Contact deleted');
+  } catch(e) { toast('Could not delete'); }
+}
+
+/* ── ADD CONTACT MODAL ── */
+function openAddContactModal() {
+  if (!currentUser) { openModal('login'); return; }
+  const existing = document.getElementById('addContactModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'addContactModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:480px">
+      <button class="modal-close" onclick="document.getElementById('addContactModal').remove()">✕</button>
+      <h3>👤 Add Contact</h3>
+      <p>Add a brand, agent, or opportunity to your CRM.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Name *</label><input id="ac-name" class="form-input" placeholder="Nexora Beauty"></div>
+        <div class="form-group"><label>Company</label><input id="ac-company" class="form-input" placeholder="Nexora Inc."></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Role / Title</label><input id="ac-role" class="form-input" placeholder="Brand Manager"></div>
+        <div class="form-group"><label>Platform</label>
+          <select id="ac-platform" class="form-input" style="cursor:pointer">
+            <option value="SF">Synfluencer</option>
+            <option value="IG">Instagram</option>
+            <option value="TT">TikTok</option>
+            <option value="LI">LinkedIn</option>
+            <option value="FB">Facebook</option>
+            <option value="SC">Snapchat</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Email</label><input id="ac-email" class="form-input" placeholder="brand@nexora.com" type="email"></div>
+        <div class="form-group"><label>Phone</label><input id="ac-phone" class="form-input" placeholder="+1 (555) 000-0000"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Stage</label>
+          <select id="ac-stage" class="form-input" style="cursor:pointer">
+            <option value="lead">Lead</option>
+            <option value="contacted">Contacted</option>
+            <option value="negotiating">Negotiating</option>
+            <option value="active">Active</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Deal value</label><input id="ac-deal-val" class="form-input" placeholder="$1,200/mo"></div>
+        <div class="form-group"><label>Priority</label>
+          <select id="ac-priority" class="form-input" style="cursor:pointer">
+            <option value="high">🔴 High</option>
+            <option value="medium" selected>🟡 Medium</option>
+            <option value="low">⚪ Low</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="form-group"><label>Deal type</label><input id="ac-deal-type" class="form-input" placeholder="Ambassador, Event Collab…"></div>
+        <div class="form-group"><label>Follow-up date</label><input id="ac-followup" class="form-input" type="date"></div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="ac-notes" class="form-input" rows="2" placeholder="Any context about this contact…" style="resize:vertical"></textarea></div>
+      <button onclick="submitAddContact()" class="btn-full">Add Contact →</button>
+      <div id="ac-error" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.5rem;display:none"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('ac-name').focus();
+}
+
+const CRM_PLAT_COLORS = {
+  SF:'linear-gradient(135deg,var(--hot),#B721FF)',IG:'linear-gradient(135deg,#f09433,#dc2743)',
+  TT:'#000',LI:'#0A66C2',FB:'#1877F2',SC:'#FFFC00'
+};
+const CRM_PLAT_AV = { SF:'rgba(255,60,172,.15)',IG:'#E1306C',TT:'#161823',LI:'#0A66C2',FB:'#1877F2',SC:'#FFFC00' };
+const CRM_PLAT_TXT = { SF:'var(--hot)',IG:'#fff',TT:'#fff',LI:'#fff',FB:'#fff',SC:'#000' };
+
+async function submitAddContact() {
+  const name = document.getElementById('ac-name').value.trim();
+  const errEl = document.getElementById('ac-error');
+  if (!name) { errEl.textContent = 'Name is required.'; errEl.style.display='block'; return; }
+  const platform = document.getElementById('ac-platform').value;
+  const payload = {
+    name, company: document.getElementById('ac-company').value.trim(),
+    role: document.getElementById('ac-role').value.trim(),
+    email: document.getElementById('ac-email').value.trim(),
+    phone: document.getElementById('ac-phone').value.trim(),
+    platform,
+    stage: document.getElementById('ac-stage').value,
+    deal_value: document.getElementById('ac-deal-val').value.trim(),
+    deal_type: document.getElementById('ac-deal-type').value.trim(),
+    follow_up_date: document.getElementById('ac-followup').value,
+    priority: document.getElementById('ac-priority').value,
+    notes: document.getElementById('ac-notes').value.trim(),
+    platform_color: CRM_PLAT_COLORS[platform] || CRM_PLAT_COLORS.SF,
+    avatar_color: CRM_PLAT_AV[platform] || CRM_PLAT_AV.SF,
+    avatar_text: CRM_PLAT_TXT[platform] || CRM_PLAT_TXT.SF,
+    initials: name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),
+  };
+  try {
+    const res = await fetch(API + '/api/crm/contacts', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'Failed'); }
+    const contact = await res.json();
+    allContacts.unshift(contact);
+    document.getElementById('addContactModal').remove();
+    renderContactList();
+    renderPipeline();
+    openContact(contact.id);
+    // Refresh stats
+    fetch(API + '/api/crm/stats', { headers: authHeaders() })
+      .then(r=>r.json()).then(renderCRMStats).catch(()=>{});
+    toast('Contact added ✦', 'var(--mint)');
+  } catch(e) { errEl.textContent = e.message||'Could not add contact.'; errEl.style.display='block'; }
+}
+
+// Keep old DM functions as no-ops to avoid any reference errors
+function loadDMThreads() { loadCRM(); }
+function renderThreadList() {}
+function openThreadById() {}
+function filterDMs() {}
+function dmFilter() {}
+function openNewThreadModal() { openAddContactModal(); }
+function sendReply() {}
+function deleteCurrentThread() {}
+
+/* ══════════════════════════════════════════════
+   SPONSORS PANEL — real API
+══════════════════════════════════════════════ */
+async function loadSponsors() {
+  const grid = document.getElementById('sponsorGrid');
+  if (!grid) return;
+  if (!currentUser) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)"><div style="font-size:1.8rem;margin-bottom:.6rem">🤝</div>Sign in to manage your brand deals.</div>';
+    return;
+  }
+  try {
+    const res = await fetch(API + '/api/sponsors', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    allSponsors = await res.json();
+    renderSponsors(allSponsors);
+  } catch(e) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:2rem;text-align:center;font-size:.8rem;color:var(--muted)">Could not load sponsors.</div>';
+  }
+}
+
+function renderSponsors(list) {
+  const grid = document.getElementById('sponsorGrid');
+  if (!grid) return;
+  if (!list.length) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;padding:3rem 2rem;text-align:center">
+        <div style="font-size:2rem;margin-bottom:.7rem">🤝</div>
+        <div style="font-family:'Syne',sans-serif;font-size:.92rem;font-weight:700;margin-bottom:.4rem">No sponsors yet</div>
+        <div style="font-size:.78rem;color:var(--muted);margin-bottom:1.1rem">${currentSpFilter !== 'all' ? 'No sponsors with this status.' : 'Add your first brand deal or pitch to track it here.'}</div>
+        ${currentSpFilter === 'all' ? '<button class="btn-hot" style="font-size:.78rem;padding:.42rem 1rem" onclick="openAddSponsorModal()">+ Add Sponsor</button>' : ''}
+      </div>`;
+    return;
+  }
+  const statusLabels = { new:'New', open:'Active', pend:'Pending', done:'Closed' };
+  const statusClasses = { new:'ss-new', open:'ss-open', pend:'ss-pend', done:'ss-done' };
+  grid.innerHTML = list.map(sp => `
+    <div class="sp-card" data-id="${sp.id}" data-status="${escHtml(sp.status)}">
+      <div class="sp-top">
+        <div class="sp-logo-box" style="background:${escHtml(sp.logo_color)};color:${escHtml(sp.logo_text_color)}">${escHtml(sp.initials)}</div>
+        <div><div class="sp-company">${escHtml(sp.company)}</div><div class="sp-category">${escHtml(sp.category)}</div></div>
+        <span class="sp-status ${statusClasses[sp.status]||'ss-new'}">${statusLabels[sp.status]||sp.status}</span>
+      </div>
+      <div class="sp-deal">${escHtml(sp.deal_summary)}</div>
+      ${sp.platform ? `<div class="sp-meta"><span>📱 ${escHtml(sp.platform)}</span></div>` : ''}
+      <div class="sp-actions">
+        <button class="sp-btn primary" onclick="openDetailById(${sp.id})">View ↗</button>
+        <select onchange="updateSponsorStatus(${sp.id},this.value)" style="font-size:.62rem;background:var(--card3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:.2rem .4rem;cursor:pointer;font-family:'DM Sans',sans-serif">
+          <option value="new" ${sp.status==='new'?'selected':''}>New</option>
+          <option value="open" ${sp.status==='open'?'selected':''}>Active</option>
+          <option value="pend" ${sp.status==='pend'?'selected':''}>Pending</option>
+          <option value="done" ${sp.status==='done'?'selected':''}>Closed</option>
+        </select>
+        <button class="sp-btn" onclick="deleteSponsor(${sp.id})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function openDetailById(id) {
+  const sp = allSponsors.find(s => s.id === id);
+  if (!sp) return;
+  const drawer = document.getElementById('detailDrawer');
+  if (!drawer) return;
+  drawer.style.display = 'block';
+  const g = id2 => document.getElementById(id2);
+  if(g('ddLogo')) { g('ddLogo').textContent = sp.initials; g('ddLogo').style.background = sp.logo_color; g('ddLogo').style.color = sp.logo_text_color; }
+  if(g('ddName')) g('ddName').textContent = sp.company;
+  if(g('ddSub')) g('ddSub').textContent = sp.category;
+  if(g('ddDeal')) g('ddDeal').textContent = sp.deal_summary;
+  if(g('ddStatus')) g('ddStatus').textContent = { new:'New Offer', open:'Active', pend:'Pending', done:'Closed' }[sp.status] || sp.status;
+  if(g('ddDeliverables')) g('ddDeliverables').textContent = sp.platform || '—';
+  if(g('ddMatch')) g('ddMatch').textContent = '—';
+  if(g('ddWhy')) g('ddWhy').textContent = sp.notes || '—';
+  if(g('ddNext')) g('ddNext').textContent = 'Follow up';
+  if(g('ddPrimaryAction')) g('ddPrimaryAction').textContent = 'Message';
+  drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function updateSponsorStatus(id, status) {
+  try {
+    const res = await fetch(API + '/api/sponsors/' + id, {
+      method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status })
+    });
+    if (!res.ok) throw new Error();
+    const updated = await res.json();
+    allSponsors = allSponsors.map(s => s.id === id ? updated : s);
+    renderSponsors(getFilteredSponsors());
+    toast('Status updated ✓', 'var(--mint)');
+  } catch(e) { toast('Could not update status'); }
+}
+
+async function deleteSponsor(id) {
+  if (!confirm('Remove this sponsor?')) return;
+  try {
+    await fetch(API + '/api/sponsors/' + id, { method: 'DELETE', headers: authHeaders() });
+    allSponsors = allSponsors.filter(s => s.id !== id);
+    renderSponsors(getFilteredSponsors());
+    const drawer = document.getElementById('detailDrawer');
+    if (drawer) drawer.style.display = 'none';
+    toast('Sponsor removed');
+  } catch(e) { toast('Could not delete'); }
+}
+
+currentSpFilter = 'all';
 function spFilter(el, type) {
   document.querySelectorAll('#panel-sponsors .dm-f').forEach(f => f.classList.remove('on'));
   if (el) el.classList.add('on');
@@ -1374,7 +2086,7 @@ function onAuthSuccess() {
   loadFeed();
   // Reload current panel data if needed
   if (currentPanel === 'sponsors') loadSponsors();
-  if (currentPanel === 'crm') loadDMThreads();
+  if (currentPanel === 'crm') loadCRM();
 }
 
 function doLogout() {
@@ -1396,7 +2108,7 @@ function doLogout() {
   }
   loadFeed();
   if (currentPanel === 'sponsors') loadSponsors();
-  if (currentPanel === 'crm') loadDMThreads();
+  if (currentPanel === 'crm') loadCRM();
   toast('Signed out.');
 }
 
