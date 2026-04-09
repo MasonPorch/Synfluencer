@@ -69,7 +69,7 @@ function synNav(panel) {
   if (btn) btn.classList.add('on');
 
   // Show / hide panels
-  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'leaderboard'];
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors'];
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
@@ -79,7 +79,6 @@ function synNav(panel) {
   // Panel-specific init
   if (panel === 'hub') loadFeed();
   if (panel === 'scorecard') renderScorecard();
-  if (panel === 'leaderboard') renderLeaderboard();
   if (panel === 'sponsors') loadSponsors();
   if (panel === 'crm') loadDMThreads();
 }
@@ -1359,10 +1358,15 @@ function onAuthSuccess() {
   updateSidebarUser();
   updateNavButtons();
   feedLoaded = false;
-  // Remove gate if shown
+  // If on portal page, reveal the app
+  if (document.getElementById('portal-gate')) {
+    document.getElementById('portal-gate').classList.add('hidden');
+    const portalApp = document.getElementById('portal-app');
+    if (portalApp) portalApp.style.display = 'block';
+  }
+  // Remove sneak peek gate if shown
   const gate = document.getElementById('feed-gate-overlay');
   if (gate) gate.remove();
-  // Clear sneak peek posts
   const reel = document.getElementById('reel');
   if (reel) reel.innerHTML = '';
   const stories = document.getElementById('stories-row');
@@ -1381,6 +1385,15 @@ function doLogout() {
   currentThreadId = null;
   updateSidebarUser();
   updateNavButtons();
+  // If on portal page, show the gate and hide app
+  if (document.getElementById('portal-gate')) {
+    const gate = document.getElementById('portal-gate');
+    gate.classList.remove('hidden');
+    const portalApp = document.getElementById('portal-app');
+    if (portalApp) portalApp.style.display = 'none';
+    toast('Signed out.');
+    return;
+  }
   loadFeed();
   if (currentPanel === 'sponsors') loadSponsors();
   if (currentPanel === 'crm') loadDMThreads();

@@ -9,7 +9,7 @@ Synfluencer Backend
 from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from sqlalchemy.sql import func
@@ -317,7 +317,41 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @app.on_event("startup")
 def startup():
+    # Create any brand-new tables
     Base.metadata.create_all(bind=engine)
+
+    # ── SAFE COLUMN MIGRATIONS ──
+    # ADD COLUMN IF NOT EXISTS is idempotent — safe every boot.
+    # Handles tables that existed before new columns were introduced.
+    migrations = [
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
+    ]
+    try:
+        with engine.connect() as conn:
+            for sql in migrations:
+                try:
+                    conn.execute(text(sql))
+                except Exception as e:
+                    print(f"[MIGRATION SKIP] {e}")
+            conn.commit()
+    except Exception as e:
+        print(f"[MIGRATION ERROR] {e}")
+
+    # Auto-promote existing users whose emails are in the admin list
+    db = SessionLocal()
+    try:
+        admins = db.query(User).filter(User.email.in_(list(ADMIN_EMAILS))).all()
+        for u in admins:
+            if not u.is_admin:
+                u.is_admin = True
+        db.commit()
+    except Exception as e:
+        print(f"[ADMIN PROMOTE] {e}")
+    finally:
+        db.close()
 
 # ── STATIC ──
 @app.get("/")
@@ -547,6 +581,9 @@ def require_admin(u: User = Depends(get_current_user)):
     if not u.is_admin:
         raise HTTPException(403, "Admin access required")
     return u
+
+@app.get("/portal")
+def portal(): return FileResponse("/app/portal.html")
 
 @app.get("/command")
 def command_center(): return FileResponse("/app/command.html")
