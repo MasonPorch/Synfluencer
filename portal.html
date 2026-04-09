@@ -502,4 +502,55 @@
 
         </div><!-- /crm-body -->
       </div>
+      <!-- ══ SPONSORS ══ -->
+      <div id="panel-sponsors" class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Sponsors</div><div class="panel-sub">Manage your brand deals &amp; pitches</div></div>
+          <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+            <div class="tab-group">
+              <button class="dm-f on" onclick="spFilter(this,'all')">All</button>
+              <button class="dm-f" onclick="spFilter(this,'new')">New</button>
+              <button class="dm-f" onclick="spFilter(this,'open')">Active</button>
+              <button class="dm-f" onclick="spFilter(this,'pend')">Pending</button>
+              <button class="dm-f" onclick="spFilter(this,'done')">Closed</button>
+            </div>
+            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .85rem" onclick="openAddSponsorModal()">+ Add</button>
+          </div>
+        </div>
+        <div class="scroll-main">
+          <div class="sponsors-layout">
+            <div id="sponsorGrid" class="sponsor-grid">
+              <div id="sp-loading" style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)">Sign in to manage sponsors</div>
+            </div>
+            <div id="detailDrawer" class="detail-drawer">
+              <div class="dd-hdr">
+                <div id="ddLogo" class="dd-logo">NX</div>
+                <div><div id="ddName" class="dd-name">—</div><div id="ddSub" class="dd-sub">—</div></div>
+                <button onclick="document.getElementById('detailDrawer').style.display='none'" class="dd-close">✕</button>
+              </div>
+              <div class="dd-rows">
+                <div class="dd-row"><span class="dd-key">Deal</span><span id="ddDeal" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Status</span><span id="ddStatus" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Platform</span><span id="ddDeliverables" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Match</span><span id="ddMatch" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Notes</span><span id="ddWhy" class="dd-val">—</span></div>
+                <div class="dd-row"><span class="dd-key">Next step</span><span id="ddNext" class="dd-val">—</span></div>
+              </div>
+              <button id="ddPrimaryAction" class="btn-full" style="padding:.5rem;font-size:.82rem">Message</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
+      <!-- ══ LEADERBOARD ══ -->
+
+    </main>
+  </div>
+</div>
+
+</div><!-- /portal-app -->
+
+<script src="/synfluencer.js"></script>
+<!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
+</body>
+</html>
