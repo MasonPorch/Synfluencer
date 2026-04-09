@@ -339,7 +339,7 @@
               <button onclick="openAddContactModal()" style="background:rgba(255,60,172,.1);border:1px solid rgba(255,60,172,.2);color:var(--hot);border-radius:8px;padding:.38rem .85rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:.3rem">+ Add your first contact</button>
             </div>
 
-            <div id="crm-contact-view" style="display:none;height:100%;display:none;flex-direction:column">
+            <div id="crm-contact-view" style="display:none;height:100%;flex-direction:column">
               <!-- Contact header -->
               <div class="crm-contact-hdr" id="crm-contact-hdr">
                 <div class="crm-av-lg" id="crm-av-lg">?</div>
@@ -438,6 +438,18 @@
           </div>
 
         </div><!-- /crm-three-col -->
+      
+
+        <!-- CALENDAR STRIP -->
+        <div class="cal-wrap" style="flex-shrink:0;border-top:1px solid var(--border)">
+          <div class="cal-header">
+            <button class="cal-btn" onclick="changeMonth(-1)">←</button>
+            <div class="cal-month" id="calMonth">April 2026</div>
+            <button class="cal-btn" onclick="changeMonth(1)">→</button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+
       </div>
 
 <!-- ══ SPONSORS ══ -->
@@ -489,29 +501,6 @@
 </div>
 
 <script src="/synfluencer.js"></script>
-<script>
-// Portal auth check — runs after synfluencer.js loads
-(function checkPortalAuth() {
-  var token = localStorage.getItem('syn_token');
-  var userStr = localStorage.getItem('syn_user');
-  if (token && userStr) {
-    // Show app immediately (JS will verify token and handle expiry)
-    showPortalApp();
-  }
-  // synfluencer.js loadAuth() will call onAuthSuccess which also shows the portal
-})();
-
-function showPortalApp() {
-  document.getElementById('portal-gate').classList.add('hidden');
-  document.getElementById('portal-app').style.display = 'block';
-}
-
-// Override onAuthSuccess for portal context
-var _origOnAuthSuccess = window.onAuthSuccess;
-window._portalShowOnAuth = function() {
-  showPortalApp();
-  if (typeof _origOnAuthSuccess === 'function') _origOnAuthSuccess();
-};
-</script>
+<!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 </body>
 </html>

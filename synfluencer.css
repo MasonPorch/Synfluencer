@@ -830,3 +830,6 @@ body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif
   .lsec-inner{flex-direction:column}
   .stat-divider{display:none}
 }
+
+/* Utility */
+.hidden{display:none!important}

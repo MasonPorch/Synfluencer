@@ -159,9 +159,9 @@ class Contact(Base):
     unread        = Column(Boolean,     default=False)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
     updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-    owner    = relationship("User",     back_populates="contacts",  cascade="all, delete-orphan", single_parent=True)
+    owner    = relationship("User",     back_populates="contacts")
     messages = relationship("ContactMessage", back_populates="contact", cascade="all, delete-orphan", order_by="ContactMessage.created_at")
-    activities = relationship("ContactActivity", back_populates="contact", cascade="all, delete-orphan", order_by="ContactActivity.created_at.desc()")
+    activities = relationship("ContactActivity", back_populates="contact", cascade="all, delete-orphan", order_by="ContactActivity.created_at")
 
 class ContactMessage(Base):
     """A message/DM in a contact thread."""
@@ -390,7 +390,7 @@ def fmt_contact(c: Contact, include_detail: bool = False) -> dict:
     }
     if include_detail:
         result["messages"] = [fmt_contact_msg(m) for m in c.messages]
-        result["activities"] = [fmt_activity(a) for a in c.activities[:20]]
+        result["activities"] = [fmt_activity(a) for a in sorted(c.activities, key=lambda x: x.created_at, reverse=True)[:20]]
     return result
 
 def fmt_contact_msg(m: ContactMessage) -> dict:
@@ -524,7 +524,7 @@ def register(req: RegisterReq, db: Session = Depends(get_db)):
     )
     db.add(user); db.commit(); db.refresh(user)
     ensure_admin(user, db)
-    return {"access_token": make_token(user.id), "user_id": user.id,
+    return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
             "username": user.username, "display_name": user.display_name,
             "avatar_color": user.avatar_color, "tier": user.tier,
             "influence_score": 0, "is_admin": user.is_admin}
@@ -535,14 +535,14 @@ def login(req: LoginReq, db: Session = Depends(get_db)):
     if not user or not verify_pw(req.password, user.hashed_pw): raise HTTPException(401, "Invalid email or password")
     if not user.is_active: raise HTTPException(403, "Account suspended")
     ensure_admin(user, db)
-    return {"access_token": make_token(user.id), "user_id": user.id,
+    return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
             "username": user.username, "display_name": user.display_name,
             "avatar_color": user.avatar_color, "tier": user.tier,
             "influence_score": user.influence_score, "is_admin": user.is_admin}
 
 @app.get("/api/me")
 def me(u: User = Depends(get_current_user)):
-    return {"user_id": u.id, "username": u.username, "display_name": u.display_name,
+    return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
             "avatar_color": u.avatar_color, "tier": u.tier,
             "influence_score": u.influence_score, "bio": u.bio, "is_admin": u.is_admin}
 

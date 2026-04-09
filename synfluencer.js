@@ -18,15 +18,49 @@ let allThreads = [];
 ══════════════════════════════════════════════ */
 function loadAuth() {
   authToken = localStorage.getItem('syn_token');
-  try { currentUser = JSON.parse(localStorage.getItem('syn_user')); } catch(e) {}
+  try { currentUser = JSON.parse(localStorage.getItem('syn_user')); } catch(e) { currentUser = null; }
+  if (currentUser && authToken) {
+    // Normalize: ensure both .id and .user_id exist
+    if (currentUser.user_id && !currentUser.id) currentUser.id = currentUser.user_id;
+    if (currentUser.id && !currentUser.user_id) currentUser.user_id = currentUser.id;
+    // Show portal immediately if on portal page
+    if (document.getElementById('portal-gate')) {
+      document.getElementById('portal-gate').classList.add('hidden');
+      const app = document.getElementById('portal-app');
+      if (app) app.style.display = 'block';
+    }
+    // Update UI
+    updateSidebarUser();
+    updateNavButtons();
+    // Verify token is still valid in background
+    fetch(API + '/api/me', { headers: authHeaders() })
+      .then(r => {
+        if (!r.ok) { clearAuth(); location.reload(); return; }
+        return r.json();
+      })
+      .then(user => {
+        if (!user) return;
+        // Normalize id fields
+        if (!user.id) user.id = user.user_id;
+        if (!user.user_id) user.user_id = user.id;
+        // Refresh stored user with latest server data (score, tier, is_admin)
+        currentUser = { ...currentUser, ...user };
+        saveAuth(authToken, currentUser);
+        updateSidebarUser();
+        updateNavButtons();
+      })
+      .catch(() => {}); // silent fail — offline or server down
+  }
 }
 
 function saveAuth(token, user) {
   authToken = token;
+  // Normalize: always have both .id and .user_id
+  if (user.user_id && !user.id) user.id = user.user_id;
+  if (user.id && !user.user_id) user.user_id = user.id;
   currentUser = user;
   localStorage.setItem('syn_token', token);
   localStorage.setItem('syn_user', JSON.stringify(user));
-  // Persist admin flag separately for quick check
   if (user.is_admin) localStorage.setItem('syn_admin', '1');
   else localStorage.removeItem('syn_admin');
 }
@@ -1126,6 +1160,7 @@ async function openContact(id) {
   document.getElementById('crm-no-contact').style.display = 'none';
   const view = document.getElementById('crm-contact-view');
   view.style.display = 'flex';
+  view.style.flexDirection = 'column';
 
   try {
     const res = await fetch(API + '/api/crm/contacts/' + id, { headers: authHeaders() });
@@ -2067,14 +2102,22 @@ async function doRegister() {
 }
 
 function onAuthSuccess() {
+  // Normalize id on currentUser
+  if (currentUser) {
+    if (currentUser.user_id && !currentUser.id) currentUser.id = currentUser.user_id;
+    if (currentUser.id && !currentUser.user_id) currentUser.user_id = currentUser.id;
+  }
   updateSidebarUser();
   updateNavButtons();
   feedLoaded = false;
-  // If on portal page, reveal the app
+  // If on portal page, reveal the app and start the hub
   if (document.getElementById('portal-gate')) {
     document.getElementById('portal-gate').classList.add('hidden');
     const portalApp = document.getElementById('portal-app');
     if (portalApp) portalApp.style.display = 'block';
+    renderCal();
+    synNav('hub');
+    return; // synNav('hub') calls loadFeed() internally
   }
   // Remove sneak peek gate if shown
   const gate = document.getElementById('feed-gate-overlay');
@@ -2094,7 +2137,10 @@ function doLogout() {
   feedLoaded = false;
   allSponsors = [];
   allThreads = [];
+  allContacts = [];
   currentThreadId = null;
+  currentContactId = null;
+  currentPanel = 'hub';
   updateSidebarUser();
   updateNavButtons();
   // If on portal page, show the gate and hide app
@@ -2106,10 +2152,8 @@ function doLogout() {
     toast('Signed out.');
     return;
   }
-  loadFeed();
-  if (currentPanel === 'sponsors') loadSponsors();
-  if (currentPanel === 'crm') loadCRM();
-  toast('Signed out.');
+  // On other pages just redirect home
+  window.location.href = '/';
 }
 
 /* ══════════════════════════════════════════════
@@ -2178,21 +2222,21 @@ function handleJoin() {
 ══════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
   loadAuth();
-  updateSidebarUser();
-  updateNavButtons();
-  renderCal();
 
-  // Wire sidebar buttons
+  // Wire sidebar buttons (portal only)
   document.querySelectorAll('[data-panel]').forEach(btn => {
     btn.addEventListener('click', () => synNav(btn.dataset.panel));
   });
 
-  // Navigate to hub
-  synNav('hub');
-
-  // Scroll to dashboard if hash
-  if (window.location.hash === '#dashboard') {
-    const dashEl = document.getElementById('synf-dashboard');
-    if (dashEl) dashEl.scrollIntoView({ behavior: 'smooth' });
+  // Only initialize app panels if we're on the portal page
+  const isPortal = !!document.getElementById('panel-hub');
+  if (isPortal) {
+    renderCal();
+    updateSidebarUser();
+    updateNavButtons();
+    // Only navigate to hub if user is logged in (otherwise portal gate handles it)
+    if (currentUser) {
+      synNav('hub');
+    }
   }
 });
