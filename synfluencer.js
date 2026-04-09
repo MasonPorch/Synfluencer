@@ -35,7 +35,10 @@ function loadAuth() {
     // Verify token is still valid in background
     fetch(API + '/api/me', { headers: authHeaders() })
       .then(r => {
-        if (!r.ok) { clearAuth(); location.reload(); return; }
+        // Only clear session on 401 (invalid/expired token)
+        // Never reload on 500 (server error) — that would wipe a valid session
+        if (r.status === 401) { clearAuth(); return null; }
+        if (!r.ok) return null; // server error — keep existing session, try again later
         return r.json();
       })
       .then(user => {
