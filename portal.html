@@ -286,14 +286,19 @@
       <!-- ══ CRM ══ -->
       <div id="panel-crm" class="panel">
 
-        <!-- CRM TOPBAR -->
-        <div class="panel-header" style="flex-wrap:nowrap;gap:.5rem">
-          <div style="min-width:0">
+        <!-- CRM HEADER -->
+        <div class="crm-header">
+          <div class="crm-header-left">
             <div class="panel-title">Platform CRM</div>
             <div class="panel-sub">Contacts · Pipeline · Messages · Activities</div>
           </div>
-          <div style="display:flex;align-items:center;gap:.5rem;flex-shrink:0;flex-wrap:wrap">
-            <div class="crm-stage-pills" id="crm-stage-pills">
+          <div class="crm-header-right">
+            <div class="crm-view-tabs">
+              <button class="crm-vtab on" onclick="crmSetView(this,'board')" id="crm-view-board">⬛ Board</button>
+              <button class="crm-vtab" onclick="crmSetView(this,'list')" id="crm-view-list">☰ List</button>
+              <button class="crm-vtab" onclick="crmSetView(this,'calendar')" id="crm-view-cal">📅 Calendar</button>
+            </div>
+            <div class="crm-stage-pills">
               <button class="crm-sp on" onclick="crmStageFilter(this,'all')">All</button>
               <button class="crm-sp" onclick="crmStageFilter(this,'lead')">Lead</button>
               <button class="crm-sp" onclick="crmStageFilter(this,'contacted')">Contacted</button>
@@ -301,208 +306,200 @@
               <button class="crm-sp" onclick="crmStageFilter(this,'active')">Active</button>
               <button class="crm-sp" onclick="crmStageFilter(this,'closed')">Closed</button>
             </div>
-            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .85rem;flex-shrink:0" onclick="openAddContactModal()">+ Contact</button>
+            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .95rem;white-space:nowrap" onclick="openAddContactModal()">+ Contact</button>
           </div>
         </div>
 
-        <!-- PIPELINE STATS BAR -->
-        <div class="crm-stats-bar" id="crm-stats-bar">
-          <div class="crm-stat-cell"><span class="crm-stat-n" id="cstat-total">—</span><span class="crm-stat-l">Contacts</span></div>
-          <div class="crm-stat-div"></div>
-          <div class="crm-stat-cell"><span class="crm-stat-n" style="color:var(--hot)" id="cstat-leads">—</span><span class="crm-stat-l">Leads</span></div>
-          <div class="crm-stat-div"></div>
-          <div class="crm-stat-cell"><span class="crm-stat-n" style="color:var(--gold)" id="cstat-negotiating">—</span><span class="crm-stat-l">Negotiating</span></div>
-          <div class="crm-stat-div"></div>
-          <div class="crm-stat-cell"><span class="crm-stat-n" style="color:var(--mint)" id="cstat-active">—</span><span class="crm-stat-l">Active</span></div>
-          <div class="crm-stat-div"></div>
-          <div class="crm-stat-cell"><span class="crm-stat-n" style="color:var(--lav)" id="cstat-followups">—</span><span class="crm-stat-l">Follow-ups</span></div>
-          <div class="crm-stat-div"></div>
-          <div class="crm-stat-cell"><span class="crm-stat-n" style="color:var(--hot)" id="cstat-unread">—</span><span class="crm-stat-l">Unread</span></div>
+        <!-- KPI STRIP -->
+        <div class="crm-kpi-strip">
+          <div class="crm-kpi">
+            <div class="crm-kpi-val" id="cstat-total">0</div>
+            <div class="crm-kpi-lbl">Total Contacts</div>
+          </div>
+          <div class="crm-kpi-div"></div>
+          <div class="crm-kpi">
+            <div class="crm-kpi-val crm-kv-hot" id="cstat-leads">0</div>
+            <div class="crm-kpi-lbl">New Leads</div>
+          </div>
+          <div class="crm-kpi-div"></div>
+          <div class="crm-kpi">
+            <div class="crm-kpi-val crm-kv-gold" id="cstat-negotiating">0</div>
+            <div class="crm-kpi-lbl">Negotiating</div>
+          </div>
+          <div class="crm-kpi-div"></div>
+          <div class="crm-kpi">
+            <div class="crm-kpi-val crm-kv-mint" id="cstat-active">0</div>
+            <div class="crm-kpi-lbl">Active Deals</div>
+          </div>
+          <div class="crm-kpi-div"></div>
+          <div class="crm-kpi">
+            <div class="crm-kpi-val crm-kv-lav" id="cstat-followups">0</div>
+            <div class="crm-kpi-lbl">Follow-ups</div>
+          </div>
+          <div class="crm-kpi-div"></div>
+          <div class="crm-kpi">
+            <div class="crm-kpi-val crm-kv-hot" id="cstat-unread">0</div>
+            <div class="crm-kpi-lbl">Unread</div>
+          </div>
+          <div class="crm-kpi-search">
+            <input class="crm-search-input" placeholder="Search contacts…" oninput="crmSearch(this.value)" id="crm-search">
+          </div>
         </div>
 
-        <!-- THREE-COLUMN LAYOUT -->
-        <div class="crm-three-col">
+        <!-- MAIN BODY — switches between views -->
+        <div class="crm-body">
 
-          <!-- COL 1: CONTACT LIST -->
-          <div class="crm-list-col">
-            <div class="crm-search-row">
-              <input class="search-box" style="flex:1;width:100%" placeholder="Search contacts…" oninput="crmSearch(this.value)" id="crm-search">
-            </div>
-            <div class="crm-contact-scroll" id="crm-contact-list">
-              <div style="padding:2rem;text-align:center;font-size:.78rem;color:var(--muted)">Loading…</div>
+          <!-- ══ BOARD VIEW (Kanban pipeline) ══ -->
+          <div id="crm-view-board-content" class="crm-view-content active">
+            <div class="crm-board" id="crm-board">
+              <!-- Columns rendered by JS -->
             </div>
           </div>
 
-          <!-- COL 2: CONTACT DETAIL + MESSAGES -->
-          <div class="crm-detail-col" id="crm-detail-col">
-            <div id="crm-no-contact" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--muted);text-align:center;padding:2rem">
-              <div style="font-size:2rem">👤</div>
-              <div style="font-size:.82rem">Select a contact to view details</div>
-              <button onclick="openAddContactModal()" style="background:rgba(255,60,172,.1);border:1px solid rgba(255,60,172,.2);color:var(--hot);border-radius:8px;padding:.38rem .85rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:.3rem">+ Add your first contact</button>
-            </div>
+          <!-- ══ LIST VIEW (contacts + detail) ══ -->
+          <div id="crm-view-list-content" class="crm-view-content">
+            <div class="crm-list-layout">
 
-            <div id="crm-contact-view" style="display:none;height:100%;flex-direction:column">
-              <!-- Contact header -->
-              <div class="crm-contact-hdr" id="crm-contact-hdr">
-                <div class="crm-av-lg" id="crm-av-lg">?</div>
-                <div style="flex:1;min-width:0">
-                  <div class="crm-contact-name" id="crm-contact-name">—</div>
-                  <div class="crm-contact-meta" id="crm-contact-meta">—</div>
-                </div>
-                <div style="display:flex;gap:.4rem;align-items:center;flex-shrink:0">
-                  <select id="crm-stage-select" class="crm-stage-sel" onchange="updateContactStage(this.value)">
-                    <option value="lead">Lead</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="negotiating">Negotiating</option>
-                    <option value="active">Active</option>
-                    <option value="closed">Closed</option>
-                    <option value="lost">Lost</option>
-                  </select>
-                  <button onclick="deleteContact()" class="crm-del-btn" title="Delete contact">✕</button>
+              <!-- Contact list -->
+              <div class="crm-list-col">
+                <div class="crm-contact-scroll" id="crm-contact-list">
+                  <div class="crm-empty-state">
+                    <div style="font-size:1.8rem;margin-bottom:.5rem">👤</div>
+                    <div style="font-size:.82rem">Loading contacts…</div>
+                  </div>
                 </div>
               </div>
 
-              <!-- Deal info bar -->
-              <div class="crm-deal-bar" id="crm-deal-bar" style="display:none">
-                <div class="crm-deal-item"><span class="crm-deal-lbl">Deal</span><span class="crm-deal-val" id="crm-deal-val">—</span></div>
-                <div class="crm-deal-div"></div>
-                <div class="crm-deal-item"><span class="crm-deal-lbl">Type</span><span class="crm-deal-val" id="crm-deal-type">—</span></div>
-                <div class="crm-deal-div"></div>
-                <div class="crm-deal-item"><span class="crm-deal-lbl">Priority</span><span class="crm-deal-val" id="crm-deal-priority">—</span></div>
-                <div class="crm-deal-div"></div>
-                <div class="crm-deal-item"><span class="crm-deal-lbl">Follow-up</span><span class="crm-deal-val" id="crm-followup">—</span></div>
-              </div>
-
-              <!-- Sub-tabs: Messages | Activity | Notes -->
-              <div class="crm-subtabs">
-                <button class="crm-stab on" onclick="crmSubTab(this,'messages')">💬 Messages</button>
-                <button class="crm-stab" onclick="crmSubTab(this,'activity')">📋 Activity</button>
-                <button class="crm-stab" onclick="crmSubTab(this,'notes')">📝 Notes</button>
-                <button class="crm-stab" onclick="crmSubTab(this,'info')">ℹ️ Info</button>
-              </div>
-
-              <!-- MESSAGES TAB -->
-              <div id="crm-tab-messages" class="crm-tab-content active">
-                <div class="crm-messages" id="crm-messages">
-                  <div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No messages yet</div>
+              <!-- Contact detail -->
+              <div class="crm-detail-col" id="crm-detail-col">
+                <div id="crm-no-contact" class="crm-empty-state" style="height:100%">
+                  <div style="font-size:2rem;margin-bottom:.5rem">👥</div>
+                  <div style="font-size:.82rem;margin-bottom:.8rem">Select a contact</div>
+                  <button onclick="openAddContactModal()" class="crm-add-btn">+ Add Contact</button>
                 </div>
-                <div class="crm-reply-bar">
-                  <input id="crm-reply-input" class="search-box" style="flex:1" placeholder="Type a message…" onkeydown="if(event.key==='Enter')crmSendMessage()">
-                  <select id="crm-msg-direction" style="font-size:.68rem;background:var(--card3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:.3rem .4rem;cursor:pointer;font-family:'DM Sans',sans-serif">
-                    <option value="true">Sent</option>
-                    <option value="false">Received</option>
-                  </select>
-                  <button class="send-btn" onclick="crmSendMessage()">→</button>
+
+                <div id="crm-contact-view" style="display:none;flex-direction:column;height:100%">
+                  <!-- Contact profile header -->
+                  <div class="crm-profile-hdr">
+                    <div class="crm-av-lg" id="crm-av-lg">?</div>
+                    <div class="crm-profile-info">
+                      <div class="crm-contact-name" id="crm-contact-name">—</div>
+                      <div class="crm-contact-meta" id="crm-contact-meta">—</div>
+                    </div>
+                    <div class="crm-profile-actions">
+                      <select id="crm-stage-select" class="crm-stage-sel" onchange="updateContactStage(this.value)">
+                        <option value="lead">🔴 Lead</option>
+                        <option value="contacted">🟣 Contacted</option>
+                        <option value="negotiating">🟡 Negotiating</option>
+                        <option value="active">🟢 Active</option>
+                        <option value="closed">⚪ Closed</option>
+                        <option value="lost">❌ Lost</option>
+                      </select>
+                      <button onclick="deleteContact()" class="crm-del-btn" title="Delete">✕</button>
+                    </div>
+                  </div>
+
+                  <!-- Deal snapshot -->
+                  <div class="crm-deal-snapshot" id="crm-deal-bar" style="display:none">
+                    <div class="crm-ds-cell">
+                      <div class="crm-ds-lbl">Value</div>
+                      <div class="crm-ds-val crm-kv-mint" id="crm-deal-val">—</div>
+                    </div>
+                    <div class="crm-ds-div"></div>
+                    <div class="crm-ds-cell">
+                      <div class="crm-ds-lbl">Type</div>
+                      <div class="crm-ds-val" id="crm-deal-type">—</div>
+                    </div>
+                    <div class="crm-ds-div"></div>
+                    <div class="crm-ds-cell">
+                      <div class="crm-ds-lbl">Priority</div>
+                      <div class="crm-ds-val" id="crm-deal-priority">—</div>
+                    </div>
+                    <div class="crm-ds-div"></div>
+                    <div class="crm-ds-cell">
+                      <div class="crm-ds-lbl">Follow-up</div>
+                      <div class="crm-ds-val" id="crm-followup">—</div>
+                    </div>
+                  </div>
+
+                  <!-- Sub-tabs -->
+                  <div class="crm-subtabs">
+                    <button class="crm-stab on" onclick="crmSubTab(this,'messages')">💬 Messages</button>
+                    <button class="crm-stab" onclick="crmSubTab(this,'activity')">📋 Activity</button>
+                    <button class="crm-stab" onclick="crmSubTab(this,'notes')">📝 Notes</button>
+                    <button class="crm-stab" onclick="crmSubTab(this,'info')">ℹ Info</button>
+                  </div>
+
+                  <!-- MESSAGES -->
+                  <div id="crm-tab-messages" class="crm-tab-content active">
+                    <div class="crm-messages" id="crm-messages">
+                      <div class="crm-msg-empty">No messages yet. Start the conversation.</div>
+                    </div>
+                    <div class="crm-reply-bar">
+                      <input id="crm-reply-input" class="crm-input" placeholder="Type a message…" onkeydown="if(event.key==='Enter')crmSendMessage()">
+                      <select id="crm-msg-direction" class="crm-mini-select">
+                        <option value="true">↑ Sent</option>
+                        <option value="false">↓ Received</option>
+                      </select>
+                      <button class="send-btn" onclick="crmSendMessage()">→</button>
+                    </div>
+                  </div>
+
+                  <!-- ACTIVITY -->
+                  <div id="crm-tab-activity" class="crm-tab-content">
+                    <div class="crm-activity-scroll" id="crm-activity-list">
+                      <div class="crm-msg-empty">No activity yet</div>
+                    </div>
+                    <div class="crm-reply-bar">
+                      <input id="crm-note-input" class="crm-input" placeholder="Log a note, call, meeting…" onkeydown="if(event.key==='Enter')crmAddActivity()">
+                      <select id="crm-act-type" class="crm-mini-select">
+                        <option value="note">📝 Note</option>
+                        <option value="call">📞 Call</option>
+                        <option value="email">✉ Email</option>
+                        <option value="meeting">🤝 Meeting</option>
+                        <option value="deal">💰 Deal</option>
+                      </select>
+                      <button class="send-btn" onclick="crmAddActivity()">+</button>
+                    </div>
+                  </div>
+
+                  <!-- NOTES -->
+                  <div id="crm-tab-notes" class="crm-tab-content">
+                    <div class="crm-notes-wrap">
+                      <textarea id="crm-notes-area" class="crm-notes-textarea" placeholder="Free-form notes about this contact…" oninput="scheduleNotesSave()"></textarea>
+                      <div class="crm-notes-status" id="crm-notes-status">Auto-saves as you type</div>
+                    </div>
+                  </div>
+
+                  <!-- INFO -->
+                  <div id="crm-tab-info" class="crm-tab-content">
+                    <div class="crm-info-grid" id="crm-info-grid"></div>
+                  </div>
                 </div>
               </div>
-
-              <!-- ACTIVITY TAB -->
-              <div id="crm-tab-activity" class="crm-tab-content">
-                <div class="crm-activity-scroll" id="crm-activity-list">
-                  <div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No activity yet</div>
-                </div>
-                <div class="crm-reply-bar">
-                  <input id="crm-note-input" class="search-box" style="flex:1" placeholder="Log a note, call, or update…" onkeydown="if(event.key==='Enter')crmAddActivity()">
-                  <select id="crm-act-type" style="font-size:.68rem;background:var(--card3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:.3rem .4rem;cursor:pointer;font-family:'DM Sans',sans-serif">
-                    <option value="note">Note</option>
-                    <option value="call">Call</option>
-                    <option value="email">Email</option>
-                    <option value="deal">Deal</option>
-                  </select>
-                  <button class="send-btn" onclick="crmAddActivity()">+</button>
-                </div>
-              </div>
-
-              <!-- NOTES TAB -->
-              <div id="crm-tab-notes" class="crm-tab-content">
-                <div style="padding:.85rem;flex:1;display:flex;flex-direction:column;gap:.5rem">
-                  <textarea id="crm-notes-area" class="search-box" style="flex:1;min-height:160px;resize:none;padding:.75rem;line-height:1.65;font-size:.8rem" placeholder="Free-form notes about this contact…" oninput="scheduleNotesSave()"></textarea>
-                  <div style="font-size:.68rem;color:var(--muted)" id="crm-notes-status">Auto-saves as you type</div>
-                </div>
-              </div>
-
-              <!-- INFO TAB -->
-              <div id="crm-tab-info" class="crm-tab-content">
-                <div class="crm-info-grid" id="crm-info-grid">
-                  <!-- populated by JS -->
-                </div>
-              </div>
-
-            </div><!-- /crm-contact-view -->
-          </div><!-- /crm-detail-col -->
-
-          <!-- COL 3: PIPELINE KANBAN -->
-          <div class="crm-pipeline-col">
-            <div class="crm-pipeline-hdr">Pipeline</div>
-            <div class="crm-pipeline-scroll" id="crm-pipeline">
-              <!-- populated by JS -->
             </div>
           </div>
 
-        </div><!-- /crm-three-col -->
-      
-
-        <!-- CALENDAR STRIP -->
-        <div class="cal-wrap" style="flex-shrink:0;border-top:1px solid var(--border)">
-          <div class="cal-header">
-            <button class="cal-btn" onclick="changeMonth(-1)">←</button>
-            <div class="cal-month" id="calMonth">April 2026</div>
-            <button class="cal-btn" onclick="changeMonth(1)">→</button>
+          <!-- ══ CALENDAR VIEW ══ -->
+          <div id="crm-view-cal-content" class="crm-view-content">
+            <div class="crm-cal-wrap">
+              <div class="crm-cal-topbar">
+                <button class="crm-cal-nav" onclick="changeMonth(-1)">‹</button>
+                <div class="crm-cal-title" id="calMonth">April 2026</div>
+                <button class="crm-cal-nav" onclick="changeMonth(1)">›</button>
+              </div>
+              <div class="crm-cal-days-hdr">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+              </div>
+              <div class="crm-cal-grid" id="calGrid"></div>
+              <div class="crm-cal-legend">
+                <span class="crm-cal-dot" style="background:var(--hot)"></span> Follow-up
+                <span class="crm-cal-dot" style="background:var(--mint);margin-left:.8rem"></span> Event
+                <span class="crm-cal-dot" style="background:var(--gold);margin-left:.8rem"></span> Deal
+              </div>
+            </div>
           </div>
-          <div class="cal-grid" id="calGrid"></div>
-        </div>
 
+        </div><!-- /crm-body -->
       </div>
 
-<!-- ══ SPONSORS ══ -->
-      <div id="panel-sponsors" class="panel">
-        <div class="panel-header">
-          <div><div class="panel-title">Sponsors</div><div class="panel-sub">Manage your brand deals &amp; pitches</div></div>
-          <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
-            <div class="tab-group">
-              <button class="dm-f on" onclick="spFilter(this,'all')">All</button>
-              <button class="dm-f" onclick="spFilter(this,'new')">New</button>
-              <button class="dm-f" onclick="spFilter(this,'open')">Active</button>
-              <button class="dm-f" onclick="spFilter(this,'pend')">Pending</button>
-              <button class="dm-f" onclick="spFilter(this,'done')">Closed</button>
-            </div>
-            <button class="btn-hot" style="font-size:.75rem;padding:.32rem .85rem" onclick="openAddSponsorModal()">+ Add</button>
-          </div>
-        </div>
-        <div class="scroll-main">
-          <div class="sponsors-layout">
-            <div id="sponsorGrid" class="sponsor-grid">
-              <div id="sp-loading" style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)">Sign in to manage sponsors</div>
-            </div>
-            <div id="detailDrawer" class="detail-drawer">
-              <div class="dd-hdr">
-                <div id="ddLogo" class="dd-logo">NX</div>
-                <div><div id="ddName" class="dd-name">—</div><div id="ddSub" class="dd-sub">—</div></div>
-                <button onclick="document.getElementById('detailDrawer').style.display='none'" class="dd-close">✕</button>
-              </div>
-              <div class="dd-rows">
-                <div class="dd-row"><span class="dd-key">Deal</span><span id="ddDeal" class="dd-val">—</span></div>
-                <div class="dd-row"><span class="dd-key">Status</span><span id="ddStatus" class="dd-val">—</span></div>
-                <div class="dd-row"><span class="dd-key">Platform</span><span id="ddDeliverables" class="dd-val">—</span></div>
-                <div class="dd-row"><span class="dd-key">Match</span><span id="ddMatch" class="dd-val">—</span></div>
-                <div class="dd-row"><span class="dd-key">Notes</span><span id="ddWhy" class="dd-val">—</span></div>
-                <div class="dd-row"><span class="dd-key">Next step</span><span id="ddNext" class="dd-val">—</span></div>
-              </div>
-              <button id="ddPrimaryAction" class="btn-full" style="padding:.5rem;font-size:.82rem">Message</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ══ LEADERBOARD ══ -->
-
-    </main>
-  </div>
-</div>
-
-</div>
-
-<script src="/synfluencer.js"></script>
-<!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
-</body>
-</html>
