@@ -379,8 +379,8 @@ body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif
 
 /* ── PANEL AREA ── */
 .panel-area{flex:1;overflow:hidden;position:relative;min-width:0}
-.panel{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
-.panel.visible{display:flex}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;pointer-events:none;z-index:0}
+.panel.visible{display:flex;pointer-events:all;z-index:1}
 #panel-hub.visible{display:flex}
 .panel-two-col{display:grid;grid-template-columns:1fr 290px;flex:1;overflow:hidden;min-height:0}
 .panel-header{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.4rem;border-bottom:1px solid var(--border);background:#0A0A0A;flex-shrink:0;flex-wrap:wrap;gap:.5rem}
@@ -628,7 +628,7 @@ body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif
 ═══════════════════════════════════════════════════ */
 
 /* Panel base — must fill the panel area */
-#panel-crm{display:flex;flex-direction:column;overflow:hidden;height:100%}
+#panel-crm{flex-direction:column;overflow:hidden;height:100%}
 
 /* ── HEADER ── */
 .crm-header{display:flex;align-items:center;justify-content:space-between;padding:.65rem 1rem;border-bottom:1px solid var(--border);flex-shrink:0;gap:.75rem;flex-wrap:wrap;background:#0a0a0a}
