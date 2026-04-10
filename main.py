@@ -374,12 +374,16 @@ def fmt_contact(c: Contact, include_detail: bool = False) -> dict:
     d = c.updated_at or c.created_at
     d = d.replace(tzinfo=None)
     s = (datetime.utcnow() - d).total_seconds()
-    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    if s < 60: time_ago = "Just now"
+    elif s < 3600: time_ago = f"{int(s//60)}m ago"
+    elif s < 86400: time_ago = f"{int(s//3600)}h ago"
+    elif s < 172800: time_ago = "Yesterday"
+    else: time_ago = d.strftime("%b %d")
     result = {
         "id": c.id, "name": c.name, "company": c.company, "role": c.role,
         "email": c.email, "phone": c.phone,
         "platform": c.platform, "platform_color": c.platform_color,
-        "avatar_color": c.avatar_color, "avatar_text": c.avatar_text,
+        "avatar_color": c.avatar_color, "avatar_text": c.avatar_text or "var(--hot)",
         "initials": c.initials or (c.name[:2].upper() if c.name else "??"),
         "stage": c.stage, "deal_value": c.deal_value, "deal_type": c.deal_type,
         "follow_up_date": c.follow_up_date, "priority": c.priority,
@@ -459,8 +463,7 @@ def startup():
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
-        # Contact CRM tables — created fresh by create_all if they don't exist
-        # (no ALTER needed since these are new tables)
+        # Contact CRM tables created by create_all on first boot
     ]
     try:
         with engine.connect() as conn:
@@ -916,10 +919,14 @@ def crm_stats(u: User = Depends(get_current_user), db: Session = Depends(get_db)
     for c in contacts:
         stages[c.stage] = stages.get(c.stage, 0) + 1
     total_unread = sum(1 for c in contacts if c.unread)
-    follow_ups_due = sum(1 for c in contacts if c.follow_up_date)
+    # Follow-ups due today or in the past
+    from datetime import date
+    today_str = date.today().isoformat()
+    follow_ups_due = sum(1 for c in contacts if c.follow_up_date and c.follow_up_date <= today_str)
     return {
         "total": len(contacts),
         "stages": stages,
         "unread": total_unread,
         "follow_ups_due": follow_ups_due,
+        "contacted": stages.get("contacted", 0),
     }
