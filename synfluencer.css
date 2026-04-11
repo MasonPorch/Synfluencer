@@ -359,10 +359,11 @@ body{ background:#00000a; color:var(--txt); font-family:'DM Sans',sans-serif; ov
   display:grid;grid-template-columns:var(--app-sb) 1fr;
   height:calc(100vh - 50px);overflow:hidden;
   position:sticky;top:50px;
+  z-index:1;
 }
 
 /* ── SIDEBAR ── */
-.sb{background:#070707;border-right:1px solid var(--border);padding:.9rem .75rem;display:flex;flex-direction:column;gap:.08rem;overflow:hidden}
+.sb{background:rgba(7,7,7,.92);border-right:1px solid var(--border);padding:.9rem .75rem;display:flex;flex-direction:column;gap:.08rem;overflow:hidden}
 .sb-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:.95rem;background:linear-gradient(90deg,var(--hot),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent;padding:.2rem .5rem .75rem}
 .sb-sec{font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:.48rem .5rem .1rem;font-weight:500}
 .sb-btn{display:flex;align-items:center;gap:.48rem;padding:.4rem .5rem;border-radius:8px;font-size:.75rem;color:var(--muted);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:'DM Sans',sans-serif;transition:all .12s}
@@ -1108,3 +1109,10 @@ nav { z-index:500; }
   background:linear-gradient(180deg, rgba(7,7,15,.85) 0%, rgba(10,10,10,.92) 100%);
 }
 footer { position:relative; z-index:1; background:rgba(7,7,15,.95); }
+
+#portal-gate{ position:relative; z-index:2; }
+
+/* ── STAR BACKGROUND PORTAL STACKING ── */
+#portal-gate { position:relative; z-index:2; }
+.sb { z-index:1; position:relative; }
+.panel-area { z-index:1; position:relative; }
