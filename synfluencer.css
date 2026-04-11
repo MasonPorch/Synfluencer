@@ -57,18 +57,18 @@ body{ background:#00000a; color:var(--txt); font-family:'DM Sans',sans-serif; ov
   display:flex;align-items:center;justify-content:center;
   padding:calc(var(--nav-h) + 4rem) 2.5rem 5rem;
   overflow:hidden;
+  background:transparent;
 }
 
-/* Ambient glows */
-.hero-glow{position:absolute;border-radius:50%;pointer-events:none;z-index:0}
-.g1{width:800px;height:800px;background:radial-gradient(circle,rgba(255,60,172,.18) 0%,transparent 70%);top:-200px;left:-250px;animation:floatA 12s ease-in-out infinite alternate}
-.g2{width:700px;height:700px;background:radial-gradient(circle,rgba(183,33,255,.12) 0%,transparent 70%);top:100px;right:-200px;animation:floatB 15s ease-in-out infinite alternate}
-.g3{width:500px;height:500px;background:radial-gradient(circle,rgba(0,245,196,.08) 0%,transparent 70%);bottom:-100px;left:40%;animation:floatA 18s ease-in-out infinite alternate-reverse}
-@keyframes floatA{0%{transform:translate(0,0) scale(1)}100%{transform:translate(40px,30px) scale(1.08)}}
-@keyframes floatB{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-30px,40px) scale(1.06)}}
 
-/* Fine grid overlay — replaced by canvas starfield */
-.hero-grid{ display:none; }
+
+
+
+100%{transform:translate(40px,30px) scale(1.08)}}
+100%{transform:translate(-30px,40px) scale(1.06)}}
+
+
+
 
 .hero-inner{
   position:relative;z-index:2;
@@ -1116,3 +1116,12 @@ footer { position:relative; z-index:1; background:rgba(7,7,15,.95); }
 #portal-gate { position:relative; z-index:2; }
 .sb { z-index:1; position:relative; }
 .panel-area { z-index:1; position:relative; }
+
+/* ── sections sit above star canvas ── */
+.landing-stats { position:relative; z-index:1; background:rgba(10,10,10,.88); }
+.landing-features { position:relative; z-index:1; background:rgba(10,10,10,.88); }
+.landing-tiers { position:relative; z-index:1; background:rgba(10,10,10,.88); }
+.landing-cta { position:relative; z-index:1; background:rgba(10,10,10,.88); }
+footer { position:relative; z-index:1; background:rgba(7,7,7,.98); }
+nav.nav { z-index:500; }
+.hero-inner { position:relative; z-index:2; }
