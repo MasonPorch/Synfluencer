@@ -13,10 +13,10 @@
 }
 
 html{ scroll-behavior:smooth; }
-body{ background:#07070f; color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+body{ background:#00000a; color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
 
-/* Star canvas — fixed behind everything */
-#synf-stars-canvas{ position:fixed;inset:0;z-index:0;pointer-events:none; }
+/* Star canvas — fixed behind everything, exact AssetUI setup */
+#synf-stars-canvas{ position:fixed;top:0;left:0;width:100%!important;height:100%!important;z-index:0;pointer-events:none;display:block; }
 
 /* ── GLOBAL BUTTONS ── */
 .btn-ghost{background:none;border:1px solid rgba(255,255,255,.15);color:var(--muted);padding:.4rem 1rem;border-radius:8px;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
