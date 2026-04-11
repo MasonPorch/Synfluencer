@@ -1,4 +1,152 @@
 /* ══════════════════════════════════════════════════════════
+   SYNFLUENCER STAR BACKGROUND — twinkling stars + nebulae
+   Ported from AssetUI, tuned to hot-pink / lavender palette
+══════════════════════════════════════════════════════════ */
+
+(function() {
+  var sc = document.getElementById('synf-stars-canvas');
+  if (!sc) return;
+  var sCtx = sc.getContext('2d');
+  var sW = 0, sH = 0;
+
+  function resizeStar() {
+    sW = sc.width = window.innerWidth;
+    sH = sc.height = window.innerHeight;
+  }
+  resizeStar();
+  window.addEventListener('resize', resizeStar);
+
+  // ── STARS: 1800 twinkling, varied size + color ──
+  var STARS = [];
+  for (var i = 0; i < 1800; i++) {
+    var mag = Math.random();
+    // Synfluencer palette: mostly white, some pink/purple tints
+    var hueRoll = Math.random();
+    var cr = hueRoll < 0.08 ? 255 : hueRoll < 0.15 ? 200 : 255;
+    var cg = hueRoll < 0.08 ? 100 : hueRoll < 0.15 ? 160 : 255;
+    var cb = hueRoll < 0.08 ? 200 : hueRoll < 0.15 ? 255 : 255;
+    STARS.push({
+      x: Math.random() * sW,
+      y: Math.random() * sH,
+      r: mag < 0.7 ? 0.4 + Math.random() * 0.4
+         : mag < 0.9 ? 0.8 + Math.random() * 0.6
+         : 1.2 + Math.random() * 0.8,
+      alpha: 0.3 + Math.random() * 0.7,
+      tw: Math.random() * Math.PI * 2,
+      spd: 0.005 + Math.random() * 0.015,
+      cr: cr, cg: cg, cb: cb,
+      hasCross: mag > 0.92
+    });
+  }
+
+  // ── NEBULAE: 5 soft glowing patches, pink/purple/teal ──
+  var NEBS = [];
+  var nebHues = [315, 270, 285, 180, 330]; // pink, purple, violet, teal, magenta
+  for (var i = 0; i < 5; i++) {
+    NEBS.push({
+      x: Math.random() * sW,
+      y: Math.random() * sH,
+      r: 160 + Math.random() * 220,
+      hue: nebHues[i],
+      a: 0.012 + Math.random() * 0.014
+    });
+  }
+
+  // ── CONSTELLATION LINES: 6 random background lines ──
+  var CONST_LINES = [];
+  for (var i = 0; i < 8; i++) {
+    CONST_LINES.push({
+      x1: Math.random(), y1: Math.random(),
+      x2: Math.random(), y2: Math.random(),
+      alpha: 0.04 + Math.random() * 0.06,
+      tw: Math.random() * Math.PI * 2,
+      spd: 0.002 + Math.random() * 0.004
+    });
+  }
+
+  var starT = 0;
+
+  function drawStars() {
+    sCtx.clearRect(0, 0, sW, sH);
+
+    // Deep space background
+    sCtx.fillStyle = '#07070f';
+    sCtx.fillRect(0, 0, sW, sH);
+
+    // Nebulae
+    for (var n = 0; n < NEBS.length; n++) {
+      var nb = NEBS[n];
+      var ng = sCtx.createRadialGradient(nb.x, nb.y, 0, nb.x, nb.y, nb.r);
+      ng.addColorStop(0, 'hsla(' + nb.hue + ',65%,55%,' + nb.a + ')');
+      ng.addColorStop(1, 'transparent');
+      sCtx.fillStyle = ng;
+      sCtx.fillRect(0, 0, sW, sH);
+    }
+
+    // Faint constellation lines
+    for (var i = 0; i < CONST_LINES.length; i++) {
+      var cl = CONST_LINES[i];
+      var fade = 0.3 + 0.7 * Math.sin(cl.tw + starT * cl.spd);
+      sCtx.globalAlpha = cl.alpha * fade;
+      sCtx.strokeStyle = 'rgba(200,180,255,1)';
+      sCtx.lineWidth = 0.5;
+      sCtx.setLineDash([3, 12]);
+      sCtx.beginPath();
+      sCtx.moveTo(cl.x1 * sW, cl.y1 * sH);
+      sCtx.lineTo(cl.x2 * sW, cl.y2 * sH);
+      sCtx.stroke();
+      sCtx.setLineDash([]);
+
+      // Dot at midpoint
+      var mx = (cl.x1 + cl.x2) * 0.5 * sW;
+      var my = (cl.y1 + cl.y2) * 0.5 * sH;
+      sCtx.globalAlpha = cl.alpha * fade * 2;
+      sCtx.fillStyle = 'rgba(200,180,255,1)';
+      sCtx.beginPath(); sCtx.arc(mx, my, 1.4, 0, Math.PI * 2); sCtx.fill();
+    }
+    sCtx.globalAlpha = 1;
+
+    // Stars
+    for (var i = 0; i < STARS.length; i++) {
+      var s = STARS[i];
+      var tw = 0.28 + 0.72 * Math.sin(s.tw + starT * s.spd);
+      var alpha = s.alpha * tw;
+
+      // Glow for brighter stars
+      if (s.r > 0.9) {
+        var sg = sCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 4.5);
+        sg.addColorStop(0, 'rgba(' + s.cr + ',' + s.cg + ',' + s.cb + ',' + (alpha * 0.4) + ')');
+        sg.addColorStop(1, 'transparent');
+        sCtx.fillStyle = sg;
+        sCtx.beginPath(); sCtx.arc(s.x, s.y, s.r * 4.5, 0, Math.PI * 2); sCtx.fill();
+
+        // Diffraction spikes for the very brightest
+        if (s.hasCross) {
+          sCtx.globalAlpha = alpha * 0.28;
+          sCtx.strokeStyle = 'rgba(' + s.cr + ',' + s.cg + ',' + s.cb + ',1)';
+          sCtx.lineWidth = 0.4;
+          var sp = s.r * 5.5;
+          sCtx.beginPath(); sCtx.moveTo(s.x - sp, s.y); sCtx.lineTo(s.x + sp, s.y); sCtx.stroke();
+          sCtx.beginPath(); sCtx.moveTo(s.x, s.y - sp); sCtx.lineTo(s.x, s.y + sp); sCtx.stroke();
+          sCtx.globalAlpha = 1;
+        }
+      }
+
+      sCtx.globalAlpha = alpha;
+      sCtx.fillStyle = 'rgb(' + s.cr + ',' + s.cg + ',' + s.cb + ')';
+      sCtx.beginPath(); sCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); sCtx.fill();
+      s.tw += 0.004;
+    }
+
+    sCtx.globalAlpha = 1;
+    starT += 0.4;
+    requestAnimationFrame(drawStars);
+  }
+
+  drawStars();
+})();
+
+/* ══════════════════════════════════════════════════════════
    SYNFLUENCER — MASTER APP JS
    Real API · No fake data · Full panel logic · All bugs fixed
 ══════════════════════════════════════════════════════════ */
