@@ -13,7 +13,7 @@
 }
 
 html{ scroll-behavior:smooth; }
-body{ background:transparent; color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
 
 /* Star canvas — fixed behind everything, exact AssetUI setup */
 #synf-stars-canvas{ position:fixed;top:0;left:0;width:100%!important;height:100%!important;z-index:0;pointer-events:none;display:block; }
@@ -1118,24 +1118,9 @@ footer { position:relative; z-index:1; background:rgba(7,7,15,.95); }
 nav.nav { z-index:500; }
 .hero-inner { position:relative; z-index:2; }
 
-/* ══ STAR CANVAS STACKING ══ */
-body { background: transparent !important; }
-#synf-stars-canvas { position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block; }
-.landing-hero { background: transparent !important; }
-.landing-stats { background: rgba(0,0,0,0.55) !important; position:relative; z-index:1; }
-.landing-features { background: rgba(0,0,0,0.55) !important; position:relative; z-index:1; }
-.landing-tiers { background: rgba(0,0,0,0.55) !important; position:relative; z-index:1; }
-.landing-cta { background: transparent !important; position:relative; z-index:1; }
-footer { background: rgba(0,0,0,0.7) !important; position:relative; z-index:1; }
-nav.nav { z-index:500; }
-.hero-inner { position:relative; z-index:2; }
-.feat-card { background: rgba(22,22,22,0.85) !important; }
-.tier-node { background: rgba(22,22,22,0.85) !important; }
 
-/* ══ PORTAL STAR TRANSPARENCY ══ */
-.app-shell { background: transparent; }
-.sb { background: rgba(7,7,7,0.88) !important; }
-.panel { background: rgba(10,10,10,0.82) !important; }
-.panel.visible { background: rgba(10,10,10,0.82) !important; }
-#panel-hub.visible { background: rgba(10,10,10,0.82) !important; }
-#portal-gate { position:relative; z-index:2; }
+/* ══ STAR BACKGROUND — FINAL ══ */
+body { background: #00000a !important; }
+.landing-hero { background: transparent !important; }
+.landing-hero .hero-glow { display: none !important; }
+.landing-hero .hero-grid { display: none !important; }
