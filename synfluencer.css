@@ -13,7 +13,10 @@
 }
 
 html{ scroll-behavior:smooth; }
-body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+body{ background:#07070f; color:var(--txt); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+
+/* Star canvas — fixed behind everything */
+#synf-stars-canvas{ position:fixed;inset:0;z-index:0;pointer-events:none; }
 
 /* ── GLOBAL BUTTONS ── */
 .btn-ghost{background:none;border:1px solid rgba(255,255,255,.15);color:var(--muted);padding:.4rem 1rem;border-radius:8px;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
@@ -64,15 +67,8 @@ body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif
 @keyframes floatA{0%{transform:translate(0,0) scale(1)}100%{transform:translate(40px,30px) scale(1.08)}}
 @keyframes floatB{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-30px,40px) scale(1.06)}}
 
-/* Fine grid overlay */
-.hero-grid{
-  position:absolute;inset:0;z-index:0;pointer-events:none;
-  background-image:
-    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
-  background-size:60px 60px;
-  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%, black 40%, transparent 100%);
-}
+/* Fine grid overlay — replaced by canvas starfield */
+.hero-grid{ display:none; }
 
 .hero-inner{
   position:relative;z-index:2;
@@ -1101,3 +1097,14 @@ body{ background:var(--dark); color:var(--txt); font-family:'DM Sans',sans-serif
 
 /* Utility */
 .hidden{display:none!important}
+
+/* ── STAR BACKGROUND STACKING ── */
+nav { z-index:500; }
+.landing-hero { z-index:1; }
+.landing-hero .hero-glow { z-index:1; }
+.landing-hero .hero-inner { z-index:2; }
+.landing-stats, .landing-features, .landing-tiers, .landing-cta {
+  position:relative; z-index:1;
+  background:linear-gradient(180deg, rgba(7,7,15,.85) 0%, rgba(10,10,10,.92) 100%);
+}
+footer { position:relative; z-index:1; background:rgba(7,7,15,.95); }
