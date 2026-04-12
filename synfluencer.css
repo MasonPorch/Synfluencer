@@ -1119,8 +1119,33 @@ nav.nav { z-index:500; }
 .hero-inner { position:relative; z-index:2; }
 
 
-/* ══ STAR BACKGROUND — FINAL ══ */
+
+/* ══════════════════════════════════════
+   STAR CANVAS — DEFINITIVE STACKING
+══════════════════════════════════════ */
 body { background: #00000a !important; }
-.landing-hero { background: transparent !important; }
-.landing-hero .hero-glow { display: none !important; }
-.landing-hero .hero-grid { display: none !important; }
+
+/* Canvas is z-index:0 fixed — everything must be above it */
+#synf-stars-canvas { position:fixed;top:0;left:0;width:100%!important;height:100%!important;z-index:0;pointer-events:none;display:block; }
+
+/* Portal gate — transparent so stars show on login screen */
+#portal-gate { background: transparent !important; }
+
+/* Nav sits above canvas */
+nav { z-index:500; }
+
+/* App shell — transparent, stars show through */
+app-shell { background: transparent !important; position:relative; z-index:1; }
+
+/* Sidebar — slightly dark so text is readable but stars peek through */
+.sb { background: rgba(5,5,12,0.82) !important; position:relative; z-index:1; }
+
+/* Panels — semi-transparent dark */
+.panel { background: rgba(8,8,16,0.78) !important; }
+.panel.visible { background: rgba(8,8,16,0.78) !important; pointer-events:all; z-index:1; }
+
+/* Cards keep their dark background for readability */
+.card, .post-card, .feat-card, .tier-node { background: rgba(22,22,22,0.88) !important; }
+
+/* HUD/scorecard panels */
+#panel-scorecard, #panel-events, #panel-sponsors, #panel-crm { background: rgba(8,8,16,0.80) !important; }
