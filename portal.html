@@ -160,13 +160,12 @@
       <div class="sb-logo">synfluencer</div>
       <div class="sb-sec">Main</div>
       <button class="sb-btn on" data-panel="hub">✦ The Hub</button>
-      <button class="sb-btn" data-panel="scorecard">⭐ Scorecard</button>
       <button class="sb-btn" data-panel="events">📅 Events <span class="sb-badge">3</span></button>
-      <div class="sb-sec">Brand</div>
-      <button class="sb-btn" data-panel="crm">📱 Platform CRM</button>
-      <button class="sb-btn" data-panel="sponsors">🤝 Sponsors</button>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
       <a class="sb-btn" id="sb-command" href="/command" style="display:none;text-decoration:none">⬡ Command Center</a>
+      <a class="sb-btn" id="sb-scorecard-cmd" href="/command#scorecard" style="display:none;text-decoration:none;padding-left:2rem;font-size:.73rem">⭐ Scorecard</a>
+      <a class="sb-btn" id="sb-sponsors-cmd" href="/command#sponsors" style="display:none;text-decoration:none;padding-left:2rem;font-size:.73rem">🤝 Sponsors</a>
+      <a class="sb-btn" id="sb-crm-cmd" href="/command#crm" style="display:none;text-decoration:none;padding-left:2rem;font-size:.73rem">📱 Platform CRM</a>
       <a class="sb-btn" id="sb-studio" href="/studio" style="display:none;text-decoration:none">🎬 Studio</a>
       <div class="sb-footer" id="sb-user-area">
         <button onclick="openModal('register')" class="btn-join-sb">Join Portal →</button>
@@ -201,7 +200,11 @@
           <aside class="hub-right">
             <div class="my-card" id="my-score-card">
               <div class="mc-top">
-                <div class="mc-av" id="mc-av-initials">?</div>
+                <div class="mc-av-wrap" style="position:relative;flex-shrink:0;cursor:pointer" onclick="document.getElementById('pfp-upload-input').click()" title="Change profile picture">
+                  <div class="mc-av" id="mc-av-initials" style="position:relative">?</div>
+                  <div style="position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;font-size:.7rem;color:#fff;pointer-events:none" id="pfp-hover-overlay">📷</div>
+                  <input type="file" id="pfp-upload-input" accept="image/*" style="display:none" onchange="handlePfpUpload(this)">
+                </div>
                 <div>
                   <div class="mc-name" id="mc-name">Guest</div>
                   <div class="mc-tier" id="mc-tier">Join to track your score</div>
@@ -581,6 +584,55 @@
 
 </div><!-- /portal-app -->
 
+<style>
+.mc-av-wrap:hover #pfp-hover-overlay { opacity: 1 !important; }
+</style>
+<script>
+async function handlePfpUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const token = localStorage.getItem('synf_token');
+  if (!token) return;
+
+  // Preview immediately
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const av = document.getElementById('mc-av-initials');
+    if (av) {
+      av.style.backgroundImage = 'url(' + e.target.result + ')';
+      av.style.backgroundSize = 'cover';
+      av.style.backgroundPosition = 'center';
+      av.textContent = '';
+    }
+  };
+  reader.readAsDataURL(file);
+
+  // Upload to server
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const r = await fetch('/api/me/avatar', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: fd
+    });
+    if (!r.ok) throw new Error('Upload failed');
+    const data = await r.json();
+    if (data.avatar_url) {
+      const av = document.getElementById('mc-av-initials');
+      if (av) {
+        av.style.backgroundImage = 'url(' + data.avatar_url + ')';
+        av.style.backgroundSize = 'cover';
+        av.style.backgroundPosition = 'center';
+        av.textContent = '';
+      }
+    }
+  } catch(e) {
+    console.error('Avatar upload error:', e);
+  }
+  input.value = '';
+}
+</script>
 <script src="/synfluencer.js"></script>
 <!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 </body>

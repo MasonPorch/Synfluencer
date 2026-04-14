@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Synfluencer — The Influencer Operating System</title>
-<meta name="description" content="The portal for models & influencers. Get booked for galas, manage brand deals, grow your influence score.">
+<meta name="description" content="The portal for models & influencers. Get booked for galas manage brand deals grow your influence score">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +137,17 @@ body{
   background:linear-gradient(100deg,#FF3CAC 0%,#C8B4FF 55%,#00F5C4 100%);
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
   background-clip:text;
+}
+.hero-grad-anim{
+  background:linear-gradient(100deg,#FF3CAC 0%,#C8B4FF 30%,#00F5C4 55%,#C8B4FF 75%,#FF3CAC 100%);
+  background-size:250% auto;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation:heroGradMove 4s linear infinite;
+}
+@keyframes heroGradMove{
+  0%{background-position:0% center}
+  100%{background-position:250% center}
 }
 .hero-sub{
   font-size:1.1rem;color:rgba(245,240,255,.6);
@@ -879,13 +890,12 @@ body::after {
       340+ exclusive events active now
     </div>
 
-    <h1 class="hero-h1">
-      The portal for<br>
-      models who <span class="hero-grad">build empires.</span>
+    <h1 class="hero-h1 hero-grad-anim">
+      The portal for models who build empires
     </h1>
 
     <p class="hero-sub">
-      Get booked for galas, fashion shows &amp; brand activations. Match with strategic sponsors. Track your influence score. All from one OS.
+      Get booked for galas fashion shows and brand activations Match with strategic sponsors Track your influence score All from one OS
     </p>
 
     <div class="hero-tags">
@@ -935,7 +945,7 @@ body::after {
     </div>
     <div class="hfc-event">
       <span class="hfc-event-dot"></span>
-      Art Basel After-Party · Jan 18 · +500 pts
+      Art Basel After Party · Jan 18 · +500 pts
     </div>
   </div>
 
@@ -990,40 +1000,40 @@ body::after {
 <section class="testimonials" id="landing-testimonials">
   <div class="lf-hdr">
     <span class="lbadge">Real Results</span>
-    <h2 class="lsec-h">Models who built<br><span class="hero-grad">their empires.</span></h2>
-    <p class="lsec-p">From their first event to management contracts — this is what the portal unlocks.</p>
+    <h2 class="lsec-h">Models who built<br><span class="hero-grad">their empires</span></h2>
+    <p class="lsec-p">From their first event to management contracts this is what the portal unlocks</p>
   </div>
   <div class="testi-grid">
     <div class="testi-card">
       <div class="testi-stars">★★★★★</div>
-      <div class="testi-quote">"Within 3 months I went from Scout to Icon. The event matching is insane — I attended Art Basel, a yacht day in Miami, and two fashion shows. My score hit 7,200."</div>
+      <div class="testi-quote">"Within 3 months I went from Scout to Icon The event matching is insane I attended Art Basel a yacht day in Miami and two fashion shows My score hit 7200"</div>
       <div class="testi-author">
         <div class="testi-av" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">CM</div>
         <div>
           <div class="testi-name">Camila M.</div>
-          <div class="testi-handle">★ Icon Tier · Miami · 7,240 pts</div>
+          <div class="testi-handle">★ Icon Tier · Miami · 7240 pts</div>
         </div>
       </div>
     </div>
     <div class="testi-card">
       <div class="testi-stars">★★★★★</div>
-      <div class="testi-quote">"I closed $18K in brand deals in my first 6 weeks. The sponsor matching actually works — brands that fit my aesthetic, not random spam. Changed everything."</div>
+      <div class="testi-quote">"I closed $18K in brand deals in my first 6 weeks The sponsor matching actually works brands that fit my aesthetic not random spam Changed everything"</div>
       <div class="testi-author">
         <div class="testi-av" style="background:linear-gradient(135deg,#00F5C4,#B721FF)">JK</div>
         <div>
           <div class="testi-name">Jade K.</div>
-          <div class="testi-handle">Signature Tier · New York · 4,880 pts</div>
+          <div class="testi-handle">Signature Tier · New York · 4880 pts</div>
         </div>
       </div>
     </div>
     <div class="testi-card">
       <div class="testi-stars">★★★★★</div>
-      <div class="testi-quote">"I hit Syndicate last month. They offered me a management contract and flew me to Cannes. I was nobody 8 months ago. This platform is the real deal."</div>
+      <div class="testi-quote">"I hit Syndicate last month They offered me a management contract and flew me to Cannes I was nobody 8 months ago This platform is the real deal"</div>
       <div class="testi-author">
         <div class="testi-av" style="background:linear-gradient(135deg,#FFD700,#FF3CAC)">SR</div>
         <div>
           <div class="testi-name">Sofia R.</div>
-          <div class="testi-handle">👑 Syndicate · LA · 11,440 pts</div>
+          <div class="testi-handle">👑 Syndicate · LA · 11440 pts</div>
         </div>
       </div>
     </div>
@@ -1051,25 +1061,25 @@ body::after {
     <div class="stat-card">
       <div class="stat-num" style="color:var(--hot)">340+</div>
       <div class="stat-lbl">Exclusive events</div>
-      <div class="stat-sub">Galas, yacht days, fashion shows, brand activations</div>
+      <div class="stat-sub">Galas yacht days fashion shows brand activations</div>
     </div>
     <div class="stat-divider"></div>
     <div class="stat-card">
       <div class="stat-num" style="color:var(--lav)">180+</div>
       <div class="stat-lbl">Sponsor brands</div>
-      <div class="stat-sub">Beauty, fashion, lifestyle, luxury accessories</div>
+      <div class="stat-sub">Beauty fashion lifestyle luxury accessories</div>
     </div>
     <div class="stat-divider"></div>
     <div class="stat-card">
       <div class="stat-num" style="color:var(--mint)">$4.2K</div>
-      <div class="stat-lbl">Avg. deal value</div>
+      <div class="stat-lbl">Avg deal value</div>
       <div class="stat-sub">Per sponsored event or ambassador campaign</div>
     </div>
     <div class="stat-divider"></div>
     <div class="stat-card">
       <div class="stat-num" style="color:var(--gold)">12</div>
       <div class="stat-lbl">Cities active</div>
-      <div class="stat-sub">Miami · NYC · LA · London · Paris and more</div>
+      <div class="stat-sub">Miami NYC LA London Paris and more</div>
     </div>
   </div>
 </section>
@@ -1078,8 +1088,8 @@ body::after {
 <section class="landing-features" id="landing-features">
   <div class="lf-hdr">
     <span class="lbadge">Why Synfluencer</span>
-    <h2 class="lsec-h">One OS.<br>Every opportunity.</h2>
-    <p class="lsec-p">We built the infrastructure that turns a model's presence into a business — from the first event to the management contract.</p>
+    <h2 class="lsec-h">One OS<br>Every opportunity</h2>
+    <p class="lsec-p">We built the infrastructure that turns a model's presence into a business from the first event to the management contract</p>
   </div>
 
   <div class="features-grid">
@@ -1087,7 +1097,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(255,60,172,.12)">🎪</div>
       <div class="feat-kicker">Smart Matching</div>
       <div class="feat-title">Get booked for the right events</div>
-      <p class="feat-body">We match you to galas, fashion shows, brand activations, and VIP experiences based on your profile, score, and goals — not luck.</p>
+      <p class="feat-body">We match you to galas, fashion shows, brand activations, and VIP experiences based on your profile, score and goals</p>
       <div class="feat-tag" style="color:var(--hot);border-color:rgba(255,60,172,.2);background:rgba(255,60,172,.06)">Event intelligence</div>
     </div>
 
@@ -1095,7 +1105,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(200,180,255,.1)">🤝</div>
       <div class="feat-kicker">Score-Verified</div>
       <div class="feat-title">Strategic sponsors, right-fit deals</div>
-      <p class="feat-body">Brands match to you based on aesthetic, audience, and score. Every deal is the right fit, at the right price.</p>
+      <p class="feat-body">Brands match to you based on aesthetic, audience, and score. Every deal is the right fit at the right price</p>
       <div class="feat-tag" style="color:var(--lav);border-color:rgba(200,180,255,.2);background:rgba(200,180,255,.06)">Sponsor matching</div>
     </div>
 
@@ -1103,7 +1113,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(0,245,196,.08)">📈</div>
       <div class="feat-kicker">Gamified</div>
       <div class="feat-title">Earn points, unlock rooms</div>
-      <p class="feat-body">Every event, collab, and post feeds your score. The higher you rank, the more exclusive the access.</p>
+      <p class="feat-body">Every event, collab, and post feeds your score. The higher you rank the more exclusive the access</p>
       <div class="feat-tag" style="color:var(--mint);border-color:rgba(0,245,196,.2);background:rgba(0,245,196,.05)">Influence scorecard</div>
     </div>
 
@@ -1111,7 +1121,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(255,215,0,.07)">📱</div>
       <div class="feat-kicker">Brand CRM</div>
       <div class="feat-title">All your platforms, one hub</div>
-      <p class="feat-body">TikTok, Instagram, Facebook, Snapchat, LinkedIn — managed from a single CRM built for models.</p>
+      <p class="feat-body">TikTok Instagram Facebook Snapchat LinkedIn managed from a single CRM built for models</p>
       <div class="feat-tag" style="color:var(--gold);border-color:rgba(255,215,0,.2);background:rgba(255,215,0,.05)">6-platform CRM</div>
     </div>
 
@@ -1119,7 +1129,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(255,60,172,.08)">✍️</div>
       <div class="feat-kicker">AI Tools</div>
       <div class="feat-title">Turn moments into narrative</div>
-      <p class="feat-body">Narrative Studio converts event presence into blog posts, branding content, and press-ready stories.</p>
+      <p class="feat-body">Narrative Studio converts event presence into blog posts branding content and press-ready stories</p>
       <div class="feat-tag" style="color:var(--hot);border-color:rgba(255,60,172,.2);background:rgba(255,60,172,.06)">AI narrative</div>
     </div>
 
@@ -1127,7 +1137,7 @@ body::after {
       <div class="feat-ico" style="background:rgba(255,215,0,.1)">💼</div>
       <div class="feat-kicker">Top Earners</div>
       <div class="feat-title">Grow into management</div>
-      <p class="feat-body">Top-scoring models unlock real management contracts, agent network access, and co-hosted branded events.</p>
+      <p class="feat-body">Top-scoring models unlock real management contracts, agent network access and co-hosted branded events</p>
       <div class="feat-tag" style="color:var(--gold);border-color:rgba(255,215,0,.25);background:rgba(255,215,0,.07)">Management contracts</div>
     </div>
   </div>
@@ -1137,16 +1147,16 @@ body::after {
 <section class="landing-tiers" id="landing-tiers">
   <div class="lf-hdr">
     <span class="lbadge">The Tier System</span>
-    <h2 class="lsec-h">Your score unlocks<br><span class="hero-grad">everything.</span></h2>
-    <p class="lsec-p">Start as a Scout. Earn points through events, collabs, and posts. Rise through tiers. Reach Syndicate — and the world's best rooms open.</p>
+    <h2 class="lsec-h">Your score unlocks<br><span class="hero-grad">everything</span></h2>
+    <p class="lsec-p">Start as a Scout Earn points through events collabs and posts Rise through tiers Reach Syndicate and the world's best rooms open</p>
   </div>
 
   <div class="tiers-track">
     <div class="tier-node tn-scout">
       <div class="tn-badge">Scout</div>
-      <div class="tn-range">0 – 2,499 pts</div>
+      <div class="tn-range">0 to 2499 pts</div>
       <ul class="tn-perks">
-        <li>✓ Portal &amp; scorecard access</li>
+        <li>✓ Portal and scorecard access</li>
         <li>✓ Local event invitations</li>
         <li>✓ Basic Brand CRM tools</li>
       </ul>
@@ -1154,9 +1164,9 @@ body::after {
     <div class="tier-arrow">→</div>
     <div class="tier-node tn-sig">
       <div class="tn-badge">Signature</div>
-      <div class="tn-range">2,500 – 5,999 pts</div>
+      <div class="tn-range">2500 to 5999 pts</div>
       <ul class="tn-perks">
-        <li>✓ Full CRM — 6 platforms</li>
+        <li>✓ Full CRM 6 platforms</li>
         <li>✓ National event access</li>
         <li>✓ Narrative Studio</li>
       </ul>
@@ -1164,12 +1174,12 @@ body::after {
     <div class="tier-arrow">→</div>
     <div class="tier-node tn-icon">
       <div class="tn-badge">★ Icon</div>
-      <div class="tn-range">6,000 – 9,999 pts</div>
+      <div class="tn-range">6000 to 9999 pts</div>
       <ul class="tn-perks">
         <li>✓ Private VIP events</li>
-        <li>✓ Contract &amp; Deal Hub</li>
+        <li>✓ Contract and Deal Hub</li>
         <li>✓ Agent network access</li>
-        <li>✓ Yacht days &amp; luxury</li>
+        <li>✓ Yacht days and luxury</li>
       </ul>
     </div>
     <div class="tier-arrow" style="color:var(--gold)">→</div>
@@ -1177,7 +1187,7 @@ body::after {
       <div class="tn-synbadge">👑 Syndicate</div>
       <div class="tn-range">10,000+ pts</div>
       <ul class="tn-perks">
-        <li>✓ Monaco, Cannes, Mykonos</li>
+        <li>✓ Monaco Cannes Mykonos</li>
         <li>✓ Equity in platform events</li>
         <li>✓ Management contract offer</li>
         <li>✓ Co-host branded events</li>
@@ -1192,10 +1202,10 @@ body::after {
   <div class="cta-glow"></div>
   <div class="cta-inner">
     <div class="cta-eyebrow">Ready to rise?</div>
-    <h2 class="cta-h">The right room is<br><span class="hero-grad">waiting for you.</span></h2>
-    <p class="cta-sub">Join the portal. Attend the events. Build the empire.</p>
+    <h2 class="cta-h">The right room is<br><span class="hero-grad">waiting for you</span></h2>
+    <p class="cta-sub">Join the portal Attend the events Build the empire</p>
     <div class="cta-btns">
-      <button class="cta-btn-primary" onclick="goToPortal()">Join the Portal — it's free →</button>
+      <button class="cta-btn-primary" onclick="goToPortal()">Join the Portal its free →</button>
       <button class="cta-btn-ghost" onclick="location.href='/portal'">Open Dashboard ↓</button>
     </div>
     <div class="cta-dots">
@@ -1217,7 +1227,7 @@ body::after {
     <a>Privacy</a>
     <a>Terms</a>
   </div>
-  <div class="footer-copy">© 2026 Synfluencer Inc. · The Influencer Operating System</div>
+  <div class="footer-copy">© 2026 Synfluencer Inc · The Influencer Operating System</div>
 </footer>
 
 <script>
@@ -1346,7 +1356,7 @@ if(scoreEl){
 // ══ LIVE ACTIVITY FEED ══
 var feed=document.getElementById('activityFeed');
 var acts=[
-  {name:'Sofia R.',  city:'LA',    action:'booked Art Basel After-Party', pts:'+500',c:'#FF3CAC'},
+  {name:'Sofia R.',  city:'LA',    action:'booked Art Basel After Party', pts:'+500',c:'#FF3CAC'},
   {name:'Jade K.',   city:'NYC',   action:'closed $4.2K brand deal',      pts:'+320',c:'#00F5C4'},
   {name:'Maya T.',   city:'Miami', action:'reached Icon Tier',            pts:'+750',c:'#FFD700'},
   {name:'Aria L.',   city:'Paris', action:'matched with Dior activation', pts:'+410',c:'#C8B4FF'},
