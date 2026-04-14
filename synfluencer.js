@@ -1967,7 +1967,13 @@ function updateSidebarUser() {
   if (!sbUser) return;
   // Show/hide admin nav links
   const isAdmin = currentUser && currentUser.is_admin;
-  ['sb-admin-sec','sb-command','sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd','sb-studio'].forEach(id => {
+  // Command center available to all logged-in users
+  ['sb-command','sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = currentUser ? '' : 'none';
+  });
+  // Admin-only items
+  ['sb-admin-sec','sb-studio'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = isAdmin ? '' : 'none';
   });
