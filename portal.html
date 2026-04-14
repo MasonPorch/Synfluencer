@@ -185,6 +185,7 @@
               <div class="hub-tabs">
                 <button class="htab on" onclick="switchTab(this,'reel')">Reel</button>
                 <button class="htab" onclick="switchTab(this,'grid')">Grid</button>
+                <button class="htab htab-live" onclick="switchTab(this,'live')"><span class="htab-live-dot"></span>Live</button>
               </div>
               <div class="feed-actions">
                 <div class="notif-btn">🔔<div class="ndot"></div></div>
@@ -194,6 +195,8 @@
             <div class="stories" id="stories-row"></div>
             <div class="reel" id="reel"></div>
             <div class="grid-view" id="grid"></div>
+            <!-- ══ LIVE TAB ══ -->
+            <div class="live-view" id="live-view" style="display:none"></div>
           </div>
           <aside class="hub-right">
             <div class="my-card" id="my-score-card">

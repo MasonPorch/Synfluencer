@@ -502,12 +502,17 @@ function switchTab(btn, tab) {
   btn.classList.add('on');
   const reel = document.getElementById('reel');
   const grid = document.getElementById('grid');
+  const liveView = document.getElementById('live-view');
+  // Hide all
+  if (reel) reel.style.display = 'none';
+  if (grid) grid.style.display = 'none';
+  if (liveView) liveView.style.display = 'none';
   if (tab === 'grid') {
-    if (reel) reel.style.display = 'none';
     if (grid) { grid.style.display = 'grid'; renderGrid(); }
+  } else if (tab === 'live') {
+    if (liveView) { liveView.style.display = 'flex'; renderLiveTab(); }
   } else {
     if (reel) reel.style.display = '';
-    if (grid) grid.style.display = 'none';
   }
 }
 
@@ -2047,3 +2052,266 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 });
+
+/* ══════════════════════════════════════════════
+   LIVE TAB ENGINE
+══════════════════════════════════════════════ */
+var liveTabActive = false;
+var liveCurrentIdx = 0;
+var liveCommentInterval = null;
+var liveEmojiInterval = null;
+var liveViewerInterval = null;
+
+var LIVE_STREAMS = [
+  {
+    name:'Sofia K.', initials:'SK', handle:'@sofiakonstantin · Icon Tier',
+    event:'Art Basel After-Party', viewers:1847, platforms:['IG','TT'],
+    grad:'linear-gradient(135deg,#FF3CAC,#B721FF)',
+    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(183,33,255,.2),rgba(255,60,172,.09),rgba(0,0,10,.97))',
+    particles:['#FF3CAC','#C8B4FF','#B721FF']
+  },
+  {
+    name:'Jade M.', initials:'JM', handle:'@jademontgomery · Syndicate',
+    event:'Chanel Brand Shoot', viewers:3214, platforms:['IG','YT'],
+    grad:'linear-gradient(135deg,#FFD700,#ff8800)',
+    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(255,215,0,.15),rgba(255,136,0,.07),rgba(0,0,10,.97))',
+    particles:['#FFD700','#ff8800','#ffcc00']
+  },
+  {
+    name:'Aria L.', initials:'AL', handle:'@arialux · Icon Tier',
+    event:'NYFW Backstage', viewers:941, platforms:['TT'],
+    grad:'linear-gradient(135deg,#00F5C4,#0088ff)',
+    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(0,245,196,.14),rgba(0,136,255,.07),rgba(0,0,10,.97))',
+    particles:['#00F5C4','#0088ff','#00ccaa']
+  },
+  {
+    name:'Maya V.', initials:'MV', handle:'@mayavoss · Signature Tier',
+    event:'Dubai Yacht Day', viewers:512, platforms:['IG'],
+    grad:'linear-gradient(135deg,#C8B4FF,#B721FF)',
+    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(200,180,255,.18),rgba(183,33,255,.09),rgba(0,0,10,.97))',
+    particles:['#C8B4FF','#B721FF','#9060ff']
+  }
+];
+
+var LIVE_COMMENTS = [
+  {name:'@zoe.s',    text:'omg you look amazing 🔥',      c:'#FF3CAC'},
+  {name:'@kira_m',   text:'which brand is that??',         c:'#C8B4FF'},
+  {name:'@aria.lux', text:'ICON BEHAVIOR 👑',              c:'#FFD700'},
+  {name:'@luna_v',   text:'sending love from NYC 💕',      c:'#00F5C4'},
+  {name:'@jade.m',   text:'the venue is everything 😍',    c:'#B721FF'},
+  {name:'@ines.p',   text:'how do i get an invite 😭',     c:'#FF3CAC'},
+  {name:'@mia.xx',   text:'✨✨✨',                         c:'#FFD700'},
+  {name:'@brands',   text:'DM us for collab 📩',           c:'#00F5C4'},
+  {name:'@reyna.r',  text:'queen behavior fr',             c:'#C8B4FF'},
+  {name:'@dana.k',   text:'this is giving everything 💜',  c:'#B721FF'},
+  {name:'@nova.h',   text:'screaming crying shaking 😭✨', c:'#FF3CAC'},
+  {name:'@sponsr',   text:'interested in a deal? DM ✉️',   c:'#FFD700'},
+];
+var LIVE_EMOJIS = ['🔥','💕','👑','✨','🥂','💜','🫶','💅','🌸','⚡','❤️','🎉'];
+
+var liveCommentIdx = 0;
+var liveTotalViewers = 9200;
+var liveTotalReactions = 482;
+var liveDeals = 3;
+
+function renderLiveTab() {
+  var container = document.getElementById('live-view');
+  if (!container) return;
+  if (liveTabActive) return; // already rendered, just resume
+  liveTabActive = true;
+
+  container.innerHTML = `
+    <div class="live-strip-hdr">🔴 Live Now — ${LIVE_STREAMS.length} streams</div>
+
+    <!-- Horizontal stream strip -->
+    <div class="live-strip" id="live-strip">
+      ${LIVE_STREAMS.map((s, i) => `
+        <div class="live-card ${i===0?'active-lc':''}" id="lc-card-${i}" onclick="liveSelectStream(${i})">
+          <div class="lc-thumb">
+            <div class="lc-thumb-bg" style="background:${s.bg}"></div>
+            <div class="lc-thumb-av" style="background:${s.grad}">${s.initials}</div>
+            <div class="lc-thumb-badge"><div class="lc-thumb-dot"></div>LIVE</div>
+            <div class="lc-thumb-viewers">👁 ${(s.viewers/1000).toFixed(s.viewers>999?1:0)}${s.viewers>999?'K':''}</div>
+          </div>
+          <div class="lc-info">
+            <div class="lc-name">${s.name}</div>
+            <div class="lc-event">${s.event}</div>
+            <div class="lc-platform-row">
+              ${s.platforms.map(p => `<div class="lc-plat lc-plat-${p.toLowerCase()}">${p}</div>`).join('')}
+            </div>
+          </div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Main broadcast -->
+    <div class="live-main-wrap">
+      <div class="live-broadcast-box" id="lbb">
+        <div class="lbb-bg" id="lbb-bg" style="background:${LIVE_STREAMS[0].bg}"></div>
+        <div class="lbb-particles" id="lbb-particles"></div>
+        <div class="lbb-inner">
+          <div class="lbb-top">
+            <div style="display:flex;align-items:center;gap:.45rem">
+              <div class="lbb-live-badge"><div class="lbb-live-dot"></div>LIVE</div>
+              <div class="lbb-plat-row" id="lbb-plats">
+                ${LIVE_STREAMS[0].platforms.map(p => `<div class="lbb-plat lc-plat-${p.toLowerCase()}">${p}</div>`).join('')}
+              </div>
+            </div>
+            <div class="lbb-right-top">
+              <div class="lbb-viewers">👁 <span id="lbb-viewer-count">${LIVE_STREAMS[0].viewers.toLocaleString()}</span></div>
+            </div>
+          </div>
+          <div class="lbb-comments" id="lbb-comments"></div>
+          <div class="lbb-reactions" id="lbb-reactions"></div>
+          <div class="lbb-bottom">
+            <div class="lbb-streamer">
+              <div class="lbb-av" id="lbb-av" style="background:${LIVE_STREAMS[0].grad}">${LIVE_STREAMS[0].initials}</div>
+              <div>
+                <div class="lbb-sname" id="lbb-sname">${LIVE_STREAMS[0].name}</div>
+                <div class="lbb-shandle" id="lbb-shandle">${LIVE_STREAMS[0].handle}</div>
+              </div>
+            </div>
+            <div class="lbb-event-tag">✦ <span id="lbb-event">${LIVE_STREAMS[0].event}</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live stats -->
+    <div class="live-stats-row">
+      <div class="live-stat-box"><div class="lsb-num" id="ls-live">${LIVE_STREAMS.length}</div><div class="lsb-lbl">Live Now</div></div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-viewers">9.2K</div><div class="lsb-lbl">Watching</div></div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-reactions">${liveTotalReactions}</div><div class="lsb-lbl">Reactions</div></div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-deals">${liveDeals}</div><div class="lsb-lbl">Deals Closed</div></div>
+    </div>
+
+    <!-- Go Live CTA -->
+    <div class="live-golive-bar">
+      <div class="lgl-text">
+        <div class="lgl-title">Go Live From Your Next Event</div>
+        <div class="lgl-sub">Stream to followers & brands. Earn influence points for every minute live.</div>
+      </div>
+      <button class="lgl-btn" onclick="openModal('register')">🔴 Go Live →</button>
+    </div>
+  `;
+
+  // Spawn particles for initial stream
+  spawnLiveParticles(LIVE_STREAMS[0].particles);
+
+  // Start animations
+  startLiveAnimations();
+}
+
+function liveSelectStream(idx) {
+  liveCurrentIdx = idx;
+  var s = LIVE_STREAMS[idx];
+
+  // Update strip cards
+  document.querySelectorAll('.live-card').forEach(function(el, i) {
+    el.classList.toggle('active-lc', i === idx);
+  });
+
+  // Update broadcast
+  var bg = document.getElementById('lbb-bg');
+  var avEl = document.getElementById('lbb-av');
+  var snameEl = document.getElementById('lbb-sname');
+  var shandle = document.getElementById('lbb-shandle');
+  var eventEl = document.getElementById('lbb-event');
+  var vcEl = document.getElementById('lbb-viewer-count');
+  var plats = document.getElementById('lbb-plats');
+  var comments = document.getElementById('lbb-comments');
+
+  if (bg) bg.style.background = s.bg;
+  if (avEl) { avEl.style.background = s.grad; avEl.textContent = s.initials; }
+  if (snameEl) snameEl.textContent = s.name;
+  if (shandle) shandle.textContent = s.handle;
+  if (eventEl) eventEl.textContent = s.event;
+  if (vcEl) vcEl.textContent = s.viewers.toLocaleString();
+  if (plats) plats.innerHTML = s.platforms.map(function(p) {
+    return '<div class="lbb-plat lc-plat-' + p.toLowerCase() + '">' + p + '</div>';
+  }).join('');
+  if (comments) comments.innerHTML = '';
+
+  // Re-spawn particles
+  var pc = document.getElementById('lbb-particles');
+  if (pc) pc.innerHTML = '';
+  spawnLiveParticles(s.particles);
+}
+
+function spawnLiveParticles(colors) {
+  var pc = document.getElementById('lbb-particles');
+  if (!pc) return;
+  pc.innerHTML = '';
+  for (var i = 0; i < 18; i++) {
+    var p = document.createElement('div');
+    p.className = 'lbb-particle';
+    var w = 2 + Math.random() * 3;
+    p.style.cssText = [
+      'left:' + Math.random() * 100 + '%',
+      'width:' + w + 'px', 'height:' + w + 'px',
+      'background:' + colors[Math.floor(Math.random() * colors.length)],
+      '--pdur:' + (3 + Math.random() * 4) + 's',
+      '--pdelay:' + (Math.random() * 5) + 's',
+      '--pdx:' + ((Math.random() - 0.5) * 40) + 'px'
+    ].join(';');
+    pc.appendChild(p);
+  }
+}
+
+function startLiveAnimations() {
+  // Comments
+  if (liveCommentInterval) clearInterval(liveCommentInterval);
+  liveCommentInterval = setInterval(function() {
+    var el = document.getElementById('lbb-comments');
+    if (!el) return;
+    var c = LIVE_COMMENTS[liveCommentIdx % LIVE_COMMENTS.length];
+    liveCommentIdx++;
+    var div = document.createElement('div');
+    div.className = 'lbb-comment';
+    div.innerHTML =
+      '<div class="lbb-c-av" style="background:' + c.c + ';width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.44rem;font-weight:700;color:#fff;flex-shrink:0">' +
+      c.name[1].toUpperCase() + '</div>' +
+      '<span class="lbb-c-name">' + c.name + '</span>' +
+      '<span class="lbb-c-text">' + c.text + '</span>';
+    el.appendChild(div);
+    if (el.children.length > 4) el.removeChild(el.firstChild);
+  }, 1700);
+
+  // Emoji reactions
+  if (liveEmojiInterval) clearInterval(liveEmojiInterval);
+  liveEmojiInterval = setInterval(function() {
+    var el = document.getElementById('lbb-reactions');
+    if (!el) return;
+    var emoji = LIVE_EMOJIS[Math.floor(Math.random() * LIVE_EMOJIS.length)];
+    var div = document.createElement('div');
+    div.className = 'lbb-emoji';
+    div.textContent = emoji;
+    el.appendChild(div);
+    setTimeout(function() { if (div.parentNode) div.parentNode.removeChild(div); }, 2900);
+  }, 950);
+
+  // Viewer count drift
+  if (liveViewerInterval) clearInterval(liveViewerInterval);
+  liveViewerInterval = setInterval(function() {
+    var vcEl = document.getElementById('lbb-viewer-count');
+    if (!vcEl) return;
+    var cur = parseInt(vcEl.textContent.replace(/,/g, '')) || 1847;
+    var delta = Math.floor(Math.random() * 12) - 4;
+    vcEl.textContent = Math.max(100, cur + delta).toLocaleString();
+
+    // Update total stats
+    liveTotalViewers += Math.floor(Math.random() * 6) - 1;
+    liveTotalReactions += Math.floor(Math.random() * 3);
+    var tvEl = document.getElementById('ls-viewers');
+    var trEl = document.getElementById('ls-reactions');
+    if (tvEl) tvEl.textContent = (liveTotalViewers / 1000).toFixed(1) + 'K';
+    if (trEl) trEl.textContent = liveTotalReactions;
+  }, 2000);
+
+  // Auto-cycle streams every 20s
+  setTimeout(function autoCycle() {
+    if (!liveTabActive) return;
+    var next = (liveCurrentIdx + 1) % LIVE_STREAMS.length;
+    liveSelectStream(next);
+    setTimeout(autoCycle, 20000);
+  }, 20000);
+}
