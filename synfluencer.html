@@ -580,7 +580,7 @@ body::after {
 #cursor-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--hot);
-  position: fixed; top: 0; left: 0; z-index: 99999;
+  position: fixed; top: -100px; left: -100px; z-index: 99999;
   pointer-events: none;
   transform: translate(-50%,-50%);
   transition: transform .08s, width .2s, height .2s, opacity .2s;
@@ -590,7 +590,7 @@ body::after {
 #cursor-ring {
   width: 32px; height: 32px; border-radius: 50%;
   border: 1px solid rgba(255,60,172,.4);
-  position: fixed; top: 0; left: 0; z-index: 99998;
+  position: fixed; top: -100px; left: -100px; z-index: 99998;
   pointer-events: none;
   transform: translate(-50%,-50%);
   transition: transform .18s cubic-bezier(.22,1,.36,1), width .25s, height .25s, border-color .2s;
@@ -1248,17 +1248,31 @@ document.querySelectorAll('.feat-card, .tier-node, .stat-card, .hfc-bar-fill').f
 });
 
 // ══ CUSTOM CURSOR ══
-var dot=document.getElementById('cursor-dot');
-var ring=document.getElementById('cursor-ring');
-var mx=window.innerWidth/2,my=window.innerHeight/2,rx=mx,ry=my;
-document.addEventListener('mousemove',function(e){mx=e.clientX;my=e.clientY;dot.style.left=mx+'px';dot.style.top=my+'px';});
-(function rl(){rx+=(mx-rx)*.14;ry+=(my-ry)*.14;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(rl);})();
-document.querySelectorAll('button,a,input,.feat-card,.tier-node,.htag,.city-pill,.testi-card').forEach(function(el){
-  el.addEventListener('mouseenter',function(){dot.classList.add('hovered');ring.classList.add('hovered');});
-  el.addEventListener('mouseleave',function(){dot.classList.remove('hovered');ring.classList.remove('hovered');});
+// Elements are at bottom of body — wait for DOMContentLoaded before grabbing them
+document.addEventListener('DOMContentLoaded', function() {
+  var dot = document.getElementById('cursor-dot');
+  var ring = document.getElementById('cursor-ring');
+  if (!dot || !ring) return;
+  var mx = -200, my = -200, rx = -200, ry = -200;
+  // Start hidden so they don't flash in corner before mouse moves
+  dot.style.opacity = '0'; ring.style.opacity = '0';
+  document.addEventListener('mousemove', function(e) {
+    mx = e.clientX; my = e.clientY;
+    dot.style.left = mx + 'px'; dot.style.top = my + 'px';
+    dot.style.opacity = '1'; ring.style.opacity = '1';
+  });
+  (function rl() {
+    rx += (mx - rx) * .14; ry += (my - ry) * .14;
+    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    requestAnimationFrame(rl);
+  })();
+  document.querySelectorAll('button,a,input,.feat-card,.tier-node,.htag,.city-pill,.testi-card').forEach(function(el) {
+    el.addEventListener('mouseenter', function() { dot.classList.add('hovered'); ring.classList.add('hovered'); });
+    el.addEventListener('mouseleave', function() { dot.classList.remove('hovered'); ring.classList.remove('hovered'); });
+  });
+  document.addEventListener('mousedown', function() { dot.classList.add('clicked'); ring.classList.add('clicked'); });
+  document.addEventListener('mouseup',   function() { dot.classList.remove('clicked'); ring.classList.remove('clicked'); });
 });
-document.addEventListener('mousedown',function(){dot.classList.add('clicked');ring.classList.add('clicked');});
-document.addEventListener('mouseup',function(){dot.classList.remove('clicked');ring.classList.remove('clicked');});
 
 // ══ STAT COUNTERS ══
 var statDefs=[
