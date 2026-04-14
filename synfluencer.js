@@ -503,19 +503,10 @@ function switchTab(btn, tab) {
   const reel = document.getElementById('reel');
   const grid = document.getElementById('grid');
   const liveView = document.getElementById('live-view');
-
-  // If leaving live tab, stop all animations and reset so re-entry re-renders fresh
-  if (tab !== 'live' && liveTabActive) {
-    stopLiveAnimations();
-    liveTabActive = false;
-    if (liveView) liveView.innerHTML = '';
-  }
-
   // Hide all
   if (reel) reel.style.display = 'none';
   if (grid) grid.style.display = 'none';
   if (liveView) liveView.style.display = 'none';
-
   if (tab === 'grid') {
     if (grid) { grid.style.display = 'grid'; renderGrid(); }
   } else if (tab === 'live') {
@@ -2063,91 +2054,81 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ══════════════════════════════════════════════
-   LIVE TAB ENGINE
+   LIVE TAB ENGINE — Real Mux + WebSocket
 ══════════════════════════════════════════════ */
-var liveTabActive = false;
-var liveCurrentIdx = 0;
+
+var liveTabActive   = false;
+var liveCurrentStream = null;   // the stream object currently displayed
+var liveWs          = null;     // active WebSocket
 var liveCommentInterval = null;
-var liveEmojiInterval = null;
-var liveViewerInterval = null;
+var liveEmojiInterval   = null;
+var liveViewerInterval  = null;
+var liveHlsPlayer   = null;     // hls.js instance
+var liveStreams      = [];       // fetched from API
 
-var LIVE_STREAMS = [
-  {
-    name:'Sofia K.', initials:'SK', handle:'@sofiakonstantin · Icon Tier',
-    event:'Art Basel After-Party', viewers:1847, platforms:['IG','TT'],
-    grad:'linear-gradient(135deg,#FF3CAC,#B721FF)',
-    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(183,33,255,.2),rgba(255,60,172,.09),rgba(0,0,10,.97))',
-    particles:['#FF3CAC','#C8B4FF','#B721FF']
-  },
-  {
-    name:'Jade M.', initials:'JM', handle:'@jademontgomery · Syndicate',
-    event:'Chanel Brand Shoot', viewers:3214, platforms:['IG','YT'],
-    grad:'linear-gradient(135deg,#FFD700,#ff8800)',
-    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(255,215,0,.15),rgba(255,136,0,.07),rgba(0,0,10,.97))',
-    particles:['#FFD700','#ff8800','#ffcc00']
-  },
-  {
-    name:'Aria L.', initials:'AL', handle:'@arialux · Icon Tier',
-    event:'NYFW Backstage', viewers:941, platforms:['TT'],
-    grad:'linear-gradient(135deg,#00F5C4,#0088ff)',
-    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(0,245,196,.14),rgba(0,136,255,.07),rgba(0,0,10,.97))',
-    particles:['#00F5C4','#0088ff','#00ccaa']
-  },
-  {
-    name:'Maya V.', initials:'MV', handle:'@mayavoss · Signature Tier',
-    event:'Dubai Yacht Day', viewers:512, platforms:['IG'],
-    grad:'linear-gradient(135deg,#C8B4FF,#B721FF)',
-    bg:'radial-gradient(ellipse 80% 60% at 50% 40%,rgba(200,180,255,.18),rgba(183,33,255,.09),rgba(0,0,10,.97))',
-    particles:['#C8B4FF','#B721FF','#9060ff']
+function stopLiveAnimations() {
+  if (liveCommentInterval) { clearInterval(liveCommentInterval); liveCommentInterval = null; }
+  if (liveEmojiInterval)   { clearInterval(liveEmojiInterval);   liveEmojiInterval = null; }
+  if (liveViewerInterval)  { clearInterval(liveViewerInterval);  liveViewerInterval = null; }
+  if (liveWs) { try { liveWs.close(); } catch(e){} liveWs = null; }
+  if (liveHlsPlayer) { try { liveHlsPlayer.destroy(); } catch(e){} liveHlsPlayer = null; }
+}
+
+/* ── switchTab hook (already defined above, extended here) ── */
+var _origSwitchTab = switchTab;
+switchTab = function(btn, tab) {
+  if (tab !== 'live' && liveTabActive) {
+    stopLiveAnimations();
+    liveTabActive = false;
+    var lv = document.getElementById('live-view');
+    if (lv) lv.innerHTML = '';
   }
-];
+  _origSwitchTab(btn, tab);
+};
 
-var LIVE_COMMENTS = [
-  {name:'@zoe.s',    text:'omg you look amazing 🔥',      c:'#FF3CAC'},
-  {name:'@kira_m',   text:'which brand is that??',         c:'#C8B4FF'},
-  {name:'@aria.lux', text:'ICON BEHAVIOR 👑',              c:'#FFD700'},
-  {name:'@luna_v',   text:'sending love from NYC 💕',      c:'#00F5C4'},
-  {name:'@jade.m',   text:'the venue is everything 😍',    c:'#B721FF'},
-  {name:'@ines.p',   text:'how do i get an invite 😭',     c:'#FF3CAC'},
-  {name:'@mia.xx',   text:'✨✨✨',                         c:'#FFD700'},
-  {name:'@brands',   text:'DM us for collab 📩',           c:'#00F5C4'},
-  {name:'@reyna.r',  text:'queen behavior fr',             c:'#C8B4FF'},
-  {name:'@dana.k',   text:'this is giving everything 💜',  c:'#B721FF'},
-  {name:'@nova.h',   text:'screaming crying shaking 😭✨', c:'#FF3CAC'},
-  {name:'@sponsr',   text:'interested in a deal? DM ✉️',   c:'#FFD700'},
-];
-var LIVE_EMOJIS = ['🔥','💕','👑','✨','🥂','💜','🫶','💅','🌸','⚡','❤️','🎉'];
-
-var liveCommentIdx = 0;
-var liveTotalViewers = 9200;
-var liveTotalReactions = 482;
-var liveDeals = 3;
-
-function renderLiveTab() {
+async function renderLiveTab() {
   var container = document.getElementById('live-view');
-  if (!container) return;
-  if (liveTabActive) return; // already rendered, just resume
+  if (!container || liveTabActive) return;
   liveTabActive = true;
 
   container.innerHTML = `
-    <div class="live-strip-hdr">🔴 Live Now — ${LIVE_STREAMS.length} streams</div>
+    <div class="live-loading" id="live-loading">
+      <div class="live-spinner"></div>
+      <div style="font-size:.8rem;color:var(--muted);margin-top:.6rem">Loading streams…</div>
+    </div>`;
 
-    <!-- Horizontal stream strip -->
+  // Fetch active streams from API
+  try {
+    var r = await fetch('/api/live/active');
+    liveStreams = r.ok ? await r.json() : [];
+  } catch(e) { liveStreams = []; }
+
+  renderLiveTabUI(container);
+}
+
+function renderLiveTabUI(container) {
+  var hasStreams = liveStreams.length > 0;
+
+  container.innerHTML = `
+    <div class="live-strip-hdr">
+      🔴 Live Now — <span id="live-count">${liveStreams.length}</span> stream${liveStreams.length !== 1 ? 's' : ''}
+      <button class="live-refresh-btn" onclick="refreshLiveStreams()">↻</button>
+    </div>
+
+    ${hasStreams ? `
     <div class="live-strip" id="live-strip">
-      ${LIVE_STREAMS.map((s, i) => `
+      ${liveStreams.map((s, i) => `
         <div class="live-card ${i===0?'active-lc':''}" id="lc-card-${i}" onclick="liveSelectStream(${i})">
           <div class="lc-thumb">
-            <div class="lc-thumb-bg" style="background:${s.bg}"></div>
-            <div class="lc-thumb-av" style="background:${s.grad}">${s.initials}</div>
+            <div class="lc-thumb-bg" style="background:radial-gradient(ellipse at 50% 40%,${s.owner_color}33,#00000a)"></div>
+            <div class="lc-thumb-av" style="background:${s.owner_color}">${s.owner_initials}</div>
             <div class="lc-thumb-badge"><div class="lc-thumb-dot"></div>LIVE</div>
-            <div class="lc-thumb-viewers">👁 ${(s.viewers/1000).toFixed(s.viewers>999?1:0)}${s.viewers>999?'K':''}</div>
+            <div class="lc-thumb-viewers">👁 ${s.viewer_count || 0}</div>
           </div>
           <div class="lc-info">
-            <div class="lc-name">${s.name}</div>
-            <div class="lc-event">${s.event}</div>
-            <div class="lc-platform-row">
-              ${s.platforms.map(p => `<div class="lc-plat lc-plat-${p.toLowerCase()}">${p}</div>`).join('')}
-            </div>
+            <div class="lc-name">${escHtml(s.owner_name)}</div>
+            <div class="lc-event">${escHtml(s.title)}</div>
+            <div class="lc-platform-row"><div class="lc-plat lc-plat-ig">LIVE</div></div>
           </div>
         </div>`).join('')}
     </div>
@@ -2155,178 +2136,355 @@ function renderLiveTab() {
     <!-- Main broadcast -->
     <div class="live-main-wrap">
       <div class="live-broadcast-box" id="lbb">
-        <div class="lbb-bg" id="lbb-bg" style="background:${LIVE_STREAMS[0].bg}"></div>
-        <div class="lbb-particles" id="lbb-particles"></div>
-        <div class="lbb-inner">
+        <div class="lbb-bg" id="lbb-bg" style="background:radial-gradient(ellipse 80% 60% at 50% 40%,${liveStreams[0]?.owner_color || '#FF3CAC'}33,#00000a)"></div>
+        <video id="lbb-video" autoplay muted playsinline
+          style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;border-radius:14px"></video>
+        <div class="lbb-inner" style="z-index:3">
           <div class="lbb-top">
             <div style="display:flex;align-items:center;gap:.45rem">
               <div class="lbb-live-badge"><div class="lbb-live-dot"></div>LIVE</div>
-              <div class="lbb-plat-row" id="lbb-plats">
-                ${LIVE_STREAMS[0].platforms.map(p => `<div class="lbb-plat lc-plat-${p.toLowerCase()}">${p}</div>`).join('')}
-              </div>
             </div>
             <div class="lbb-right-top">
-              <div class="lbb-viewers">👁 <span id="lbb-viewer-count">${LIVE_STREAMS[0].viewers.toLocaleString()}</span></div>
+              <div class="lbb-viewers">👁 <span id="lbb-viewer-count">0</span></div>
             </div>
           </div>
           <div class="lbb-comments" id="lbb-comments"></div>
           <div class="lbb-reactions" id="lbb-reactions"></div>
           <div class="lbb-bottom">
             <div class="lbb-streamer">
-              <div class="lbb-av" id="lbb-av" style="background:${LIVE_STREAMS[0].grad}">${LIVE_STREAMS[0].initials}</div>
+              <div class="lbb-av" id="lbb-av" style="background:${liveStreams[0]?.owner_color || '#FF3CAC'}">${liveStreams[0]?.owner_initials || '??'}</div>
               <div>
-                <div class="lbb-sname" id="lbb-sname">${LIVE_STREAMS[0].name}</div>
-                <div class="lbb-shandle" id="lbb-shandle">${LIVE_STREAMS[0].handle}</div>
+                <div class="lbb-sname" id="lbb-sname">${escHtml(liveStreams[0]?.owner_name || '')}</div>
+                <div class="lbb-shandle" id="lbb-shandle">${escHtml(liveStreams[0]?.owner_tier || '')}</div>
               </div>
             </div>
-            <div class="lbb-event-tag">✦ <span id="lbb-event">${LIVE_STREAMS[0].event}</span></div>
+            <div class="lbb-event-tag">✦ <span id="lbb-event">${escHtml(liveStreams[0]?.title || '')}</span></div>
           </div>
         </div>
       </div>
+
+      <!-- Comment input -->
+      <div class="live-comment-input-row" id="live-comment-bar">
+        <input id="live-comment-input" class="live-c-input" placeholder="Say something…" maxlength="200"
+          onkeydown="if(event.key==='Enter')liveSendComment()">
+        <div class="live-emoji-btns">
+          <button onclick="liveSendReaction('🔥')">🔥</button>
+          <button onclick="liveSendReaction('💕')">💕</button>
+          <button onclick="liveSendReaction('👑')">👑</button>
+          <button onclick="liveSendReaction('✨')">✨</button>
+        </div>
+        <button class="live-send-btn" onclick="liveSendComment()">→</button>
+      </div>
     </div>
 
-    <!-- Live stats -->
+    <!-- Stats bar -->
     <div class="live-stats-row">
-      <div class="live-stat-box"><div class="lsb-num" id="ls-live">${LIVE_STREAMS.length}</div><div class="lsb-lbl">Live Now</div></div>
-      <div class="live-stat-box"><div class="lsb-num" id="ls-viewers">9.2K</div><div class="lsb-lbl">Watching</div></div>
-      <div class="live-stat-box"><div class="lsb-num" id="ls-reactions">${liveTotalReactions}</div><div class="lsb-lbl">Reactions</div></div>
-      <div class="live-stat-box"><div class="lsb-num" id="ls-deals">${liveDeals}</div><div class="lsb-lbl">Deals Closed</div></div>
-    </div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-live">${liveStreams.length}</div><div class="lsb-lbl">Live Now</div></div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-viewers">0</div><div class="lsb-lbl">Watching</div></div>
+      <div class="live-stat-box"><div class="lsb-num" id="ls-reactions">0</div><div class="lsb-lbl">Reactions</div></div>
+    </div>` : `
+    <div class="live-empty-state">
+      <div style="font-size:2.5rem;margin-bottom:.6rem">📡</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;margin-bottom:.3rem">No one is live right now</div>
+      <div style="font-size:.75rem;color:var(--muted);margin-bottom:1.2rem">Be the first to go live from your next event</div>
+    </div>`}
 
     <!-- Go Live CTA -->
-    <div class="live-golive-bar">
+    <div class="live-golive-bar" id="live-golive-bar">
       <div class="lgl-text">
         <div class="lgl-title">Go Live From Your Next Event</div>
-        <div class="lgl-sub">Stream to followers & brands. Earn influence points for every minute live.</div>
+        <div class="lgl-sub">Stream to followers & brands. Earn +100 pts for going live.</div>
       </div>
-      <button class="lgl-btn" onclick="openModal('register')">🔴 Go Live →</button>
+      <button class="lgl-btn" id="golive-btn" onclick="openGoLiveModal()">🔴 Go Live →</button>
     </div>
   `;
 
-  // Spawn particles for initial stream
-  spawnLiveParticles(LIVE_STREAMS[0].particles);
+  // Start playing first stream if any
+  if (liveStreams.length > 0) {
+    liveCurrentStream = liveStreams[0];
+    loadHlsStream(liveCurrentStream.playback_url);
+    connectLiveWs(liveCurrentStream.id);
+  }
 
-  // Start animations
-  startLiveAnimations();
+  // Update Go Live button state
+  updateGoLiveBtn();
+}
+
+async function refreshLiveStreams() {
+  try {
+    var r = await fetch('/api/live/active');
+    liveStreams = r.ok ? await r.json() : [];
+  } catch(e) {}
+  var container = document.getElementById('live-view');
+  if (container) {
+    stopLiveAnimations();
+    liveTabActive = false;
+    liveTabActive = true;
+    renderLiveTabUI(container);
+  }
 }
 
 function liveSelectStream(idx) {
-  liveCurrentIdx = idx;
-  var s = LIVE_STREAMS[idx];
-
-  // Update strip cards
+  liveCurrentStream = liveStreams[idx];
   document.querySelectorAll('.live-card').forEach(function(el, i) {
     el.classList.toggle('active-lc', i === idx);
   });
-
-  // Update broadcast
-  var bg = document.getElementById('lbb-bg');
   var avEl = document.getElementById('lbb-av');
   var snameEl = document.getElementById('lbb-sname');
   var shandle = document.getElementById('lbb-shandle');
   var eventEl = document.getElementById('lbb-event');
-  var vcEl = document.getElementById('lbb-viewer-count');
-  var plats = document.getElementById('lbb-plats');
+  var bg = document.getElementById('lbb-bg');
   var comments = document.getElementById('lbb-comments');
-
-  if (bg) bg.style.background = s.bg;
-  if (avEl) { avEl.style.background = s.grad; avEl.textContent = s.initials; }
-  if (snameEl) snameEl.textContent = s.name;
-  if (shandle) shandle.textContent = s.handle;
-  if (eventEl) eventEl.textContent = s.event;
-  if (vcEl) vcEl.textContent = s.viewers.toLocaleString();
-  if (plats) plats.innerHTML = s.platforms.map(function(p) {
-    return '<div class="lbb-plat lc-plat-' + p.toLowerCase() + '">' + p + '</div>';
-  }).join('');
+  var s = liveCurrentStream;
+  if (avEl) { avEl.style.background = s.owner_color; avEl.textContent = s.owner_initials; }
+  if (snameEl) snameEl.textContent = s.owner_name;
+  if (shandle) shandle.textContent = s.owner_tier;
+  if (eventEl) eventEl.textContent = s.title;
+  if (bg) bg.style.background = 'radial-gradient(ellipse 80% 60% at 50% 40%,' + s.owner_color + '33,#00000a)';
   if (comments) comments.innerHTML = '';
 
-  // Re-spawn particles
-  var pc = document.getElementById('lbb-particles');
-  if (pc) pc.innerHTML = '';
-  spawnLiveParticles(s.particles);
+  // Switch stream
+  stopLiveAnimations();
+  liveTabActive = true; // keep tab active
+  loadHlsStream(s.playback_url);
+  connectLiveWs(s.id);
 }
 
-function spawnLiveParticles(colors) {
-  var pc = document.getElementById('lbb-particles');
-  if (!pc) return;
-  pc.innerHTML = '';
-  for (var i = 0; i < 18; i++) {
-    var p = document.createElement('div');
-    p.className = 'lbb-particle';
-    var w = 2 + Math.random() * 3;
-    p.style.cssText = [
-      'left:' + Math.random() * 100 + '%',
-      'width:' + w + 'px', 'height:' + w + 'px',
-      'background:' + colors[Math.floor(Math.random() * colors.length)],
-      '--pdur:' + (3 + Math.random() * 4) + 's',
-      '--pdelay:' + (Math.random() * 5) + 's',
-      '--pdx:' + ((Math.random() - 0.5) * 40) + 'px'
-    ].join(';');
-    pc.appendChild(p);
+function loadHlsStream(url) {
+  var video = document.getElementById('lbb-video');
+  if (!video || !url) return;
+  if (liveHlsPlayer) { liveHlsPlayer.destroy(); liveHlsPlayer = null; }
+
+  // Load hls.js dynamically
+  if (typeof Hls === 'undefined') {
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.js';
+    script.onload = function() { _attachHls(video, url); };
+    document.head.appendChild(script);
+  } else {
+    _attachHls(video, url);
   }
 }
 
-function stopLiveAnimations() {
-  if (liveCommentInterval) { clearInterval(liveCommentInterval); liveCommentInterval = null; }
-  if (liveEmojiInterval)   { clearInterval(liveEmojiInterval);   liveEmojiInterval = null; }
-  if (liveViewerInterval)  { clearInterval(liveViewerInterval);  liveViewerInterval = null; }
+function _attachHls(video, url) {
+  if (Hls.isSupported()) {
+    var hls = new Hls({ lowLatencyMode: true });
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, function() { video.play().catch(function(){}); });
+    liveHlsPlayer = hls;
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = url;
+    video.play().catch(function(){});
+  }
 }
 
-function startLiveAnimations() {
-  // Comments
-  if (liveCommentInterval) clearInterval(liveCommentInterval);
-  liveCommentInterval = setInterval(function() {
-    var el = document.getElementById('lbb-comments');
-    if (!el) return;
-    var c = LIVE_COMMENTS[liveCommentIdx % LIVE_COMMENTS.length];
-    liveCommentIdx++;
-    var div = document.createElement('div');
-    div.className = 'lbb-comment';
-    div.innerHTML =
-      '<div class="lbb-c-av" style="background:' + c.c + ';width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.44rem;font-weight:700;color:#fff;flex-shrink:0">' +
-      c.name[1].toUpperCase() + '</div>' +
-      '<span class="lbb-c-name">' + c.name + '</span>' +
-      '<span class="lbb-c-text">' + c.text + '</span>';
-    el.appendChild(div);
-    if (el.children.length > 4) el.removeChild(el.firstChild);
-  }, 1700);
+function connectLiveWs(streamId) {
+  if (liveWs) { try { liveWs.close(); } catch(e){} liveWs = null; }
+  var proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  var wsUrl = proto + '://' + location.host + '/ws/live/' + streamId;
+  var ws = new WebSocket(wsUrl);
+  liveWs = ws;
+  var reactionCount = 0;
 
-  // Emoji reactions
-  if (liveEmojiInterval) clearInterval(liveEmojiInterval);
-  liveEmojiInterval = setInterval(function() {
-    var el = document.getElementById('lbb-reactions');
-    if (!el) return;
-    var emoji = LIVE_EMOJIS[Math.floor(Math.random() * LIVE_EMOJIS.length)];
-    var div = document.createElement('div');
-    div.className = 'lbb-emoji';
-    div.textContent = emoji;
-    el.appendChild(div);
-    setTimeout(function() { if (div.parentNode) div.parentNode.removeChild(div); }, 2900);
-  }, 950);
+  ws.onmessage = function(e) {
+    try {
+      var msg = JSON.parse(e.data);
+      if (msg.type === 'comment') {
+        appendLiveComment(msg.name, msg.text, msg.color);
+      } else if (msg.type === 'reaction') {
+        floatEmoji(msg.emoji);
+        reactionCount++;
+        var el = document.getElementById('ls-reactions');
+        if (el) el.textContent = reactionCount;
+      } else if (msg.type === 'viewer_count') {
+        var vcEl = document.getElementById('lbb-viewer-count');
+        var vsEl = document.getElementById('ls-viewers');
+        // Update strip card too
+        var cards = document.querySelectorAll('.lc-thumb-viewers');
+        if (vcEl) vcEl.textContent = msg.count;
+        if (vsEl) vsEl.textContent = msg.count;
+        // Update the correct card
+        liveStreams.forEach(function(s, i) {
+          if (s.id === streamId) {
+            s.viewer_count = msg.count;
+            if (cards[i]) cards[i].textContent = '👁 ' + msg.count;
+          }
+        });
+      } else if (msg.type === 'stream_ended') {
+        appendLiveComment('System', 'Stream has ended', '#888');
+        var videoEl = document.getElementById('lbb-video');
+        if (videoEl) videoEl.src = '';
+      } else if (msg.type === 'stream_active') {
+        if (liveCurrentStream && liveCurrentStream.id === streamId) {
+          loadHlsStream(liveCurrentStream.playback_url);
+        }
+      }
+    } catch(ex) {}
+  };
 
-  // Viewer count drift
-  if (liveViewerInterval) clearInterval(liveViewerInterval);
+  ws.onclose = function() {
+    // Try to reconnect after 3s if tab still active
+    setTimeout(function() {
+      if (liveTabActive && liveCurrentStream && liveCurrentStream.id === streamId) {
+        connectLiveWs(streamId);
+      }
+    }, 3000);
+  };
+
+  // Keepalive ping every 25s
   liveViewerInterval = setInterval(function() {
-    var vcEl = document.getElementById('lbb-viewer-count');
-    if (!vcEl) return;
-    var cur = parseInt(vcEl.textContent.replace(/,/g, '')) || 1847;
-    var delta = Math.floor(Math.random() * 12) - 4;
-    vcEl.textContent = Math.max(100, cur + delta).toLocaleString();
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({type:'ping'}));
+  }, 25000);
+}
 
-    // Update total stats
-    liveTotalViewers += Math.floor(Math.random() * 6) - 1;
-    liveTotalReactions += Math.floor(Math.random() * 3);
-    var tvEl = document.getElementById('ls-viewers');
-    var trEl = document.getElementById('ls-reactions');
-    if (tvEl) tvEl.textContent = (liveTotalViewers / 1000).toFixed(1) + 'K';
-    if (trEl) trEl.textContent = liveTotalReactions;
-  }, 2000);
+function appendLiveComment(name, text, color) {
+  var el = document.getElementById('lbb-comments');
+  if (!el) return;
+  var div = document.createElement('div');
+  div.className = 'lbb-comment';
+  div.innerHTML =
+    '<div class="lbb-c-av" style="background:' + (color||'#FF3CAC') + ';width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.44rem;font-weight:700;color:#fff;flex-shrink:0">' +
+    (name||'?')[0].toUpperCase() + '</div>' +
+    '<span class="lbb-c-name">' + escHtml(name||'') + '</span>' +
+    '<span class="lbb-c-text">' + escHtml(text||'') + '</span>';
+  el.appendChild(div);
+  if (el.children.length > 5) el.removeChild(el.firstChild);
+}
 
-  // Auto-cycle streams every 20s
-  setTimeout(function autoCycle() {
-    if (!liveTabActive) return;
-    var next = (liveCurrentIdx + 1) % LIVE_STREAMS.length;
-    liveSelectStream(next);
-    setTimeout(autoCycle, 20000);
-  }, 20000);
+function floatEmoji(emoji) {
+  var el = document.getElementById('lbb-reactions');
+  if (!el) return;
+  var div = document.createElement('div');
+  div.className = 'lbb-emoji';
+  div.textContent = emoji;
+  el.appendChild(div);
+  setTimeout(function() { if (div.parentNode) div.parentNode.removeChild(div); }, 2900);
+}
+
+function liveSendComment() {
+  var input = document.getElementById('live-comment-input');
+  if (!input || !input.value.trim()) return;
+  if (!liveWs || liveWs.readyState !== WebSocket.OPEN) {
+    toast('Not connected to stream'); return;
+  }
+  var name = currentUser ? (currentUser.display_name || currentUser.username) : 'Guest';
+  var color = currentUser ? (currentUser.avatar_color || '#FF3CAC') : '#FF3CAC';
+  liveWs.send(JSON.stringify({type:'comment', name: name, text: input.value.trim(), color: color}));
+  input.value = '';
+}
+
+function liveSendReaction(emoji) {
+  if (!liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+  liveWs.send(JSON.stringify({type:'reaction', emoji: emoji}));
+  floatEmoji(emoji); // show locally immediately
+}
+
+/* ── GO LIVE MODAL ── */
+var myLiveStream = null; // the stream the current user is broadcasting
+
+function updateGoLiveBtn() {
+  var btn = document.getElementById('golive-btn');
+  if (!btn) return;
+  if (!currentUser) {
+    btn.textContent = '🔴 Go Live →';
+    btn.onclick = function() { openModal('register'); };
+    return;
+  }
+  if (myLiveStream) {
+    btn.textContent = '⏹ End Stream';
+    btn.style.background = 'linear-gradient(135deg,#ff4444,#cc0000)';
+    btn.onclick = endMyStream;
+  } else {
+    btn.textContent = '🔴 Go Live →';
+    btn.style.background = '';
+    btn.onclick = openGoLiveModal;
+  }
+}
+
+function openGoLiveModal() {
+  if (!currentUser) { openModal('register'); return; }
+  var m = document.getElementById('modal-backdrop');
+  if (!m) return;
+  m.innerHTML = `
+    <div class="modal-box" style="max-width:440px">
+      <div class="modal-close" onclick="closeModal()">✕</div>
+      <div class="modal-title">🔴 Go Live</div>
+      <div class="modal-sub" style="margin-bottom:1.2rem">Start your live stream. Share your stream key with OBS, or stream from your phone.</div>
+      <div class="form-group">
+        <label class="form-label">Stream Title</label>
+        <input id="golive-title" class="form-input" placeholder="${escHtml((currentUser.display_name||currentUser.username) + "'s Live")}" maxlength="120">
+      </div>
+      <button class="btn-full btn-hot" id="golive-submit-btn" onclick="startMyStream()" style="margin-top:.8rem;padding:.65rem">
+        🔴 Start Stream
+      </button>
+      <div id="golive-result" style="display:none;margin-top:1.2rem">
+        <div style="font-size:.75rem;color:var(--muted);margin-bottom:.4rem;font-weight:600">YOUR STREAM KEY</div>
+        <div style="background:var(--card2);border-radius:8px;padding:.6rem .8rem;font-family:monospace;font-size:.72rem;color:var(--txt);word-break:break-all;margin-bottom:.5rem" id="golive-key">—</div>
+        <div style="font-size:.75rem;color:var(--muted);margin-bottom:.4rem;font-weight:600">RTMP URL</div>
+        <div style="background:var(--card2);border-radius:8px;padding:.6rem .8rem;font-family:monospace;font-size:.72rem;color:var(--txt);margin-bottom:.9rem" id="golive-rtmp">rtmps://global-live.mux.com:443/app</div>
+        <div style="font-size:.72rem;color:var(--muted);line-height:1.6;margin-bottom:.8rem">
+          📱 <b>From your phone:</b> Use Larix Broadcaster or Streamlabs — paste the RTMP URL and stream key.<br>
+          💻 <b>From OBS:</b> Settings → Stream → Custom → paste URL and key.
+        </div>
+        <button class="btn-full" onclick="closeModal()" style="background:var(--card2);color:var(--txt);border:1px solid var(--border);border-radius:10px;padding:.5rem;font-size:.82rem;cursor:pointer">
+          Done — close
+        </button>
+      </div>
+    </div>`;
+  m.style.display = 'flex';
+}
+
+async function startMyStream() {
+  var title = (document.getElementById('golive-title')?.value || '').trim();
+  var btn = document.getElementById('golive-submit-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Starting…'; }
+
+  try {
+    var r = await fetch('/api/live/start', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + localStorage.getItem('synf_token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({title: title || undefined})
+    });
+    if (!r.ok) { var e = await r.json(); throw new Error(e.detail || 'Failed'); }
+    myLiveStream = await r.json();
+
+    // Show stream key
+    var result = document.getElementById('golive-result');
+    var keyEl   = document.getElementById('golive-key');
+    var rtmpEl  = document.getElementById('golive-rtmp');
+    if (result) result.style.display = 'block';
+    if (keyEl)  keyEl.textContent  = myLiveStream.stream_key;
+    if (rtmpEl) rtmpEl.textContent = myLiveStream.rtmp_url;
+    if (btn) { btn.style.display = 'none'; }
+
+    updateGoLiveBtn();
+    toast('Stream started! Share your key to go live.');
+
+    // Refresh streams list after 3s
+    setTimeout(refreshLiveStreams, 3000);
+
+  } catch(err) {
+    toast('Error: ' + err.message);
+    if (btn) { btn.disabled = false; btn.textContent = '🔴 Start Stream'; }
+  }
+}
+
+async function endMyStream() {
+  if (!myLiveStream) return;
+  try {
+    await fetch('/api/live/' + myLiveStream.id + '/end', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + localStorage.getItem('synf_token') }
+    });
+    myLiveStream = null;
+    updateGoLiveBtn();
+    toast('Stream ended');
+    setTimeout(refreshLiveStreams, 1500);
+  } catch(e) {
+    toast('Could not end stream');
+  }
 }

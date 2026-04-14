@@ -463,7 +463,8 @@ def startup():
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
-        # Contact CRM tables created by create_all on first boot
+        # Contact CRM + Live stream tables created by create_all on first boot
+        # syn_live_streams handled by create_all
     ]
     try:
         with engine.connect() as conn:
@@ -930,3 +931,258 @@ def crm_stats(u: User = Depends(get_current_user), db: Session = Depends(get_db)
         "follow_ups_due": follow_ups_due,
         "contacted": stages.get("contacted", 0),
     }
+
+# ══════════════════════════════════════════════
+# LIVE STREAMING — MUX INTEGRATION
+# ══════════════════════════════════════════════
+
+from fastapi import WebSocket, WebSocketDisconnect
+import json, base64
+
+MUX_TOKEN_ID     = os.environ.get("MUX_TOKEN_ID",     "f528d9ac-95f5-4acd-94fc-e344abb63fe0")
+MUX_TOKEN_SECRET = os.environ.get("MUX_TOKEN_SECRET", "i/Z99YZvjZsqqk5noTT0PqCg6W6T5MhyjxV3h0N6I1PV92DNcpUFER7PBWpUkm6xM6/aRGf8JqF")
+MUX_API_BASE     = "https://api.mux.com"
+
+def mux_auth_header() -> str:
+    creds = base64.b64encode(f"{MUX_TOKEN_ID}:{MUX_TOKEN_SECRET}".encode()).decode()
+    return f"Basic {creds}"
+
+class LiveStream(Base):
+    __tablename__ = "syn_live_streams"
+    id             = Column(Integer, primary_key=True, index=True)
+    owner_id       = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    mux_stream_id  = Column(String(120), nullable=False)
+    mux_playback_id = Column(String(120), default="")
+    stream_key     = Column(String(200), default="")
+    rtmp_url       = Column(String(200), default="rtmps://global-live.mux.com:443/app")
+    title          = Column(String(200), default="")
+    is_live        = Column(Boolean, default=False)
+    viewer_count   = Column(Integer, default=0)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    ended_at       = Column(DateTime(timezone=True), nullable=True)
+
+def fmt_stream(s: LiveStream, owner: User = None) -> dict:
+    dn = owner.display_name or owner.username if owner else "Unknown"
+    initials = "".join(w[0].upper() for w in dn.split()[:2]) if owner else "??"
+    return {
+        "id": s.id,
+        "mux_stream_id": s.mux_stream_id,
+        "mux_playback_id": s.mux_playback_id,
+        "playback_url": f"https://stream.mux.com/{s.mux_playback_id}.m3u8" if s.mux_playback_id else "",
+        "thumbnail_url": f"https://image.mux.com/{s.mux_playback_id}/thumbnail.jpg?time=0" if s.mux_playback_id else "",
+        "stream_key": s.stream_key,
+        "rtmp_url": s.rtmp_url,
+        "title": s.title,
+        "is_live": s.is_live,
+        "viewer_count": s.viewer_count,
+        "owner_id": s.owner_id,
+        "owner_name": dn,
+        "owner_initials": initials,
+        "owner_color": owner.avatar_color if owner else "#FF3CAC",
+        "owner_tier": owner.tier if owner else "Scout",
+        "created_at": s.created_at.isoformat() if s.created_at else None,
+    }
+
+# ── WebSocket connection manager ──
+class LiveConnectionManager:
+    def __init__(self):
+        # stream_id -> list of websockets
+        self.rooms: dict[int, list[WebSocket]] = {}
+
+    async def connect(self, stream_id: int, ws: WebSocket):
+        await ws.accept()
+        if stream_id not in self.rooms:
+            self.rooms[stream_id] = []
+        self.rooms[stream_id].append(ws)
+
+    def disconnect(self, stream_id: int, ws: WebSocket):
+        if stream_id in self.rooms:
+            self.rooms[stream_id] = [w for w in self.rooms[stream_id] if w != ws]
+
+    async def broadcast(self, stream_id: int, message: dict):
+        if stream_id not in self.rooms:
+            return
+        dead = []
+        for ws in self.rooms[stream_id]:
+            try:
+                await ws.send_json(message)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(stream_id, ws)
+
+    def viewer_count(self, stream_id: int) -> int:
+        return len(self.rooms.get(stream_id, []))
+
+live_manager = LiveConnectionManager()
+
+# ── Start a live stream ──
+@app.post("/api/live/start", status_code=201)
+async def start_live_stream(
+    title: str = "",
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Check if user already has an active stream
+    existing = db.query(LiveStream).filter(
+        LiveStream.owner_id == u.id,
+        LiveStream.is_live == True
+    ).first()
+    if existing:
+        return fmt_stream(existing, u)
+
+    # Create stream on Mux
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.post(
+            f"{MUX_API_BASE}/video/v1/live-streams",
+            headers={"Authorization": mux_auth_header(), "Content-Type": "application/json"},
+            json={
+                "playback_policy": ["public"],
+                "new_asset_settings": {"playback_policy": ["public"]},
+                "latency_mode": "low",
+                "reconnect_window": 60,
+            }
+        )
+        if r.status_code not in (200, 201):
+            raise HTTPException(502, f"Mux error: {r.text[:200]}")
+        data = r.json()["data"]
+
+    stream = LiveStream(
+        owner_id=u.id,
+        mux_stream_id=data["id"],
+        mux_playback_id=data["playback_ids"][0]["id"] if data.get("playback_ids") else "",
+        stream_key=data.get("stream_key", ""),
+        rtmp_url="rtmps://global-live.mux.com:443/app",
+        title=title or f"{u.display_name or u.username}'s Live",
+        is_live=True,
+    )
+    db.add(stream)
+    u.influence_score += 100
+    update_tier(u)
+    db.commit()
+    db.refresh(stream)
+    return fmt_stream(stream, u)
+
+# ── End a live stream ──
+@app.post("/api/live/{stream_id}/end")
+async def end_live_stream(
+    stream_id: int,
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    stream = db.query(LiveStream).filter(
+        LiveStream.id == stream_id,
+        LiveStream.owner_id == u.id
+    ).first()
+    if not stream:
+        raise HTTPException(404, "Stream not found")
+
+    # Tell Mux to end the stream
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        await client.put(
+            f"{MUX_API_BASE}/video/v1/live-streams/{stream.mux_stream_id}/complete",
+            headers={"Authorization": mux_auth_header()}
+        )
+
+    stream.is_live = False
+    stream.ended_at = datetime.utcnow()
+    db.commit()
+
+    # Notify all viewers
+    await live_manager.broadcast(stream_id, {"type": "stream_ended"})
+    return {"ended": True}
+
+# ── Get all active streams ──
+@app.get("/api/live/active")
+def get_active_streams(db: Session = Depends(get_db)):
+    streams = db.query(LiveStream).filter(LiveStream.is_live == True)\
+                .order_by(LiveStream.created_at.desc()).all()
+    result = []
+    for s in streams:
+        owner = db.query(User).filter(User.id == s.owner_id).first()
+        d = fmt_stream(s, owner)
+        d["viewer_count"] = live_manager.viewer_count(s.id)
+        result.append(d)
+    return result
+
+# ── Get a single stream's info ──
+@app.get("/api/live/{stream_id}")
+def get_stream(stream_id: int, db: Session = Depends(get_db)):
+    stream = db.query(LiveStream).filter(LiveStream.id == stream_id).first()
+    if not stream:
+        raise HTTPException(404, "Stream not found")
+    owner = db.query(User).filter(User.id == stream.owner_id).first()
+    d = fmt_stream(stream, owner)
+    d["viewer_count"] = live_manager.viewer_count(stream_id)
+    return d
+
+# ── WebSocket for real-time comments & reactions ──
+@app.websocket("/ws/live/{stream_id}")
+async def live_websocket(stream_id: int, ws: WebSocket, db: Session = Depends(get_db)):
+    stream = db.query(LiveStream).filter(LiveStream.id == stream_id).first()
+    if not stream:
+        await ws.close(code=4004)
+        return
+
+    await live_manager.connect(stream_id, ws)
+
+    # Broadcast updated viewer count
+    count = live_manager.viewer_count(stream_id)
+    await live_manager.broadcast(stream_id, {"type": "viewer_count", "count": count})
+
+    try:
+        while True:
+            raw = await ws.receive_text()
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
+
+            msg_type = msg.get("type")
+
+            if msg_type == "comment":
+                await live_manager.broadcast(stream_id, {
+                    "type": "comment",
+                    "name": msg.get("name", "Anonymous"),
+                    "text": str(msg.get("text", ""))[:200],
+                    "color": msg.get("color", "#FF3CAC"),
+                })
+
+            elif msg_type == "reaction":
+                await live_manager.broadcast(stream_id, {
+                    "type": "reaction",
+                    "emoji": msg.get("emoji", "🔥"),
+                })
+
+            elif msg_type == "ping":
+                await ws.send_json({"type": "pong"})
+
+    except WebSocketDisconnect:
+        live_manager.disconnect(stream_id, ws)
+        count = live_manager.viewer_count(stream_id)
+        await live_manager.broadcast(stream_id, {"type": "viewer_count", "count": count})
+
+# ── Mux webhook (stream goes active/idle) ──
+@app.post("/api/live/webhook")
+async def mux_webhook(request: Request, db: Session = Depends(get_db)):
+    body = await request.json()
+    event_type = body.get("type", "")
+    data = body.get("data", {})
+    mux_stream_id = data.get("id", "")
+
+    stream = db.query(LiveStream).filter(LiveStream.mux_stream_id == mux_stream_id).first()
+    if not stream:
+        return {"ok": True}
+
+    if event_type == "video.live_stream.active":
+        stream.is_live = True
+        db.commit()
+        await live_manager.broadcast(stream.id, {"type": "stream_active"})
+
+    elif event_type in ("video.live_stream.idle", "video.live_stream.disconnected"):
+        stream.is_live = False
+        stream.ended_at = datetime.utcnow()
+        db.commit()
+        await live_manager.broadcast(stream.id, {"type": "stream_ended"})
+
+    return {"ok": True}
