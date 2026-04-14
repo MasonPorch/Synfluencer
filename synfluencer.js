@@ -503,10 +503,19 @@ function switchTab(btn, tab) {
   const reel = document.getElementById('reel');
   const grid = document.getElementById('grid');
   const liveView = document.getElementById('live-view');
+
+  // If leaving live tab, stop all animations and reset so re-entry re-renders fresh
+  if (tab !== 'live' && liveTabActive) {
+    stopLiveAnimations();
+    liveTabActive = false;
+    if (liveView) liveView.innerHTML = '';
+  }
+
   // Hide all
   if (reel) reel.style.display = 'none';
   if (grid) grid.style.display = 'none';
   if (liveView) liveView.style.display = 'none';
+
   if (tab === 'grid') {
     if (grid) { grid.style.display = 'grid'; renderGrid(); }
   } else if (tab === 'live') {
@@ -2255,6 +2264,12 @@ function spawnLiveParticles(colors) {
     ].join(';');
     pc.appendChild(p);
   }
+}
+
+function stopLiveAnimations() {
+  if (liveCommentInterval) { clearInterval(liveCommentInterval); liveCommentInterval = null; }
+  if (liveEmojiInterval)   { clearInterval(liveEmojiInterval);   liveEmojiInterval = null; }
+  if (liveViewerInterval)  { clearInterval(liveViewerInterval);  liveViewerInterval = null; }
 }
 
 function startLiveAnimations() {
