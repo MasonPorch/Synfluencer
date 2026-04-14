@@ -1167,6 +1167,7 @@ app-shell { background: transparent !important; position:relative; z-index:1; }
 
 /* Live view container */
 .live-view {
+  flex-direction: column;
   display:none;
   flex-direction:column;
   height:100%;
