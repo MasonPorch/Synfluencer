@@ -1167,7 +1167,6 @@ app-shell { background: transparent !important; position:relative; z-index:1; }
 
 /* Live view container */
 .live-view {
-  flex-direction: column;
   display:none;
   flex-direction:column;
   height:100%;
@@ -1399,3 +1398,29 @@ app-shell { background: transparent !important; position:relative; z-index:1; }
   box-shadow:0 0 18px rgba(255,60,172,.28);transition:all .2s;
 }
 .lgl-btn:hover{opacity:.9;box-shadow:0 0 28px rgba(255,60,172,.45)}
+
+/* ── Live tab additions ── */
+.live-loading { display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3rem; }
+.live-spinner { width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--hot);border-radius:50%;animation:spin .8s linear infinite; }
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.live-refresh-btn { background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;margin-left:.5rem;padding:.1rem .3rem;border-radius:4px;transition:color .15s; }
+.live-refresh-btn:hover{color:var(--txt)}
+
+.live-empty-state { display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2.5rem 1rem;text-align:center; }
+
+/* Comment input row */
+.live-comment-input-row {
+  display:flex;align-items:center;gap:.4rem;padding:.5rem .6rem;
+  background:rgba(255,255,255,.04);border-radius:10px;margin-top:.5rem;
+}
+.live-c-input {
+  flex:1;background:none;border:none;outline:none;color:var(--txt);
+  font-size:.78rem;font-family:'DM Sans',sans-serif;
+  placeholder-color:var(--muted);
+}
+.live-c-input::placeholder{color:var(--muted)}
+.live-emoji-btns{display:flex;gap:.15rem}
+.live-emoji-btns button{background:none;border:none;cursor:pointer;font-size:1rem;padding:.1rem;opacity:.7;transition:opacity .15s}
+.live-emoji-btns button:hover{opacity:1}
+.live-send-btn{background:var(--hot);color:#fff;border:none;border-radius:7px;padding:.3rem .65rem;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600}
