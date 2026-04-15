@@ -386,6 +386,7 @@ function buildPost(p) {
       <button class="${likeClass}" id="like-${p.id}" onclick="toggleLikePost(${p.id},this)">❤️ <span>${p.like_count}</span></button>
       <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
       <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
+      ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act follow-btn" id="follow-' + p.author.id + '" onclick="toggleFollow(' + p.author.id + ',this)" style="font-size:.7rem">' + (isFollowing(p.author.id) ? '✓ Following' : '+ Follow') + '</button>' : ''}
       <div class="pts-tag"><div class="pts-tag-dot"></div>+${p.pts} pts</div>
     </div>
   </div>`;
@@ -479,6 +480,11 @@ async function toggleLikePost(id, btn) {
     const span = btn.querySelector('span');
     if (span) span.textContent = data.like_count;
     btn.className = data.liked ? 'act liked' : 'act';
+    // FYP learning: track liked post's niches
+    if (data.liked) {
+      const post = allPosts.find(p => p.id === id);
+      if (post) trackFypLike(id, post);
+    }
   } catch(e) { toast('Could not update like'); }
 }
 
@@ -496,25 +502,169 @@ async function deletePost(id, btn) {
   } catch(e) { toast('Could not delete post'); }
 }
 
-/* ── TABS ── */
+/* ══ TABS ══ */
 function switchTab(btn, tab) {
   document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
-  btn.classList.add('on');
-  const reel = document.getElementById('reel');
-  const grid = document.getElementById('grid');
-  const liveView = document.getElementById('live-view');
-  // Hide all
-  if (reel) reel.style.display = 'none';
-  if (grid) grid.style.display = 'none';
-  if (liveView) liveView.style.display = 'none';
-  if (tab === 'grid') {
-    if (grid) { grid.style.display = 'grid'; renderGrid(); }
-  } else if (tab === 'live') {
-    if (liveView) { liveView.style.display = 'flex'; renderLiveTab(); }
-  } else {
-    if (reel) reel.style.display = '';
+  if (btn) btn.classList.add('on');
+  const reel       = document.getElementById('reel');
+  const grid       = document.getElementById('grid');
+  const liveView   = document.getElementById('live-view');
+  const fypView    = document.getElementById('fyp-view');
+  const followView = document.getElementById('following-view');
+  const nicheView  = document.getElementById('niche-view');
+  [reel, grid, liveView, fypView, followView, nicheView].forEach(el => { if (el) el.style.display = 'none'; });
+  if (tab === 'grid')           { if (grid)        { grid.style.display = 'grid'; renderGrid(); } }
+  else if (tab === 'live')      { if (liveView)    { liveView.style.display = 'flex'; renderLiveTab(); } }
+  else if (tab === 'fyp')       { if (fypView)     { fypView.style.display = ''; renderFYP(); } }
+  else if (tab === 'following') { if (followView)  { followView.style.display = ''; renderFollowing(); } }
+  else if (tab === 'niche')     { if (nicheView)   { nicheView.style.display = ''; renderNiche(currentNiche); } }
+  else                          { if (reel)        { reel.style.display = ''; } }
+}
+
+
+/* ══════════════════════════════════════════════
+   NICHE REGISTRY
+══════════════════════════════════════════════ */
+let currentNiche = null;
+const NICHE_LIST = [
+  {tag:'fashion',   emoji:'👗', label:'Fashion'},   {tag:'beauty',   emoji:'💄', label:'Beauty'},
+  {tag:'luxury',    emoji:'💎', label:'Luxury'},    {tag:'fitness',  emoji:'💪', label:'Fitness'},
+  {tag:'travel',    emoji:'✈️', label:'Travel'},    {tag:'food',     emoji:'🍽️', label:'Food'},
+  {tag:'music',     emoji:'🎵', label:'Music'},     {tag:'art',      emoji:'🎨', label:'Art'},
+  {tag:'tech',      emoji:'💻', label:'Tech'},      {tag:'business', emoji:'💼', label:'Business'},
+  {tag:'wellness',  emoji:'🧘', label:'Wellness'},  {tag:'auto',     emoji:'🚗', label:'Auto'},
+  {tag:'sports',    emoji:'🏆', label:'Sports'},    {tag:'gaming',   emoji:'🎮', label:'Gaming'},
+  {tag:'comedy',    emoji:'😂', label:'Comedy'},    {tag:'dance',    emoji:'💃', label:'Dance'},
+  {tag:'photo',     emoji:'📸', label:'Photo'},     {tag:'lifestyle',emoji:'✨', label:'Lifestyle'},
+  {tag:'events',    emoji:'🎪', label:'Events'},    {tag:'yacht',    emoji:'⛵', label:'Yachts'},
+  {tag:'runway',    emoji:'👠', label:'Runway'},    {tag:'branding', emoji:'📣', label:'Branding'},
+];
+
+/* ══════════════════════════════════════════════
+   FYP ENGINE
+══════════════════════════════════════════════ */
+let fypLikes = JSON.parse(localStorage.getItem('synf_fyp_likes') || '{}');
+let fypNicheCounts = {};
+
+function computeFypWeights() {
+  fypNicheCounts = {};
+  Object.values(fypLikes).forEach(tags => {
+    (tags || []).forEach(t => { fypNicheCounts[t] = (fypNicheCounts[t] || 0) + 1; });
+  });
+  const interests = (currentUser && currentUser.interests) ? currentUser.interests.split(',') : [];
+  interests.forEach(t => { if (t.trim()) fypNicheCounts[t.trim()] = (fypNicheCounts[t.trim()] || 0) + 2; });
+}
+
+function postNicheTags(post) {
+  const text = ((post.caption || '') + ' ' + (post.tag || '')).toLowerCase();
+  const matched = [];
+  NICHE_LIST.forEach(n => {
+    if (text.includes(n.tag) || text.includes(n.label.toLowerCase())) matched.push(n.tag);
+  });
+  return matched.length ? matched : ['general'];
+}
+
+function scoreFypPost(post) {
+  computeFypWeights();
+  const tags = postNicheTags(post);
+  let score = (post.like_count || 0) * 3;
+  tags.forEach(t => { score += (fypNicheCounts[t] || 0) * 10; });
+  const age = post.time_ago || '';
+  if (age.includes('m ago')) score += 50;
+  else if (age.includes('h ago') && parseInt(age) < 6) score += 20;
+  return score;
+}
+
+// Record a like for FYP learning
+function trackFypLike(postId, post) {
+  const tags = postNicheTags(post);
+  fypLikes[postId] = tags;
+  localStorage.setItem('synf_fyp_likes', JSON.stringify(fypLikes));
+}
+
+async function renderFYP() {
+  const container = document.getElementById('fyp-view');
+  if (!container) return;
+  if (!currentUser) { container.innerHTML = buildFeedGateHtml('Sign in to get your personalized FYP'); return; }
+  container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Loading…</div>';
+  if (!allPosts.length) {
+    try {
+      const res = await fetch(API + '/api/posts?limit=60', { headers: authToken ? {'Authorization':'Bearer '+authToken} : {} });
+      if (res.ok) { allPosts = await res.json(); feedLoaded = true; }
+    } catch(e) {}
+  }
+  computeFypWeights();
+  const sorted = [...allPosts].sort((a, b) => scoreFypPost(b) - scoreFypPost(a));
+  if (!sorted.length) { container.innerHTML = buildEmptyFeed(); return; }
+  container.innerHTML = '';
+  const topNiches = Object.entries(fypNicheCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([t]) => t);
+  if (topNiches.length) {
+    const pills = topNiches.map(t => {
+      const n = NICHE_LIST.find(x => x.tag === t);
+      return '<span style="background:rgba(255,60,172,.1);color:var(--hot);border:1px solid rgba(255,60,172,.2);border-radius:999px;padding:.22rem .65rem;font-size:.68rem">' + (n ? n.emoji + ' ' + n.label : t) + '</span>';
+    }).join('');
+    container.insertAdjacentHTML('beforeend', '<div style="padding:.6rem 1rem;display:flex;gap:.4rem;flex-wrap:wrap;border-bottom:1px solid var(--border)"><span style="font-size:.65rem;color:var(--muted);align-self:center;margin-right:.2rem">Curated for you:</span>' + pills + '</div>');
+  }
+  sorted.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
+}
+
+/* ══════════════════════════════════════════════
+   FOLLOWING FEED
+══════════════════════════════════════════════ */
+async function renderFollowing() {
+  const container = document.getElementById('following-view');
+  if (!container) return;
+  if (!currentUser) { container.innerHTML = buildFeedGateHtml('Sign in to see posts from people you follow'); return; }
+  container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Loading…</div>';
+  try {
+    const res = await fetch(API + '/api/posts/following?limit=40', { headers: {'Authorization':'Bearer '+authToken} });
+    if (!res.ok) throw new Error();
+    const posts = await res.json();
+    if (!posts.length) {
+      container.innerHTML = '<div style="padding:3rem 2rem;text-align:center"><div style="font-size:2rem;margin-bottom:.8rem">👥</div><div style="font-family:\'Syne\',sans-serif;font-size:1rem;font-weight:700;margin-bottom:.4rem">No posts yet</div><div style="font-size:.8rem;color:var(--muted)">Follow people in The Hub feed to see their posts here</div></div>';
+      return;
+    }
+    container.innerHTML = '';
+    posts.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
+  } catch(e) {
+    container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Could not load following feed</div>';
   }
 }
+
+function buildFeedGateHtml(msg) {
+  return '<div style="padding:3rem 2rem;text-align:center"><div style="font-size:2rem;margin-bottom:.8rem">✦</div><div style="font-family:\'Syne\',sans-serif;font-size:1rem;font-weight:700;margin-bottom:.4rem">' + escHtml(msg) + '</div><button onclick="openModal(\'login\')" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;padding:.5rem 1.3rem;border-radius:999px;font-size:.8rem;cursor:pointer;font-family:\'DM Sans\',sans-serif;font-weight:500;margin-top:.8rem">Sign In</button></div>';
+}
+
+/* ══════════════════════════════════════════════
+   NICHE FEED
+══════════════════════════════════════════════ */
+function renderNicheBar() {
+  const bar = document.getElementById('niche-bar');
+  if (!bar) return;
+  bar.innerHTML = NICHE_LIST.map(n =>
+    '<button class="niche-pill' + (currentNiche===n.tag?' niche-pill-on':'') + '" onclick="selectNiche(\'' + n.tag + '\')">' + n.emoji + ' ' + n.label + '</button>'
+  ).join('');
+}
+
+function selectNiche(tag) {
+  currentNiche = tag;
+  renderNicheBar();
+  const nicheBtn = document.getElementById('htab-niche');
+  if (nicheBtn) { switchTab(nicheBtn, 'niche'); nicheBtn.classList.add('on'); }
+  else renderNiche(tag);
+}
+
+function renderNiche(tag) {
+  const container = document.getElementById('niche-view');
+  if (!container) return;
+  if (!tag) { container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Pick a niche above</div>'; return; }
+  const n = NICHE_LIST.find(x => x.tag === tag);
+  const filtered = allPosts.filter(p => postNicheTags(p).includes(tag));
+  container.innerHTML = '<div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);font-size:.82rem;font-weight:600">' + (n ? n.emoji + ' ' + n.label : tag) + ' · ' + filtered.length + ' posts</div>';
+  if (!filtered.length) { container.insertAdjacentHTML('beforeend', '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No posts tagged with this niche yet</div>'); return; }
+  filtered.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
+}
+
 
 function renderGrid() {
   const grid = document.getElementById('grid');
@@ -594,14 +744,25 @@ function syncScoreCard() {
   const initials = (currentUser.display_name || currentUser.username || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
   const g = id => document.getElementById(id);
   if (g('mc-av-initials')) {
-    g('mc-av-initials').textContent = initials;
-    g('mc-av-initials').style.background = currentUser.avatar_color || 'linear-gradient(135deg,var(--hot),#B721FF)';
+    if (currentUser.avatar_url) {
+      g('mc-av-initials').style.backgroundImage = 'url(' + currentUser.avatar_url + ')';
+      g('mc-av-initials').style.backgroundSize = 'cover';
+      g('mc-av-initials').style.backgroundPosition = 'center';
+      g('mc-av-initials').textContent = '';
+    } else {
+      g('mc-av-initials').textContent = initials;
+      g('mc-av-initials').style.background = currentUser.avatar_color || 'linear-gradient(135deg,var(--hot),#B721FF)';
+      g('mc-av-initials').style.backgroundImage = '';
+    }
   }
   if (g('mc-name')) g('mc-name').textContent = currentUser.display_name || currentUser.username;
-  if (g('mc-tier')) g('mc-tier').textContent = (currentUser.tier === 'Syndicate' ? '👑' : '★') + ' ' + currentUser.tier + ' · ' + score.toLocaleString() + ' pts';
+  const ageStr = currentUser.age ? ' · Age ' + currentUser.age : '';
+  if (g('mc-tier')) g('mc-tier').textContent = (currentUser.tier === 'Syndicate' ? '👑' : '★') + ' ' + currentUser.tier + ageStr;
   if (g('mc-score')) g('mc-score').textContent = score.toLocaleString();
   if (g('mc-bar-fill')) g('mc-bar-fill').style.width = Math.min(100, Math.round(score / 10000 * 100)) + '%';
   if (g('mc-login-prompt')) g('mc-login-prompt').style.display = 'none';
+  // Bio
+  if (g('mc-bio')) { g('mc-bio').textContent = currentUser.bio || ''; g('mc-bio').style.display = currentUser.bio ? '' : 'none'; }
 }
 
 /* ══════════════════════════════════════════════
@@ -1843,8 +2004,12 @@ function openModal(type) {
           <div class="form-group"><label>Display name</label><input id="authName" class="form-input" placeholder="Camila R."></div>
           <div class="form-group"><label>Username</label><input id="authUser" class="form-input" placeholder="camila.r" autocomplete="username"></div>
         </div>
-        <div class="form-group"><label>Email</label><input id="authEmail" type="email" class="form-input" placeholder="you@email.com" autocomplete="email"></div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:.7rem;align-items:end">
+          <div class="form-group"><label>Email</label><input id="authEmail" type="email" class="form-input" placeholder="you@email.com" autocomplete="email"></div>
+          <div class="form-group" style="margin:0"><label>Age</label><input id="authAge" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:70px"></div>
+        </div>
         <div class="form-group"><label>Password <span style="color:var(--muted);font-size:.7rem">(min 6 chars)</span></label><input id="authPass" type="password" class="form-input" placeholder="••••••••" autocomplete="new-password"></div>
+        <div class="form-group"><label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label><input id="authBio" class="form-input" placeholder="Model · Miami · living on the runway ✨"></div>
         <button onclick="doRegister()" class="btn-full">Join the Portal →</button>
         <div class="modal-switch">Already a member? <span onclick="openModal('login')">Sign in</span></div>
       `}
@@ -1859,6 +2024,32 @@ function openModal(type) {
   }
   const passInput = document.getElementById('authPass');
   if (passInput) passInput.addEventListener('keydown', e => { if (e.key === 'Enter') isLogin ? doLogin() : doRegister(); });
+}
+
+/* ══════════════════════════════════════════════
+   FOLLOW
+══════════════════════════════════════════════ */
+function isFollowing(userId) {
+  if (!currentUser || !currentUser.following) return false;
+  return currentUser.following.split(',').includes(String(userId));
+}
+
+async function toggleFollow(userId, btn) {
+  if (!currentUser) { toast('Sign in to follow', 'var(--hot)'); openModal('login'); return; }
+  try {
+    const res = await fetch(API + '/api/me/follow/' + userId, { method: 'POST', headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    // Update local user following list
+    const ids = new Set((currentUser.following || '').split(',').filter(Boolean));
+    if (data.following) ids.add(String(userId)); else ids.delete(String(userId));
+    currentUser.following = Array.from(ids).join(',');
+    saveAuth(authToken, currentUser);
+    if (btn) btn.textContent = data.following ? '✓ Following' : '+ Follow';
+    // Update all follow buttons for same user
+    document.querySelectorAll('#follow-' + userId).forEach(b => { b.textContent = data.following ? '✓ Following' : '+ Follow'; });
+    toast(data.following ? 'Now following!' : 'Unfollowed', 'var(--mint)');
+  } catch(e) { toast('Could not update follow'); }
 }
 
 async function doLogin() {
@@ -1890,18 +2081,104 @@ async function doRegister() {
   if (!name || !username || !email || !pass) { errEl.textContent = 'All fields are required.'; errEl.style.display = 'block'; return; }
   if (pass.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
   try {
-    const res = await fetch(API + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_name: name, username, email, password: pass }) });
+    const age  = parseInt((document.getElementById('authAge')  || {}).value) || 0;
+    const bio  = ((document.getElementById('authBio')  || {}).value || '').trim();
+    const res = await fetch(API + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_name: name, username, email, password: pass, age, bio }) });
     if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Registration failed'); }
     const data = await res.json();
     saveAuth(data.access_token, data);
     document.getElementById('authModal').remove();
     feedLoaded = false;
-    onAuthSuccess();
+    openOnboarding();
     toast('Welcome to Synfluencer, ' + (data.display_name || data.username) + '! ✦', 'var(--mint)');
   } catch(e) {
     errEl.textContent = e.message || 'Could not create account.';
     errEl.style.display = 'block';
   }
+}
+
+/* ══════════════════════════════════════════════
+   ONBOARDING — interests picker after register
+══════════════════════════════════════════════ */
+function openOnboarding() {
+  const existing = document.getElementById('onboardModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'onboardModal';
+  modal.className = 'modal-backdrop';
+  const nicheButtons = [
+    {tag:'fashion',emoji:'👗',label:'Fashion'},{tag:'beauty',emoji:'💄',label:'Beauty'},
+    {tag:'luxury',emoji:'💎',label:'Luxury'},{tag:'fitness',emoji:'💪',label:'Fitness'},
+    {tag:'travel',emoji:'✈️',label:'Travel'},{tag:'food',emoji:'🍽️',label:'Food'},
+    {tag:'music',emoji:'🎵',label:'Music'},{tag:'art',emoji:'🎨',label:'Art'},
+    {tag:'tech',emoji:'💻',label:'Tech'},{tag:'business',emoji:'💼',label:'Business'},
+    {tag:'wellness',emoji:'🧘',label:'Wellness'},{tag:'auto',emoji:'🚗',label:'Auto'},
+    {tag:'sports',emoji:'🏆',label:'Sports'},{tag:'gaming',emoji:'🎮',label:'Gaming'},
+    {tag:'comedy',emoji:'😂',label:'Comedy'},{tag:'dance',emoji:'💃',label:'Dance'},
+    {tag:'photo',emoji:'📸',label:'Photo'},{tag:'lifestyle',emoji:'✨',label:'Lifestyle'},
+    {tag:'events',emoji:'🎪',label:'Events'},{tag:'yacht',emoji:'⛵',label:'Yachts'},
+    {tag:'runway',emoji:'👠',label:'Runway'},{tag:'branding',emoji:'📣',label:'Branding'},
+    {tag:'modeling',emoji:'🌟',label:'Modeling'},{tag:'influencer',emoji:'📲',label:'Influencer'},
+    {tag:'streetwear',emoji:'🧢',label:'Streetwear'},{tag:'menswear',emoji:'👔',label:'Menswear'},
+    {tag:'skincare',emoji:'🧴',label:'Skincare'},{tag:'hair',emoji:'💇',label:'Hair'},
+    {tag:'tattoos',emoji:'🖋️',label:'Tattoos'},{tag:'jewelry',emoji:'💍',label:'Jewelry'},
+    {tag:'fragrance',emoji:'🌸',label:'Fragrance'},{tag:'mentalhealth',emoji:'🧠',label:'Mind'},
+    {tag:'crypto',emoji:'🪙',label:'Crypto'},{tag:'realestate',emoji:'🏠',label:'Real Estate'},
+    {tag:'entrepreneurship',emoji:'🚀',label:'Entrepreneur'},{tag:'finance',emoji:'💰',label:'Finance'},
+    {tag:'podcasting',emoji:'🎙️',label:'Podcast'},{tag:'comedy',emoji:'🎭',label:'Comedy'},
+    {tag:'architecture',emoji:'🏛️',label:'Architecture'},{tag:'interior',emoji:'🛋️',label:'Interior'},
+  ].map(n =>
+    '<button class="interest-chip" data-tag="' + n.tag + '" onclick="toggleInterest(this)">' + n.emoji + ' ' + n.label + '</button>'
+  ).join('');
+
+  modal.innerHTML = '<div class="modal" style="max-width:520px">' +
+    '<h3>✦ What are you into?</h3>' +
+    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we'll curate your FYP around them.</p>' +
+    '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
+    '<div class="form-group">' +
+      '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+      '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
+    '</div>' +
+    '<div class="form-group">' +
+      '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+      '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
+    '</div>' +
+    '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
+    '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
+    '<button onclick="document.getElementById('onboardModal').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:'DM Sans',sans-serif">Skip for now</button>' +
+  '</div>';
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
+}
+
+function toggleInterest(btn) {
+  btn.classList.toggle('interest-chip-on');
+  const count = document.querySelectorAll('.interest-chip-on').length;
+  const el = document.getElementById('ob-count');
+  if (el) el.textContent = count + ' selected';
+}
+
+async function saveOnboarding() {
+  const tags = Array.from(document.querySelectorAll('.interest-chip-on')).map(b => b.dataset.tag);
+  const bio  = (document.getElementById('onboard-bio')  || {}).value || '';
+  const age  = parseInt((document.getElementById('onboard-age') || {}).value) || 0;
+  if (currentUser) {
+    currentUser.interests = tags.join(',');
+    currentUser.bio = bio;
+    currentUser.age = age;
+    saveAuth(authToken, currentUser);
+    // Persist to server
+    try {
+      await fetch(API + '/api/me', {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ interests: tags.join(','), bio, age })
+      });
+    } catch(e) {}
+  }
+  const modal = document.getElementById('onboardModal');
+  if (modal) modal.remove();
+  onAuthSuccess();
 }
 
 function onAuthSuccess() {

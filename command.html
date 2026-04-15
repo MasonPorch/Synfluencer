@@ -499,6 +499,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
           <div class="identity-name" id="cmd-display-name">—</div>
           <div class="identity-tier" id="cmd-tier-label">—</div>
+          <div id="cmd-bio" style="font-size:.75rem;color:rgba(200,230,255,.5);margin-top:.3rem;text-align:center;max-width:320px;line-height:1.5"></div>
 
           <!-- Horizontal spinning ring -->
           <div class="ring-scene" id="ring-scene">
@@ -725,13 +726,13 @@ function cmdNav(btn, panel) {
    AUTH
 ══════════════════════════════════════════════ */
 function doLogout() {
-  localStorage.removeItem('synf_token');
+  localStorage.removeItem('syn_token');
   localStorage.removeItem('synf_user');
   window.location.href = '/';
 }
 
 (async function init() {
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   const gate  = document.getElementById('cmd-gate');
   const page  = document.getElementById('cmd-page');
 
@@ -779,7 +780,9 @@ function populateIdentity() {
   }
 
   document.getElementById('cmd-display-name').textContent = dn;
-  document.getElementById('cmd-tier-label').textContent = (currentUser.tier || 'Scout') + ' Tier';
+  const ageStr = currentUser.age ? ' · Age ' + currentUser.age : '';
+  document.getElementById('cmd-tier-label').textContent = (currentUser.tier || 'Scout') + ' Tier' + ageStr;
+  const bioEl = document.getElementById('cmd-bio'); if (bioEl) bioEl.textContent = currentUser.bio || '';
   document.getElementById('cmd-pts').textContent = (currentUser.influence_score || 0).toLocaleString();
   document.getElementById('cmd-tier-val').textContent = currentUser.tier || 'Scout';
   document.getElementById('cmd-city-val').textContent = currentUser.city || '—';
@@ -792,7 +795,7 @@ function populateIdentity() {
 async function cmdUploadPfp(input) {
   const file = input.files[0];
   if (!file) return;
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   if (!token) return;
 
   const reader = new FileReader();
@@ -905,7 +908,7 @@ function refreshRingHighlights() {
    LINKS (LINKTREE)
 ══════════════════════════════════════════════ */
 async function loadLinks() {
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   if (!token) return;
   try {
     const r = await fetch('/api/me/links', { headers:{'Authorization':'Bearer '+token} });
@@ -913,7 +916,7 @@ async function loadLinks() {
     else userLinks = [];
   } catch(e) { userLinks = []; }
   // Fall back to localStorage for offline preview
-  const stored = localStorage.getItem('synf_links');
+  const stored = localStorage.getItem('syn_links');
   if (!userLinks.length && stored) { try { userLinks = JSON.parse(stored); } catch(e){} }
 }
 
@@ -960,12 +963,12 @@ function removeLink(i) {
 }
 
 async function saveLinks() {
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   const status = document.getElementById('lt-status');
   status.textContent = 'Saving…';
   // Filter out empty URLs
   userLinks = userLinks.filter(l => l.url && l.url.trim());
-  localStorage.setItem('synf_links', JSON.stringify(userLinks));
+  localStorage.setItem('syn_links', JSON.stringify(userLinks));
   try {
     if (token) {
       const r = await fetch('/api/me/links', {
@@ -1087,13 +1090,13 @@ function renderCmdScorecard() {
    SPONSORS
 ══════════════════════════════════════════════ */
 async function loadSponsors() {
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   if (!token) return;
   try {
     const r = await fetch('/api/sponsors', { headers:{'Authorization':'Bearer '+token} });
     if (r.ok) userSponsors = await r.json();
   } catch(e) {}
-  const stored = localStorage.getItem('synf_cmd_sponsors');
+  const stored = localStorage.getItem('syn_cmd_sponsors');
   if (!userSponsors.length && stored) { try { userSponsors = JSON.parse(stored); } catch(e){} }
 }
 
@@ -1159,7 +1162,7 @@ async function submitSponsor() {
     notes:       document.getElementById('sp-notes').value.trim(),
     id: Date.now()
   };
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   try {
     if (token) {
       const r = await fetch('/api/sponsors', { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify(sponsor) });
@@ -1167,7 +1170,7 @@ async function submitSponsor() {
     }
   } catch(e) {}
   userSponsors.push(sponsor);
-  localStorage.setItem('synf_cmd_sponsors', JSON.stringify(userSponsors));
+  localStorage.setItem('syn_cmd_sponsors', JSON.stringify(userSponsors));
   closeCmdModal('sp-modal');
   renderCmdSponsors();
 }
@@ -1176,13 +1179,13 @@ async function submitSponsor() {
    CRM
 ══════════════════════════════════════════════ */
 async function loadContacts() {
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   if (!token) return;
   try {
     const r = await fetch('/api/crm/contacts', { headers:{'Authorization':'Bearer '+token} });
     if (r.ok) userContacts = await r.json();
   } catch(e) {}
-  const stored = localStorage.getItem('synf_cmd_contacts');
+  const stored = localStorage.getItem('syn_cmd_contacts');
   if (!userContacts.length && stored) { try { userContacts = JSON.parse(stored); } catch(e){} }
 }
 
@@ -1274,18 +1277,18 @@ function cmdSendMsg(id) {
   if (!c) return;
   if (!c.messages) c.messages = [];
   c.messages.push({ text, sent:true, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
-  localStorage.setItem('synf_cmd_contacts', JSON.stringify(userContacts));
+  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
   input.value = '';
   selectContact(id);
   // Persist
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   if (token) fetch(`/api/crm/contacts/${id}/messages`, { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify({text,sent:true}) }).catch(()=>{});
 }
 
 function deleteCrmContact(id) {
   userContacts = userContacts.filter(c => c.id !== id);
   selectedContactId = null;
-  localStorage.setItem('synf_cmd_contacts', JSON.stringify(userContacts));
+  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
   document.getElementById('cmd-crm-detail-wrap').innerHTML = '<div class="empty-state" style="padding-top:3rem"><div style="font-size:2rem;margin-bottom:.5rem">👥</div>Select a contact to view details</div>';
   renderCmdCrmList();
 }
@@ -1310,7 +1313,7 @@ async function submitContact() {
     activity: [],
     id: Date.now()
   };
-  const token = localStorage.getItem('synf_token');
+  const token = localStorage.getItem('syn_token');
   try {
     if (token) {
       const r = await fetch('/api/crm/contacts', { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify(contact) });
@@ -1318,7 +1321,7 @@ async function submitContact() {
     }
   } catch(e) {}
   userContacts.push(contact);
-  localStorage.setItem('synf_cmd_contacts', JSON.stringify(userContacts));
+  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
   closeCmdModal('contact-modal');
   renderCmdCrmList();
   selectContact(contact.id);

@@ -52,6 +52,10 @@ class User(Base):
     hashed_pw       = Column(String(255), nullable=False)
     avatar_color    = Column(String(20),  default="#FF3CAC")
     bio             = Column(Text,        default="")
+    age             = Column(Integer,     default=0)
+    interests       = Column(Text,        default="")   # comma-sep niche tags
+    following       = Column(Text,        default="")   # comma-sep user IDs
+    avatar_url      = Column(Text,        default="")
     tier            = Column(String(50),  default="Scout")
     influence_score = Column(Integer,     default=0)
     is_active       = Column(Boolean,     default=True)
@@ -192,6 +196,16 @@ class RegisterReq(BaseModel):
     username:     str
     display_name: Optional[str] = ""
     password:     str
+    age:          Optional[int] = 0
+    bio:          Optional[str] = ""
+    interests:    Optional[str] = ""   # comma-separated niche tags
+
+class ProfileUpdate(BaseModel):
+    display_name: Optional[str] = None
+    bio:          Optional[str] = None
+    age:          Optional[int] = None
+    interests:    Optional[str] = None
+    avatar_url:   Optional[str] = None
 
 class LoginReq(BaseModel):
     email:    EmailStr
@@ -460,11 +474,13 @@ def startup():
     # Handles tables that existed before new columns were introduced.
     migrations = [
         "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS age INTEGER DEFAULT 0",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS interests TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS following TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
-        # Contact CRM + Live stream tables created by create_all on first boot
-        # syn_live_streams handled by create_all
     ]
     try:
         with engine.connect() as conn:
@@ -525,6 +541,9 @@ def register(req: RegisterReq, db: Session = Depends(get_db)):
         display_name=req.display_name or req.username,
         hashed_pw=hash_pw(req.password),
         avatar_color=colors[hash(req.email) % len(colors)],
+        age=req.age or 0,
+        bio=req.bio or "",
+        interests=req.interests or "",
     )
     db.add(user); db.commit(); db.refresh(user)
     ensure_admin(user, db)
@@ -547,8 +566,41 @@ def login(req: LoginReq, db: Session = Depends(get_db)):
 @app.get("/api/me")
 def me(u: User = Depends(get_current_user)):
     return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
-            "avatar_color": u.avatar_color, "tier": u.tier,
-            "influence_score": u.influence_score, "bio": u.bio, "is_admin": u.is_admin}
+            "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "", "tier": u.tier,
+            "influence_score": u.influence_score, "bio": u.bio or "", "age": u.age or 0,
+            "interests": u.interests or "", "following": u.following or "", "is_admin": u.is_admin}
+
+@app.patch("/api/me")
+def update_me(req: ProfileUpdate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if req.display_name is not None: u.display_name = req.display_name
+    if req.bio          is not None: u.bio = req.bio
+    if req.age          is not None: u.age = req.age
+    if req.interests    is not None: u.interests = req.interests
+    if req.avatar_url   is not None: u.avatar_url = req.avatar_url
+    db.commit(); db.refresh(u)
+    return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
+            "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "", "tier": u.tier,
+            "influence_score": u.influence_score, "bio": u.bio or "", "age": u.age or 0,
+            "interests": u.interests or "", "following": u.following or "", "is_admin": u.is_admin}
+
+@app.post("/api/me/follow/{target_id}")
+def follow_user(target_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    ids = set(filter(None, (u.following or "").split(",")))
+    sid = str(target_id)
+    if sid in ids: ids.discard(sid); following = False
+    else: ids.add(sid); following = True
+    u.following = ",".join(ids)
+    db.commit()
+    return {"following": following, "user_id": target_id}
+
+@app.get("/api/posts/following")
+def following_feed(limit: int = 20, offset: int = 0, request: Request = None, db: Session = Depends(get_db)):
+    u = get_optional_user(request, db) if request else None
+    if not u: raise HTTPException(401, "Not authenticated")
+    ids = [int(x) for x in (u.following or "").split(",") if x.strip().isdigit()]
+    if not ids: return []
+    posts = db.query(Post).filter(Post.author_id.in_(ids)).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
+    return [fmt_post(p, u.id) for p in posts]
 
 # ══════════════════════════════════════════════
 # MEDIA UPLOAD
