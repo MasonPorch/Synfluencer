@@ -115,56 +115,6 @@ html,body { max-width:100vw; overflow-x:hidden; }
 
 /* All inputs 16px for iOS */
 input,select,textarea { font-size:16px; }
-
-@media(max-width:768px){
-  /* Nav */
-  .nav { padding:0 1rem; height:50px; }
-  .nav-back { font-size:.75rem; }
-
-  /* Page container */
-  .page { padding:70px 1rem 5rem; max-width:100%; }
-
-  /* Profile header — stack on very small screens */
-  .profile-header { gap:1rem; margin-bottom:1.4rem; }
-  .profile-av {
-    width:76px !important;
-    height:76px !important;
-    font-size:1.6rem !important;
-  }
-  .profile-name { font-size:1.15rem !important; }
-
-  /* Stats row — keep flex but smaller text */
-  .stats-row { margin-bottom:1.2rem; }
-  .stat-cell { padding:.65rem .3rem; }
-  .stat-n { font-size:1.05rem; }
-  .stat-l { font-size:.58rem; }
-
-  /* Tokens badge */
-  .tokens-badge { padding:.5rem .85rem; margin-bottom:1.2rem; }
-
-  /* Action buttons full width on small phones */
-  .profile-actions { gap:.5rem; }
-  .btn-follow,.btn-share {
-    flex:1;
-    text-align:center;
-    min-height:44px;
-    padding:.5rem 1rem;
-  }
-
-  /* Links */
-  .link-item { padding:.55rem .85rem; }
-  .link-label { font-size:.8rem; }
-
-  /* Posts grid — 3 col on mobile is fine but smaller gap */
-  .posts-grid { gap:.25rem; }
-  
-  /* Section titles */
-  .section-title { font-size:.72rem; }
-
-  /* Interest tags wrap */
-  .interest-tag { font-size:.67rem; padding:.22rem .55rem; }
-}
-
 @media(max-width:380px){
   .profile-header { flex-direction:column; align-items:center; text-align:center; }
   .profile-info { display:flex; flex-direction:column; align-items:center; }
@@ -181,33 +131,81 @@ input,select,textarea { font-size:16px; }
   }
 }
 
-/* ── Profile page mobile ── */
-html,body { max-width:100vw; overflow-x:hidden; }
-img { max-width:100%; height:auto; }
+/* Profile page mobile */
+html, body { max-width: 100%; overflow-x: hidden; }
+img { max-width: 100%; height: auto; }
+a, button { touch-action: manipulation; }
 
-@media(hover:none),(pointer:coarse){
-  * { cursor:auto !important; }
-  a,button,[onclick] { touch-action:manipulation; }
+@media (hover: none), (pointer: coarse) {
+  * { cursor: auto !important; }
 }
-@media(max-width:768px){
-  input,select,textarea { font-size:16px; }
-  button,a { min-height:44px; }
-  .nav { padding:0 1rem !important; height:50px !important; }
-  .page { padding:68px 1rem 4rem !important; max-width:100% !important; }
-  .profile-av { width:76px !important; height:76px !important; font-size:1.5rem !important; }
-  .profile-name { font-size:1.1rem !important; }
-  .stat-cell { padding:.65rem .3rem !important; }
-  .profile-actions { flex-wrap:wrap !important; gap:.5rem !important; }
-  .btn-follow,.btn-share { flex:1 !important; min-width:120px !important; min-height:44px !important; text-align:center !important; justify-content:center !important; }
-  .posts-grid { gap:.25rem !important; }
-  .interest-tag { font-size:.67rem !important; }
+
+@media (max-width: 479px) {
+  input, select, textarea { font-size: 16px !important; }
+  button, a { min-height: 44px; }
+  p a { min-height: unset; display: inline; }
+
+  .nav { padding: 0 1rem !important; height: 50px !important; }
+  .page {
+    padding: 62px 1rem 4rem !important;
+    max-width: 100% !important;
+  }
+  .profile-header { gap: .9rem !important; }
+  .profile-av { width: 72px !important; height: 72px !important; font-size: 1.4rem !important; }
+  .profile-name { font-size: 1.05rem !important; }
+  .stat-cell { padding: .6rem .25rem !important; }
+  .stat-n { font-size: .95rem !important; }
+  .stat-l { font-size: .56rem !important; }
+  .profile-actions { flex-wrap: wrap !important; gap: .5rem !important; }
+  .btn-follow, .btn-share {
+    flex: 1 !important; min-width: 110px !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+  .posts-grid { gap: .2rem !important; }
+  .interest-tag { font-size: .65rem !important; }
+  .tokens-badge { padding: .5rem .85rem !important; }
+  .link-item { padding: .55rem .85rem !important; min-height: 52px !important; }
 }
-@media(max-width:380px){
-  .profile-header { flex-direction:column !important; align-items:center !important; text-align:center !important; }
-  .profile-actions { flex-direction:column !important; }
-  .btn-follow,.btn-share { width:100% !important; }
+
+@media (max-width: 380px) {
+  .profile-header { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+  .profile-info { display: flex !important; flex-direction: column !important; align-items: center !important; }
+  .profile-actions { flex-direction: column !important; }
+  .btn-follow, .btn-share { width: 100% !important; }
+}
+
+@media (hover: none) {
+  a, button, .link-item, .pgrid-item, [onclick] {
+    -webkit-tap-highlight-color: rgba(255,60,172,.1);
+    touch-action: manipulation;
+  }
 }
 </style>
+<script>
+/* Mobile viewport height fix.
+   CSS vh units include the browser address bar on mobile,
+   causing 100vh to be taller than the visible area.
+   This sets --vh to the true visible height. */
+(function(){
+  function setVH(){
+    var vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+  }
+  setVH();
+  window.addEventListener('resize', setVH);
+  window.addEventListener('orientationchange', function(){ setTimeout(setVH, 150); });
+
+  /* Add 'is-touch' class to body on touch devices.
+     Lets CSS target touch-specific fixes with body.is-touch .rule {} */
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    document.documentElement.classList.add('is-touch');
+    /* Also prevent the custom cursor from initializing on touch */
+    window.__isTouchDevice = true;
+  }
+})();
+</script>
 </head>
 <body>
 <canvas id="bg"></canvas>

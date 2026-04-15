@@ -1086,342 +1086,7 @@ body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; ov
   .cat-grid{grid-template-columns:1fr}
   .score-hero{grid-template-columns:1fr;text-align:center}
 }
-@media(max-width:600px){
-  :root{--app-sb:0px}
-  .sb{display:none}
-  .app-shell{grid-template-columns:1fr}
-  .events-grid{grid-template-columns:1fr}
-  .tier-node{flex:100%}
-  .lsec-inner{flex-direction:column}
-  .stat-divider{display:none}
-}
-
-
-
-/* ── Base mobile resets ── */
-@media(max-width:768px){
-
-  /* Disable custom cursor on touch devices */
-  *{ cursor:auto !important; }
-  #cursor-dot,#cursor-ring{ display:none !important; }
-
-  /* Prevent horizontal overflow everywhere */
-  html,body{ overflow-x:hidden; }
-
-  /* Larger base font so rem units scale nicely */
-  html{ font-size:15px; }
-
-  /* ── LANDING PAGE NAV ── */
-  .nav{ padding:0 1.1rem; gap:1rem; }
-  .nav-links{ display:none !important; }
-  .nav-right .btn-ghost:first-child{ display:none; } /* hide extra button */
-
-  /* Hamburger — shown on mobile */
-  .nav-hamburger{
-    display:flex !important;
-    flex-direction:column;
-    gap:5px;
-    background:none;
-    border:none;
-    cursor:pointer;
-    padding:6px;
-    margin-left:auto;
-  }
-  .nav-hamburger span{
-    display:block;
-    width:22px;height:2px;
-    background:var(--txt);
-    border-radius:2px;
-    transition:all .25s;
-  }
-
-  /* Mobile nav drawer */
-  .nav-mobile-drawer{
-    position:fixed;
-    top:var(--nav-h);left:0;right:0;
-    background:rgba(8,8,16,.97);
-    backdrop-filter:blur(20px);
-    border-bottom:1px solid var(--border);
-    padding:1rem 1.4rem 1.4rem;
-    display:none;
-    flex-direction:column;
-    gap:.2rem;
-    z-index:499;
-    box-shadow:0 8px 40px rgba(0,0,0,.5);
-  }
-  .nav-mobile-drawer.open{ display:flex; }
-  .nav-mobile-drawer a{
-    display:block;
-    padding:.65rem .5rem;
-    font-size:.9rem;
-    color:var(--muted);
-    text-decoration:none;
-    border-bottom:1px solid var(--border);
-    transition:color .15s;
-  }
-  .nav-mobile-drawer a:last-child{ border-bottom:none; }
-  .nav-mobile-drawer a:active{ color:var(--hot); }
-  .nav-mobile-drawer .drawer-btns{
-    display:flex;
-    gap:.6rem;
-    margin-top:.8rem;
-  }
-  .nav-mobile-drawer .drawer-btns button,
-  .nav-mobile-drawer .drawer-btns a{
-    flex:1;
-    text-align:center;
-    padding:.62rem;
-    border-radius:10px;
-    font-size:.85rem;
-    font-family:'DM Sans',sans-serif;
-    font-weight:500;
-    cursor:pointer;
-    border:none;
-  }
-
-  /* ── HERO ── */
-  .landing-hero{
-    padding:calc(var(--nav-h) + 2.5rem) 1.25rem 4rem;
-    min-height:auto;
-  }
-  .hero-inner{ max-width:100%; }
-  .hero-h1{ font-size:clamp(2.1rem,9vw,3.2rem) !important; margin-bottom:1rem; }
-  .hero-sub{ font-size:.92rem; margin-bottom:1.4rem; }
-  .hero-eyebrow{ font-size:.72rem; padding:.35rem .85rem; margin-bottom:1.2rem; }
-  .hero-tags{ gap:.35rem; margin-bottom:1.4rem; }
-  .htag{ font-size:.7rem; padding:.28rem .72rem; }
-
-  /* Email row — stacks vertically on small screens */
-  .hero-email-row{
-    flex-direction:column;
-    align-items:stretch;
-    width:100%;
-    max-width:100%;
-    gap:.55rem;
-  }
-  .hero-input{
-    width:100%;
-    font-size:16px; /* prevents iOS auto-zoom */
-    padding:.75rem 1rem;
-  }
-  .hero-btn{
-    width:100%;
-    padding:.75rem;
-    font-size:.92rem;
-  }
-
-  /* Social proof row — wrap nicely */
-  .hero-proof{ gap:.8rem; }
-  .hproof-div{ display:none; }
-
-  /* ── STATS / FEATURES / TIERS ── */
-  .landing-stats,
-  .landing-features,
-  .landing-tiers,
-  .landing-cta{
-    padding-left:1.25rem;
-    padding-right:1.25rem;
-  }
-  .lsec-title{ font-size:1.75rem !important; }
-  .lsec-sub{ font-size:.88rem; }
-
-  .features-grid{ grid-template-columns:1fr !important; gap:1rem; }
-  .feat-card{ padding:1.2rem; }
-  .feat-card p{ font-size:.82rem; }
-
-  .tiers-track{ gap:.8rem; }
-  .tier-node{ flex:100% !important; }
-  .tier-arrow{ display:none; }
-
-  .stats-row{ flex-direction:column !important; gap:1.2rem; }
-  .stat-divider{ display:none; }
-  .stat-card{ padding:1.2rem; text-align:center; }
-
-  .testimonials{ padding:3rem 1.25rem; }
-  .testi-grid{ grid-template-columns:1fr; gap:.9rem; }
-  .testi-card{ padding:1.1rem; }
-
-  .landing-cta .cta-inner{ padding:2rem 1.25rem; }
-  .cta-h{ font-size:1.8rem !important; }
-  .cta-btns{ flex-direction:column; gap:.6rem; }
-  .cta-btns button,.cta-btns a{ width:100%; text-align:center; }
-
-  /* Footer */
-  .site-footer{ padding:2rem 1.25rem; }
-  .footer-links{ gap:1.2rem; }
-
-  /* ── PORTAL APP ── */
-  /* Topbar */
-  .app-topbar{ padding:7px 10px; height:50px; }
-  .app-topbar-logo{ font-size:.82rem !important; }
-  .app-topbar-tag{ display:none; }
-  .app-topbar-left a[href="/"]{ display:none; } /* hide "← Home" */
-
-  /* Sidebar hidden — replaced by bottom nav */
-  .sb{ display:none !important; }
-  :root{ --app-sb:0px; }
-  .app-shell{ grid-template-columns:1fr !important; }
-
-  /* All panels full-width */
-  .panel-two-col{ grid-template-columns:1fr !important; }
-  .hub-right{ display:none !important; }
-  .scroll-main{ padding:.65rem .85rem !important; }
-
-  /* Feed cards */
-  .post-card{ padding:.85rem; }
-  .post-cap{ font-size:.82rem; }
-
-  /* Niche bar */
-  .niche-bar{ padding:.3rem .6rem; }
-  .niche-pill{ font-size:.68rem; padding:.22rem .6rem; }
-
-  /* Auth gate */
-  #portal-gate{ padding:2rem 1.25rem; }
-  .gate-logo{ font-size:1.1rem; }
-  .gate-title{ font-size:1.6rem; }
-  .gate-sub{ font-size:.82rem; }
-  .gate-btns{ flex-direction:column; gap:.55rem; }
-  .gate-btn-primary,.gate-btn-ghost{ width:100%; font-size:.9rem; }
-
-  /* Auth modals */
-  .auth-modal,.cmd-modal{
-    width:calc(100vw - 1.5rem) !important;
-    max-width:100% !important;
-    padding:1.25rem !important;
-    margin:0 .75rem;
-    border-radius:14px;
-  }
-
-  /* Form inputs — 16px prevents iOS zoom */
-  input[type="text"],
-  input[type="email"],
-  input[type="password"],
-  input[type="number"],
-  select,
-  textarea{
-    font-size:16px !important;
-  }
-
-  /* Minimum tap target: 44×44px for all interactive elements */
-  button,
-  .btn-ghost,
-  .btn-hot,
-  .btn-full,
-  .sb-btn,
-  .mob-nav-btn{
-    min-height:44px;
-  }
-  .mob-nav-btn{ min-height:52px; }
-
-  /* ── COMMAND CENTER ── */
-  .cmd-panel-header{ flex-wrap:wrap; gap:.4rem; }
-  .cmd-panel-title{ font-size:.75rem; }
-  .cmd-score-body{ padding:.65rem !important; }
-  .cmd-sp-grid{ grid-template-columns:1fr !important; }
-  .cmd-crm-body{ flex-direction:column !important; }
-  .cmd-crm-sidebar{
-    width:100% !important;
-    height:170px !important;
-    border-right:none !important;
-    border-bottom:1px solid rgba(0,212,255,.1) !important;
-    overflow-x:auto;
-  }
-  .cmd-modal{
-    width:calc(100vw - 1.5rem) !important;
-    padding:1.2rem !important;
-  }
-
-  /* Links panel — stack vertically */
-  #cmd-panel-links > .cmd-panel-header + div{
-    flex-direction:column !important;
-  }
-  #link-globe-wrap{
-    width:min(280px,90vw) !important;
-    height:min(280px,90vw) !important;
-    margin:0 auto !important;
-  }
-
-  /* Orbit ring — fit screen */
-  #orbit-scene{
-    width:min(340px,95vw) !important;
-    max-width:95vw;
-    overflow:hidden;
-  }
-
-  /* Metric bar */
-  .metric-bar{ gap:10px !important; padding:7px 12px !important; }
-  .metric-value{ font-size:13px !important; }
-  .metric-label{ font-size:5.5px !important; }
-
-  /* Portal bottom nav padding */
-  #portal-app{ padding-bottom:58px !important; }
-
-  /* Scorecard */
-  .score-hero{ grid-template-columns:1fr !important; text-align:center; }
-  .score-breakdown{ grid-template-columns:1fr !important; }
-
-  /* Events */
-  .events-grid{ grid-template-columns:1fr !important; }
-
-  /* CRM three col */
-  .crm-three-col{ grid-template-columns:1fr !important; }
-  .crm-list-col,.crm-pipeline-col{ display:none !important; }
-
-  /* Sponsors */
-  .sponsors-layout{ grid-template-columns:1fr !important; }
-  .detail-drawer{ display:none !important; }
-  .sponsor-grid{ grid-template-columns:1fr !important; }
-
-  /* Solar system identity panel */
-  #cmd-panel-identity{ min-height:min(420px,60vh) !important; }
-  #solar-wrap{ min-height:min(420px,60vh) !important; }
-  #solar-tip{
-    font-size:.78rem !important;
-    padding:.55rem .9rem !important;
-    max-width:calc(100vw - 2rem);
-  }
-
-  /* Avatar on identity HUD */
-  #cmd-panel-identity .av-wrap{
-    width:68px !important;
-    height:68px !important;
-  }
-  #cmd-panel-identity .av-img,
-  #cmd-panel-identity .av-fallback{
-    width:68px !important;
-    height:68px !important;
-    font-size:20px !important;
-  }
-  #cmd-panel-identity .identity-name{ font-size:.88rem !important; }
-  #cmd-panel-identity .identity-tier{ font-size:.58rem !important; }
-
-  /* Leaderboard rows */
-  #lb-list-widget > div{ padding:.38rem .7rem !important; }
-
-  /* Toast messages */
-  .toast{ max-width:calc(100vw - 2rem) !important; font-size:.8rem !important; }
-
-  /* Floating modals — center properly */
-  .cmd-modal-backdrop{
-    align-items:flex-end !important; /* slide up from bottom on mobile */
-    padding-bottom:env(safe-area-inset-bottom,0px);
-  }
-  .cmd-modal{
-    border-radius:18px 18px 0 0 !important;
-    width:100% !important;
-    max-height:90vh;
-    overflow-y:auto;
-  }
-}
-
 /* Very small phones (SE, Galaxy A-series) */
-@media(max-width:380px){
-  .hero-h1{ font-size:1.95rem !important; }
-  .metric-bar{ gap:7px !important; padding:6px 8px !important; }
-  #solar-wrap{ min-height:320px !important; }
-  .mob-nav-btn span:not(.mob-icon){ font-size:.38rem; }
-}
-
 /* Tablet — keep sidebar but adjusted */
 @media(max-width:960px) and (min-width:769px){
   :root{ --app-sb:160px; }
@@ -1773,445 +1438,158 @@ app-shell { background: transparent !important; position:relative; z-index:1; }
 .live-emoji-btns button:hover{opacity:1}
 .live-send-btn{background:var(--hot);color:#fff;border:none;border-radius:7px;padding:.3rem .65rem;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600}
 
-/* ════════════════════════════════════════════════════════
-   SYNFLUENCER — DEFINITIVE MOBILE SYSTEM
-   Applied to ALL pages that load synfluencer.css
-   100% scoped — zero desktop impact
-════════════════════════════════════════════════════════ */
+/* ==========================================================
+   SYNFLUENCER.CSS — SHARED MOBILE RULES
+   Used by portal.html (which loads this file).
+   synfluencer.html has its own inline mobile CSS.
+   These rules apply to the portal app shell.
+   ========================================================== */
 
-/* ── 1. Global touch / overflow base (no breakpoint needed) ── */
-html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
-html, body { max-width:100vw; overflow-x:hidden; }
-img, video, canvas, iframe { max-width:100%; height:auto; display:block; }
-* { -webkit-tap-highlight-color:rgba(255,60,172,.12); }
+/* Universal */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { max-width: 100%; overflow-x: hidden; }
+img, video, iframe, canvas { max-width: 100%; height: auto; }
+a, button, [role="button"] { touch-action: manipulation; }
 
-/* ── 2. Hamburger — hidden on desktop, shown via media query ── */
-.nav-hamburger {
-  display:none;
-  flex-direction:column;
-  justify-content:center;
-  gap:5px;
-  background:none;
-  border:none;
-  padding:8px;
-  cursor:pointer;
-  width:40px;
-  height:40px;
-  flex-shrink:0;
-}
-.nav-hamburger span {
-  display:block;
-  width:22px;
-  height:2px;
-  background:var(--txt,#F5F0FF);
-  border-radius:2px;
-  transition:transform .25s,opacity .25s;
-}
-.nav-hamburger.open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
-.nav-hamburger.open span:nth-child(2) { opacity:0; }
-.nav-hamburger.open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
-
-/* ── 3. Mobile nav drawer ── */
+/* Nav hamburger: hidden desktop, shown mobile via media query */
+.nav-hamburger { display: none; }
 .nav-mobile-drawer {
-  display:none;
-  position:fixed;
-  top:var(--nav-h,58px);
-  left:0; right:0;
-  background:rgba(8,8,18,.97);
-  backdrop-filter:blur(24px);
-  -webkit-backdrop-filter:blur(24px);
-  border-bottom:1px solid rgba(255,255,255,.08);
-  flex-direction:column;
-  gap:0;
-  z-index:490;
-  box-shadow:0 12px 48px rgba(0,0,0,.6);
-  max-height:calc(100vh - var(--nav-h,58px));
-  overflow-y:auto;
+  display: none;
+  position: fixed;
+  top: var(--nav-h, 58px); left: 0; right: 0;
+  background: rgba(8,8,18,.97);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  flex-direction: column;
+  z-index: 490;
+  overflow-y: auto;
+  max-height: calc(100dvh - var(--nav-h,58px));
 }
-.nav-mobile-drawer.open { display:flex; }
-.nav-mobile-drawer a,
-.nav-mobile-drawer button {
-  display:flex;
-  align-items:center;
-  width:100%;
-  padding:.85rem 1.4rem;
-  font-size:.95rem;
-  color:rgba(245,240,255,.75);
-  text-decoration:none;
-  border:none;
-  border-bottom:1px solid rgba(255,255,255,.06);
-  background:none;
-  font-family:'DM Sans',sans-serif;
-  cursor:pointer;
-  min-height:52px;
-  text-align:left;
+.nav-mobile-drawer.open { display: flex; }
+.nav-mobile-drawer a {
+  display: flex; align-items: center;
+  padding: .85rem 1.4rem; min-height: 52px;
+  font-size: .95rem; color: rgba(245,240,255,.75);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255,255,255,.06);
 }
-.nav-mobile-drawer a:active,
-.nav-mobile-drawer button:active { background:rgba(255,60,172,.08); color:var(--hot,#FF3CAC); }
 .nav-drawer-btns {
-  display:flex;
-  gap:.75rem;
-  padding:1rem 1.4rem 1.4rem;
-  border-top:1px solid rgba(255,255,255,.06);
+  display: flex; gap: .75rem;
+  padding: 1rem 1.4rem 1.4rem;
+  border-top: 1px solid rgba(255,255,255,.06);
 }
 .nav-drawer-btns > * {
-  flex:1;
-  text-align:center;
-  min-height:48px;
-  padding:.7rem;
-  border-radius:12px;
-  font-size:.9rem;
-  font-family:'DM Sans',sans-serif;
-  font-weight:500;
-  cursor:pointer;
+  flex: 1; min-height: 48px; padding: .7rem;
+  border-radius: 12px; font-size: .9rem;
+  font-family: 'DM Sans',sans-serif; font-weight: 500;
+  cursor: pointer; touch-action: manipulation; text-align: center;
 }
 
-/* ── 4. Portal bottom nav ── */
+/* Portal bottom nav */
 #mobile-nav {
-  display:none;
-  position:fixed;
-  bottom:0; left:0; right:0;
-  z-index:300;
-  background:rgba(5,5,14,.97);
-  border-top:1px solid rgba(255,60,172,.15);
-  backdrop-filter:blur(24px);
-  -webkit-backdrop-filter:blur(24px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 300;
+  background: rgba(5,5,14,.97);
+  border-top: 1px solid rgba(255,60,172,.15);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-#mobile-nav-inner {
-  display:flex;
-  align-items:stretch;
-  height:56px;
-}
+#mobile-nav-inner { display: flex; align-items: stretch; height: 56px; }
 .mob-nav-btn {
-  flex:1;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:3px;
-  background:none;
-  border:none;
-  color:rgba(200,200,255,.4);
-  font-family:'Orbitron',monospace;
-  font-size:.4rem;
-  letter-spacing:.04em;
-  cursor:pointer;
-  padding:6px 2px;
-  min-height:56px;
-  transition:color .15s;
-  touch-action:manipulation;
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px;
+  background: none; border: none;
+  color: rgba(200,200,255,.4);
+  font-family: 'Orbitron', monospace; font-size: .4rem;
+  letter-spacing: .04em; cursor: pointer; padding: 4px 2px;
+  min-height: 56px; touch-action: manipulation; transition: color .15s;
 }
-.mob-nav-btn .mob-icon { font-size:1.2rem; line-height:1; margin-bottom:1px; }
-.mob-nav-btn.on { color:var(--hot,#FF3CAC); }
-.mob-nav-btn.on .mob-icon { filter:drop-shadow(0 0 5px rgba(255,60,172,.6)); }
+.mob-nav-btn .mob-icon { font-size: 1.2rem; line-height: 1; }
+.mob-nav-btn.on { color: var(--hot, #FF3CAC); }
 
-/* ── 5. MOBILE BREAKPOINT (max-width:768px) ── */
-@media(max-width:768px) {
-  /* Viewport */
-  :root { --app-sb:0px; }
-
-  /* All inputs 16px — prevents iOS auto-zoom */
-  input, select, textarea, [contenteditable] {
-    font-size:16px !important;
-    border-radius:8px;
-  }
-
-  /* Minimum tap targets */
-  button, a, [role="button"],
-  .btn-ghost, .btn-hot, .btn-full,
-  .sb-btn, .mob-nav-btn, .niche-pill {
-    min-height:44px;
-    touch-action:manipulation;
-  }
-  .mob-nav-btn { min-height:56px; }
-
-  /* Images always responsive */
-  img { max-width:100%; height:auto; }
-
-  /* ── LANDING NAV ── */
-  .nav { padding:0 1rem !important; }
-  .nav-links { display:none !important; }
-  .nav-hamburger { display:flex !important; }
-  .nav-right .btn-ghost,
-  .nav-right .btn-hot { display:none !important; }
-
-  /* ── LANDING HERO ── */
-  .landing-hero {
-    padding:calc(var(--nav-h,58px) + 2rem) 1.25rem 3rem !important;
-    min-height:auto !important;
-  }
-  .hero-inner { max-width:100% !important; }
-  .hero-h1 { font-size:clamp(2rem,8.5vw,2.8rem) !important; line-height:1.1; }
-  .hero-eyebrow { font-size:.7rem !important; padding:.3rem .8rem !important; }
-  .hero-sub { font-size:.92rem !important; max-width:100% !important; }
-  .hero-tags { gap:.3rem !important; }
-  .htag,.htag2,.htag3,.htag4,.htag5 { font-size:.68rem !important; padding:.24rem .62rem !important; }
-
-  /* Hero email — the key fix:
-     .hero-email-row is a combined input+button pill on desktop.
-     On mobile split it into stacked full-width elements. */
-  .hero-cta { width:100% !important; align-items:stretch !important; }
-  .hero-email-row {
-    flex-direction:column !important;
-    background:none !important;
-    border:none !important;
-    padding:0 !important;
-    max-width:100% !important;
-    gap:.6rem !important;
-    box-shadow:none !important;
-  }
-  .hero-input {
-    width:100% !important;
-    background:rgba(255,255,255,.07) !important;
-    border:1px solid rgba(255,255,255,.15) !important;
-    border-radius:10px !important;
-    padding:.75rem 1rem !important;
-    font-size:16px !important;
-    color:var(--txt,#F5F0FF) !important;
-  }
-  .hero-btn {
-    width:100% !important;
-    padding:.75rem !important;
-    font-size:.92rem !important;
-    border-radius:10px !important;
-    min-height:48px !important;
-  }
-  .hero-proof { justify-content:center !important; }
-  .hproof-div { display:none !important; }
-
-  /* ── LANDING SECTIONS ── */
-  .landing-stats,
-  .landing-features,
-  .landing-tiers,
-  .landing-cta { padding-left:1.25rem !important; padding-right:1.25rem !important; }
-  .lsec-inner { max-width:100% !important; }
-  .lsec-title { font-size:clamp(1.6rem,6vw,2.2rem) !important; }
-  .lsec-p { font-size:.88rem !important; }
-  .features-grid { grid-template-columns:1fr !important; gap:.85rem !important; }
-  .tiers-track { flex-direction:column !important; gap:.75rem !important; }
-  .tier-arrow { display:none !important; }
-  .tier-node { flex:100% !important; width:100% !important; }
-  .lsec-inner.stats-row { flex-direction:column !important; gap:1rem !important; }
-  .stat-divider { display:none !important; }
-  .testi-grid { grid-template-columns:1fr !important; gap:.85rem !important; }
-  .activity-feed { display:none !important; }
-  .cta-btns { flex-direction:column !important; gap:.55rem !important; }
-  .cta-btns > * { width:100% !important; text-align:center !important; min-height:48px; }
-
-  /* ── PORTAL APP SHELL ── */
-  .sb { display:none !important; }
-  .app-shell {
-    display:flex !important;
-    flex-direction:column !important;
-    grid-template-columns:none !important;
-    width:100% !important;
-  }
-  #mobile-nav { display:block !important; }
-  #portal-app {
-    padding-bottom:calc(56px + env(safe-area-inset-bottom,0px)) !important;
-    height:100vh !important;
-    overflow:hidden !important;
-  }
-
-  /* ── PORTAL TOPBAR ── */
-  .app-topbar { padding:6px 12px !important; height:48px !important; flex-shrink:0; }
-  .app-topbar-tag { display:none !important; }
-  .app-topbar-left a[href="/"] { display:none !important; }
-
-  /* ── PANEL AREA & PANELS ── 
-     On mobile, panel-area is a flex column, panels stack.
-     We override the position:absolute to position:relative so
-     panels flow in the document and take natural height. */
-  .panel-area {
-    flex:1 !important;
-    overflow:hidden !important;
-    position:relative !important;
-    width:100% !important;
-    height:calc(100vh - 48px - 56px) !important;
-  }
-  .panel {
-    position:absolute !important;
-    inset:0 !important;
-    display:none !important;
-    flex-direction:column !important;
-    overflow-y:auto !important;
-    overflow-x:hidden !important;
-    -webkit-overflow-scrolling:touch !important;
-    width:100% !important;
-  }
-  .panel.visible {
-    display:flex !important;
-    pointer-events:all !important;
-  }
-  .scroll-main { padding:.65rem .9rem !important; }
-  .panel-two-col { display:block !important; width:100% !important; }
-  .hub-right { display:none !important; }
-
-  /* ── AUTH GATE ── */
-  #portal-gate {
-    padding:2rem 1.25rem !important;
-    max-width:100vw !important;
-  }
-  .gate-title { font-size:clamp(1.5rem,7vw,2rem) !important; }
-  .gate-btns { flex-direction:column !important; gap:.55rem !important; }
-  .gate-btn-primary, .gate-btn-ghost {
-    width:100% !important;
-    min-height:48px !important;
-    font-size:.9rem !important;
-  }
-
-  /* ── MODALS — bottom sheet on mobile ── */
-  .modal-backdrop,
-  .cmd-modal-backdrop {
-    align-items:flex-end !important;
-    padding:0 !important;
-  }
-  .modal-box,
-  .auth-modal,
-  .cmd-modal {
-    width:100% !important;
-    max-width:100% !important;
-    border-radius:20px 20px 0 0 !important;
-    padding:1.4rem 1.25rem calc(1.4rem + env(safe-area-inset-bottom,0px)) !important;
-    max-height:88vh !important;
-    overflow-y:auto !important;
-    margin:0 !important;
-  }
-
-  /* ── COMMAND PANEL ── */
-  /* Hide desktop sub-sidebar inside command panel */
-  #panel-command > div > nav { display:none !important; }
-  .cmd-mobile-tabs {
-    display:flex !important;
-    overflow-x:auto !important;
-    -webkit-overflow-scrolling:touch !important;
-    scrollbar-width:none !important;
-    flex-shrink:0 !important;
-    padding:.35rem .6rem !important;
-    gap:.3rem !important;
-    background:rgba(0,8,18,.9) !important;
-    border-bottom:1px solid rgba(0,212,255,.1) !important;
-  }
-  .cmd-mobile-tabs::-webkit-scrollbar { display:none !important; }
-  .cmd-main {
-    width:100% !important;
-    flex:1 !important;
-    overflow-y:auto !important;
-    -webkit-overflow-scrolling:touch !important;
-  }
-
-  /* ── IDENTITY / SOLAR ── */
-  #cmd-panel-identity {
-    min-height:min(480px,70vw) !important;
-    flex-shrink:0 !important;
-  }
-  #solar-wrap {
-    min-height:min(480px,70vw) !important;
-    height:min(480px,70vw) !important;
-  }
-  #cmd-panel-identity .av-wrap { width:68px !important; height:68px !important; }
-  #cmd-panel-identity .av-img,
-  #cmd-panel-identity .av-fallback { width:68px !important; height:68px !important; font-size:18px !important; }
-  #cmd-panel-identity .identity-name { font-size:.88rem !important; }
-  #cmd-panel-identity .identity-tier { font-size:.58rem !important; }
-  #cmd-panel-identity .metric-bar {
-    gap:10px !important;
-    padding:6px 12px !important;
-    white-space:nowrap;
-  }
-  #cmd-panel-identity .metric-value { font-size:12px !important; }
-  #cmd-panel-identity .metric-label { font-size:5px !important; }
-  #solar-tip {
-    max-width:calc(100vw - 2rem) !important;
-    left:1rem !important;
-    right:auto !important;
-    font-size:.78rem !important;
-  }
-
-  /* ── LINKS PANEL ── */
-  #cmd-panel-links .cmd-panel-header + div {
-    flex-direction:column !important;
-    padding:.75rem !important;
-  }
-  #link-globe-wrap {
-    width:min(280px,88vw) !important;
-    height:min(280px,88vw) !important;
-    margin:0 auto !important;
-  }
-  #orbit-scene {
-    width:min(360px,96vw) !important;
-    overflow:hidden !important;
-    margin:0 auto !important;
-  }
-
-  /* ── SCORECARD ── */
-  .cmd-score-body { padding:.65rem !important; }
-
-  /* ── SPONSORS ── */
-  .cmd-sp-grid { grid-template-columns:1fr !important; }
-  .cmd-panel-header { flex-wrap:wrap !important; gap:.4rem !important; }
-
-  /* ── CRM ── */
-  .cmd-crm-body { flex-direction:column !important; }
-  .cmd-crm-sidebar {
-    width:100% !important;
-    height:160px !important;
-    border-right:none !important;
-    border-bottom:1px solid rgba(0,212,255,.12) !important;
-    overflow-x:auto !important;
-  }
-  .crm-three-col { grid-template-columns:1fr !important; }
-  .crm-list-col, .crm-pipeline-col { display:none !important; }
-
-  /* ── MISC PANELS ── */
-  .events-grid { grid-template-columns:1fr !important; }
-  .score-hero { flex-direction:column !important; }
-  .score-breakdown { grid-template-columns:1fr !important; }
-  .cmd-tiers { grid-template-columns:1fr 1fr !important; }
-  .cmd-cats { grid-template-columns:1fr !important; }
-  .cmd-crm-kpi { grid-template-columns:1fr 1fr !important; }
-
-  /* ── FEED ── */
-  .niche-bar { overflow-x:auto !important; white-space:nowrap !important; padding:.3rem .6rem !important; }
-  .post-card { padding:.85rem !important; }
-
-  /* ── LEADERBOARD ── */
-  #lb-list-widget > div { padding:.4rem .75rem !important; }
-
-  /* ── FOOTER ── */
-  .site-footer { padding:2rem 1.25rem !important; }
-  .footer-links { gap:1rem !important; flex-wrap:wrap !important; justify-content:center !important; }
+/* Command mobile tabs */
+.cmd-mobile-tabs {
+  display: none;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  background: rgba(0,8,18,.9);
+  border-bottom: 1px solid rgba(0,212,255,.1);
+  padding: .35rem .6rem; gap: .3rem;
+}
+.cmd-mobile-tabs::-webkit-scrollbar { display: none; }
+.cmd-mobile-tab {
+  flex-shrink: 0; white-space: nowrap;
+  font-family: 'Orbitron', monospace; font-size: .55rem;
+  letter-spacing: .07em; padding: .38rem .75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0,212,255,.2);
+  background: none; color: rgba(0,212,255,.5);
+  cursor: pointer; touch-action: manipulation;
+  min-height: 36px;
+  transition: all .15s;
+}
+.cmd-mobile-tab.on {
+  background: rgba(0,212,255,.12);
+  color: #00d4ff;
+  border-color: rgba(0,212,255,.4);
 }
 
-/* ── 6. Very small phones (≤380px) ── */
-@media(max-width:380px) {
-  .hero-h1 { font-size:1.9rem !important; }
-  .landing-hero { padding-left:.9rem !important; padding-right:.9rem !important; }
-  .app-topbar { padding:5px 8px !important; }
-  #cmd-panel-identity, #solar-wrap { min-height:300px !important; height:300px !important; }
-  .metric-bar { gap:6px !important; padding:5px 8px !important; }
-  .mob-nav-btn { font-size:.37rem !important; }
-}
+/* Portal shared mobile */
+@media (max-width: 767px) {
+  /* All inputs 16px — prevents iOS Safari zoom-on-focus */
+  input, select, textarea, [contenteditable] { font-size: 16px !important; }
 
-/* ── 7. Tablet (769–1024px) ── */
-@media(min-width:769px) and (max-width:1024px) {
-  :root { --app-sb:160px; }
-  .hub-right { display:none !important; }
-  .panel-two-col { grid-template-columns:1fr !important; }
-  .features-grid { grid-template-columns:repeat(2,1fr) !important; }
-  .app-topbar-tag { display:none; }
-}
+  /* Minimum 44px tap targets */
+  button, [role="button"] { min-height: 44px; touch-action: manipulation; }
+  .mob-nav-btn { min-height: 56px !important; }
 
-/* ── 8. Touch devices — no tap delay, correct cursor ── */
-@media(hover:none) and (pointer:coarse) {
-  * { cursor:auto !important; touch-action:manipulation; }
-  #cursor-dot, #cursor-ring { display:none !important; }
+  /* Landing nav */
+  .nav { padding: 0 1rem !important; }
+  .nav-links { display: none !important; }
+  .nav-hamburger { display: flex !important; }
+
+  /* App topbar */
+  .app-topbar-tag { display: none !important; }
+
+  /* Portal specific */
+  #mobile-nav { display: block !important; }
+  .sb { display: none !important; }
+  :root { --app-sb: 0px; }
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .scroll-main { padding: .65rem .9rem !important; }
+
+  /* Auth gate */
+  .gate-btns { flex-direction: column !important; gap: .55rem !important; }
+  .gate-btn-primary, .gate-btn-ghost { width: 100% !important; min-height: 48px !important; }
+
+  /* Feed */
+  .niche-bar { overflow-x: auto !important; white-space: nowrap !important; }
+
+  /* Misc grids */
+  .events-grid { grid-template-columns: 1fr !important; }
+  .sponsors-layout { grid-template-columns: 1fr !important; }
+
+  /* Touch */
   a, button, [onclick], [data-panel],
   .mob-nav-btn, .niche-pill, .post-card,
-  .sb-btn, .cmd-sb-btn, .cmd-mobile-tab,
-  .feat-card, .tier-node, .link-item {
-    -webkit-tap-highlight-color:rgba(255,60,172,.1);
-    touch-action:manipulation;
+  .feat-card, .tier-node, .sb-btn {
+    -webkit-tap-highlight-color: rgba(255,60,172,.1);
+    touch-action: manipulation;
   }
+}
+
+/* Tablet */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root { --app-sb: 160px; }
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .app-topbar-tag { display: none; }
+}
+
+/* Touch cursor off */
+@media (hover: none) and (pointer: coarse) {
+  * { cursor: auto !important; }
+  #cursor-dot, #cursor-ring { display: none !important; }
 }
