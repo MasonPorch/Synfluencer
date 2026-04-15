@@ -2786,16 +2786,16 @@ function initSolarSystem() {
   solarControls.maxDistance = 1200;
   solarControls.enableDamping = true;
   solarControls.dampingFactor = 0.07;
-  solarControls.autoRotate = true;
-  solarControls.autoRotateSpeed = 0.22;
+  solarControls.autoRotate = false;
+  solarControls.autoRotateSpeed = 0;
 
   // ── Lights ──
-  var sunLight = new THREE.PointLight(0xfffde0, 3.0, 2000);
+  var sunLight = new THREE.PointLight(0xfffde0, 5.0, 3000);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width  = 2048;
   sunLight.shadow.mapSize.height = 2048;
   solarScene.add(sunLight);
-  solarScene.add(new THREE.AmbientLight(0x0a0f22, 0.5));
+  solarScene.add(new THREE.AmbientLight(0x1a2244, 1.2));
   // Soft fill from above
   var fill = new THREE.DirectionalLight(0x223366, 0.3);
   fill.position.set(0,500,0); solarScene.add(fill);
@@ -2877,9 +2877,9 @@ function initSolarSystem() {
     var mat = new THREE.MeshStandardMaterial({
       map: tex,
       emissive: new THREE.Color(ap.plat.emissive || '#000000'),
-      emissiveIntensity: linked ? 0.6 : 0.15,
-      roughness: 0.4,
-      metalness: 0.1,
+      emissiveIntensity: linked ? 1.8 : 0.85,
+      roughness: 0.25,
+      metalness: 0.15,
     });
 
     var mesh = new THREE.Mesh(geo, mat);
@@ -2892,7 +2892,7 @@ function initSolarSystem() {
       speed:    speed,
       angle:    (i / count) * Math.PI * 2 + Math.random() * 0.5,
       linked:   linked,
-      baseEmissive: linked ? 0.6 : 0.15,
+      baseEmissive: linked ? 1.8 : 0.85,
     };
     solarScene.add(mesh);
     solarPlanetMeshes.push(mesh);
@@ -2900,7 +2900,7 @@ function initSolarSystem() {
 
     // Glow halo (linked platforms)
     if (linked) {
-      var glow = makeGlowSprite(ap.plat.glow, r * 5.5);
+      var glow = makeGlowSprite(ap.plat.glow, r * 9.0);
       glow.userData.followPlanet = mesh;
       solarScene.add(glow);
       mesh.userData.glowSprite = glow;
@@ -2989,7 +2989,7 @@ function initSolarSystem() {
       var ud = hits[0].object.userData;
       solarHovered = hits[0].object;
       // Pulse emissive
-      hits[0].object.material.emissiveIntensity = ud.baseEmissive + Math.sin(solarT * 0.06) * 0.3 + 0.3;
+      hits[0].object.material.emissiveIntensity = ud.baseEmissive + Math.sin(solarT * 0.06) * 0.4 + 0.5;
       if (tip) {
         tip.style.display = 'block';
         if (tName) tName.textContent = ud.platform.label.toUpperCase();
