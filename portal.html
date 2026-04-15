@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,maximum-scale=5">
 <title>Synfluencer — Portal</title>
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
@@ -451,12 +451,185 @@
 ::-webkit-scrollbar-thumb{background:rgba(0,212,255,.2);border-radius:999px}
 
 /* Responsive */
+/* ═══════════════════════════════════════════
+   MOBILE OPTIMIZATIONS  ≤768px
+   • Bottom nav replaces sidebar
+   • Full-width panels, no horizontal overflow
+   • Solar system touch-friendly
+   • Command sub-nav → horizontal scroll tabs
+   • Hub → single column, no right panel
+═══════════════════════════════════════════ */
+
+/* ── Mobile bottom nav bar ── */
+#mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 200;
+  background: rgba(5,5,14,.96);
+  border-top: 1px solid rgba(255,60,172,.18);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+#mobile-nav-inner {
+  display: flex;
+  align-items: stretch;
+  height: 58px;
+}
+.mob-nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  color: rgba(200,200,255,.45);
+  font-family: 'Orbitron', sans-serif;
+  font-size: .42rem;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: color .15s;
+  padding: 6px 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.mob-nav-btn .mob-icon { font-size: 1.15rem; line-height: 1; }
+.mob-nav-btn.on { color: var(--hot); }
+.mob-nav-btn.on .mob-icon { filter: drop-shadow(0 0 6px rgba(255,60,172,.7)); }
+
+/* ── Command sub-nav → horizontal scrollable tabs on mobile ── */
+.cmd-mobile-tabs {
+  display: none;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  background: rgba(0,8,18,.9);
+  border-bottom: 1px solid rgba(0,212,255,.12);
+  padding: .35rem .5rem;
+  gap: .3rem;
+}
+.cmd-mobile-tabs::-webkit-scrollbar { display: none; }
+.cmd-mobile-tab {
+  flex-shrink: 0;
+  font-family: 'Orbitron', sans-serif;
+  font-size: .58rem;
+  letter-spacing: .08em;
+  padding: .38rem .75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0,212,255,.2);
+  background: none;
+  color: rgba(0,212,255,.5);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.cmd-mobile-tab.on {
+  background: rgba(0,212,255,.12);
+  color: #00d4ff;
+  border-color: rgba(0,212,255,.4);
+}
+
+/* ── Cmd panel: remove internal sub-sidebar on mobile ── */
 @media(max-width:768px){
-  .cmd-sidebar{display:none}
-  .cmd-cats{grid-template-columns:1fr}
-  .cmd-tiers{grid-template-columns:1fr 1fr}
-  .cmd-crm-body{flex-direction:column}
-  .cmd-crm-sidebar{width:100%;height:200px;border-right:none;border-bottom:1px solid rgba(0,212,255,.1)}
+  /* Hide desktop sidebar */
+  .sb { display: none !important; }
+
+  /* Show mobile nav */
+  #mobile-nav { display: block; }
+
+  /* Body bottom padding so content isn't under nav */
+  #portal-app { padding-bottom: 58px; }
+  #portal-app > .app-root { padding-bottom: 0; }
+
+  /* Slim topbar */
+  .app-topbar { padding: 8px 12px; }
+  .app-topbar-tag { display: none; }
+  .app-topbar-logo { font-size: .82rem !important; }
+
+  /* App shell: single column, no sidebar gap */
+  .app-shell { grid-template-columns: 1fr !important; }
+
+  /* Hub: single column, hide right leaderboard panel */
+  .panel-two-col { grid-template-columns: 1fr !important; }
+  .hub-right { display: none !important; }
+
+  /* Feed: full width, smaller cards */
+  .feed-wrap, .scroll-main { padding: .6rem .75rem !important; }
+
+  /* Command panel: full width, no internal flex sidebar */
+  #panel-command > div { flex-direction: column !important; }
+  #panel-command .cmd-main { width: 100% !important; }
+
+  /* Show mobile tabs for command navigation */
+  .cmd-mobile-tabs { display: flex !important; }
+
+  /* Identity panel: constrain solar system height on small screens */
+  #cmd-panel-identity { min-height: 380px !important; }
+  #solar-wrap { min-height: 380px !important; }
+
+  /* HUD overlays: tighter on mobile */
+  #cmd-panel-identity .av-wrap { width: 72px !important; height: 72px !important; }
+  #cmd-panel-identity .av-img,
+  #cmd-panel-identity .av-fallback { width: 72px !important; height: 72px !important; font-size: 22px !important; }
+  #cmd-panel-identity .av-ring { inset: -6px !important; }
+  #cmd-panel-identity .identity-name { font-size: .9rem !important; }
+  #cmd-panel-identity .identity-tier { font-size: .6rem !important; }
+  #cmd-panel-identity .metric-bar { padding: 7px 14px !important; gap: 14px !important; }
+  #cmd-panel-identity .metric-value { font-size: 13px !important; }
+  #cmd-panel-identity .metric-label { font-size: 6px !important; }
+
+  /* Solar tooltip: wider touch target */
+  #solar-tip { font-size: .8rem !important; padding: .6rem 1rem !important; border-radius: 12px !important; }
+
+  /* Links panel: stack vertically */
+  #cmd-panel-links .cmd-panel-header { flex-wrap: wrap; gap: .4rem; }
+  #cmd-panel-links > div > div:first-child { width: 100% !important; }
+  #link-globe-wrap { width: 100% !important; max-width: 280px !important; height: 280px !important; margin: 0 auto !important; }
+  #link-globe { width: 100% !important; height: 100% !important; }
+
+  /* Scorecard: single col */
+  .cmd-score-body { padding: .75rem !important; }
+
+  /* Sponsors: single col grid */
+  .cmd-sp-grid { grid-template-columns: 1fr !important; }
+  .cmd-panel-header { flex-wrap: wrap; gap: .4rem; }
+
+  /* CRM */
+  .cmd-crm-body { flex-direction: column !important; }
+  .cmd-crm-sidebar { width: 100% !important; height: 180px !important; border-right: none !important; border-bottom: 1px solid rgba(0,212,255,.1) !important; }
+
+  /* Modals */
+  .cmd-modal { width: calc(100vw - 2rem) !important; padding: 1.2rem !important; }
+
+  /* Auth gate */
+  .gate-logo { font-size: 1.2rem !important; }
+  .gate-title { font-size: 1.5rem !important; }
+
+  /* Niche bar: scroll */
+  .niche-bar { padding: .3rem .5rem !important; }
+
+  /* Orbit ring: narrower */
+  #orbit-scene { width: 100% !important; max-width: 340px !important; }
+}
+
+/* Very small phones */
+@media(max-width:390px){
+  #cmd-panel-identity { min-height: 320px !important; }
+  #solar-wrap { min-height: 320px !important; }
+  .metric-bar { gap: 10px !important; }
+}
+
+/* Tablet — keep sidebar but slim it */
+@media(max-width:900px) and (min-width:769px){
+  :root { --app-sb: 160px; }
+  .app-topbar-tag { display: none; }
+  .panel-two-col { grid-template-columns: 1fr !important; }
+  .hub-right { display: none !important; }
 }
 </style>
 </head>
@@ -943,9 +1116,17 @@
 
       <!-- ══ COMMAND CENTER PANEL ══ -->
       <div id="panel-command" class="panel">
-        <div style="display:flex;height:100%;overflow:hidden">
+        <div style="display:flex;height:100%;overflow:hidden;flex-direction:column">
+          <!-- Mobile-only horizontal tab strip -->
+          <div class="cmd-mobile-tabs" id="cmd-mobile-tabs" role="tablist">
+            <button class="cmd-mobile-tab on" onclick="cmdMobileTab(this,'identity')" role="tab">🪐 Identity</button>
+            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'links')" role="tab">🔗 Links</button>
+            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'scorecard')" role="tab">⭐ Score</button>
+            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'sponsors')" role="tab">🤝 Sponsors</button>
+            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'crm')" role="tab">📱 CRM</button>
+          </div>
           <!-- Command panels -->
-          <div class="cmd-main">
+          <div class="cmd-main" style="flex:1;min-height:0;overflow-y:auto">
 
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active" style="position:relative;overflow:hidden">
@@ -1100,13 +1281,39 @@
       </div>
 
     </div><!-- /cmd-main -->
-          </div><!-- /flex -->
+          </div><!-- /flex inner -->
       </div>
 
 
     </main>
   </div>
 </div>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav id="mobile-nav" aria-label="Mobile navigation">
+  <div id="mobile-nav-inner">
+    <button class="mob-nav-btn on" id="mob-btn-hub" onclick="mobileNav('hub')" aria-label="Hub">
+      <span class="mob-icon">✦</span>
+      <span>HUB</span>
+    </button>
+    <button class="mob-nav-btn" id="mob-btn-events" onclick="mobileNav('events')" aria-label="Events">
+      <span class="mob-icon">📅</span>
+      <span>EVENTS</span>
+    </button>
+    <button class="mob-nav-btn" id="mob-btn-command" onclick="mobileNav('command')" aria-label="Command">
+      <span class="mob-icon">⬡</span>
+      <span>COMMAND</span>
+    </button>
+    <button class="mob-nav-btn" id="mob-btn-scorecard" onclick="mobileNav('scorecard')" aria-label="Scorecard">
+      <span class="mob-icon">⭐</span>
+      <span>SCORE</span>
+    </button>
+    <button class="mob-nav-btn" id="mob-btn-sponsors" onclick="mobileNav('sponsors')" aria-label="Sponsors">
+      <span class="mob-icon">🤝</span>
+      <span>DEALS</span>
+    </button>
+  </div>
+</nav>
 
 </div><!-- /portal-app -->
 
@@ -2417,7 +2624,85 @@ document.querySelectorAll('.cmd-modal-backdrop').forEach(m => {
 // Init niche bar after JS loads
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(renderNicheBar, 400);
+  initMobileNav();
 });
+
+/* ══════════════════════════════════════════
+   MOBILE NAVIGATION
+══════════════════════════════════════════ */
+function initMobileNav() {
+  if (window.innerWidth > 768) return;
+  // Sync mobile nav highlight with current panel
+  var orig = window.synNav;
+  if (orig) {
+    window.synNav = function(panel) {
+      orig(panel);
+      syncMobileNav(panel);
+    };
+  }
+}
+
+function mobileNav(panel) {
+  // Map mobile shortcuts to actual panels
+  var cmdPanels = { scorecard:'scorecard', sponsors:'sponsors', crm:'crm' };
+  if (cmdPanels[panel]) {
+    // These live inside command center
+    if (typeof synNav === 'function') synNav('command');
+    setTimeout(function() {
+      if (typeof cmdNav === 'function') {
+        var btn = document.getElementById('cmd-subnav-' + panel) || document.getElementById('cmd-mobile-tabs');
+        cmdNav(btn, panel);
+        // Also sync mobile tabs
+        document.querySelectorAll('.cmd-mobile-tab').forEach(function(t) {
+          t.classList.toggle('on', t.textContent.toLowerCase().indexOf(panel.slice(0,4)) !== -1);
+        });
+      }
+    }, 80);
+  } else {
+    if (typeof synNav === 'function') synNav(panel);
+  }
+  syncMobileNav(panel);
+}
+
+function syncMobileNav(panel) {
+  var map = {
+    hub:'hub', events:'events',
+    command:'command', identity:'command',
+    links:'command', scorecard:'scorecard',
+    sponsors:'sponsors', crm:'command'
+  };
+  var active = map[panel] || panel;
+  document.querySelectorAll('.mob-nav-btn').forEach(function(b) {
+    b.classList.remove('on');
+  });
+  // Scorecard → Score btn, sponsors → deals btn
+  var btnMap = {
+    hub:'mob-btn-hub', events:'mob-btn-events',
+    command:'mob-btn-command', identity:'mob-btn-command',
+    links:'mob-btn-command', scorecard:'mob-btn-scorecard',
+    sponsors:'mob-btn-sponsors', crm:'mob-btn-command'
+  };
+  var target = btnMap[panel] || 'mob-btn-hub';
+  var el = document.getElementById(target);
+  if (el) el.classList.add('on');
+}
+
+function cmdMobileTab(btn, panel) {
+  document.querySelectorAll('.cmd-mobile-tab').forEach(function(t){ t.classList.remove('on'); });
+  btn.classList.add('on');
+  if (typeof cmdNav === 'function') cmdNav(btn, panel);
+}
+
+function toggleCmdDropdown(forceOpen) {
+  const drop = document.getElementById('sb-cmd-dropdown');
+  const arrow = document.getElementById('sb-cmd-arrow');
+  if (!drop) return;
+  const isOpen = drop.style.display === 'flex';
+  const open = forceOpen !== undefined ? forceOpen : !isOpen;
+  drop.style.display = open ? 'flex' : 'none';
+  drop.style.flexDirection = 'column';
+  if (arrow) arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
 
 function toggleCmdDropdown(forceOpen) {
   const drop = document.getElementById('sb-cmd-dropdown');
@@ -2941,14 +3226,15 @@ function initSolarSystem() {
   if (solarRenderer) { try { solarRenderer.dispose(); } catch(e){} container.innerHTML = ''; }
   solarMeshes=[]; solarHolos=[]; solarData=[]; solarPivots=[];
 
-  var W = container.offsetWidth  || 900;
-  var H = container.offsetHeight || 520;
-  if (W < 100) W = 900;
-  if (H < 100) H = 520;
+  var isMobile = window.innerWidth <= 768;
+  var W = container.offsetWidth  || (isMobile ? window.innerWidth : 900);
+  var H = container.offsetHeight || (isMobile ? Math.min(window.innerHeight * 0.55, 480) : 520);
+  if (W < 100) W = isMobile ? window.innerWidth : 900;
+  if (H < 100) H = isMobile ? 380 : 520;
 
   /* Renderer */
   solarRenderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
-  solarRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  solarRenderer.setPixelRatio(isMobile ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
   solarRenderer.setSize(W, H);
   solarRenderer.toneMapping = THREE.ACESFilmicToneMapping;
   solarRenderer.toneMappingExposure = 0.95;  // slightly under 1 for cinematic balance
@@ -3000,7 +3286,8 @@ function initSolarSystem() {
 
   /* ── STARFIELD ── */
   var sv=[], sc=[];
-  for (var i=0; i<6000; i++) {
+  var starCount = isMobile ? 2500 : 6000;
+  for (var i=0; i<starCount; i++) {
     var rr=1300+Math.random()*900, th2=Math.random()*Math.PI*2, ph2=Math.acos(2*Math.random()-1);
     sv.push(rr*Math.sin(ph2)*Math.cos(th2), rr*Math.sin(ph2)*Math.sin(th2), rr*Math.cos(ph2));
     if (i%11===0) sc.push(0.68,0.80,1.0);
@@ -3008,8 +3295,8 @@ function initSolarSystem() {
     else sc.push(0.93,0.93,1.0);
   }
   var sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(sv,3));
-  sg.setAttribute('color',    new THREE.Float32BufferAttribute(sc,3));
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sv.slice(0, starCount*3),3));
+  sg.setAttribute('color',    new THREE.Float32BufferAttribute(sc.slice(0, starCount*3),3));
   solarScene.add(new THREE.Points(sg, new THREE.PointsMaterial({size:1.25,vertexColors:true,sizeAttenuation:false})));
 
   /* Milky Way haze ring */
@@ -3077,7 +3364,8 @@ function initSolarSystem() {
       emissive: new THREE.Color(plat.gc),
       emissiveIntensity: url ? 0.12 : 0.04,
     });
-    var mesh = new THREE.Mesh(new THREE.SphereGeometry(pd.r, 52, 52), mat);
+    var mobileScale = isMobile ? 1.35 : 1.0;  // larger on mobile for easier tapping
+    var mesh = new THREE.Mesh(new THREE.SphereGeometry(pd.r * mobileScale, isMobile ? 32 : 52, isMobile ? 32 : 52), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     var spd = (2*Math.PI/(plat.T*365.25))*0.0042;
@@ -3144,7 +3432,7 @@ function initSolarSystem() {
     ));
 
     /* ── Hologram above planet ── */
-    var hSize = pd.r * 4.2 + 9;
+    var hSize = (pd.r * mobileScale) * (isMobile ? 5.5 : 4.2) + 9;
     var hMat = new THREE.MeshBasicMaterial({
       map: HT[plat.hk] || HT.cameo,
       transparent: true,
@@ -3168,7 +3456,8 @@ function initSolarSystem() {
 
   /* ── ASTEROID BELT ── */
   var av=[];
-  for (var i=0; i<3000; i++) {
+  var astCount = isMobile ? 800 : 3000;
+  for (var i=0; i<astCount; i++) {
     var aa=Math.random()*Math.PI*2, ar=156+Math.random()*32, ay=(Math.random()-.5)*7;
     av.push(Math.cos(aa)*ar, ay, Math.sin(aa)*ar);
   }

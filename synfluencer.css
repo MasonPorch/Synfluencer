@@ -1096,6 +1096,358 @@ body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; ov
   .stat-divider{display:none}
 }
 
+
+/* ═══════════════════════════════════════════════════════
+   COMPREHENSIVE MOBILE OPTIMIZATIONS
+   All rules scoped to ≤768px — zero desktop impact
+═══════════════════════════════════════════════════════ */
+
+/* ── Base mobile resets ── */
+@media(max-width:768px){
+
+  /* Disable custom cursor on touch devices */
+  *{ cursor:auto !important; }
+  #cursor-dot,#cursor-ring{ display:none !important; }
+
+  /* Prevent horizontal overflow everywhere */
+  html,body{ overflow-x:hidden; }
+
+  /* Larger base font so rem units scale nicely */
+  html{ font-size:15px; }
+
+  /* ── LANDING PAGE NAV ── */
+  .nav{ padding:0 1.1rem; gap:1rem; }
+  .nav-links{ display:none !important; }
+  .nav-right .btn-ghost:first-child{ display:none; } /* hide extra button */
+
+  /* Hamburger — shown on mobile */
+  .nav-hamburger{
+    display:flex !important;
+    flex-direction:column;
+    gap:5px;
+    background:none;
+    border:none;
+    cursor:pointer;
+    padding:6px;
+    margin-left:auto;
+  }
+  .nav-hamburger span{
+    display:block;
+    width:22px;height:2px;
+    background:var(--txt);
+    border-radius:2px;
+    transition:all .25s;
+  }
+
+  /* Mobile nav drawer */
+  .nav-mobile-drawer{
+    position:fixed;
+    top:var(--nav-h);left:0;right:0;
+    background:rgba(8,8,16,.97);
+    backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--border);
+    padding:1rem 1.4rem 1.4rem;
+    display:none;
+    flex-direction:column;
+    gap:.2rem;
+    z-index:499;
+    box-shadow:0 8px 40px rgba(0,0,0,.5);
+  }
+  .nav-mobile-drawer.open{ display:flex; }
+  .nav-mobile-drawer a{
+    display:block;
+    padding:.65rem .5rem;
+    font-size:.9rem;
+    color:var(--muted);
+    text-decoration:none;
+    border-bottom:1px solid var(--border);
+    transition:color .15s;
+  }
+  .nav-mobile-drawer a:last-child{ border-bottom:none; }
+  .nav-mobile-drawer a:active{ color:var(--hot); }
+  .nav-mobile-drawer .drawer-btns{
+    display:flex;
+    gap:.6rem;
+    margin-top:.8rem;
+  }
+  .nav-mobile-drawer .drawer-btns button,
+  .nav-mobile-drawer .drawer-btns a{
+    flex:1;
+    text-align:center;
+    padding:.62rem;
+    border-radius:10px;
+    font-size:.85rem;
+    font-family:'DM Sans',sans-serif;
+    font-weight:500;
+    cursor:pointer;
+    border:none;
+  }
+
+  /* ── HERO ── */
+  .landing-hero{
+    padding:calc(var(--nav-h) + 2.5rem) 1.25rem 4rem;
+    min-height:auto;
+  }
+  .hero-inner{ max-width:100%; }
+  .hero-h1{ font-size:clamp(2.1rem,9vw,3.2rem) !important; margin-bottom:1rem; }
+  .hero-sub{ font-size:.92rem; margin-bottom:1.4rem; }
+  .hero-eyebrow{ font-size:.72rem; padding:.35rem .85rem; margin-bottom:1.2rem; }
+  .hero-tags{ gap:.35rem; margin-bottom:1.4rem; }
+  .htag{ font-size:.7rem; padding:.28rem .72rem; }
+
+  /* Email row — stacks vertically on small screens */
+  .hero-email-row{
+    flex-direction:column;
+    align-items:stretch;
+    width:100%;
+    max-width:100%;
+    gap:.55rem;
+  }
+  .hero-input{
+    width:100%;
+    font-size:16px; /* prevents iOS auto-zoom */
+    padding:.75rem 1rem;
+  }
+  .hero-btn{
+    width:100%;
+    padding:.75rem;
+    font-size:.92rem;
+  }
+
+  /* Social proof row — wrap nicely */
+  .hero-proof{ gap:.8rem; }
+  .hproof-div{ display:none; }
+
+  /* ── STATS / FEATURES / TIERS ── */
+  .landing-stats,
+  .landing-features,
+  .landing-tiers,
+  .landing-cta{
+    padding-left:1.25rem;
+    padding-right:1.25rem;
+  }
+  .lsec-title{ font-size:1.75rem !important; }
+  .lsec-sub{ font-size:.88rem; }
+
+  .features-grid{ grid-template-columns:1fr !important; gap:1rem; }
+  .feat-card{ padding:1.2rem; }
+  .feat-card p{ font-size:.82rem; }
+
+  .tiers-track{ gap:.8rem; }
+  .tier-node{ flex:100% !important; }
+  .tier-arrow{ display:none; }
+
+  .stats-row{ flex-direction:column !important; gap:1.2rem; }
+  .stat-divider{ display:none; }
+  .stat-card{ padding:1.2rem; text-align:center; }
+
+  .testimonials{ padding:3rem 1.25rem; }
+  .testi-grid{ grid-template-columns:1fr; gap:.9rem; }
+  .testi-card{ padding:1.1rem; }
+
+  .landing-cta .cta-inner{ padding:2rem 1.25rem; }
+  .cta-h{ font-size:1.8rem !important; }
+  .cta-btns{ flex-direction:column; gap:.6rem; }
+  .cta-btns button,.cta-btns a{ width:100%; text-align:center; }
+
+  /* Footer */
+  .site-footer{ padding:2rem 1.25rem; }
+  .footer-links{ gap:1.2rem; }
+
+  /* ── PORTAL APP ── */
+  /* Topbar */
+  .app-topbar{ padding:7px 10px; height:50px; }
+  .app-topbar-logo{ font-size:.82rem !important; }
+  .app-topbar-tag{ display:none; }
+  .app-topbar-left a[href="/"]{ display:none; } /* hide "← Home" */
+
+  /* Sidebar hidden — replaced by bottom nav */
+  .sb{ display:none !important; }
+  :root{ --app-sb:0px; }
+  .app-shell{ grid-template-columns:1fr !important; }
+
+  /* All panels full-width */
+  .panel-two-col{ grid-template-columns:1fr !important; }
+  .hub-right{ display:none !important; }
+  .scroll-main{ padding:.65rem .85rem !important; }
+
+  /* Feed cards */
+  .post-card{ padding:.85rem; }
+  .post-cap{ font-size:.82rem; }
+
+  /* Niche bar */
+  .niche-bar{ padding:.3rem .6rem; }
+  .niche-pill{ font-size:.68rem; padding:.22rem .6rem; }
+
+  /* Auth gate */
+  #portal-gate{ padding:2rem 1.25rem; }
+  .gate-logo{ font-size:1.1rem; }
+  .gate-title{ font-size:1.6rem; }
+  .gate-sub{ font-size:.82rem; }
+  .gate-btns{ flex-direction:column; gap:.55rem; }
+  .gate-btn-primary,.gate-btn-ghost{ width:100%; font-size:.9rem; }
+
+  /* Auth modals */
+  .auth-modal,.cmd-modal{
+    width:calc(100vw - 1.5rem) !important;
+    max-width:100% !important;
+    padding:1.25rem !important;
+    margin:0 .75rem;
+    border-radius:14px;
+  }
+
+  /* Form inputs — 16px prevents iOS zoom */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  select,
+  textarea{
+    font-size:16px !important;
+  }
+
+  /* Minimum tap target: 44×44px for all interactive elements */
+  button,
+  .btn-ghost,
+  .btn-hot,
+  .btn-full,
+  .sb-btn,
+  .mob-nav-btn{
+    min-height:44px;
+  }
+  .mob-nav-btn{ min-height:52px; }
+
+  /* ── COMMAND CENTER ── */
+  .cmd-panel-header{ flex-wrap:wrap; gap:.4rem; }
+  .cmd-panel-title{ font-size:.75rem; }
+  .cmd-score-body{ padding:.65rem !important; }
+  .cmd-sp-grid{ grid-template-columns:1fr !important; }
+  .cmd-crm-body{ flex-direction:column !important; }
+  .cmd-crm-sidebar{
+    width:100% !important;
+    height:170px !important;
+    border-right:none !important;
+    border-bottom:1px solid rgba(0,212,255,.1) !important;
+    overflow-x:auto;
+  }
+  .cmd-modal{
+    width:calc(100vw - 1.5rem) !important;
+    padding:1.2rem !important;
+  }
+
+  /* Links panel — stack vertically */
+  #cmd-panel-links > .cmd-panel-header + div{
+    flex-direction:column !important;
+  }
+  #link-globe-wrap{
+    width:min(280px,90vw) !important;
+    height:min(280px,90vw) !important;
+    margin:0 auto !important;
+  }
+
+  /* Orbit ring — fit screen */
+  #orbit-scene{
+    width:min(340px,95vw) !important;
+    max-width:95vw;
+    overflow:hidden;
+  }
+
+  /* Metric bar */
+  .metric-bar{ gap:10px !important; padding:7px 12px !important; }
+  .metric-value{ font-size:13px !important; }
+  .metric-label{ font-size:5.5px !important; }
+
+  /* Portal bottom nav padding */
+  #portal-app{ padding-bottom:58px !important; }
+
+  /* Scorecard */
+  .score-hero{ grid-template-columns:1fr !important; text-align:center; }
+  .score-breakdown{ grid-template-columns:1fr !important; }
+
+  /* Events */
+  .events-grid{ grid-template-columns:1fr !important; }
+
+  /* CRM three col */
+  .crm-three-col{ grid-template-columns:1fr !important; }
+  .crm-list-col,.crm-pipeline-col{ display:none !important; }
+
+  /* Sponsors */
+  .sponsors-layout{ grid-template-columns:1fr !important; }
+  .detail-drawer{ display:none !important; }
+  .sponsor-grid{ grid-template-columns:1fr !important; }
+
+  /* Solar system identity panel */
+  #cmd-panel-identity{ min-height:min(420px,60vh) !important; }
+  #solar-wrap{ min-height:min(420px,60vh) !important; }
+  #solar-tip{
+    font-size:.78rem !important;
+    padding:.55rem .9rem !important;
+    max-width:calc(100vw - 2rem);
+  }
+
+  /* Avatar on identity HUD */
+  #cmd-panel-identity .av-wrap{
+    width:68px !important;
+    height:68px !important;
+  }
+  #cmd-panel-identity .av-img,
+  #cmd-panel-identity .av-fallback{
+    width:68px !important;
+    height:68px !important;
+    font-size:20px !important;
+  }
+  #cmd-panel-identity .identity-name{ font-size:.88rem !important; }
+  #cmd-panel-identity .identity-tier{ font-size:.58rem !important; }
+
+  /* Leaderboard rows */
+  #lb-list-widget > div{ padding:.38rem .7rem !important; }
+
+  /* Toast messages */
+  .toast{ max-width:calc(100vw - 2rem) !important; font-size:.8rem !important; }
+
+  /* Floating modals — center properly */
+  .cmd-modal-backdrop{
+    align-items:flex-end !important; /* slide up from bottom on mobile */
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .cmd-modal{
+    border-radius:18px 18px 0 0 !important;
+    width:100% !important;
+    max-height:90vh;
+    overflow-y:auto;
+  }
+}
+
+/* Very small phones (SE, Galaxy A-series) */
+@media(max-width:380px){
+  .hero-h1{ font-size:1.95rem !important; }
+  .metric-bar{ gap:7px !important; padding:6px 8px !important; }
+  #solar-wrap{ min-height:320px !important; }
+  .mob-nav-btn span:not(.mob-icon){ font-size:.38rem; }
+}
+
+/* Tablet — keep sidebar but adjusted */
+@media(max-width:960px) and (min-width:769px){
+  :root{ --app-sb:160px; }
+  .hub-right{ display:none !important; }
+  .panel-two-col{ grid-template-columns:1fr !important; }
+  .features-grid{ grid-template-columns:repeat(2,1fr); }
+  .hero-email-row{ flex-wrap:wrap; }
+  .hero-input{ min-width:220px; flex:1; }
+}
+
+/* Touch: prevent 300ms click delay */
+@media(hover:none){
+  *{ touch-action:manipulation; }
+  a,button,
+  .sb-btn,.mob-nav-btn,
+  .niche-pill,.feat-card,
+  .post-card,.lb-row,
+  .cmd-sb-btn,.cmd-mobile-tab{
+    -webkit-tap-highlight-color:rgba(255,60,172,.12);
+  }
+}
+
 /* Utility */
 .hidden{display:none!important}
 
