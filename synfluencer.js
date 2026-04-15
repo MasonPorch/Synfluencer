@@ -207,7 +207,7 @@ function synNav(panel) {
   if (btn) btn.classList.add('on');
 
   // Show / hide panels
-  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors'];
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command'];
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
@@ -216,6 +216,14 @@ function synNav(panel) {
 
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
+  if (panel === 'command') {
+    // populate identity + ring
+    if (typeof populateIdentity === 'function') populateIdentity();
+    if (typeof initRingCanvas  === 'function') setTimeout(initRingCanvas, 80);
+    if (typeof loadLinks       === 'function') loadLinks().then(() => { if(typeof renderLinks==='function') renderLinks(); if(typeof refreshRingHighlights==='function') refreshRingHighlights(); });
+    if (typeof loadSponsors    === 'function') loadSponsors().then(() => { if(typeof renderCmdSponsors==='function') renderCmdSponsors(); });
+    if (typeof loadContacts    === 'function') loadContacts().then(() => { if(typeof renderCmdCrm==='function') renderCmdCrm(); });
+  }
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'sponsors') loadSponsors();
   if (panel === 'crm') loadCRM();
@@ -2432,6 +2440,8 @@ function updateSidebarUser() {
     const el = document.getElementById(id);
     if (el) el.style.display = currentUser ? '' : 'none';
   });
+  // Populate command identity when user loads
+  if (currentUser && typeof populateIdentity === 'function') populateIdentity();
   // Admin-only items
   ['sb-admin-sec','sb-studio'].forEach(id => {
     const el = document.getElementById(id);
@@ -2507,7 +2517,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Wire sidebar buttons (portal only)
   document.querySelectorAll('[data-panel]').forEach(btn => {
-    btn.addEventListener('click', () => synNav(btn.dataset.panel));
+    btn.addEventListener('click', () => {
+      synNav(btn.dataset.panel);
+      // If this button has a sub-panel target (command center deep links)
+      if (btn.dataset.cmdPanel) {
+        setTimeout(() => {
+          const subBtn = document.getElementById('cmd-subnav-' + btn.dataset.cmdPanel);
+          if (subBtn) subBtn.click();
+        }, 50);
+      }
+    });
   });
 
   // Only initialize app panels if we're on the portal page
