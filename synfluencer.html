@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Synfluencer — The Influencer Operating System</title>
 <meta name="description" content="The portal for models & influencers. Get booked for galas manage brand deals grow your influence score">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>S</text></svg>">
@@ -572,9 +572,6 @@ body::after {
 }
 
 /* ══ CUSTOM CURSOR — desktop only ══ */
-@media(hover:hover) and (pointer:fine){
-  * { cursor: none !important; }
-}
 #cursor-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--hot);
@@ -753,64 +750,416 @@ body::after {
 
 /* responsive handled by mobile block above */
 
+/* ==========================================================
+   SYNFLUENCER.HTML — COMPLETE MOBILE SYSTEM v4
+   This file's inline <style> is the ONLY CSS it reads.
+   Desktop (≥1024px) is completely untouched.
+   Breakpoints: 479px small phone | 767px large phone | 1023px tablet
+   ========================================================== */
 
-/* ═══════════════════════════════════════════════════════
-   SYNFLUENCER.HTML — MOBILE CSS (inline, authoritative)
-   These rules live inside the page's own <style> block
-   so they actually override everything correctly.
-═══════════════════════════════════════════════════════ */
+/* ----------------------------------------------------------
+   A. Universal base — no breakpoint (applies everywhere).
+   These fix deep mobile issues without touching desktop.
+   ---------------------------------------------------------- */
 
-/* 1. Cursor: hide custom cursor on touch devices ONLY */
-@media (hover:none),(pointer:coarse){
-  * { cursor:auto !important; }
-  #cursor-dot,#cursor-ring { display:none !important; }
+html {
+  -webkit-text-size-adjust: 100%; /* stop iOS font inflation on rotation */
+  text-size-adjust: 100%;
+}
+html, body {
+  max-width: 100%;
+  overflow-x: hidden; /* kill horizontal scroll globally */
+}
+img, video, iframe, canvas, svg, picture {
+  max-width: 100%;
+  height: auto;
+  display: block; /* prevents inline whitespace gaps */
+}
+/* Remove 300ms tap delay on all interactive elements */
+a, button, [role="button"], label,
+input[type="submit"], input[type="button"] {
+  touch-action: manipulation;
 }
 
-/* 2. Prevent ANY horizontal scroll */
-html,body { max-width:100vw; overflow-x:hidden; }
-
-
-
-
-
-.nav-mobile-drawer a:last-of-type { border-bottom:none; }
-
-.nav-drawer-btns button {
-  flex:1; padding:.68rem; border-radius:10px;
-  font-size:.88rem; font-family:'DM Sans',sans-serif;
-  font-weight:500; cursor:pointer;
-  min-height:44px;
+/* Custom cursor: OFF on touch devices (was blocking taps) */
+@media (hover: none), (pointer: coarse) {
+  * { cursor: auto !important; }
+  #cursor-dot, #cursor-ring { display: none !important; }
+}
+/* Custom cursor: ON only for real mice */
+@media (hover: hover) and (pointer: fine) {
+  * { cursor: none !important; }
 }
 
-@media(max-width:768px){
-  /* ── HERO ── */
-  .landing-hero {
-    padding: calc(var(--nav-h,58px) + 2rem) 1.25rem 3.5rem;
-    min-height: auto;
+/* ----------------------------------------------------------
+   B. Small phones: 320px–479px
+   Most aggressive fixes — tiny screens need the most help.
+   ---------------------------------------------------------- */
+@media (max-width: 479px) {
+
+  /* B1. All inputs 16px — prevents iOS Safari zoom-on-focus */
+  input, select, textarea, [contenteditable] {
+    font-size: 16px !important;
   }
-  .hero-inner { max-width:100%; padding:0; }
-  .hero-h1 { font-size: clamp(2rem,8.5vw,3rem) !important; line-height:1.08; margin-bottom:.9rem; }
-  .hero-eyebrow { font-size:.7rem; padding:.32rem .8rem; margin-bottom:1.1rem; }
-  .hero-sub { font-size:.9rem; line-height:1.65; margin-bottom:1.2rem; max-width:100%; }
-  .hero-tags { gap:.3rem; margin-bottom:1.2rem; }
-  .htag,.htag2,.htag3,.htag4,.htag5 { font-size:.68rem; padding:.25rem .65rem; }
 
-  
+  /* B2. Minimum 44px tap targets (Apple/Google HIG standard) */
+  button, a {
+    min-height: 44px;
+    -webkit-tap-highlight-color: rgba(255,60,172,.1);
+    touch-action: manipulation;
+  }
+  p a, .footer-links a, .nav-links a, .ticker a {
+    min-height: unset; /* don't force height on inline text links */
+    display: inline;
+  }
+
+  /* B3. NAV — logo + hamburger only */
+  .nav { padding: 0 1rem !important; gap: .5rem !important; }
+  .nav-links { display: none !important; }
+  .nav-hamburger { display: flex !important; }
+  .nav-right > .btn-ghost,
+  .nav-right > .btn-hot { display: none !important; }
+
+  /* B4. HERO — reduce space, scale heading */
+  .landing-hero {
+    padding: calc(var(--nav-h,58px) + 1.75rem) 1rem 2.5rem !important;
+    min-height: auto !important;
+  }
+  .hero-inner { max-width: 100% !important; }
+  .hero-h1 {
+    font-size: clamp(1.85rem, 9vw, 2.4rem) !important;
+    line-height: 1.08 !important;
+    margin-bottom: .75rem !important;
+  }
+  .hero-eyebrow {
+    font-size: .68rem !important;
+    padding: .28rem .75rem !important;
+    margin-bottom: .85rem !important;
+  }
+  .hero-sub {
+    font-size: .9rem !important;
+    max-width: 100% !important;
+    margin-bottom: 1rem !important;
+    line-height: 1.6 !important;
+  }
+  .hero-tags { gap: .28rem !important; margin-bottom: .9rem !important; }
+  .htag,.htag2,.htag3,.htag4,.htag5 {
+    font-size: .65rem !important;
+    padding: .22rem .55rem !important;
+  }
+
+  /* B5. HERO EMAIL ROW — the key fix.
+     Desktop: input+button inside ONE bordered pill container.
+     On mobile we must break the pill apart into two stacked
+     full-width elements. Each property targets one failure: */
+  .hero-cta { width: 100% !important; align-items: stretch !important; }
+  .hero-email-row {
+    display: flex !important;
+    flex-direction: column !important; /* stack instead of row */
+    background: none !important;        /* remove pill background */
+    border: none !important;            /* remove pill border */
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;              /* remove pill padding */
+    max-width: 100% !important;
+    width: 100% !important;
+    gap: .55rem !important;
+  }
+  .hero-input {
+    width: 100% !important;
+    flex: none !important;
+    background: rgba(255,255,255,.07) !important;
+    border: 1px solid rgba(255,255,255,.16) !important;
+    border-radius: 10px !important;
+    padding: .72rem 1rem !important;
+    font-size: 16px !important;
+    min-height: 48px !important;
+    color: var(--txt,#F5F0FF) !important;
+    outline: none !important;
+  }
+  .hero-btn {
+    width: 100% !important;
+    flex: none !important;
+    padding: .72rem 1rem !important;
+    font-size: .9rem !important;
+    border-radius: 10px !important;
+    min-height: 48px !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+  .hero-proof { flex-wrap: wrap !important; justify-content: center !important; gap: .65rem !important; }
+  .hproof-div { display: none !important; }
+
+  /* B6. STATS */
+  .landing-stats { padding: 2.5rem 1rem !important; }
+  .lsec-inner.stats-row, .stats-row {
+    flex-direction: column !important;
+    gap: .85rem !important;
+  }
+  .stat-card { padding: 1.1rem !important; text-align: center !important; }
+  .stat-num { font-size: 2rem !important; }
+  .stat-divider { display: none !important; }
+
+  /* B7. FEATURES */
+  .landing-features { padding: 3rem 1rem !important; max-width: 100% !important; }
+  .lf-hdr { margin-bottom: 2rem !important; }
+  .features-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+  }
+  .feat-card { padding: 1.1rem !important; }
+  .feat-ico { width: 36px !important; height: 36px !important; font-size: 1.1rem !important; }
+  .feat-title { font-size: .92rem !important; }
+  .feat-body { font-size: .8rem !important; }
+
+  /* B8. TIERS */
+  .landing-tiers { padding: 3rem 1rem !important; }
+  .tiers-track {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: .7rem !important;
+    max-width: 100% !important;
+  }
+  .tier-arrow { display: none !important; }
+  .tier-node { flex: none !important; width: 100% !important; padding: 1.2rem 1rem !important; }
+
+  /* B9. PROOF STRIP */
+  .proof-strip {
+    padding: 2rem 1rem !important;
+    flex-direction: column !important;
+    gap: 1.1rem !important;
+  }
+  .proof-divider { display: none !important; }
+
+  /* B10. TESTIMONIALS */
+  .testimonials { padding: 3rem 1rem !important; overflow: hidden !important; }
+  .testi-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+    max-width: 100% !important;
+  }
+  .testi-card { padding: 1.1rem !important; }
+  .activity-feed { display: none !important; } /* fixed-position, breaks on mobile */
+
+  /* B11. CTA */
+  .landing-cta { padding: 4rem 1rem !important; }
+  .cta-glow { display: none !important; } /* 800px wide absolute element — hide on mobile */
+  .cta-inner { max-width: 100% !important; }
+  .cta-h { font-size: clamp(1.5rem, 7.5vw, 2rem) !important; margin-bottom: .7rem !important; }
+  .cta-sub { font-size: .88rem !important; margin-bottom: 1.6rem !important; }
+  .cta-btns {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: .55rem !important;
+    align-items: stretch !important;
+    margin-bottom: 1.2rem !important;
+  }
+  .cta-btn-primary, .cta-btn-ghost {
+    width: 100% !important;
+    min-height: 48px !important;
+    padding: .72rem 1rem !important;
+    font-size: .9rem !important;
+    text-align: center !important;
+  }
+  .cta-dots { justify-content: center !important; flex-wrap: wrap !important; }
+
+  /* B12. SECTION SHARED */
+  .lsec-inner { max-width: 100% !important; }
+  .lsec-h { font-size: clamp(1.5rem, 7vw, 2rem) !important; }
+  .lsec-p { font-size: .86rem !important; max-width: 100% !important; }
+
+  /* B13. FOOTER */
+  .site-footer {
+    padding: 2rem 1rem !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: .85rem !important;
+  }
+  .footer-links { justify-content: center !important; gap: 1rem !important; flex-wrap: wrap !important; }
 }
 
-/* ── Mobile: synfluencer.html page-specific additions ──
-   Global mobile system lives in synfluencer.css.
-   Only page-specific overrides here. ── */
-@media(hover:none),(pointer:coarse){
-  /* Disable custom cursor on touch */
-  * { cursor:auto !important; }
-  #cursor-dot, #cursor-ring { display:none !important; }
+/* ----------------------------------------------------------
+   C. Larger phones: 480px–767px
+   Same structural fixes, slightly more breathing room.
+   ---------------------------------------------------------- */
+@media (min-width: 480px) and (max-width: 767px) {
+
+  input, select, textarea { font-size: 16px !important; }
+
+  .nav { padding: 0 1.25rem !important; }
+  .nav-links { display: none !important; }
+  .nav-hamburger { display: flex !important; }
+  .nav-right > .btn-ghost,
+  .nav-right > .btn-hot { display: none !important; }
+
+  .landing-hero {
+    padding: calc(var(--nav-h,58px) + 2rem) 1.5rem 3rem !important;
+    min-height: auto !important;
+  }
+  .hero-inner { max-width: 100% !important; }
+  .hero-h1 { font-size: clamp(2rem, 6vw, 2.7rem) !important; }
+  .hero-sub { max-width: 100% !important; font-size: .95rem !important; }
+
+  /* Same email row fix needed at all phone sizes */
+  .hero-email-row {
+    flex-direction: column !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    gap: .55rem !important;
+  }
+  .hero-input {
+    width: 100% !important;
+    background: rgba(255,255,255,.07) !important;
+    border: 1px solid rgba(255,255,255,.16) !important;
+    border-radius: 10px !important;
+    padding: .72rem 1rem !important;
+    font-size: 16px !important;
+    min-height: 48px !important;
+  }
+  .hero-btn { width: 100% !important; min-height: 48px !important; border-radius: 10px !important; }
+
+  .landing-stats { padding: 3rem 1.5rem !important; }
+  .lsec-inner.stats-row, .stats-row { flex-direction: column !important; gap: 1rem !important; }
+  .stat-divider { display: none !important; }
+
+  .landing-features { padding: 4rem 1.5rem !important; max-width: 100% !important; }
+  .features-grid { grid-template-columns: 1fr !important; gap: .85rem !important; }
+
+  .landing-tiers { padding: 4rem 1.5rem !important; }
+  .tiers-track { flex-direction: column !important; max-width: 100% !important; }
+  .tier-arrow { display: none !important; }
+  .tier-node { flex: none !important; width: 100% !important; }
+
+  .proof-strip { padding: 2.5rem 1.5rem !important; }
+  .testimonials { padding: 3.5rem 1.5rem !important; overflow: hidden !important; }
+  .testi-grid { grid-template-columns: 1fr !important; max-width: 100% !important; }
+  .activity-feed { display: none !important; }
+
+  .landing-cta { padding: 5rem 1.5rem !important; }
+  .cta-inner { max-width: 100% !important; }
+  .cta-btns { flex-direction: column !important; align-items: stretch !important; }
+  .cta-btn-primary, .cta-btn-ghost { width: 100% !important; min-height: 48px !important; }
+
+  .site-footer { padding: 2rem 1.5rem !important; }
+  .lsec-inner { max-width: 100% !important; }
 }
-/* tablet only: keep 2-col features */
-@media(min-width:769px) and (max-width:1100px){
-  .features-grid { grid-template-columns:repeat(2,1fr); }
+
+/* ----------------------------------------------------------
+   D. Tablets: 768px–1023px
+   Keep most layout, just tweak grids and padding.
+   ---------------------------------------------------------- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero-float-card { display: none !important; }
+  .landing-hero { padding-left: 2rem !important; padding-right: 2rem !important; }
+  .landing-features,
+  .landing-tiers,
+  .landing-stats,
+  .landing-cta,
+  .proof-strip,
+  .testimonials { padding-left: 2rem !important; padding-right: 2rem !important; }
+  .features-grid { grid-template-columns: repeat(2,1fr) !important; }
+  .tiers-track { flex-wrap: wrap !important; max-width: 100% !important; }
+  .tier-arrow { display: none !important; }
+  .tier-node { flex: calc(50% - .5rem) !important; }
+  .testi-grid { grid-template-columns: repeat(2,1fr) !important; max-width: 100% !important; }
+  .activity-feed { display: none !important; }
+  .lsec-inner { max-width: 100% !important; }
+}
+
+/* ----------------------------------------------------------
+   E. Hamburger nav visibility
+   ---------------------------------------------------------- */
+/* Hidden by default on all screens */
+.nav-hamburger { display: none; }
+/* Shown on mobile via Section B/C rules above */
+
+/* Mobile drawer */
+.nav-mobile-drawer {
+  display: none;
+  position: fixed;
+  top: var(--nav-h, 58px);
+  left: 0; right: 0;
+  background: rgba(8,8,18,.97);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  flex-direction: column;
+  z-index: 490;
+  box-shadow: 0 12px 48px rgba(0,0,0,.6);
+  overflow-y: auto;
+  max-height: calc(100dvh - var(--nav-h,58px));
+}
+.nav-mobile-drawer.open { display: flex; }
+.nav-mobile-drawer a {
+  display: block;
+  padding: .85rem 1.4rem;
+  font-size: .95rem;
+  color: rgba(245,240,255,.75);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+}
+.nav-drawer-btns {
+  display: flex;
+  gap: .75rem;
+  padding: 1rem 1.4rem 1.4rem;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+.nav-drawer-btns > * {
+  flex: 1;
+  min-height: 48px;
+  padding: .7rem;
+  border-radius: 12px;
+  font-size: .9rem;
+  font-family: 'DM Sans',sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+/* ----------------------------------------------------------
+   F. Touch — fast taps everywhere
+   ---------------------------------------------------------- */
+@media (hover: none) {
+  a, button, [onclick], .feat-card, .tier-node,
+  .testi-card, .city-pill, .htag, .htag2, .htag3 {
+    -webkit-tap-highlight-color: rgba(255,60,172,.1);
+    touch-action: manipulation;
+  }
 }
 </style>
+<script>
+/* Mobile viewport height fix.
+   CSS vh units include the browser address bar on mobile,
+   causing 100vh to be taller than the visible area.
+   This sets --vh to the true visible height. */
+(function(){
+  function setVH(){
+    var vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+  }
+  setVH();
+  window.addEventListener('resize', setVH);
+  window.addEventListener('orientationchange', function(){ setTimeout(setVH, 150); });
+
+  /* Add 'is-touch' class to body on touch devices.
+     Lets CSS target touch-specific fixes with body.is-touch .rule {} */
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    document.documentElement.classList.add('is-touch');
+    /* Also prevent the custom cursor from initializing on touch */
+    window.__isTouchDevice = true;
+  }
+})();
+</script>
 </head>
 <body>
 
@@ -907,6 +1256,9 @@ html,body { max-width:100vw; overflow-x:hidden; }
     <li><a onclick="location.href='/portal'">Dashboard</a></li>
   </ul>
   <div class="nav-right" id="nav-auth-btns">
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false" onclick="toggleMobileDrawer()">
+        <span></span><span></span><span></span>
+      </button>
     <button class="btn-ghost" onclick="openModal('login')">Sign in</button>
     <button class="btn-hot" onclick="goToPortal()">Join Portal →</button>
     <button class="nav-hamburger" id="nav-hamburger" aria-label="Menu" onclick="toggleMobileDrawer()">

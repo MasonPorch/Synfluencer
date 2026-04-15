@@ -541,72 +541,206 @@
 
 /* Cursor: touch devices get normal cursor */
 
-/* ── Portal mobile overrides ──
-   Global system in synfluencer.css handles most rules.
-   Only portal-specific things that need !important here. ── */
+/* ==========================================================
+   PORTAL.HTML — MOBILE INLINE OVERRIDES
+   synfluencer.css handles the shared rules (panels, sidebar,
+   nav, inputs, tap targets, etc). This block handles the
+   portal-specific structural issues that need !important
+   overrides because they conflict with synfluencer.css
+   specificity on the portal app shell.
+   ========================================================== */
 
 /* Cursor off on touch */
-@media(hover:none),(pointer:coarse){
-  * { cursor:auto !important; }
-  #cursor-dot,#cursor-ring { display:none !important; }
+@media (hover: none), (pointer: coarse) {
+  * { cursor: auto !important; }
+  #cursor-dot, #cursor-ring { display: none !important; }
 }
 
-@media(max-width:768px){
-  /* Command panel internal desktop sub-sidebar → hide */
-  #panel-command > div > nav.cmd-sidebar { display:none !important; }
+@media (max-width: 767px) {
 
-  /* Command panel flex needs column on mobile */
-  #panel-command > div {
-    flex-direction:column !important;
+  /* 16px on ALL inputs — prevents iOS Safari zoom-on-focus.
+     These specific selectors override the portal's smaller font-sizes. */
+  input, select, textarea,
+  .lt-input, .cmd-crm-search input,
+  .cmd-crm-reply input, .cmd-field input,
+  .cmd-field select, .cmd-field textarea {
+    font-size: 16px !important;
   }
 
-  /* Show the mobile tab strip */
-  .cmd-mobile-tabs { display:flex !important; }
+  /* 44px minimum tap targets */
+  button, .btn-cmd, .btn-cmd-hot,
+  .cmd-sb-btn, .mob-nav-btn,
+  .cmd-mobile-tab, .lt-del,
+  .lt-save-btn, .gate-btn,
+  .gate-btn-primary, .gate-btn-ghost {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .mob-nav-btn { min-height: 56px !important; }
 
-  /* Ensure portal app-root fills height correctly */
+
+  /* -- App structure --
+     The portal uses position:absolute panels inside a
+     flex column shell. We need exact heights to make the
+     absolute panels fill the right space. */
   #portal-app {
-    height:100vh !important;
-    height:100dvh !important;
-    overflow:hidden !important;
-    display:flex !important;
-    flex-direction:column !important;
+    height: 100dvh !important;
+    height: 100vh !important; /* fallback */
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-bottom: 0 !important;
   }
   .app-root {
-    display:flex !important;
-    flex-direction:column !important;
-    height:100% !important;
-    overflow:hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    overflow: hidden !important;
+    min-height: 0 !important;
   }
+  /* Topbar fixed height */
+  .app-topbar {
+    height: 48px !important;
+    min-height: 48px !important;
+    flex-shrink: 0 !important;
+    padding: 0 12px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+  .app-topbar-tag { display: none !important; }
+
+  /* Shell: single column, no sidebar */
+  .sb { display: none !important; }
   .app-shell {
-    flex:1 !important;
-    overflow:hidden !important;
-    display:flex !important;
-    flex-direction:column !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    min-height: 0 !important;
   }
+
+  /* Panel area: bounded height for absolute children */
   .panel-area {
-    flex:1 !important;
-    position:relative !important;
-    overflow:hidden !important;
-    height:auto !important;
+    flex: 1 !important;
+    position: relative !important;
+    overflow: hidden !important;
+    /* 48px topbar + 56px bottom nav = 104px */
+    height: calc(100dvh - 104px) !important;
+    height: calc(100vh - 104px) !important;
+    min-height: 0 !important;
   }
-  /* Command panel cmd-main scrolls internally */
-  #panel-command { overflow:hidden !important; }
+
+  /* Panels: fill the bounded panel-area */
+  .panel {
+    position: absolute !important;
+    inset: 0 !important;
+    display: none !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .panel.visible { display: flex !important; pointer-events: all !important; }
+
+  /* Hub: single column */
+  .panel-two-col { display: block !important; }
+  .hub-right { display: none !important; }
+  .scroll-main { padding: .65rem .9rem !important; }
+
+  /* Command center: stack tabs on top, content below */
   #panel-command > div {
-    height:100% !important;
-    overflow:hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    overflow: hidden !important;
   }
+  #panel-command > div > nav { display: none !important; } /* desktop sub-sidebar */
+  .cmd-mobile-tabs { display: flex !important; flex-shrink: 0 !important; }
   .cmd-main {
-    flex:1 !important;
-    overflow-y:auto !important;
-    -webkit-overflow-scrolling:touch !important;
+    flex: 1 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    min-height: 0 !important;
+    width: 100% !important;
   }
-  /* Solar system identity */
-  #cmd-panel-identity {
-    overflow-y:auto !important;
-    -webkit-overflow-scrolling:touch !important;
+
+  /* Bottom nav */
+  #mobile-nav {
+    display: block !important;
+    flex-shrink: 0 !important;
+    height: 56px !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 300 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
+
+  /* Gate (login screen) */
+  .gate-btns { flex-direction: column !important; gap: .55rem !important; }
+  .gate-btn-primary, .gate-btn-ghost {
+    width: 100% !important;
+    min-height: 48px !important;
+    text-align: center !important;
+  }
+
+  /* Modals: slide up from bottom */
+  .cmd-modal-backdrop { align-items: flex-end !important; padding: 0 !important; }
+  .cmd-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 20px 20px 0 0 !important;
+    max-height: 88dvh !important;
+    overflow-y: auto !important;
+    padding: 1.4rem 1.25rem !important;
+    margin: 0 !important;
+  }
+
+  /* Command identity panel */
+  #cmd-panel-identity { min-height: min(450px, 65vw) !important; }
+  #solar-wrap { height: min(450px, 65vw) !important; }
+
+  /* Command CRM */
+  .cmd-crm-body { flex-direction: column !important; }
+  .cmd-crm-sidebar {
+    width: 100% !important; height: 160px !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(0,212,255,.12) !important;
+  }
+
+  /* Command grids */
+  .cmd-sp-grid { grid-template-columns: 1fr !important; }
+  .cmd-cats { grid-template-columns: 1fr !important; }
+  .cmd-tiers { grid-template-columns: 1fr 1fr !important; }
+  .cmd-crm-kpi { grid-template-columns: 1fr 1fr !important; }
+  .events-grid { grid-template-columns: 1fr !important; }
 }
+
 </style>
+<script>
+/* Mobile viewport height fix.
+   CSS vh units include the browser address bar on mobile,
+   causing 100vh to be taller than the visible area.
+   This sets --vh to the true visible height. */
+(function(){
+  function setVH(){
+    var vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+  }
+  setVH();
+  window.addEventListener('resize', setVH);
+  window.addEventListener('orientationchange', function(){ setTimeout(setVH, 150); });
+
+  /* Add 'is-touch' class to body on touch devices.
+     Lets CSS target touch-specific fixes with body.is-touch .rule {} */
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    document.documentElement.classList.add('is-touch');
+    /* Also prevent the custom cursor from initializing on touch */
+    window.__isTouchDevice = true;
+  }
+})();
+</script>
 </head>
 <body>
 
