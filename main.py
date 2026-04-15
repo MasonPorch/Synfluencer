@@ -1224,13 +1224,27 @@ async def live_websocket(stream_id: int, ws: WebSocket, db: Session = Depends(ge
 
 @app.post("/api/me/avatar")
 async def upload_avatar(file: UploadFile = File(...), u: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    content_type = file.content_type or ""
+    import base64
+    content_type = file.content_type or "image/jpeg"
     if not content_type.startswith("image/"): raise HTTPException(400, "Images only")
     file_bytes = await file.read()
-    if len(file_bytes) > 10 * 1024 * 1024: raise HTTPException(400, "Image too large (max 10MB)")
     if len(file_bytes) == 0: raise HTTPException(400, "Empty file")
-    result = await upload_to_cloudinary(file_bytes, file.filename or "avatar", "image")
-    u.avatar_url = result["url"]
+    if len(file_bytes) > 10 * 1024 * 1024: raise HTTPException(400, "Image too large (max 10MB)")
+
+    # Try Cloudinary first; fall back to base64 data URL if not configured or fails
+    avatar_url = ""
+    if CLOUDINARY_CLOUD and CLOUDINARY_KEY and CLOUDINARY_SECRET:
+        try:
+            result = await upload_to_cloudinary(file_bytes, file.filename or "avatar", "image")
+            avatar_url = result.get("url", "")
+        except Exception as e:
+            print(f"[AVATAR] Cloudinary failed: {e}")
+
+    if not avatar_url:
+        b64 = base64.b64encode(file_bytes).decode("utf-8")
+        avatar_url = f"data:{content_type};base64,{b64}"
+
+    u.avatar_url = avatar_url
     db.commit()
     return {"avatar_url": u.avatar_url}
 
