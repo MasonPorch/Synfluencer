@@ -217,11 +217,11 @@ function synNav(panel) {
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
   if (panel === 'command') {
-    // Open sidebar dropdown automatically
     if (typeof toggleCmdDropdown === 'function') toggleCmdDropdown(true);
-    // populate identity + ring
     if (typeof populateIdentity === 'function') populateIdentity();
     if (typeof initRingCanvas  === 'function') setTimeout(initRingCanvas, 80);
+    // Solar system — try several times to ensure canvas has dimensions
+    [100, 300, 600].forEach(d => setTimeout(() => { if (typeof initSolarSystem === 'function') initSolarSystem(); }, d));
     if (typeof loadLinks       === 'function') loadLinks().then(() => { if(typeof renderLinks==='function') renderLinks(); if(typeof refreshRingHighlights==='function') refreshRingHighlights(); });
     if (typeof loadSponsors    === 'function') loadSponsors().then(() => { if(typeof renderCmdSponsors==='function') renderCmdSponsors(); });
     if (typeof loadContacts    === 'function') loadContacts().then(() => { if(typeof renderCmdCrm==='function') renderCmdCrm(); });
