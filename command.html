@@ -472,10 +472,9 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
           <div class="identity-tier" id="cmd-tier-label">—</div>
           <div id="cmd-bio" style="font-size:.75rem;color:rgba(200,230,255,.5);margin-top:.3rem;text-align:center;max-width:320px;line-height:1.5"></div>
 
-          <!-- 3D orbital ring canvas -->
-          <div style="position:relative;margin:.5rem auto 0;width:520px;height:160px;flex-shrink:0">
-            <canvas id="ring-canvas" width="520" height="160" style="display:block;cursor:pointer"></canvas>
-            <div id="ring-tip" style="display:none;position:absolute;background:rgba(0,10,25,.95);border:1px solid rgba(0,212,255,.35);border-radius:8px;padding:.42rem .72rem;font-size:.72rem;color:#e8f4ff;pointer-events:none;white-space:nowrap;z-index:10;font-family:'DM Sans',sans-serif;line-height:1.5"></div>
+          <!-- CSS 3D orbital ring -->
+          <div id="orbit-scene" style="width:580px;height:200px;position:relative;margin:.4rem auto 0;flex-shrink:0">
+            <div id="orbit-ring" style="position:absolute;inset:0"></div>
           </div>
 
           <!-- Metric bar -->
@@ -836,357 +835,235 @@ function positionTooltip(e) {
 
 
 /* ══════════════════════════════════════════════
-   3D ORBITAL RING — 3D icon boxes on an elliptical
-   orbit track, brand colors, SVG logos drawn on canvas
+   CSS 3D ORBITAL RING
+   Each platform = a real DOM card with CSS 3D transform,
+   orbiting on an ellipse using requestAnimationFrame.
+   Brand colors, logo SVGs inline, glow shadows.
 ══════════════════════════════════════════════ */
-let ring_angle = 0;
-let ring_animId = null;
-let ring_nodes_cache = [];
 
-// ── Per-platform brand config with canvas-drawable logo ──
-const RING_PLATFORMS = [
-  {
-    id:'tiktok', label:'TikTok',
-    face:'#010101', side:'#111', accent:'#010101',
-    draw(ctx, cx, cy, s) {
-      // TikTok note shape
-      ctx.fillStyle = '#ff0050';
-      ctx.fillRect(cx + s*0.1, cy - s*0.42, s*0.22, s*0.62);
-      ctx.fillStyle = '#00f2ea';
-      ctx.fillRect(cx + s*0.05, cy - s*0.42, s*0.22, s*0.62);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx + s*0.1, cy - s*0.42, s*0.22, s*0.62);
-      // note head
-      ctx.beginPath(); ctx.arc(cx - s*0.08, cy + s*0.2, s*0.18, 0, Math.PI*2); ctx.fillStyle='#ff0050'; ctx.fill();
-      ctx.beginPath(); ctx.arc(cx - s*0.08, cy + s*0.2, s*0.14, 0, Math.PI*2); ctx.fillStyle='#ffffff'; ctx.fill();
-    }
-  },
-  {
-    id:'instagram', label:'Instagram',
-    face:'#833ab4', side:'#4a1070', accent:'#fd1d1d',
-    draw(ctx, cx, cy, s) {
-      // IG camera outline
-      const r = s * 0.35;
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.07;
-      ctx.strokeRect(cx - r, cy - r, r*2, r*2);
-      ctx.beginPath(); ctx.arc(cx, cy, r * 0.55, 0, Math.PI*2);
-      ctx.stroke();
-      ctx.fillStyle='#ffffff';
-      ctx.beginPath(); ctx.arc(cx + r*0.62, cy - r*0.62, r*0.15, 0, Math.PI*2); ctx.fill();
-    }
-  },
-  {
-    id:'x', label:'X',
-    face:'#000000', side:'#1a1a1a', accent:'#333',
-    draw(ctx, cx, cy, s) {
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.12;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - s*0.3, cy - s*0.3); ctx.lineTo(cx + s*0.3, cy + s*0.3); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + s*0.3, cy - s*0.3); ctx.lineTo(cx - s*0.3, cy + s*0.3); ctx.stroke();
-    }
-  },
-  {
-    id:'youtube', label:'YouTube',
-    face:'#ff0000', side:'#990000', accent:'#cc0000',
-    draw(ctx, cx, cy, s) {
-      // Play button triangle
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(cx - s*0.22, cy - s*0.28);
-      ctx.lineTo(cx - s*0.22, cy + s*0.28);
-      ctx.lineTo(cx + s*0.3,  cy);
-      ctx.closePath(); ctx.fill();
-    }
-  },
-  {
-    id:'onlyfans', label:'OnlyFans',
-    face:'#00aff0', side:'#006a90', accent:'#0088cc',
-    draw(ctx, cx, cy, s) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `bold ${s * 0.42}px Arial`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('OF', cx, cy);
-    }
-  },
-  {
-    id:'linkedin', label:'LinkedIn',
-    face:'#0077b5', side:'#004a72', accent:'#005f8e',
-    draw(ctx, cx, cy, s) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `bold ${s * 0.5}px Arial`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('in', cx, cy + s * 0.02);
-    }
-  },
-  {
-    id:'snapchat', label:'Snapchat',
-    face:'#fffc00', side:'#b8b800', accent:'#ccca00',
-    draw(ctx, cx, cy, s) {
-      // Ghost shape approximation
-      ctx.fillStyle = '#000000';
-      ctx.font = `${s * 0.62}px serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('👻', cx, cy + s * 0.04);
-    }
-  },
-  {
-    id:'pinterest', label:'Pinterest',
-    face:'#e60023', side:'#8b0015', accent:'#b8001c',
-    draw(ctx, cx, cy, s) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `bold ${s * 0.58}px Georgia`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('P', cx, cy + s * 0.03);
-    }
-  },
-  {
-    id:'twitch', label:'Twitch',
-    face:'#9147ff', side:'#4a1fb8', accent:'#7033dd',
-    draw(ctx, cx, cy, s) {
-      // Twitch controller-ish purple box with white glitch lines
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.07;
-      ctx.strokeRect(cx - s*0.22, cy - s*0.28, s*0.44, s*0.42);
-      ctx.beginPath(); ctx.moveTo(cx - s*0.22, cy + s*0.04); ctx.lineTo(cx + s*0.22, cy + s*0.04); ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - s*0.1, cy - s*0.22, s*0.08, s*0.18);
-      ctx.fillRect(cx + s*0.02, cy - s*0.22, s*0.08, s*0.18);
-    }
-  },
-  {
-    id:'reddit', label:'Reddit',
-    face:'#ff4500', side:'#992900', accent:'#cc3700',
-    draw(ctx, cx, cy, s) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `${s * 0.6}px serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('👾', cx, cy + s * 0.04);
-    }
-  },
-  {
-    id:'cameo', label:'Cameo',
-    face:'#1a1a1a', side:'#0a0a0a', accent:'#ffd700',
-    draw(ctx, cx, cy, s) {
-      // Gold star
-      ctx.fillStyle = '#ffd700';
-      ctx.font = `${s * 0.6}px serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⭐', cx, cy + s * 0.03);
-    }
-  },
+const RING_PLATS = [
+  { id:'tiktok',    label:'TikTok',     bg:'#010101', shadow:'#69C9D0',
+    svg:`<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#fff"/><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#EE1D52" opacity=".5"/><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#69C9D0" opacity=".4"/></svg>` },
+  { id:'instagram', label:'Instagram',  bg:'linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)', shadow:'#e1306c',
+    svg:`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="#fff" stroke="none"/></svg>` },
+  { id:'x',         label:'X',          bg:'#000000', shadow:'#ffffff',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>` },
+  { id:'youtube',   label:'YouTube',    bg:'#ff0000', shadow:'#ff4444',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.6 2.8 12 2.8 12 2.8s-4.6 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.2.7 11.5v2.1c0 2.3.3 4.5.3 4.5s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.5 22.2 12 22.2 12 22.2s4.6 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.2.3-4.5v-2.1C23.3 9.2 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>` },
+  { id:'onlyfans',  label:'OnlyFans',   bg:'#00aff0', shadow:'#00c8ff',
+    svg:`<svg viewBox="0 0 48 48" fill="#fff"><text x="24" y="33" text-anchor="middle" font-family="Arial Black" font-weight="900" font-size="20">OF</text></svg>` },
+  { id:'linkedin',  label:'LinkedIn',   bg:'#0077b5', shadow:'#00a0dc',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>` },
+  { id:'snapchat',  label:'Snapchat',   bg:'#FFFC00', shadow:'#FFD700',
+    svg:`<svg viewBox="0 0 24 24" fill="#000"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509-.075 1.049-1.888 1.828-5.159 2.294-.018.276-.061.54-.091.765-.03.239-.254.411-.509.396-.015 0-.015 0-.03 0-.255 0-.509-.15-.764-.391-.286-.271-.554-.511-1.498-.645-.255-.029-.526-.044-.81-.044-.539 0-.999.06-1.394.179-.855.27-1.424.81-2.353.81-.93 0-1.499-.54-2.353-.81-.395-.12-.855-.18-1.394-.18-.284 0-.556.015-.81.044-.944.135-1.213.375-1.498.646-.255.24-.509.39-.764.39-.015 0-.015 0-.03 0-.254.016-.479-.156-.508-.395-.03-.225-.073-.49-.092-.765-3.271-.466-5.084-1.245-5.159-2.294-.015-.24.165-.465.42-.509 3.264-.54 4.73-3.879 4.791-4.02l.016-.015c.18-.345.21-.645.119-.869-.195-.45-.884-.675-1.333-.81-.135-.044-.255-.09-.345-.119-1.213-.42-1.367-.99-1.199-1.423.181-.421.69-.698 1.213-.698.12 0 .24.016.359.044.45.166.734.271.989.271.21 0 .345-.06.42-.09l-.046-.569c-.098-1.626-.225-3.651.299-4.847C7.862 1.07 11.216.793 12.206.793z"/></svg>` },
+  { id:'pinterest', label:'Pinterest',  bg:'#e60023', shadow:'#ff4455',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 0C5.373 0 0 5.372 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>` },
+  { id:'twitch',    label:'Twitch',     bg:'#9147ff', shadow:'#b87fff',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>` },
+  { id:'reddit',    label:'Reddit',     bg:'#ff4500', shadow:'#ff7744',
+    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></svg>` },
+  { id:'cameo',     label:'Cameo',      bg:'#1a1a2e', shadow:'#ffd700',
+    svg:`<svg viewBox="0 0 24 24" fill="#FFD700"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>` },
 ];
 
+let ring_anim = 0;
+let ring_rafId = null;
+let ring_cards = [];   // { el, pl, link, angle }
+let ring_initialized = false;
+
 function initRingCanvas() {
-  const canvas = document.getElementById('ring-canvas');
-  if (!canvas) return;
-  if (ring_animId) { cancelAnimationFrame(ring_animId); ring_animId = null; }
+  const scene = document.getElementById('orbit-scene');
+  const ring  = document.getElementById('orbit-ring');
+  if (!scene || !ring) return;
+  if (ring_rafId) { cancelAnimationFrame(ring_rafId); ring_rafId = null; }
 
-  canvas.addEventListener('click', e => {
-    const rect = canvas.getBoundingClientRect();
-    const hit = ring_hitTest(e.clientX - rect.left, e.clientY - rect.top);
-    if (hit && hit.link && hit.link.url) {
-      const url = hit.link.url.startsWith('http') ? hit.link.url : 'https://' + hit.link.url;
-      window.open(url, '_blank', 'noopener');
-    }
-  });
+  // Clear old cards
+  ring.innerHTML = '';
+  ring_cards = [];
+  ring_initialized = true;
 
-  canvas.addEventListener('mousemove', e => {
-    const rect = canvas.getBoundingClientRect();
-    const hit = ring_hitTest(e.clientX - rect.left, e.clientY - rect.top);
-    const tip = document.getElementById('ring-tip');
-    canvas.style.cursor = hit ? 'pointer' : 'default';
-    if (!tip) return;
-    if (hit) {
-      const lbl = hit.platform.charAt(0).toUpperCase() + hit.platform.slice(1);
-      const pl = RING_PLATFORMS.find(p => p.id === hit.platform);
-      tip.innerHTML = '<strong>' + (pl ? pl.label : lbl) + '</strong>'
-        + (hit.link ? '<br><span style="color:rgba(0,212,255,.6);font-size:.65rem">' + hit.link.url + '</span>'
-                    : '<br><span style="color:rgba(200,200,255,.35);font-size:.65rem">Not linked yet</span>');
-      tip.style.display = 'block';
-      tip.style.left = Math.min(e.offsetX + 14, canvas.width - 160) + 'px';
-      tip.style.top  = Math.max(e.offsetY - 42, 0) + 'px';
+  const W = scene.offsetWidth || 580;
+  const H = scene.offsetHeight || 200;
+  const cx = W / 2, cy = H / 2 + 10;
+  const RX = W * 0.43, RY = H * 0.28;
+
+  RING_PLATS.forEach((pl, i) => {
+    const link = userLinks.find(l => l.platform === pl.id && l.url) || null;
+    const baseAngle = (i / RING_PLATS.length) * Math.PI * 2;
+
+    // Card outer wrapper (positions on orbit)
+    const wrap = document.createElement('div');
+    wrap.style.cssText = `
+      position:absolute;
+      width:44px;height:44px;
+      cursor:${link ? 'pointer' : 'default'};
+      transform-style:preserve-3d;
+      transition:filter .2s;
+    `;
+
+    // The 3D card itself
+    const card = document.createElement('div');
+    card.style.cssText = `
+      width:44px;height:44px;
+      border-radius:10px;
+      background:${pl.bg};
+      display:flex;align-items:center;justify-content:center;
+      transform-style:preserve-3d;
+      transform:perspective(400px) rotateX(22deg) rotateY(-18deg);
+      box-shadow:
+        3px 3px 0 rgba(0,0,0,.5),
+        6px 6px 0 rgba(0,0,0,.3),
+        0 0 0 1px rgba(255,255,255,.08),
+        inset 0 1px 0 rgba(255,255,255,.15);
+      position:relative;
+      overflow:hidden;
+    `;
+
+    // Logo SVG inside
+    const logo = document.createElement('div');
+    logo.style.cssText = 'width:24px;height:24px;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;';
+    logo.innerHTML = pl.svg;
+
+    // Top-left gloss
+    const gloss = document.createElement('div');
+    gloss.style.cssText = `
+      position:absolute;top:0;left:0;right:0;height:45%;
+      background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);
+      border-radius:10px 10px 0 0;
+      pointer-events:none;z-index:3;
+    `;
+
+    // Right+bottom edge shadow (fake side depth)
+    const edge = document.createElement('div');
+    edge.style.cssText = `
+      position:absolute;inset:0;border-radius:10px;
+      background:linear-gradient(135deg,transparent 60%,rgba(0,0,0,.35) 100%);
+      pointer-events:none;z-index:3;
+    `;
+
+    card.appendChild(logo);
+    card.appendChild(gloss);
+    card.appendChild(edge);
+    wrap.appendChild(card);
+    ring.appendChild(wrap);
+
+    // Hover glow
+    if (link) {
+      wrap.addEventListener('mouseenter', () => {
+        wrap.style.filter = `drop-shadow(0 0 10px ${pl.shadow}) drop-shadow(0 0 20px ${pl.shadow}66)`;
+        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg) scale(1.18)';
+        // Tooltip
+        showRingTip(wrap, pl, link);
+      });
+      wrap.addEventListener('mouseleave', () => {
+        wrap.style.filter = '';
+        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg)';
+        hideRingTip();
+      });
+      wrap.addEventListener('click', () => {
+        const url = link.url.startsWith('http') ? link.url : 'https://' + link.url;
+        window.open(url, '_blank', 'noopener');
+      });
     } else {
-      tip.style.display = 'none';
+      wrap.addEventListener('mouseenter', () => {
+        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg) scale(1.05)';
+        showRingTip(wrap, pl, null);
+      });
+      wrap.addEventListener('mouseleave', () => {
+        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg)';
+        hideRingTip();
+      });
     }
-  });
-  canvas.addEventListener('mouseleave', () => {
-    const tip = document.getElementById('ring-tip');
-    if (tip) tip.style.display = 'none';
+
+    ring_cards.push({ wrap, card, pl, link, baseAngle });
   });
 
-  drawRing();
+  // Draw orbit track behind cards using a canvas overlay
+  const track = document.createElement('canvas');
+  track.width = W; track.height = H;
+  track.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:0';
+  const tctx = track.getContext('2d');
+  // Subtle platinum orbit track
+  tctx.save();
+  tctx.strokeStyle = 'rgba(200,210,255,0.10)';
+  tctx.lineWidth = 1.5;
+  tctx.beginPath();
+  tctx.ellipse(cx, cy, RX, RY, 0, 0, Math.PI * 2);
+  tctx.stroke();
+  tctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  tctx.lineWidth = 4;
+  tctx.stroke();
+  tctx.restore();
+  ring.insertBefore(track, ring.firstChild);
+
+  animateRing();
 }
 
-function ring_hitTest(mx, my) {
-  for (let i = ring_nodes_cache.length - 1; i >= 0; i--) {
-    const n = ring_nodes_cache[i];
-    const dx = mx - n.cx, dy = my - n.cy;
-    if (Math.sqrt(dx*dx + dy*dy) <= n.r + 4) return n;
+function animateRing() {
+  const scene = document.getElementById('orbit-scene');
+  if (!scene || !ring_initialized) { ring_rafId = null; return; }
+
+  ring_anim += 0.007;
+
+  const W = scene.offsetWidth || 580;
+  const H = scene.offsetHeight || 200;
+  const cx = W / 2, cy = H / 2 + 10;
+  const RX = W * 0.43, RY = H * 0.28;
+
+  // Sort cards by z-depth so front ones are on top
+  const computed = ring_cards.map(c => {
+    const a = c.baseAngle + ring_anim;
+    const sinA = Math.sin(a);
+    const cosA = Math.cos(a);
+    const sx = cx + RX * cosA - 22;  // -22 to center the 44px card
+    const sy = cy + RY * sinA - 22;
+    const depth = (1 - sinA) / 2;    // 0=back, 1=front
+    return { ...c, sx, sy, sinA, depth };
+  });
+
+  // Apply z-index and position
+  computed.sort((a, b) => a.sinA - b.sinA).forEach((c, i) => {
+    c.wrap.style.zIndex = i + 1;
+  });
+
+  computed.forEach(c => {
+    const scale = 0.55 + c.depth * 0.55;   // 0.55 at back → 1.1 at front
+    const opacity = 0.35 + c.depth * 0.65; // 0.35 → 1.0
+
+    c.wrap.style.left = c.sx + 'px';
+    c.wrap.style.top  = c.sy + 'px';
+    c.wrap.style.opacity = opacity;
+    c.wrap.style.transform = `scale(${scale})`;
+    // Tilt card more when in back, less when front — enhances orbit depth
+    const tiltY = -18 + c.sinA * 12;
+    const tiltX = 22 - c.depth * 8;
+    c.card.style.transform = `perspective(400px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+  });
+
+  ring_rafId = requestAnimationFrame(animateRing);
+}
+
+function showRingTip(wrap, pl, link) {
+  let tip = document.getElementById('ring-float-tip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'ring-float-tip';
+    tip.style.cssText = 'position:fixed;background:rgba(0,8,20,.96);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:.5rem .85rem;font-size:.75rem;color:#e8f4ff;pointer-events:none;z-index:9999;font-family:"DM Sans",sans-serif;line-height:1.55;box-shadow:0 8px 32px rgba(0,0,0,.5);backdrop-filter:blur(8px);transition:opacity .15s;';
+    document.body.appendChild(tip);
   }
-  return null;
+  tip.innerHTML = `<strong style="color:${pl.shadow || '#fff'}">${pl.label}</strong>`
+    + (link ? `<br><span style="color:rgba(150,200,255,.7);font-size:.67rem">${link.url}</span><br><span style="color:rgba(0,245,196,.6);font-size:.65rem">Click to open →</span>`
+            : `<br><span style="color:rgba(200,200,255,.35);font-size:.67rem">Add a link to activate</span>`);
+  tip.style.opacity = '1';
+  // Position near the card
+  const r = wrap.getBoundingClientRect();
+  tip.style.left = Math.min(r.right + 8, window.innerWidth - 200) + 'px';
+  tip.style.top  = (r.top - 10) + 'px';
 }
 
-function draw3DBox(ctx, cx, cy, s, pl, depth, alpha) {
-  // s = half-size of the box face
-  // depth: 0=back, 1=front — controls perspective offset for side faces
-  const sideW = Math.max(2, s * 0.28 * (0.4 + depth * 0.6));  // side face shrinks toward back
-  const sideH = Math.max(1, s * 0.22 * (0.4 + depth * 0.6));
-
-  ctx.globalAlpha = alpha;
-
-  // ── Right side face ──
-  ctx.fillStyle = pl.side;
-  ctx.beginPath();
-  ctx.moveTo(cx + s, cy - s);
-  ctx.lineTo(cx + s + sideW, cy - s - sideH);
-  ctx.lineTo(cx + s + sideW, cy + s - sideH);
-  ctx.lineTo(cx + s, cy + s);
-  ctx.closePath();
-  ctx.fill();
-
-  // ── Bottom face ──
-  ctx.fillStyle = pl.side;
-  ctx.beginPath();
-  ctx.moveTo(cx - s, cy + s);
-  ctx.lineTo(cx + s, cy + s);
-  ctx.lineTo(cx + s + sideW, cy + s - sideH);
-  ctx.lineTo(cx - s + sideW, cy + s - sideH);
-  ctx.closePath();
-  ctx.fill();
-
-  // ── Front face — brand color ──
-  ctx.fillStyle = pl.face;
-  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-
-  // Front face: top edge highlight (lit top-left)
-  const faceLight = ctx.createLinearGradient(cx - s, cy - s, cx - s, cy + s);
-  faceLight.addColorStop(0, 'rgba(255,255,255,0.18)');
-  faceLight.addColorStop(0.4, 'rgba(255,255,255,0.04)');
-  faceLight.addColorStop(1, 'rgba(0,0,0,0.28)');
-  ctx.fillStyle = faceLight;
-  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-
-  // Front face: accent top-left corner glow
-  const cornerGlow = ctx.createRadialGradient(cx - s * 0.6, cy - s * 0.6, 0, cx, cy, s * 1.8);
-  cornerGlow.addColorStop(0, 'rgba(255,255,255,0.22)');
-  cornerGlow.addColorStop(1, 'transparent');
-  ctx.fillStyle = cornerGlow;
-  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-
-  // ── Box border ──
-  ctx.strokeStyle = pl.accent || pl.side;
-  ctx.lineWidth = 0.8;
-  ctx.globalAlpha = alpha * 0.7;
-  ctx.strokeRect(cx - s, cy - s, s * 2, s * 2);
-
-  // ── Draw logo on front face ──
-  ctx.globalAlpha = alpha;
-  ctx.save();
-  // clip to front face
-  ctx.beginPath();
-  ctx.rect(cx - s, cy - s, s * 2, s * 2);
-  ctx.clip();
-  pl.draw(ctx, cx, cy, s);
-  ctx.restore();
-
-  ctx.globalAlpha = 1;
-}
-
-function drawRing() {
-  const canvas = document.getElementById('ring-canvas');
-  if (!canvas) { ring_animId = null; return; }
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  const cx = W / 2, cy = H / 2 + 8;
-
-  ring_angle += 0.007;
-  ctx.clearRect(0, 0, W, H);
-
-  const RX = 195, RY = 50;   // ring radii
-  const TILT_Y = 8;           // extra y-shift for back nodes (depth feel)
-
-  // ── Compute all node world positions ──
-  const linked = userLinks.filter(l => l.url && l.url.trim());
-  const count = RING_PLATFORMS.length;
-
-  const nodes = RING_PLATFORMS.map((pl, i) => {
-    const a = (i / count) * Math.PI * 2 + ring_angle;
-    const cosA = Math.cos(a), sinA = Math.sin(a);
-    const sx = cx + RX * cosA;
-    const sy = cy + RY * sinA + sinA * TILT_Y;
-    const depth = (1 - sinA) / 2;     // 0=back, 1=front
-    const isFront = sinA < 0;          // front half = bottom of orbit ellipse
-    const link = linked.find(l => l.platform === pl.id) || null;
-    return { pl, link, sx, sy, sinA, depth, isFront, angle: a };
-  });
-
-  // Painter's sort: back first
-  const sorted = [...nodes].sort((a, b) => b.sinA - a.sinA);
-
-  // ── Draw ring track BACK HALF first ──
-  // Just a subtle dark ellipse — no cyan, just a faint platinum track
-  ctx.save();
-  ctx.strokeStyle = 'rgba(180,200,255,0.08)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + TILT_Y * 0.5, RX, RY + TILT_Y * 0.5, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  // thin bright inner ring
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + TILT_Y * 0.5, RX - 1, RY + TILT_Y * 0.4, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // ── Draw nodes ──
-  ring_nodes_cache = [];
-
-  sorted.forEach(n => {
-    const depth = n.depth;
-    const isFront = n.isFront;
-
-    // Scale: front = bigger, back = smaller
-    const s = isFront
-      ? 10 + depth * 8          // front face: 14–18px half-size
-      : 5 + depth * 4;          // back: 5–9px
-
-    const alpha = isFront
-      ? 0.6 + depth * 0.4       // front: 0.75–1.0
-      : 0.18 + depth * 0.22;    // back: 0.18–0.4  (never disappears)
-
-    ring_nodes_cache.push({ cx: n.sx, cy: n.sy, r: s + 4, platform: n.pl.id, link: n.link });
-
-    if (!isFront) {
-      // Back half: draw as a small flat colored square — visible but clearly receding
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = n.pl.face;
-      const bs = Math.max(3, s * 0.7);
-      ctx.fillRect(n.sx - bs, n.sy - bs, bs * 2, bs * 2);
-      // tiny logo mark
-      ctx.save();
-      ctx.beginPath(); ctx.rect(n.sx - bs, n.sy - bs, bs * 2, bs * 2); ctx.clip();
-      n.pl.draw(ctx, n.sx, n.sy, bs * 0.7);
-      ctx.restore();
-      ctx.globalAlpha = 1;
-      return;
-    }
-
-    // Front half: full 3D box
-    draw3DBox(ctx, n.sx, n.sy, s, n.pl, depth, alpha);
-
-    // Linked: add glow halo around the box
-    if (n.link) {
-      ctx.save();
-      ctx.shadowColor = n.pl.accent || n.pl.face;
-      ctx.shadowBlur = 20;
-      ctx.strokeStyle = (n.pl.accent || n.pl.face) + 'aa';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(n.sx - s - 1, n.sy - s - 1, (s + 1) * 2, (s + 1) * 2);
-      ctx.restore();
-    }
-  });
-
-  ring_animId = requestAnimationFrame(drawRing);
+function hideRingTip() {
+  const tip = document.getElementById('ring-float-tip');
+  if (tip) tip.style.opacity = '0';
 }
 
 /* ══════════════════════════════════════════════
