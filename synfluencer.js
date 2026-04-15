@@ -2133,7 +2133,7 @@ function openOnboarding() {
 
   modal.innerHTML = '<div class="modal" style="max-width:520px">' +
     '<h3>✦ What are you into?</h3>' +
-    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we'll curate your FYP around them.</p>' +
+    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
     '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
     '<div class="form-group">' +
       '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
@@ -2145,7 +2145,7 @@ function openOnboarding() {
     '</div>' +
     '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
     '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
-    '<button onclick="document.getElementById('onboardModal').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:'DM Sans',sans-serif">Skip for now</button>' +
+    '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
   '</div>';
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
