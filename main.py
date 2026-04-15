@@ -519,6 +519,9 @@ def logo_svg(): return FileResponse("/app/logo.svg", media_type="image/svg+xml")
 @app.get("/logo.jpg")
 def logo_jpg(): return FileResponse("/app/logo.jpg", media_type="image/jpeg")
 
+@app.get("/logo.gif")
+def logo_gif(): return FileResponse("/app/logo.gif", media_type="image/gif")
+
 @app.get("/synfluencer.css")
 def synf_css(): return FileResponse("/app/synfluencer.css", media_type="text/css")
 

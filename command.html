@@ -398,7 +398,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
 <!-- AUTH GATE — logged-out users -->
 <div id="cmd-gate">
-  <div class="gate-logo">synfluencer</div>
+  <div class="gate-logo" style="display:flex;align-items:center;gap:.5rem"><img src="/logo.gif" style="height:28px;width:auto;display:block" alt="Synfluencer"/>synfluencer</div>
   <div class="gate-title">COMMAND CENTER</div>
   <div class="gate-sub">Sign in to access your personal command center.</div>
   <a href="/portal" class="gate-btn">← Back to Portal</a>
@@ -410,7 +410,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
   <!-- TOPBAR -->
   <header class="hdr">
     <div class="hdr-l">
-      <div class="logo">synfluencer</div>
+      <div class="logo" style="display:flex;align-items:center;gap:.4rem"><img src="/logo.gif" style="height:22px;width:auto;display:block;filter:drop-shadow(0 0 6px rgba(255,60,172,.5))" alt=""/>synfluencer</div>
       <div class="hdiv"></div>
       <div class="htitle">Command Center</div>
     </div>
@@ -426,13 +426,13 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
   <!-- MARQUEE -->
   <div class="marquee-wrap">
     <div class="marquee-track">
-      <span>SYNFLUENCER</span><span class="dot">◆</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><img src="/logo.gif" style="height:14px;width:auto;vertical-align:middle;display:inline-block" alt=""/>SYNFLUENCER</span><span class="dot">◆</span>
       <span>COMMAND CENTER</span><span class="dot">◆</span>
-      <span>SYNFLUENCER</span><span class="dot">◆</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><img src="/logo.gif" style="height:14px;width:auto;vertical-align:middle;display:inline-block" alt=""/>SYNFLUENCER</span><span class="dot">◆</span>
       <span>COMMAND CENTER</span><span class="dot">◆</span>
-      <span>SYNFLUENCER</span><span class="dot">◆</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><img src="/logo.gif" style="height:14px;width:auto;vertical-align:middle;display:inline-block" alt=""/>SYNFLUENCER</span><span class="dot">◆</span>
       <span>COMMAND CENTER</span><span class="dot">◆</span>
-      <span>SYNFLUENCER</span><span class="dot">◆</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><img src="/logo.gif" style="height:14px;width:auto;vertical-align:middle;display:inline-block" alt=""/>SYNFLUENCER</span><span class="dot">◆</span>
       <span>COMMAND CENTER</span><span class="dot">◆</span>
     </div>
   </div>
@@ -448,7 +448,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
       <div class="cmd-sb-sec">Analytics</div>
       <button class="cmd-sb-btn" onclick="cmdNav(this,'scorecard')">⭐ Scorecard</button>
       <div class="cmd-sb-sec">Business</div>
-      <button class="cmd-sb-btn" onclick="cmdNav(this,'sponsors')">🤝 Sponsors</button>
+      <button class="cmd-sb-btn" onclick="cmdNav(this,'sponsors')">🤝 Potential Sponsors</button>
       <button class="cmd-sb-btn" onclick="cmdNav(this,'crm')">📱 Platform CRM</button>
     </nav>
 
@@ -554,19 +554,19 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
       <!-- ══ SPONSORS PANEL ══ -->
       <div id="cmd-panel-sponsors" class="cmd-panel">
-        <div class="cmd-panel-header">
-          <div>
-            <div class="cmd-panel-title">Sponsors</div>
-            <div class="cmd-panel-sub">Manage your brand deals and pitches</div>
-          </div>
-          <div style="display:flex;gap:.5rem;align-items:center">
-            <div style="display:flex;gap:.3rem">
-              <button class="btn-cmd sp-filter-btn active" data-f="all" onclick="cmdSpFilter(this)">All</button>
-              <button class="btn-cmd sp-filter-btn" data-f="lead" onclick="cmdSpFilter(this)">Leads</button>
-              <button class="btn-cmd sp-filter-btn" data-f="active" onclick="cmdSpFilter(this)">Active</button>
-              <button class="btn-cmd sp-filter-btn" data-f="negotiating" onclick="cmdSpFilter(this)">Negotiating</button>
+        <div class="cmd-panel-header" style="flex-direction:column;align-items:flex-start;gap:.75rem">
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
+            <div>
+              <div class="cmd-panel-title">Potential Sponsors</div>
+              <div class="cmd-panel-sub">Track brand deals and pitches</div>
             </div>
             <button class="btn-cmd btn-cmd-hot" onclick="openAddSponsorModal()">+ Add</button>
+          </div>
+          <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+            <button class="btn-cmd sp-filter-btn active" data-f="all" onclick="cmdSpFilter(this)">All</button>
+            <button class="btn-cmd sp-filter-btn" data-f="lead" onclick="cmdSpFilter(this)">Leads</button>
+            <button class="btn-cmd sp-filter-btn" data-f="active" onclick="cmdSpFilter(this)">Active</button>
+            <button class="btn-cmd sp-filter-btn" data-f="negotiating" onclick="cmdSpFilter(this)">Negotiating</button>
           </div>
         </div>
         <div class="cmd-sponsors-body" id="cmd-sp-body">
@@ -609,7 +609,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 <!-- ADD SPONSOR MODAL -->
 <div class="cmd-modal-backdrop hidden" id="sp-modal">
   <div class="cmd-modal">
-    <div class="cmd-modal-title">Add Sponsor</div>
+    <div class="cmd-modal-title">Add Potential Sponsor</div>
     <button class="cmd-modal-close" onclick="closeCmdModal('sp-modal')">✕</button>
     <div class="cmd-field"><label>Company Name</label><input id="sp-company" placeholder="e.g. Versace"/></div>
     <div class="cmd-field"><label>Category</label><input id="sp-cat" placeholder="e.g. Fashion, Beauty, Luxury"/></div>
@@ -624,7 +624,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
       </select>
     </div>
     <div class="cmd-field"><label>Notes</label><textarea id="sp-notes" placeholder="Match rationale, next steps…"></textarea></div>
-    <button class="cmd-submit" onclick="submitSponsor()">Add Sponsor</button>
+    <button class="cmd-submit" onclick="submitSponsor()">Add Potential Sponsor</button>
     <div class="cmd-error" id="sp-error"></div>
   </div>
 </div>
@@ -1619,7 +1619,7 @@ function renderCmdSponsors() {
   if (!sponsors.length) {
     body.innerHTML = `<div class="empty-state">
       <div style="font-size:2rem;margin-bottom:.5rem">🤝</div>
-      ${spFilterVal === 'all' ? 'No sponsors yet — add your first brand deal' : 'No sponsors in this category'}
+      ${spFilterVal === 'all' ? 'No potential sponsors yet — add your first brand deal' : 'No sponsors in this category'}
     </div>
     <button class="cmd-sp-add-btn" onclick="openAddSponsorModal()">+ Add Sponsor</button>`;
     return;
