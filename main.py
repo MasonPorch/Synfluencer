@@ -800,6 +800,24 @@ def command_css(): return FileResponse("/app/command.css", media_type="text/css"
 def studio_css(): return FileResponse("/app/studio.css", media_type="text/css")
 
 # ── ADMIN: platform stats overview ──
+@app.get("/api/leaderboard")
+def leaderboard(limit: int = 100, db: Session = Depends(get_db)):
+    """Public leaderboard — all users ordered by influence_score desc, zero-score users included."""
+    users = db.query(User).filter(User.is_active == True).order_by(User.influence_score.desc()).limit(limit).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "display_name": u.display_name or u.username,
+            "avatar_color": u.avatar_color or "#FF3CAC",
+            "avatar_url": u.avatar_url or "",
+            "tier": u.tier or "Scout",
+            "influence_score": u.influence_score or 0,
+            "initials": "".join(w[0].upper() for w in (u.display_name or u.username or "?").split()[:2])
+        }
+        for u in users
+    ]
+
 @app.get("/api/admin/stats")
 def admin_stats(u: User = Depends(require_admin), db: Session = Depends(get_db)):
     total_users  = db.query(User).count()
