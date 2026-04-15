@@ -586,8 +586,10 @@ body::after {
   background-size: 200px 200px;
 }
 
-/* ══ CUSTOM CURSOR ══ */
-* { cursor: none !important; }
+/* ══ CUSTOM CURSOR — desktop only ══ */
+@media(hover:hover) and (pointer:fine){
+  * { cursor: none !important; }
+}
 #cursor-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--hot);
@@ -876,6 +878,18 @@ body::after {
     <button class="btn-hot" onclick="goToPortal()">Join Portal →</button>
   </div>
 </nav>
+
+<!-- Mobile nav drawer -->
+<div class="nav-mobile-drawer" id="nav-mobile-drawer">
+  <a href="#features" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Features</a>
+  <a href="#tiers" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Tiers</a>
+  <a href="#events" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Events</a>
+  <a href="/portal" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Portal</a>
+  <div class="drawer-btns">
+    <button class="btn-ghost" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Sign in</button>
+    <button class="btn-hot" style="flex:1;border-radius:10px;padding:.62rem;font-size:.85rem;font-family:'DM Sans',sans-serif;font-weight:500" onclick="document.getElementById('nav-mobile-drawer').classList.remove('open')">Join free →</button>
+  </div>
+</div>
 
 <!-- ══ HERO ══ -->
 <section class="landing-hero" id="landing-hero">
@@ -1234,6 +1248,8 @@ document.querySelectorAll('.feat-card, .tier-node, .stat-card, .hfc-bar-fill').f
 // ══ CUSTOM CURSOR ══
 // Elements are at bottom of body — wait for DOMContentLoaded before grabbing them
 document.addEventListener('DOMContentLoaded', function() {
+  // Disable custom cursor on touch devices
+  if (window.matchMedia('(hover:none)').matches) return;
   var dot = document.getElementById('cursor-dot');
   var ring = document.getElementById('cursor-ring');
   if (!dot || !ring) return;
@@ -1363,5 +1379,22 @@ setTimeout(function(){showToast();setInterval(showToast,5500);},2500);
 <div id="cursor-dot"></div>
 <div id="cursor-ring"></div>
 <div class="activity-feed" id="activityFeed"></div>
+<script>
+function toggleMobileDrawer() {
+  var drawer = document.getElementById('nav-mobile-drawer');
+  var btn    = document.getElementById('nav-hamburger');
+  if (!drawer) return;
+  var open = drawer.classList.toggle('open');
+  if (btn) btn.setAttribute('aria-expanded', open);
+}
+// Close drawer on outside tap
+document.addEventListener('click', function(e) {
+  var drawer = document.getElementById('nav-mobile-drawer');
+  var btn    = document.getElementById('nav-hamburger');
+  if (drawer && drawer.classList.contains('open') && !drawer.contains(e.target) && (!btn || !btn.contains(e.target))) {
+    drawer.classList.remove('open');
+  }
+});
+</script>
 </body>
 </html>
