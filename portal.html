@@ -948,45 +948,62 @@
 
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active">
-        <!-- Solar System fills entire panel -->
-        <div id="solar-wrap" style="position:relative;width:100%;height:600px;background:#00000a;overflow:hidden;flex-shrink:0">
 
-          <canvas id="solar-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;display:block;cursor:grab"></canvas>
+        <!-- ── Original identity hero ── -->
+        <div class="hero-section">
 
-          <!-- Tooltip -->
-          <div id="solar-tip" style="display:none;position:absolute;background:rgba(0,8,20,.95);border:1px solid rgba(0,212,255,.35);border-radius:10px;padding:.55rem .9rem;pointer-events:none;z-index:20;backdrop-filter:blur(8px);font-family:'DM Sans',sans-serif">
-            <div id="solar-tip-name" style="font-family:'Orbitron',sans-serif;font-size:.72rem;font-weight:700;color:#00d4ff;letter-spacing:.1em"></div>
-            <div id="solar-tip-info" style="font-size:.63rem;color:rgba(180,210,255,.65);margin-top:.25rem"></div>
+          <!-- Avatar -->
+          <div class="av-wrap" onclick="document.getElementById('cmd-pfp-input').click()" title="Change photo">
+            <img class="av-img" id="cmd-av-img" src="" alt="" onerror="this.style.display='none';document.getElementById('cmd-av-fallback').style.display='flex'"/>
+            <div class="av-fallback" id="cmd-av-fallback" style="display:none" id="cmd-av-initials">?</div>
+            <div class="av-ring"></div>
+            <div class="av-edit"><span>📷</span>Change Photo</div>
+            <input type="file" id="cmd-pfp-input" accept="image/*" style="display:none" onchange="cmdUploadPfp(this)"/>
           </div>
 
-          <!-- Hint -->
-          <div style="position:absolute;bottom:.8rem;left:50%;transform:translateX(-50%);font-family:'Orbitron',sans-serif;font-size:.5rem;color:rgba(0,212,255,.22);letter-spacing:.15em;white-space:nowrap;pointer-events:none;z-index:5">DRAG · SCROLL TO ZOOM · HOVER</div>
+          <div class="identity-name" id="cmd-display-name">—</div>
+          <div class="identity-tier" id="cmd-tier-label">—</div>
+          <div id="cmd-bio" style="font-size:.75rem;color:rgba(200,230,255,.5);margin-top:.3rem;text-align:center;max-width:320px;line-height:1.5"></div>
 
-          <!-- Avatar overlay -->
-          <div style="position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;padding:1.4rem 1rem .5rem;z-index:10;pointer-events:none">
-            <div class="av-wrap" style="pointer-events:auto" onclick="document.getElementById('cmd-pfp-input').click()" title="Change photo">
-              <img class="av-img" id="cmd-av-img" src="" alt="" onerror="this.style.display='none';document.getElementById('cmd-av-fallback').style.display='flex'"/>
-              <div class="av-fallback" id="cmd-av-fallback" style="display:none">?</div>
-              <div class="av-ring"></div>
-              <div class="av-edit"><span>📷</span>Change Photo</div>
-              <input type="file" id="cmd-pfp-input" accept="image/*" style="display:none" onchange="cmdUploadPfp(this)"/>
+          <!-- CSS 3D orbital ring -->
+          <div id="orbit-scene" style="width:580px;height:200px;position:relative;margin:.4rem auto 0;flex-shrink:0">
+            <div id="orbit-ring" style="position:absolute;inset:0"></div>
+          </div>
+
+          <!-- Metric bar -->
+          <div class="metric-bar">
+            <div class="metric">
+              <span class="metric-label">🪙 Influence Tokens</span>
+              <span class="metric-value gold" id="cmd-pts">—</span>
             </div>
-            <div class="identity-name" id="cmd-display-name" style="margin-top:.6rem;text-shadow:0 2px 20px #000">—</div>
-            <div class="identity-tier" id="cmd-tier-label" style="text-shadow:0 2px 12px #000">—</div>
-            <div id="cmd-bio" style="font-size:.7rem;color:rgba(200,230,255,.45);margin-top:.2rem;text-align:center;max-width:300px;line-height:1.5;text-shadow:0 1px 8px #000"></div>
-          </div>
-
-          <!-- Metric bar overlay -->
-          <div style="position:absolute;bottom:2rem;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;white-space:nowrap">
-            <div class="metric-bar" style="backdrop-filter:blur(20px);background:rgba(0,8,22,.72);border:1px solid rgba(0,212,255,.18);box-shadow:0 4px 32px rgba(0,0,0,.6)">
-              <div class="metric"><span class="metric-label">🪙 Tokens</span><span class="metric-value gold" id="cmd-pts">—</span></div>
-              <div class="metric-sep"></div>
-              <div class="metric"><span class="metric-label">Tier</span><span class="metric-value" id="cmd-tier-val">—</span></div>
-              <div class="metric-sep"></div>
-              <div class="metric"><span class="metric-label">City</span><span class="metric-value" id="cmd-city-val" style="font-size:13px">—</span></div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">Tier</span>
+              <span class="metric-value" id="cmd-tier-val">—</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">City</span>
+              <span class="metric-value" id="cmd-city-val" style="font-size:13px">—</span>
             </div>
           </div>
         </div>
+
+        <!-- ── Solar System decorative strip ── -->
+        <div style="width:100%;padding:.5rem 1.4rem 1.4rem;flex-shrink:0">
+          <div style="font-family:'Orbitron',sans-serif;font-size:.58rem;letter-spacing:.18em;color:rgba(0,212,255,.3);text-transform:uppercase;margin-bottom:.5rem;text-align:center">✦ Solar System ✦</div>
+          <div id="solar-wrap" style="position:relative;width:100%;height:260px;border-radius:16px;overflow:hidden;background:#00000a;border:1px solid rgba(0,212,255,.1);box-shadow:0 0 40px rgba(0,0,0,.6)">
+            <canvas id="solar-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;display:block;cursor:grab"></canvas>
+            <!-- Tooltip -->
+            <div id="solar-tip" style="display:none;position:absolute;background:rgba(0,8,20,.95);border:1px solid rgba(0,212,255,.3);border-radius:8px;padding:.4rem .7rem;pointer-events:none;z-index:10;font-family:'DM Sans',sans-serif;backdrop-filter:blur(8px)">
+              <div id="solar-tip-name" style="font-family:'Orbitron',sans-serif;font-size:.68rem;font-weight:700;color:#00d4ff"></div>
+              <div id="solar-tip-info" style="font-size:.6rem;color:rgba(180,210,255,.6);margin-top:.15rem"></div>
+            </div>
+            <!-- Controls hint -->
+            <div style="position:absolute;bottom:.5rem;right:.75rem;font-family:'Orbitron',sans-serif;font-size:.45rem;color:rgba(0,212,255,.2);letter-spacing:.1em;pointer-events:none">DRAG · SCROLL · HOVER</div>
+          </div>
+        </div>
+
       </div>
 
       <!-- ══ LINKS PANEL ══ -->
@@ -2499,7 +2516,7 @@ function initSolarSystem() {
 
   var ctx = canvas.getContext('2d');
   var t = 0;
-  var camTilt = 0.4, camRot = 0, zoom = 1.0;
+  var camTilt = 0.38, camRot = 0, zoom = 0.52;
   var dragging = false, lastX = 0, lastY = 0, velX = 0, velY = 0;
   var hovered = null;
   var planetPos = [];
@@ -2521,7 +2538,7 @@ function initSolarSystem() {
     var x1 = x*cy - z*sy,      z1 = x*sy + z*cy;
     var cx = Math.cos(camTilt), sx = Math.sin(camTilt);
     var y2 = y*cx - z1*sx,     z2 = y*sx + z1*cx;
-    var sc = zoom * Math.min(W,H) / 900;
+    var sc = zoom * Math.min(W,H) / 600;
     return { x: W/2 + x1*sc, y: H/2 + y2*sc, z: z2, sc: sc };
   }
 
@@ -2654,7 +2671,7 @@ function initSolarSystem() {
   }
 
   function drawSun(sx, sy) {
-    var sr = 30 * zoom * Math.min(W,H)/900;
+    var sr = 26 * zoom * Math.min(W,H)/600;
     // Multi-layer corona
     [[sr*5,'rgba(255,140,0,0.03)'],[sr*3.2,'rgba(255,165,20,0.07)'],[sr*2.1,'rgba(255,190,40,0.11)'],[sr*1.45,'rgba(255,220,80,0.16)']].forEach(function(c){
       var cg=ctx.createRadialGradient(sx,sy,sr*0.3,sx,sy,c[0]);
@@ -2694,7 +2711,7 @@ function initSolarSystem() {
       W = wrap.offsetWidth; H = wrap.offsetHeight||600;
       canvas.width=W; canvas.height=H;
     }
-    if(!dragging){ camRot+=velY; camTilt+=velX; velX*=0.95; velY*=0.95; if(Math.abs(velY)<0.0004) velY=0.0008; camTilt=Math.max(0.05,Math.min(1.5,camTilt)); }
+    if(!dragging){ camRot+=velY; camTilt+=velX; velX*=0.95; velY*=0.95; if(Math.abs(velY)<0.0005) velY=0.0018; camTilt=Math.max(0.05,Math.min(1.5,camTilt)); }
     t++;
     ctx.clearRect(0,0,W,H);
 
@@ -2756,7 +2773,7 @@ function initSolarSystem() {
       var a = t*p.spd*0.003 + i*0.85;
       var x3=Math.cos(a)*p.orb, z3=Math.sin(a)*p.orb;
       var pos=proj(x3,0,z3);
-      var sc=zoom*Math.min(W,H)/900;
+      var sc=zoom*Math.min(W,H)/600;
       var sr=Math.max(1.5, p.r*sc*(0.55+pos.z*0.45));
       return {p:p, sx:pos.x, sy:pos.y, sz:pos.z, sr:sr, sc:sc, x3:x3, z3:z3, depth:(pos.z+1)/2};
     });
