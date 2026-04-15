@@ -217,6 +217,8 @@ function synNav(panel) {
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
   if (panel === 'command') {
+    // Open sidebar dropdown automatically
+    if (typeof toggleCmdDropdown === 'function') toggleCmdDropdown(true);
     // populate identity + ring
     if (typeof populateIdentity === 'function') populateIdentity();
     if (typeof initRingCanvas  === 'function') setTimeout(initRingCanvas, 80);
@@ -2436,11 +2438,16 @@ function updateSidebarUser() {
   // Show/hide admin nav links
   const isAdmin = currentUser && currentUser.is_admin;
   // Command center available to all logged-in users
-  ['sb-command','sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
+  // Show command center dropdown group for all logged-in users
+  const cmdGroup = document.getElementById('sb-command-group');
+  const cmdSec   = document.getElementById('sb-cmd-sec');
+  if (cmdGroup) cmdGroup.style.display = currentUser ? '' : 'none';
+  if (cmdSec)   cmdSec.style.display   = currentUser ? '' : 'none';
+  // Keep legacy IDs working if they still exist
+  ['sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = currentUser ? '' : 'none';
   });
-  // Populate command identity when user loads
   if (currentUser && typeof populateIdentity === 'function') populateIdentity();
   // Admin-only items
   ['sb-admin-sec','sb-studio'].forEach(id => {
@@ -2519,12 +2526,20 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-panel]').forEach(btn => {
     btn.addEventListener('click', () => {
       synNav(btn.dataset.panel);
-      // If this button has a sub-panel target (command center deep links)
+      // If this button has a sub-panel target, open dropdown and navigate
       if (btn.dataset.cmdPanel) {
+        // Open the dropdown
+        if (typeof toggleCmdDropdown === 'function') toggleCmdDropdown(true);
+        // Highlight this item
+        document.querySelectorAll('[id^="sb-subnav-"]').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
         setTimeout(() => {
-          const subBtn = document.getElementById('cmd-subnav-' + btn.dataset.cmdPanel);
-          if (subBtn) subBtn.click();
-        }, 50);
+          if (typeof cmdNav === 'function') {
+            const fakeBtn = document.getElementById('cmd-subnav-' + btn.dataset.cmdPanel)
+              || document.getElementById('sb-subnav-' + btn.dataset.cmdPanel);
+            cmdNav(fakeBtn || btn, btn.dataset.cmdPanel);
+          }
+        }, 60);
       }
     });
   });
