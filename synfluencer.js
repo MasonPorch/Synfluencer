@@ -1694,6 +1694,11 @@ function renderCRMCalendar() {
   grid.innerHTML = cells;
 }
 
+/* renderCal — alias kept for compatibility; delegates to renderCRMCalendar */
+function renderCal() {
+  if (typeof renderCRMCalendar === 'function') renderCRMCalendar();
+}
+
 function crmCalDayClick(d, m, y) {
   // Find contacts with follow-up on this date
   const dateStr = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
@@ -1713,7 +1718,7 @@ function changeMonth(dir) {
   if (curMonth > 11) { curMonth = 0; curYear++; }
   if (curMonth < 0) { curMonth = 11; curYear--; }
   if (crmCurrentView === 'calendar') renderCRMCalendar();
-  else renderCal(); // scorecard calendar
+  else if (typeof renderCal === "function") renderCal(); // scorecard calendar
 }
 
 /* ── OPEN CONTACT ── */
@@ -2371,7 +2376,7 @@ function onAuthSuccess() {
     document.getElementById('portal-gate').classList.add('hidden');
     const portalApp = document.getElementById('portal-app');
     if (portalApp) portalApp.style.display = 'block';
-    renderCal();
+    if (typeof renderCal === "function") renderCal();
     synNav('hub');
     syncScoreCard();
     updateLeaderboardWidget();
@@ -2504,7 +2509,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Only initialize app panels if we're on the portal page
   const isPortal = !!document.getElementById('panel-hub');
   if (isPortal) {
-    renderCal();
+    if (typeof renderCal === "function") renderCal();
     updateSidebarUser();
     updateNavButtons();
     // Always load leaderboard — it's public, no auth needed
