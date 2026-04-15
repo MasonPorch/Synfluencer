@@ -3064,7 +3064,7 @@ function initSolarSystem() {
     // Planet group (handles axial tilt)
     var grp = new THREE.Object3D();
     grp.position.x = plat.orb;
-    grp.rotation.z = THREE.MathUtils.degToRad(pd.tilt);
+    grp.rotation.x = THREE.MathUtils.degToRad(pd.tilt);
     pivot.add(grp);
 
     // ── Planet sphere ──
