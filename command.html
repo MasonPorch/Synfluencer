@@ -836,47 +836,174 @@ function positionTooltip(e) {
 
 
 /* ══════════════════════════════════════════════
-   3D ORBITAL RING — canvas-rendered torus with
-   platform nodes orbiting, depth shading, glow
+   3D ORBITAL RING — 3D icon boxes on an elliptical
+   orbit track, brand colors, SVG logos drawn on canvas
 ══════════════════════════════════════════════ */
-let ring_angle = 0;           // current rotation angle (radians)
+let ring_angle = 0;
 let ring_animId = null;
-let ring_nodes_cache = [];    // screen positions for hit-testing
-const RING_RX = 200;          // ring horizontal radius (half-width of ellipse)
-const RING_RY = 52;           // ring vertical radius — controls how "tilted" it looks
-const RING_TILT = 0.18;       // perspective tilt (fraction of RX) — adds 3D shadow thickness
+let ring_nodes_cache = [];
+
+// ── Per-platform brand config with canvas-drawable logo ──
+const RING_PLATFORMS = [
+  {
+    id:'tiktok', label:'TikTok',
+    face:'#010101', side:'#111', accent:'#010101',
+    draw(ctx, cx, cy, s) {
+      // TikTok note shape
+      ctx.fillStyle = '#ff0050';
+      ctx.fillRect(cx + s*0.1, cy - s*0.42, s*0.22, s*0.62);
+      ctx.fillStyle = '#00f2ea';
+      ctx.fillRect(cx + s*0.05, cy - s*0.42, s*0.22, s*0.62);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx + s*0.1, cy - s*0.42, s*0.22, s*0.62);
+      // note head
+      ctx.beginPath(); ctx.arc(cx - s*0.08, cy + s*0.2, s*0.18, 0, Math.PI*2); ctx.fillStyle='#ff0050'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx - s*0.08, cy + s*0.2, s*0.14, 0, Math.PI*2); ctx.fillStyle='#ffffff'; ctx.fill();
+    }
+  },
+  {
+    id:'instagram', label:'Instagram',
+    face:'#833ab4', side:'#4a1070', accent:'#fd1d1d',
+    draw(ctx, cx, cy, s) {
+      // IG camera outline
+      const r = s * 0.35;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.07;
+      ctx.strokeRect(cx - r, cy - r, r*2, r*2);
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.55, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle='#ffffff';
+      ctx.beginPath(); ctx.arc(cx + r*0.62, cy - r*0.62, r*0.15, 0, Math.PI*2); ctx.fill();
+    }
+  },
+  {
+    id:'x', label:'X',
+    face:'#000000', side:'#1a1a1a', accent:'#333',
+    draw(ctx, cx, cy, s) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.12;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - s*0.3, cy - s*0.3); ctx.lineTo(cx + s*0.3, cy + s*0.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + s*0.3, cy - s*0.3); ctx.lineTo(cx - s*0.3, cy + s*0.3); ctx.stroke();
+    }
+  },
+  {
+    id:'youtube', label:'YouTube',
+    face:'#ff0000', side:'#990000', accent:'#cc0000',
+    draw(ctx, cx, cy, s) {
+      // Play button triangle
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx - s*0.22, cy - s*0.28);
+      ctx.lineTo(cx - s*0.22, cy + s*0.28);
+      ctx.lineTo(cx + s*0.3,  cy);
+      ctx.closePath(); ctx.fill();
+    }
+  },
+  {
+    id:'onlyfans', label:'OnlyFans',
+    face:'#00aff0', side:'#006a90', accent:'#0088cc',
+    draw(ctx, cx, cy, s) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${s * 0.42}px Arial`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('OF', cx, cy);
+    }
+  },
+  {
+    id:'linkedin', label:'LinkedIn',
+    face:'#0077b5', side:'#004a72', accent:'#005f8e',
+    draw(ctx, cx, cy, s) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${s * 0.5}px Arial`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('in', cx, cy + s * 0.02);
+    }
+  },
+  {
+    id:'snapchat', label:'Snapchat',
+    face:'#fffc00', side:'#b8b800', accent:'#ccca00',
+    draw(ctx, cx, cy, s) {
+      // Ghost shape approximation
+      ctx.fillStyle = '#000000';
+      ctx.font = `${s * 0.62}px serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👻', cx, cy + s * 0.04);
+    }
+  },
+  {
+    id:'pinterest', label:'Pinterest',
+    face:'#e60023', side:'#8b0015', accent:'#b8001c',
+    draw(ctx, cx, cy, s) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${s * 0.58}px Georgia`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('P', cx, cy + s * 0.03);
+    }
+  },
+  {
+    id:'twitch', label:'Twitch',
+    face:'#9147ff', side:'#4a1fb8', accent:'#7033dd',
+    draw(ctx, cx, cy, s) {
+      // Twitch controller-ish purple box with white glitch lines
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 0.07;
+      ctx.strokeRect(cx - s*0.22, cy - s*0.28, s*0.44, s*0.42);
+      ctx.beginPath(); ctx.moveTo(cx - s*0.22, cy + s*0.04); ctx.lineTo(cx + s*0.22, cy + s*0.04); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - s*0.1, cy - s*0.22, s*0.08, s*0.18);
+      ctx.fillRect(cx + s*0.02, cy - s*0.22, s*0.08, s*0.18);
+    }
+  },
+  {
+    id:'reddit', label:'Reddit',
+    face:'#ff4500', side:'#992900', accent:'#cc3700',
+    draw(ctx, cx, cy, s) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `${s * 0.6}px serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👾', cx, cy + s * 0.04);
+    }
+  },
+  {
+    id:'cameo', label:'Cameo',
+    face:'#1a1a1a', side:'#0a0a0a', accent:'#ffd700',
+    draw(ctx, cx, cy, s) {
+      // Gold star
+      ctx.fillStyle = '#ffd700';
+      ctx.font = `${s * 0.6}px serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⭐', cx, cy + s * 0.03);
+    }
+  },
+];
 
 function initRingCanvas() {
   const canvas = document.getElementById('ring-canvas');
   if (!canvas) return;
   if (ring_animId) { cancelAnimationFrame(ring_animId); ring_animId = null; }
 
-  // Click → open link
   canvas.addEventListener('click', e => {
     const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const hit = ring_hitTest(mx, my);
+    const hit = ring_hitTest(e.clientX - rect.left, e.clientY - rect.top);
     if (hit && hit.link && hit.link.url) {
       const url = hit.link.url.startsWith('http') ? hit.link.url : 'https://' + hit.link.url;
       window.open(url, '_blank', 'noopener');
     }
   });
 
-  // Hover tooltip
   canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const hit = ring_hitTest(mx, my);
+    const hit = ring_hitTest(e.clientX - rect.left, e.clientY - rect.top);
     const tip = document.getElementById('ring-tip');
     canvas.style.cursor = hit ? 'pointer' : 'default';
     if (!tip) return;
     if (hit) {
-      const pl = PLATFORMS.find(p => p.id === hit.platform);
-      tip.innerHTML = '<strong style="color:' + (pl ? pl.color : '#00d4ff') + '">' + (pl ? pl.icon + ' ' + pl.label : hit.platform) + '</strong>'
-        + (hit.link ? '<br><span style="color:rgba(0,212,255,.55);font-size:.65rem">' + hit.link.url + '</span>' : '<br><span style="color:rgba(200,200,255,.35);font-size:.65rem">Not linked</span>');
+      const lbl = hit.platform.charAt(0).toUpperCase() + hit.platform.slice(1);
+      const pl = RING_PLATFORMS.find(p => p.id === hit.platform);
+      tip.innerHTML = '<strong>' + (pl ? pl.label : lbl) + '</strong>'
+        + (hit.link ? '<br><span style="color:rgba(0,212,255,.6);font-size:.65rem">' + hit.link.url + '</span>'
+                    : '<br><span style="color:rgba(200,200,255,.35);font-size:.65rem">Not linked yet</span>');
       tip.style.display = 'block';
-      tip.style.left = Math.min(mx + 14, 340) + 'px';
-      tip.style.top  = Math.max(my - 36, 0) + 'px';
+      tip.style.left = Math.min(e.offsetX + 14, canvas.width - 160) + 'px';
+      tip.style.top  = Math.max(e.offsetY - 42, 0) + 'px';
     } else {
       tip.style.display = 'none';
     }
@@ -890,13 +1017,78 @@ function initRingCanvas() {
 }
 
 function ring_hitTest(mx, my) {
-  // hit-test against stored node positions
   for (let i = ring_nodes_cache.length - 1; i >= 0; i--) {
     const n = ring_nodes_cache[i];
-    const dx = mx - n.sx, dy = my - n.sy;
-    if (Math.sqrt(dx*dx + dy*dy) <= n.hitR) return n;
+    const dx = mx - n.cx, dy = my - n.cy;
+    if (Math.sqrt(dx*dx + dy*dy) <= n.r + 4) return n;
   }
   return null;
+}
+
+function draw3DBox(ctx, cx, cy, s, pl, depth, alpha) {
+  // s = half-size of the box face
+  // depth: 0=back, 1=front — controls perspective offset for side faces
+  const sideW = Math.max(2, s * 0.28 * (0.4 + depth * 0.6));  // side face shrinks toward back
+  const sideH = Math.max(1, s * 0.22 * (0.4 + depth * 0.6));
+
+  ctx.globalAlpha = alpha;
+
+  // ── Right side face ──
+  ctx.fillStyle = pl.side;
+  ctx.beginPath();
+  ctx.moveTo(cx + s, cy - s);
+  ctx.lineTo(cx + s + sideW, cy - s - sideH);
+  ctx.lineTo(cx + s + sideW, cy + s - sideH);
+  ctx.lineTo(cx + s, cy + s);
+  ctx.closePath();
+  ctx.fill();
+
+  // ── Bottom face ──
+  ctx.fillStyle = pl.side;
+  ctx.beginPath();
+  ctx.moveTo(cx - s, cy + s);
+  ctx.lineTo(cx + s, cy + s);
+  ctx.lineTo(cx + s + sideW, cy + s - sideH);
+  ctx.lineTo(cx - s + sideW, cy + s - sideH);
+  ctx.closePath();
+  ctx.fill();
+
+  // ── Front face — brand color ──
+  ctx.fillStyle = pl.face;
+  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+
+  // Front face: top edge highlight (lit top-left)
+  const faceLight = ctx.createLinearGradient(cx - s, cy - s, cx - s, cy + s);
+  faceLight.addColorStop(0, 'rgba(255,255,255,0.18)');
+  faceLight.addColorStop(0.4, 'rgba(255,255,255,0.04)');
+  faceLight.addColorStop(1, 'rgba(0,0,0,0.28)');
+  ctx.fillStyle = faceLight;
+  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+
+  // Front face: accent top-left corner glow
+  const cornerGlow = ctx.createRadialGradient(cx - s * 0.6, cy - s * 0.6, 0, cx, cy, s * 1.8);
+  cornerGlow.addColorStop(0, 'rgba(255,255,255,0.22)');
+  cornerGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = cornerGlow;
+  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+
+  // ── Box border ──
+  ctx.strokeStyle = pl.accent || pl.side;
+  ctx.lineWidth = 0.8;
+  ctx.globalAlpha = alpha * 0.7;
+  ctx.strokeRect(cx - s, cy - s, s * 2, s * 2);
+
+  // ── Draw logo on front face ──
+  ctx.globalAlpha = alpha;
+  ctx.save();
+  // clip to front face
+  ctx.beginPath();
+  ctx.rect(cx - s, cy - s, s * 2, s * 2);
+  ctx.clip();
+  pl.draw(ctx, cx, cy, s);
+  ctx.restore();
+
+  ctx.globalAlpha = 1;
 }
 
 function drawRing() {
@@ -904,94 +1096,45 @@ function drawRing() {
   if (!canvas) { ring_animId = null; return; }
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  const cx = W / 2, cy = H / 2 + 10; // slightly below center so ring looks like it's sitting under the avatar
+  const cx = W / 2, cy = H / 2 + 8;
 
-  // Auto-rotate
-  ring_angle += 0.008;
-
+  ring_angle += 0.007;
   ctx.clearRect(0, 0, W, H);
 
-  const RX = RING_RX, RY = RING_RY;
-  const TUBE = 7; // tube thickness
+  const RX = 195, RY = 50;   // ring radii
+  const TILT_Y = 8;           // extra y-shift for back nodes (depth feel)
 
-  // ── Build node positions ──
+  // ── Compute all node world positions ──
   const linked = userLinks.filter(l => l.url && l.url.trim());
-  // Show all PLATFORMS on the ring; linked ones glow
-  const nodeCount = PLATFORMS.length;
-  const nodeAngles = PLATFORMS.map((pl, i) => ({
-    pl,
-    link: linked.find(l => l.platform === pl.id) || null,
-    angle: (i / nodeCount) * Math.PI * 2 + ring_angle
-  }));
+  const count = RING_PLATFORMS.length;
 
-  // Compute 3D screen position for each node
-  // Ring lies in XZ plane tilted slightly: x = RX*cos(a), z = RY*sin(a) (back/front depth), y = tilt*z for 3D feel
-  nodeAngles.forEach(n => {
-    const a = n.angle;
+  const nodes = RING_PLATFORMS.map((pl, i) => {
+    const a = (i / count) * Math.PI * 2 + ring_angle;
     const cosA = Math.cos(a), sinA = Math.sin(a);
-    n.x3 = cosA;          // left-right
-    n.z3 = sinA;          // back(+1) / front(-1)
-    n.sx = cx + RX * cosA;
-    n.sy = cy + RY * sinA + RING_TILT * RY * sinA; // slight extra vertical shift for depth
-    n.depth = (1 - sinA) / 2;  // 0=back 1=front
-    n.sz = sinA;
+    const sx = cx + RX * cosA;
+    const sy = cy + RY * sinA + sinA * TILT_Y;
+    const depth = (1 - sinA) / 2;     // 0=back, 1=front
+    const isFront = sinA < 0;          // front half = bottom of orbit ellipse
+    const link = linked.find(l => l.platform === pl.id) || null;
+    return { pl, link, sx, sy, sinA, depth, isFront, angle: a };
   });
 
-  // Sort: draw back nodes first (painter's algorithm)
-  const sorted = [...nodeAngles].sort((a, b) => b.sz - a.sz);
+  // Painter's sort: back first
+  const sorted = [...nodes].sort((a, b) => b.sinA - a.sinA);
 
-  // ── Draw ring track ──
-  // Back half (draw first, darker)
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + RING_TILT * RY, RX, RY, 0, 0, Math.PI * 2);
-
-  // Ring shadow/thickness illusion — draw a slightly larger dark ellipse offset down
-  const ringGlow = ctx.createLinearGradient(cx - RX, cy, cx + RX, cy);
-  ringGlow.addColorStop(0,   'rgba(0,150,255,0.0)');
-  ringGlow.addColorStop(0.35,'rgba(0,212,255,0.55)');
-  ringGlow.addColorStop(0.5, 'rgba(120,220,255,0.9)');
-  ringGlow.addColorStop(0.65,'rgba(0,212,255,0.55)');
-  ringGlow.addColorStop(1,   'rgba(0,150,255,0.0)');
-
-  // Outer glow — thick blurry ring
+  // ── Draw ring track BACK HALF first ──
+  // Just a subtle dark ellipse — no cyan, just a faint platinum track
   ctx.save();
-  ctx.shadowColor = '#00d4ff';
-  ctx.shadowBlur = 22;
-  ctx.strokeStyle = 'rgba(0,180,255,0.35)';
-  ctx.lineWidth = TUBE * 3.5;
+  ctx.strokeStyle = 'rgba(180,200,255,0.08)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + RING_TILT * RY, RX, RY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + TILT_Y * 0.5, RX, RY + TILT_Y * 0.5, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.restore();
-
-  // Mid glow
-  ctx.save();
-  ctx.shadowColor = '#00e5ff';
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = 'rgba(0,220,255,0.55)';
-  ctx.lineWidth = TUBE * 1.8;
+  // thin bright inner ring
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + RING_TILT * RY, RX, RY, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Core ring — bright inner line
-  ctx.save();
-  ctx.shadowColor = '#ffffff';
-  ctx.shadowBlur = 6;
-  ctx.strokeStyle = ringGlow;
-  ctx.lineWidth = TUBE * 0.7;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + RING_TILT * RY, RX, RY, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Back-half darker overlay (depth effect — back of ring is dimmer)
-  ctx.save();
-  ctx.strokeStyle = 'rgba(0,5,20,0.62)';
-  ctx.lineWidth = TUBE * 4;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + RING_TILT * RY, RX, RY, 0, Math.PI, Math.PI * 2);
+  ctx.ellipse(cx, cy + TILT_Y * 0.5, RX - 1, RY + TILT_Y * 0.4, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
@@ -999,83 +1142,48 @@ function drawRing() {
   ring_nodes_cache = [];
 
   sorted.forEach(n => {
-    const isFront = n.sz < 0;  // sin(a) < 0 → front half
-    const depth   = n.depth;
-    const alpha   = isFront ? 0.5 + depth * 0.5 : 0.18 + depth * 0.25;
-    const r       = n.link ? (8 + depth * 6) : (4 + depth * 3);
-    const hitR    = r + 5;
+    const depth = n.depth;
+    const isFront = n.isFront;
 
-    ring_nodes_cache.push({ sx: n.sx, sy: n.sy, hitR, platform: n.pl.id, link: n.link });
+    // Scale: front = bigger, back = smaller
+    const s = isFront
+      ? 10 + depth * 8          // front face: 14–18px half-size
+      : 5 + depth * 4;          // back: 5–9px
+
+    const alpha = isFront
+      ? 0.6 + depth * 0.4       // front: 0.75–1.0
+      : 0.18 + depth * 0.22;    // back: 0.18–0.4  (never disappears)
+
+    ring_nodes_cache.push({ cx: n.sx, cy: n.sy, r: s + 4, platform: n.pl.id, link: n.link });
 
     if (!isFront) {
-      // Back half — tiny dim dot
-      ctx.globalAlpha = Math.max(0.06, alpha * 0.35);
-      ctx.fillStyle = n.pl.color;
-      ctx.beginPath();
-      ctx.arc(n.sx, n.sy, Math.max(2, r * 0.45), 0, Math.PI * 2);
-      ctx.fill();
+      // Back half: draw as a small flat colored square — visible but clearly receding
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = n.pl.face;
+      const bs = Math.max(3, s * 0.7);
+      ctx.fillRect(n.sx - bs, n.sy - bs, bs * 2, bs * 2);
+      // tiny logo mark
+      ctx.save();
+      ctx.beginPath(); ctx.rect(n.sx - bs, n.sy - bs, bs * 2, bs * 2); ctx.clip();
+      n.pl.draw(ctx, n.sx, n.sy, bs * 0.7);
+      ctx.restore();
       ctx.globalAlpha = 1;
       return;
     }
 
+    // Front half: full 3D box
+    draw3DBox(ctx, n.sx, n.sy, s, n.pl, depth, alpha);
+
+    // Linked: add glow halo around the box
     if (n.link) {
-      // Outer glow halo
       ctx.save();
-      ctx.shadowColor = n.pl.color;
-      ctx.shadowBlur = 18;
-      ctx.globalAlpha = alpha * 0.7;
-      ctx.fillStyle = n.pl.color + '44';
-      ctx.beginPath();
-      ctx.arc(n.sx, n.sy, r * 2.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.shadowColor = n.pl.accent || n.pl.face;
+      ctx.shadowBlur = 20;
+      ctx.strokeStyle = (n.pl.accent || n.pl.face) + 'aa';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(n.sx - s - 1, n.sy - s - 1, (s + 1) * 2, (s + 1) * 2);
       ctx.restore();
     }
-
-    // Node sphere gradient
-    ctx.globalAlpha = alpha;
-    const grad = ctx.createRadialGradient(n.sx - r * 0.3, n.sy - r * 0.3, 0, n.sx, n.sy, r);
-    if (n.link) {
-      grad.addColorStop(0,   n.pl.color + 'ff');
-      grad.addColorStop(0.5, n.pl.color + 'cc');
-      grad.addColorStop(1,   n.pl.color + '44');
-    } else {
-      grad.addColorStop(0,   'rgba(80,180,255,0.55)');
-      grad.addColorStop(1,   'rgba(0,80,160,0.15)');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Border
-    ctx.strokeStyle = n.link ? n.pl.color : 'rgba(0,200,255,0.4)';
-    ctx.lineWidth = n.link ? 1.2 : 0.6;
-    ctx.globalAlpha = alpha * 0.9;
-    ctx.beginPath();
-    ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Specular highlight
-    const spec = ctx.createRadialGradient(n.sx - r * 0.35, n.sy - r * 0.35, 0, n.sx, n.sy, r);
-    spec.addColorStop(0,   'rgba(255,255,255,0.4)');
-    spec.addColorStop(0.45,'rgba(255,255,255,0.07)');
-    spec.addColorStop(1,   'transparent');
-    ctx.fillStyle = spec;
-    ctx.globalAlpha = alpha * 0.6;
-    ctx.beginPath();
-    ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Emoji on linked nodes
-    if (n.link) {
-      ctx.globalAlpha = alpha;
-      ctx.font = (r * 1.25) + 'px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(n.pl.icon, n.sx, n.sy);
-    }
-
-    ctx.globalAlpha = 1;
   });
 
   ring_animId = requestAnimationFrame(drawRing);
