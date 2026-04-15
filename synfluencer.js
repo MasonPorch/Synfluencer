@@ -149,6 +149,7 @@ function loadAuth() {
         saveAuth(authToken, currentUser);
         updateSidebarUser();
         updateNavButtons();
+        syncScoreCard();
       })
       .catch(() => {}); // silent fail — offline or server down
   }
@@ -361,9 +362,9 @@ function buildPost(p) {
   const likeClass = p.liked ? 'act liked' : 'act';
   let mediaHtml = '';
   if (p.media_url && p.media_type === 'image') {
-    mediaHtml = `<div class="post-media"><img src="${escHtml(p.media_url)}" style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" loading="lazy"><div class="media-pts">✦ +${p.pts} pts</div></div>`;
+    mediaHtml = `<div class="post-media"><img src="${escHtml(p.media_url)}" style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" loading="lazy"><div class="media-pts">✦ 🪙 +${p.pts} tokens</div></div>`;
   } else if (p.media_url && p.media_type === 'video') {
-    mediaHtml = `<div class="post-media" style="position:relative"><video src="${escHtml(p.media_url)}" controls style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" preload="metadata"></video><div class="media-pts">✦ +${p.pts} pts</div></div>`;
+    mediaHtml = `<div class="post-media" style="position:relative"><video src="${escHtml(p.media_url)}" controls style="width:100%;border-radius:13px;display:block;max-height:400px;object-fit:cover" preload="metadata"></video><div class="media-pts">✦ 🪙 +${p.pts} tokens</div></div>`;
   }
   const tagHtml = p.tag ? `<span class="ev-tag">${escHtml(p.tag)}</span>` : '';
   const captionHtml = escHtml(p.caption)
@@ -387,7 +388,7 @@ function buildPost(p) {
       <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
       <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
       ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act follow-btn" id="follow-' + p.author.id + '" onclick="toggleFollow(' + p.author.id + ',this)" style="font-size:.7rem">' + (isFollowing(p.author.id) ? '✓ Following' : '+ Follow') + '</button>' : ''}
-      <div class="pts-tag"><div class="pts-tag-dot"></div>+${p.pts} pts</div>
+      <div class="pts-tag"><div class="pts-tag-dot"></div>🪙 +${p.pts} tokens</div>
     </div>
   </div>`;
 }
@@ -735,6 +736,64 @@ function updateLeaderboardWidget() {
   widget.innerHTML = html;
 }
 
+
+/* ══════════════════════════════════════════════
+   PROFILE PHOTO UPLOAD
+══════════════════════════════════════════════ */
+async function handlePfpUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!authToken) { toast('Sign in to change your photo', 'var(--hot)'); return; }
+
+  // Instant preview
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    applyAvatarEverywhere(e.target.result);
+  };
+  reader.readAsDataURL(file);
+
+  const av = document.getElementById('mc-av-initials');
+  if (av) av.style.opacity = '0.5';
+
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const r = await fetch(API + '/api/me/avatar', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + authToken },
+      body: fd
+    });
+    if (!r.ok) throw new Error('Upload failed');
+    const data = await r.json();
+    if (data.avatar_url) {
+      applyAvatarEverywhere(data.avatar_url);
+      if (currentUser) {
+        currentUser.avatar_url = data.avatar_url;
+        saveAuth(authToken, currentUser);
+        syncScoreCard();
+        updateSidebarUser();
+      }
+      toast('Profile photo saved ✓', 'var(--mint)');
+    }
+  } catch(e) {
+    toast('Photo upload failed — try again', 'var(--hot)');
+  }
+  if (av) av.style.opacity = '1';
+  input.value = '';
+}
+
+function applyAvatarEverywhere(url) {
+  const els = ['mc-av-initials'];
+  els.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.backgroundImage = 'url(' + url + ')';
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+    el.textContent = '';
+  });
+}
+
 /* ══════════════════════════════════════════════
    SYNC SCORE CARD (hub right mini widget)
 ══════════════════════════════════════════════ */
@@ -1020,7 +1079,7 @@ function buildActivityFromPosts() {
     <div class="act-item">
       <div class="act-dot-col"><div class="act-dot" style="background:var(--hot)"></div><div class="act-line"></div></div>
       <div class="act-main"><div class="act-title">${escHtml(p.tag || 'Post published')}</div><div class="act-meta">${escHtml(p.caption.slice(0,60))}${p.caption.length>60?'…':''}</div></div>
-      <div><div class="act-pts" style="color:var(--hot)">+${p.pts} pts</div><div class="act-time">${p.time_ago}</div></div>
+      <div><div class="act-pts" style="color:var(--hot)">🪙 +${p.pts} tokens</div><div class="act-time">${p.time_ago}</div></div>
     </div>`).join('');
 }
 
@@ -2197,6 +2256,7 @@ function onAuthSuccess() {
     if (portalApp) portalApp.style.display = 'block';
     renderCal();
     synNav('hub');
+    syncScoreCard();
     return; // synNav('hub') calls loadFeed() internally
   }
   // Remove sneak peek gate if shown
@@ -2257,9 +2317,9 @@ function updateSidebarUser() {
   if (currentUser) {
     const initials = (currentUser.display_name || currentUser.username || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
     sbUser.innerHTML = `
-      <div class="sb-av" style="background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'}">${initials}</div>
+      <div class="sb-av" style="background:${currentUser.avatar_url ? 'none' : (currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)')};${currentUser.avatar_url ? 'background-image:url('+currentUser.avatar_url+');background-size:cover;background-position:center' : ''}">${currentUser.avatar_url ? '' : initials}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(currentUser.display_name||currentUser.username)}</div>
+        <a href="/u/${currentUser.username}" style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);text-decoration:none;display:block">${escHtml(currentUser.display_name||currentUser.username)}</a>
         <div style="font-size:.6rem;color:var(--hot)">${tierIcon(currentUser.tier)} ${currentUser.tier}</div>
       </div>
       <button onclick="doLogout()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.7rem;padding:.2rem" title="Sign out">⎋</button>`;
