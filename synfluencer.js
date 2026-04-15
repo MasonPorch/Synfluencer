@@ -213,7 +213,7 @@ function synNav(panel) {
   });
 
   // Panel-specific init
-  if (panel === 'hub') loadFeed();
+  if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'sponsors') loadSponsors();
   if (panel === 'crm') loadCRM();
@@ -683,69 +683,75 @@ function renderGrid() {
 /* ══════════════════════════════════════════════
    LEADERBOARD WIDGET (hub right panel)
 ══════════════════════════════════════════════ */
-function updateLeaderboardWidget() {
+async function updateLeaderboardWidget() {
   const widget = document.getElementById('lb-list-widget');
   if (!widget) return;
 
-  // Build user map from posts
-  const seen = new Map();
-  allPosts.forEach(p => {
-    if (!seen.has(p.author.id)) seen.set(p.author.id, { ...p.author });
-  });
-  // Include current user even if no posts
-  if (currentUser && !seen.has(currentUser.user_id)) {
-    seen.set(currentUser.user_id, {
-      id: currentUser.user_id,
-      display_name: currentUser.display_name,
-      username: currentUser.username,
-      avatar_color: currentUser.avatar_color,
-      avatar_url: currentUser.avatar_url || '',
-      tier: currentUser.tier,
-      initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2),
-      influence_score: currentUser.influence_score || 0
-    });
+  // Fetch ALL users from the DB leaderboard endpoint
+  let users = [];
+  try {
+    const res = await fetch(API + '/api/leaderboard?limit=100');
+    if (res.ok) users = await res.json();
+  } catch(e) {}
+
+  // If API failed, fall back to post authors we already have
+  if (!users.length) {
+    const seen = new Map();
+    allPosts.forEach(p => { if (!seen.has(p.author.id)) seen.set(p.author.id, { ...p.author, influence_score: p.author.influence_score || 0 }); });
+    if (currentUser && !seen.has(currentUser.user_id)) {
+      seen.set(currentUser.user_id, {
+        id: currentUser.user_id,
+        display_name: currentUser.display_name,
+        username: currentUser.username,
+        avatar_color: currentUser.avatar_color,
+        avatar_url: currentUser.avatar_url || '',
+        tier: currentUser.tier,
+        initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2),
+        influence_score: currentUser.influence_score || 0
+      });
+    }
+    users = Array.from(seen.values()).sort((a,b) => (b.influence_score||0)-(a.influence_score||0));
   }
 
-  const users = Array.from(seen.values()).sort((a, b) => (b.influence_score||0) - (a.influence_score||0));
   if (!users.length) {
-    widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Be the first to post!</div>';
+    widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No accounts yet</div>';
     return;
   }
 
-  const rankColors = ['var(--gold)', 'rgba(200,200,200,.85)', '#cd7f32'];
-  const rankMedals = ['🥇','🥈','🥉'];
+  const medals = ['🥇','🥈','🥉'];
+  const rankColors = ['var(--gold)','rgba(200,200,200,.85)','#cd7f32'];
   let html = '';
 
-  users.slice(0, 25).forEach((u, i) => {
-    const isYou = currentUser && (u.id === currentUser.user_id || u.id === currentUser.id);
+  users.forEach((u, i) => {
     const rank = i + 1;
-    const top = users[0].influence_score || 1;
-    const pct = Math.min(100, Math.round(((u.influence_score||0) / top) * 100));
-    const tokColor = rank === 1 ? 'var(--gold)' : rank === 2 ? 'rgba(200,200,200,.85)' : rank === 3 ? '#cd7f32' : isYou ? 'var(--hot)' : 'var(--lav)';
+    const isYou = currentUser && (u.id === currentUser.user_id || u.id === currentUser.id);
+    const topScore = users[0].influence_score || 1;
+    const pct = Math.min(100, Math.round(((u.influence_score||0) / topScore) * 100));
+    const tokColor = rank <= 3 ? rankColors[rank-1] : isYou ? 'var(--hot)' : 'var(--lav)';
+    const rankDisplay = rank <= 3 ? medals[rank-1] : rank;
 
-    // Avatar — image or initials
-    const avStyle = u.avatar_url
+    // Avatar — photo or initials
+    const avBg = u.avatar_url
       ? `background-image:url(${escHtml(u.avatar_url)});background-size:cover;background-position:center;`
       : `background:${escHtml(u.avatar_color||'var(--card2)')};`;
-    const avContent = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
+    const avInner = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
 
-    html += `<div class="lb-row${isYou?' you':''}" style="padding:.45rem .85rem;display:flex;align-items:center;gap:.6rem;border-bottom:1px solid var(--border);transition:background .15s${isYou?';background:rgba(255,60,172,.04)':''}">
-      <div style="width:18px;text-align:center;font-size:${rank<=3?'.9rem':'.68rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rank<=3?rankMedals[rank-1]:rank}</div>
-      <div style="width:28px;height:28px;border-radius:50%;${avStyle}display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avContent}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:.76rem;font-weight:${isYou?'600':'500'};color:${isYou?'var(--txt)':'var(--txt)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.58rem;color:var(--muted)">(you)</span>':''}</div>
-        <div style="font-size:.6rem;color:var(--muted);margin-top:.05rem">${tierIcon(u.tier)} ${u.tier||'Scout'}</div>
+    html += `<div class="lb-row${isYou?' you':''}" style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}" >
+      <div style="width:20px;text-align:center;font-size:${rank<=3?'.88rem':'.65rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rankDisplay}</div>
+      <div style="width:28px;height:28px;border-radius:50%;${avBg}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avInner}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:.74rem;font-weight:${isYou?'600':'500'};color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.56rem;color:var(--muted)">(you)</span>':''}</div>
+        <div style="font-size:.59rem;color:var(--muted);margin-top:.05rem">${tierIcon(u.tier)} ${escHtml(u.tier||'Scout')}</div>
       </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div style="font-family:'Syne',sans-serif;font-size:.75rem;font-weight:800;color:${tokColor}">${(u.influence_score||0).toLocaleString()}</div>
-        <div style="font-size:.55rem;color:var(--muted)">🪙 tokens</div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-family:'Syne',sans-serif;font-size:.74rem;font-weight:800;color:${tokColor};white-space:nowrap">${(u.influence_score||0).toLocaleString()} <span style="font-size:.6rem;opacity:.7">🪙</span></div>
       </div>
     </div>`;
   });
 
   if (!currentUser) {
-    html += `<div style="padding:.85rem 1rem;text-align:center">
-      <button onclick="openModal('login')" style="background:none;border:1px solid rgba(255,60,172,.25);color:var(--hot);border-radius:8px;padding:.35rem .85rem;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in to appear →</button>
+    html += `<div style="padding:.8rem 1rem;text-align:center;border-top:1px solid var(--border)">
+      <button onclick="openModal('login')" style="background:none;border:1px solid rgba(255,60,172,.25);color:var(--hot);border-radius:8px;padding:.32rem .85rem;font-size:.7rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in to appear →</button>
     </div>`;
   }
 
@@ -2293,6 +2299,7 @@ function onAuthSuccess() {
   updateSidebarUser();
   updateNavButtons();
   feedLoaded = false;
+  updateLeaderboardWidget();
   // If on portal page, reveal the app and start the hub
   if (document.getElementById('portal-gate')) {
     document.getElementById('portal-gate').classList.add('hidden');
