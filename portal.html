@@ -107,6 +107,9 @@
   .mc-av-wrap:hover #pfp-hover-overlay{opacity:1!important}
 
 /* ══ COMMAND CENTER (embedded) ══ */
+/* Bridge vars: command center uses --blue/--text, portal uses different names */
+#panel-command { --blue: #00d4ff; --text: #e8f4ff; --muted: rgba(200,230,255,.4); --card: rgba(0,18,36,.7); --border2: rgba(0,212,255,.2); }
+
 :root{
   --bg:#010408;--border:rgba(0,212,255,.15);--text:#e8f4ff;--muted:rgba(200,230,255,.4);
   --hot:#FF3CAC;--blue:#00d4ff;--gold:#ffd700;--lav:#C8B4FF;--mint:#00F5C4;
@@ -1188,6 +1191,14 @@ function compressImage(file, maxSize, quality) {
 </script>
 <script>
 /* ══ COMMAND CENTER JS (embedded) ══ */
+// Guard: escHtml may not be loaded yet from synfluencer.js
+if (typeof escHtml === 'undefined') {
+  function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+}
+if (typeof tierIcon === 'undefined') {
+  function tierIcon(t) { if(t==='Syndicate') return '👑'; if(t==='Icon') return '★'; return ''; }
+}
+
 
 
 /* ══════════════════════════════════════════════
@@ -1199,7 +1210,20 @@ function compressImage(file, maxSize, quality) {
 // (managed by portal) let userContacts = [];
 // (managed by portal) let selectedContactId = null;
 
-// PLATFORMS declared in portal scope
+const PLATFORMS = [
+  { id:'tiktok',    label:'TikTok',     icon:'🎵', color:'#00d4ff' },
+  { id:'instagram', label:'Instagram',  icon:'📸', color:'#e1306c' },
+  { id:'x',         label:'X / Twitter',icon:'𝕏',  color:'#aaa'    },
+  { id:'youtube',   label:'YouTube',    icon:'▶️', color:'#ff0000' },
+  { id:'onlyfans',  label:'OnlyFans',   icon:'💙', color:'#00aff0' },
+  { id:'linkedin',  label:'LinkedIn',   icon:'💼', color:'#0077b5' },
+  { id:'snapchat',  label:'Snapchat',   icon:'👻', color:'#fffc00' },
+  { id:'pinterest', label:'Pinterest',  icon:'📌', color:'#e60023' },
+  { id:'twitch',    label:'Twitch',     icon:'🎮', color:'#9147ff' },
+  { id:'reddit',    label:'Reddit',     icon:'👾', color:'#ff4500' },
+  { id:'cameo',     label:'Cameo',      icon:'🎬', color:'#ffd700' },
+];
+
 
 /* ══════════════════════════════════════════════
    NAV
@@ -1915,15 +1939,27 @@ function drawGlobe() {
 ══════════════════════════════════════════════ */
 async function loadLinks() {
   const token = localStorage.getItem('syn_token');
-  if (!token) return;
-  try {
-    const r = await fetch('/api/me/links', { headers:{'Authorization':'Bearer '+token} });
-    if (r.ok) userLinks = await r.json();
-    else userLinks = [];
-  } catch(e) { userLinks = []; }
-  // Fall back to localStorage for offline preview
+  // Always try localStorage first for instant load
   const stored = localStorage.getItem('syn_links');
-  if (!userLinks.length && stored) { try { userLinks = JSON.parse(stored); } catch(e){} }
+  if (stored) { try { userLinks = JSON.parse(stored); } catch(e){ userLinks = []; } }
+  // Then try to get server copy (bio_links in user profile)
+  if (token) {
+    try {
+      const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+      if (r.ok) {
+        const u = await r.json();
+        if (u.bio_links) {
+          try {
+            const serverLinks = JSON.parse(u.bio_links);
+            if (Array.isArray(serverLinks) && serverLinks.length) {
+              userLinks = serverLinks;
+              localStorage.setItem('syn_links', JSON.stringify(userLinks));
+            }
+          } catch(e) {}
+        }
+      }
+    } catch(e) {}
+  }
 }
 
 function renderLinks(focusPlatform) {
@@ -1965,34 +2001,39 @@ function addLink(platform) {
 function removeLink(i) {
   userLinks.splice(i, 1);
   renderLinks();
-  if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
-  if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
+  if(typeof ring_animId!=='undefined'&&ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
+  if(typeof globeAnimId!=='undefined'&&globeAnimId){cancelAnimationFrame(globeAnimId);globeAnimId=null;} setTimeout(initGlobe,80);
 }
 
 async function saveLinks() {
   const token = localStorage.getItem('syn_token');
   const status = document.getElementById('lt-status');
-  status.textContent = 'Saving…';
+  if (status) status.textContent = 'Saving…';
   // Filter out empty URLs
   userLinks = userLinks.filter(l => l.url && l.url.trim());
   localStorage.setItem('syn_links', JSON.stringify(userLinks));
   try {
     if (token) {
-      const r = await fetch('/api/me/links', {
-        method:'POST',
+      const r = await fetch('/api/me', {
+        method:'PATCH',
         headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-        body: JSON.stringify(userLinks)
+        body: JSON.stringify({ bio_links: JSON.stringify(userLinks) })
       });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        console.error('[saveLinks] PATCH failed:', r.status, err);
+      }
     }
-    status.textContent = '✓ Saved';
-    setTimeout(() => status.textContent = '', 2500);
+    if (status) { status.textContent = '✓ Saved'; status.style.color = '#00F5C4'; }
+    setTimeout(() => { if(status) { status.textContent = ''; status.style.color = ''; } }, 2500);
   } catch(e) {
-    status.textContent = '✓ Saved locally';
-    setTimeout(() => status.textContent = '', 2500);
+    console.error('[saveLinks] error:', e);
+    if (status) { status.textContent = '✓ Saved locally'; status.style.color = 'rgba(0,212,255,.7)'; }
+    setTimeout(() => { if(status) { status.textContent = ''; status.style.color = ''; } }, 2500);
   }
   renderLinks();
-  if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
-  if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
+  if(typeof ring_animId!=='undefined'&&ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
+  if(typeof globeAnimId!=='undefined'&&globeAnimId){cancelAnimationFrame(globeAnimId);globeAnimId=null;} setTimeout(initGlobe,80);
 }
 
 function copyPublicUrl() {
@@ -2009,6 +2050,102 @@ function copyPublicUrl() {
 /* ══════════════════════════════════════════════
    SPONSORS
 ══════════════════════════════════════════════ */
+async function renderCmdScorecard() {
+  const body = document.getElementById('cmd-score-body');
+  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view your scorecard.</div>'; return; }
+  body.innerHTML = '<div class="empty-state">Loading…</div>';
+  // Refresh from API
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) { const fresh = await r.json(); currentUser = {...currentUser, ...fresh}; }
+  } catch(e) {}
+  const score = currentUser.influence_score || 0;
+  const tier  = currentUser.tier || 'Scout';
+  const tierColors = { Scout:'var(--muted)', Signature:'var(--hot)', Icon:'var(--lav)', Syndicate:'var(--gold)' };
+  const tc = tierColors[tier] || 'var(--blue)';
+  const pct = Math.min(100, Math.round((score / 10000) * 100));
+
+  const cats = [
+    { icon:'🎪', name:'Event Attendance',   meta:'Galas, shows, activations', pts: Math.round(score*.28), color:'var(--blue)' },
+    { icon:'🤝', name:'Sponsor Deals',      meta:'Active & closed brand deals', pts: Math.round(score*.23), color:'var(--hot)' },
+    { icon:'👗', name:'Fashion Shows',      meta:'Runway & editorial bookings',  pts: Math.round(score*.21), color:'var(--mint)' },
+    { icon:'📱', name:'Audience Engagement',meta:'Cross-platform reach',         pts: Math.round(score*.18), color:'var(--gold)' },
+    { icon:'✍️', name:'Narrative Content',  meta:'Blogs, recaps & stories',      pts: Math.round(score*.10), color:'var(--lav)' },
+  ];
+
+  const tiers = [
+    { name:'Scout',     range:'0–2,499',    from:0,    to:2500  },
+    { name:'Signature', range:'2,500–5,999',from:2500, to:6000  },
+    { name:'Icon',      range:'6,000–9,999',from:6000, to:10000 },
+    { name:'Syndicate', range:'10,000+',    from:10000,to:10000 },
+  ];
+
+  body.innerHTML = `
+    <div class="cmd-score-hero">
+      <div>
+        <div class="cmd-score-num" id="cmd-score-anim">${score.toLocaleString()}</div>
+        <div class="cmd-score-lbl">Influence Tokens</div>
+        <div class="cmd-score-bar-track"><div class="cmd-score-bar-fill" style="width:0%" id="cmd-score-bar"></div></div>
+        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${pct}% to Syndicate (10,000 tokens)</div>
+      </div>
+      <div style="margin-left:auto;text-align:center">
+        <div style="font-family:'Orbitron',sans-serif;font-size:1rem;color:${tc};text-shadow:0 0 15px ${tc}">${tier}</div>
+        <div style="font-size:.6rem;color:rgba(0,212,255,.45);letter-spacing:.08em;text-transform:uppercase;margin-top:.2rem">Current Tier</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><div><div class="sec-label">Breakdown</div><div class="sec-title">Score by category</div></div></div>
+      <div class="cmd-cats">
+        ${cats.map(c => {
+          const cpct = score > 0 ? Math.round((c.pts/score)*100) : 0;
+          return `<div class="cmd-cat">
+            <div class="cmd-cat-top">
+              <span class="cmd-cat-ico">${c.icon}</span>
+              <div><div class="cmd-cat-name">${c.name}</div><div class="cmd-cat-meta">${c.meta}</div></div>
+            </div>
+            <div class="cmd-cat-bar-track"><div class="cmd-cat-bar-fill" style="width:${cpct}%;background:${c.color};height:100%;border-radius:999px"></div></div>
+            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} tokens</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><div><div class="sec-label">Tier Progress</div><div class="sec-title">What each tier unlocks</div></div></div>
+      <div class="cmd-tiers">
+        ${tiers.map(t => {
+          const isCurrent = tier === t.name;
+          const passed = score >= t.to && t.name !== 'Syndicate';
+          const tpct = t.to > t.from ? Math.min(100, Math.round(((score - t.from) / (t.to - t.from)) * 100)) : 100;
+          const perks = {
+            Scout:    ['Portal access','Local events','Basic CRM'],
+            Signature:['Full 6-platform CRM','National events','Narrative Studio'],
+            Icon:     ['Private VIP events','Deal Hub','Agent network'],
+            Syndicate:['Monaco / Cannes','Equity in events','Management contract'],
+          }[t.name] || [];
+          return `<div class="cmd-tier ${isCurrent?'current':''}">
+            <div class="cmd-tier-name" style="${t.name==='Syndicate'?'color:var(--gold)':''}">${t.name}</div>
+            <div class="cmd-tier-range">${t.range} tokens</div>
+            <div class="cmd-tier-bar-track"><div class="cmd-tier-bar-fill" style="width:${passed?100:tpct}%;background:${passed?'var(--mint)':isCurrent?'var(--blue)':'rgba(0,212,255,.2)'}"></div></div>
+            ${perks.map(p => `<div class="cmd-tier-perk"><span style="color:${passed||isCurrent?'var(--mint)':'rgba(0,212,255,.3)'}">${passed||isCurrent?'✓':'→'}</span>${p}</div>`).join('')}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  setTimeout(() => {
+    const bar = document.getElementById('cmd-score-bar');
+    if (bar) bar.style.width = pct + '%';
+  }, 100);
+}
+
+/* ══════════════════════════════════════════════
+   SPONSORS
+══════════════════════════════════════════════ */
+
 async function loadSponsors() {
   const token = localStorage.getItem('syn_token');
   if (!token) return;
