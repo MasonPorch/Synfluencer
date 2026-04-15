@@ -745,25 +745,30 @@ async function handlePfpUpload(input) {
   if (!file) return;
   if (!authToken) { toast('Sign in to change your photo', 'var(--hot)'); return; }
 
+  // Compress before upload (max 400px, JPEG 0.82)
+  const compressed = await compressImageFile(file, 400, 0.82);
+
   // Instant preview
   const reader = new FileReader();
-  reader.onload = function(e) {
-    applyAvatarEverywhere(e.target.result);
-  };
-  reader.readAsDataURL(file);
+  reader.onload = e => applyAvatarEverywhere(e.target.result);
+  reader.readAsDataURL(compressed);
 
   const av = document.getElementById('mc-av-initials');
   if (av) av.style.opacity = '0.5';
+  toast('Uploading photo…', 'var(--lav)');
 
   try {
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', compressed, 'avatar.jpg');
     const r = await fetch(API + '/api/me/avatar', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + authToken },
       body: fd
     });
-    if (!r.ok) throw new Error('Upload failed');
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.detail || 'Upload failed (' + r.status + ')');
+    }
     const data = await r.json();
     if (data.avatar_url) {
       applyAvatarEverywhere(data.avatar_url);
@@ -776,10 +781,33 @@ async function handlePfpUpload(input) {
       toast('Profile photo saved ✓', 'var(--mint)');
     }
   } catch(e) {
-    toast('Photo upload failed — try again', 'var(--hot)');
+    console.error('Avatar upload error:', e);
+    toast('Photo upload failed: ' + e.message, 'var(--hot)');
   }
   if (av) av.style.opacity = '1';
   input.value = '';
+}
+
+function compressImageFile(file, maxSize, quality) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else       { w = Math.round(w * maxSize / h); h = maxSize; }
+        }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', quality);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function applyAvatarEverywhere(url) {
