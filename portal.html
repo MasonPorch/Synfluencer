@@ -172,7 +172,8 @@
 
 /* ── PANELS ── */
 .cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex}
+.cmd-panel.active{display:flex;flex:1;min-height:0}
+#cmd-panel-identity{min-height:520px}
 
 /* ── HERO (identity + orbital) ── */
 .hero-section{
@@ -1210,9 +1211,9 @@ if (typeof tierIcon === 'undefined') {
 ══════════════════════════════════════════════ */
 // (managed by portal) let currentUser = null;
 // (managed by portal) let userLinks = [];
-// (managed by portal) let userSponsors = [];
-// (managed by portal) let userContacts = [];
-// (managed by portal) let selectedContactId = null;
+let userSponsors = [];
+let userContacts = [];
+let selectedContactId = null;
 
 const PLATFORMS = [
   { id:'tiktok',    label:'TikTok',     icon:'🎵', color:'#00d4ff' },
