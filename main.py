@@ -803,7 +803,8 @@ def studio_css(): return FileResponse("/app/studio.css", media_type="text/css")
 @app.get("/api/leaderboard")
 def leaderboard(limit: int = 100, db: Session = Depends(get_db)):
     """Public leaderboard — all users ordered by influence_score desc, zero-score users included."""
-    users = db.query(User).filter(User.is_active == True).order_by(User.influence_score.desc()).limit(limit).all()
+    # Use isnot(False) to include NULL rows (older accounts before is_active column was added)
+    users = db.query(User).filter(User.is_active.isnot(False)).order_by(User.influence_score.desc()).limit(limit).all()
     return [
         {
             "id": u.id,

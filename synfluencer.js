@@ -130,6 +130,7 @@ function loadAuth() {
     // Update UI
     updateSidebarUser();
     updateNavButtons();
+    updateLeaderboardWidget();
     // Verify token is still valid in background
     fetch(API + '/api/me', { headers: authHeaders() })
       .then(r => {
@@ -150,6 +151,7 @@ function loadAuth() {
         updateSidebarUser();
         updateNavButtons();
         syncScoreCard();
+        updateLeaderboardWidget();
       })
       .catch(() => {}); // silent fail — offline or server down
   }
@@ -687,17 +689,69 @@ async function updateLeaderboardWidget() {
   const widget = document.getElementById('lb-list-widget');
   if (!widget) return;
 
-  // Fetch ALL users from the DB leaderboard endpoint
-  let users = [];
-  try {
-    const res = await fetch(API + '/api/leaderboard?limit=100');
-    if (res.ok) users = await res.json();
-  } catch(e) {}
+  widget.innerHTML = '<div style="padding:1rem;text-align:center;font-size:.75rem;color:var(--muted)">Loading…</div>';
 
-  // If API failed, fall back to post authors we already have
+  let users = [];
+
+  // ── Attempt 1: dedicated leaderboard endpoint (all DB users) ──
+  try {
+    const res = await fetch(API + '/api/leaderboard?limit=100', {
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        users = data;
+        console.log('[Leaderboard] loaded', users.length, 'users from /api/leaderboard');
+      }
+    } else {
+      console.warn('[Leaderboard] /api/leaderboard returned', res.status);
+    }
+  } catch(e) {
+    console.warn('[Leaderboard] /api/leaderboard failed:', e.message);
+  }
+
+  // ── Attempt 2: admin endpoint (if user is admin) ──
+  if (!users.length && authToken) {
+    try {
+      const res = await fetch(API + '/api/admin/users?limit=100', {
+        headers: { 'Authorization': 'Bearer ' + authToken }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          users = data.map(u => ({
+            id: u.id,
+            display_name: u.display_name || u.username,
+            username: u.username,
+            avatar_color: u.avatar_color || '#FF3CAC',
+            avatar_url: u.avatar_url || '',
+            tier: u.tier || 'Scout',
+            influence_score: u.influence_score || 0,
+            initials: (u.display_name || u.username || '?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)
+          })).sort((a,b) => (b.influence_score||0) - (a.influence_score||0));
+          console.log('[Leaderboard] loaded', users.length, 'users from /api/admin/users');
+        }
+      }
+    } catch(e) {}
+  }
+
+  // ── Attempt 3: build from post authors + current user (always works) ──
   if (!users.length) {
+    console.warn('[Leaderboard] falling back to post authors');
     const seen = new Map();
-    allPosts.forEach(p => { if (!seen.has(p.author.id)) seen.set(p.author.id, { ...p.author, influence_score: p.author.influence_score || 0 }); });
+    allPosts.forEach(p => {
+      if (!seen.has(p.author.id)) seen.set(p.author.id, {
+        id: p.author.id,
+        display_name: p.author.display_name,
+        username: p.author.username,
+        avatar_color: p.author.avatar_color,
+        avatar_url: p.author.avatar_url || '',
+        tier: p.author.tier,
+        initials: p.author.initials || (p.author.display_name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),
+        influence_score: p.author.influence_score || 0
+      });
+    });
     if (currentUser && !seen.has(currentUser.user_id)) {
       seen.set(currentUser.user_id, {
         id: currentUser.user_id,
@@ -706,15 +760,30 @@ async function updateLeaderboardWidget() {
         avatar_color: currentUser.avatar_color,
         avatar_url: currentUser.avatar_url || '',
         tier: currentUser.tier,
-        initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2),
+        initials: (currentUser.display_name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),
         influence_score: currentUser.influence_score || 0
       });
     }
-    users = Array.from(seen.values()).sort((a,b) => (b.influence_score||0)-(a.influence_score||0));
+    users = Array.from(seen.values()).sort((a,b)=>(b.influence_score||0)-(a.influence_score||0));
+  }
+
+  // ── Always inject current user even if missing from API response ──
+  if (currentUser && !users.find(u => u.id === currentUser.user_id || u.id === currentUser.id)) {
+    users.push({
+      id: currentUser.user_id || currentUser.id,
+      display_name: currentUser.display_name,
+      username: currentUser.username,
+      avatar_color: currentUser.avatar_color,
+      avatar_url: currentUser.avatar_url || '',
+      tier: currentUser.tier,
+      initials: (currentUser.display_name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),
+      influence_score: currentUser.influence_score || 0
+    });
+    users.sort((a,b)=>(b.influence_score||0)-(a.influence_score||0));
   }
 
   if (!users.length) {
-    widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No accounts yet</div>';
+    widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">No accounts yet — be the first to join!</div>';
     return;
   }
 
@@ -725,25 +794,22 @@ async function updateLeaderboardWidget() {
   users.forEach((u, i) => {
     const rank = i + 1;
     const isYou = currentUser && (u.id === currentUser.user_id || u.id === currentUser.id);
-    const topScore = users[0].influence_score || 1;
-    const pct = Math.min(100, Math.round(((u.influence_score||0) / topScore) * 100));
+    const topScore = Math.max(users[0].influence_score || 0, 1);
     const tokColor = rank <= 3 ? rankColors[rank-1] : isYou ? 'var(--hot)' : 'var(--lav)';
     const rankDisplay = rank <= 3 ? medals[rank-1] : rank;
-
-    // Avatar — photo or initials
     const avBg = u.avatar_url
       ? `background-image:url(${escHtml(u.avatar_url)});background-size:cover;background-position:center;`
-      : `background:${escHtml(u.avatar_color||'var(--card2)')};`;
+      : `background:${escHtml(u.avatar_color||'#FF3CAC')};`;
     const avInner = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
 
-    html += `<div class="lb-row${isYou?' you':''}" style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}" >
-      <div style="width:20px;text-align:center;font-size:${rank<=3?'.88rem':'.65rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rankDisplay}</div>
+    html += `<div style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}">
+      <div style="width:20px;text-align:center;font-size:${rank<=3?'.9rem':'.65rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rankDisplay}</div>
       <div style="width:28px;height:28px;border-radius:50%;${avBg}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avInner}</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:.74rem;font-weight:${isYou?'600':'500'};color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.56rem;color:var(--muted)">(you)</span>':''}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.74rem;font-weight:${isYou?'600':'500'};color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.56rem;color:var(--muted)">(you)</span>':''}</div>
         <div style="font-size:.59rem;color:var(--muted);margin-top:.05rem">${tierIcon(u.tier)} ${escHtml(u.tier||'Scout')}</div>
       </div>
-      <div style="text-align:right;flex-shrink:0;">
+      <div style="text-align:right;flex-shrink:0">
         <div style="font-family:'Syne',sans-serif;font-size:.74rem;font-weight:800;color:${tokColor};white-space:nowrap">${(u.influence_score||0).toLocaleString()} <span style="font-size:.6rem;opacity:.7">🪙</span></div>
       </div>
     </div>`;
@@ -2308,6 +2374,7 @@ function onAuthSuccess() {
     renderCal();
     synNav('hub');
     syncScoreCard();
+    updateLeaderboardWidget();
     return; // synNav('hub') calls loadFeed() internally
   }
   // Remove sneak peek gate if shown
@@ -2440,7 +2507,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCal();
     updateSidebarUser();
     updateNavButtons();
-    // Only navigate to hub if user is logged in (otherwise portal gate handles it)
+    // Always load leaderboard — it's public, no auth needed
+    updateLeaderboardWidget();
     if (currentUser) {
       synNav('hub');
     }
