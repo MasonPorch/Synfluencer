@@ -3064,7 +3064,7 @@ function initSolarSystem() {
     // Planet group (handles axial tilt)
     var grp = new THREE.Object3D();
     grp.position.x = plat.orb;
-    grp.rotation.x = THREE.MathUtils.degToRad(pd.tilt);
+    // grp stays flat - tilt applied to mesh directly below
     pivot.add(grp);
 
     // ── Planet sphere ──
@@ -3080,6 +3080,8 @@ function initSolarSystem() {
     mesh.receiveShadow = true;
     var spd = (2*Math.PI/(plat.T*365.25))*0.0042;
     mesh.userData = { plat:plat, url:url, pivot:pivot, grp:grp, orb:plat.orb, speed:spd, baseEmi: url?0.12:0.04, pd:pd };
+    // Apply axial tilt to the planet mesh itself (z-axis tilt = lean toward viewer)
+    mesh.rotation.z = THREE.MathUtils.degToRad(pd.tilt);
     grp.add(mesh);
     solarMeshes.push(mesh);
 
