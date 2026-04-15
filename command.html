@@ -509,7 +509,7 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
           <!-- Metric bar -->
           <div class="metric-bar">
             <div class="metric">
-              <span class="metric-label">Influence Score</span>
+              <span class="metric-label">🪙 Influence Tokens</span>
               <span class="metric-value gold" id="cmd-pts">—</span>
             </div>
             <div class="metric-sep"></div>
@@ -531,28 +531,36 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
         <div class="cmd-panel-header">
           <div>
             <div class="cmd-panel-title">My Links</div>
-            <div class="cmd-panel-sub">Your public profile links — share like a Linktree</div>
+            <div class="cmd-panel-sub">Your public profile — drag to rotate the globe</div>
           </div>
-          <button class="btn-cmd btn-cmd-hot" onclick="addLink()">+ Add Link</button>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <span class="lt-status" id="lt-status" style="font-size:.7rem;color:rgba(0,212,255,.55);font-family:'Orbitron',sans-serif"></span>
+            <button class="btn-cmd btn-cmd-hot" onclick="addLink()">+ Add Link</button>
+          </div>
         </div>
-        <div style="padding:1.4rem;max-width:640px">
-          <div class="linktree-section">
-            <div class="lt-header">
-              <div class="lt-title">🔗 Social &amp; Platform Links</div>
-              <span class="lt-status" id="lt-status"></span>
+        <div style="display:flex;gap:1.2rem;padding:1.2rem;flex-wrap:wrap">
+
+          <!-- 3D Globe -->
+          <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:.75rem">
+            <div id="link-globe-wrap" style="width:260px;height:260px;position:relative;cursor:grab;user-select:none">
+              <canvas id="link-globe" width="260" height="260" style="border-radius:50%;background:radial-gradient(ellipse at 35% 30%,rgba(0,212,255,.12),rgba(0,50,100,.08),rgba(0,10,25,.9));border:1px solid rgba(0,212,255,.2);box-shadow:0 0 40px rgba(0,212,255,.15)"></canvas>
             </div>
-            <div class="lt-list" id="lt-list"></div>
-            <div class="lt-save-row">
-              <button class="lt-save-btn" onclick="saveLinks()">Save Links</button>
-            </div>
+            <div style="font-size:.6rem;color:rgba(0,212,255,.35);letter-spacing:.1em;font-family:'Orbitron',sans-serif">DRAG TO ROTATE</div>
           </div>
 
-          <!-- Public URL card -->
-          <div style="margin-top:1.2rem;background:rgba(0,18,36,.6);border:1px solid rgba(0,212,255,.15);border-radius:10px;padding:1rem 1.2rem">
-            <div class="sec-label" style="margin-bottom:.5rem">Your Public Profile URL</div>
-            <div style="display:flex;align-items:center;gap:.6rem">
-              <div id="public-url" style="font-family:'Orbitron',sans-serif;font-size:.72rem;color:var(--blue);flex:1;word-break:break-all">synfluencer.org/u/—</div>
-              <button class="btn-cmd" onclick="copyPublicUrl()">Copy</button>
+          <!-- Links editor -->
+          <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:.6rem">
+            <div id="lt-list" style="display:flex;flex-direction:column;gap:.45rem"></div>
+            <button class="lt-add-btn" onclick="addLink()" style="margin-top:.2rem">+ Add another link</button>
+            <button class="lt-save-btn" onclick="saveLinks()" style="margin-top:.3rem">💾 Save All Links</button>
+
+            <!-- Public URL -->
+            <div style="margin-top:.4rem;background:rgba(0,18,36,.6);border:1px solid rgba(0,212,255,.12);border-radius:8px;padding:.7rem .9rem">
+              <div style="font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,212,255,.45);font-family:'Orbitron',sans-serif;margin-bottom:.35rem">Your Profile URL</div>
+              <div style="display:flex;align-items:center;gap:.5rem">
+                <a id="public-url" href="#" target="_blank" style="font-family:'Orbitron',sans-serif;font-size:.68rem;color:var(--blue);flex:1;word-break:break-all;text-decoration:none">synfluencer.org/u/—</a>
+                <button class="btn-cmd" onclick="copyPublicUrl()">Copy</button>
+              </div>
             </div>
           </div>
         </div>
@@ -719,7 +727,7 @@ function cmdNav(btn, panel) {
   if (panel === 'scorecard') renderCmdScorecard();
   if (panel === 'sponsors')  renderCmdSponsors();
   if (panel === 'crm')       renderCmdCrm();
-  if (panel === 'links')     renderLinks();
+  if (panel === 'links')     { renderLinks(); setTimeout(initGlobe, 50); }
 }
 
 /* ══════════════════════════════════════════════
@@ -786,7 +794,12 @@ function populateIdentity() {
   document.getElementById('cmd-pts').textContent = (currentUser.influence_score || 0).toLocaleString();
   document.getElementById('cmd-tier-val').textContent = currentUser.tier || 'Scout';
   document.getElementById('cmd-city-val').textContent = currentUser.city || '—';
-  document.getElementById('public-url').textContent = 'synfluencer.org/u/' + (currentUser.username || '—');
+  const pubUrlEl = document.getElementById('public-url');
+  if (pubUrlEl) {
+    const uname = currentUser.username || '';
+    pubUrlEl.textContent = 'synfluencer.org/u/' + (uname || '—');
+    pubUrlEl.href = uname ? '/u/' + uname : '#';
+  }
 }
 
 /* ══════════════════════════════════════════════
@@ -811,12 +824,29 @@ async function cmdUploadPfp(input) {
   };
   reader.readAsDataURL(file);
 
+  const statusEl = document.getElementById('cmd-tier-label');
   try {
     const fd = new FormData();
     fd.append('file', file);
     const r = await fetch('/api/me/avatar', { method:'POST', headers:{'Authorization':'Bearer '+token}, body:fd });
-    if (r.ok) { const d = await r.json(); if (d.avatar_url && currentUser) currentUser.avatar_url = d.avatar_url; }
-  } catch(e) { console.error('Avatar upload error', e); }
+    if (!r.ok) throw new Error('Upload failed');
+    const d = await r.json();
+    if (d.avatar_url && currentUser) {
+      currentUser.avatar_url = d.avatar_url;
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+      // Update portal score card too
+      const mcAv = document.getElementById('mc-av-initials');
+      if (mcAv) { mcAv.style.backgroundImage='url('+d.avatar_url+')'; mcAv.style.backgroundSize='cover'; mcAv.textContent=''; }
+    }
+    // Show saved indicator
+    const savedMsg = document.createElement('div');
+    savedMsg.style.cssText = 'position:fixed;bottom:1.5rem;right:1.5rem;background:rgba(0,245,196,.15);border:1px solid rgba(0,245,196,.3);color:#00F5C4;padding:.55rem 1rem;border-radius:8px;font-size:.78rem;z-index:999';
+    savedMsg.textContent = '✓ Photo saved';
+    document.body.appendChild(savedMsg);
+    setTimeout(() => savedMsg.remove(), 2500);
+  } catch(e) {
+    alert('Upload failed — check your connection and try again');
+  }
   input.value = '';
 }
 
@@ -902,6 +932,154 @@ function refreshRingHighlights() {
       node.style.opacity = '.45';
     }
   });
+}
+
+
+/* ══════════════════════════════════════════════
+   3D LINK GLOBE
+══════════════════════════════════════════════ */
+let globeRotX = 0.3, globeRotY = 0, globeAnimId = null;
+let globeDragging = false, globeLastX = 0, globeLastY = 0;
+let globeVelX = 0, globeVelY = 0.003;
+
+function initGlobe() {
+  const canvas = document.getElementById('link-globe');
+  if (!canvas) return;
+
+  canvas.addEventListener('mousedown', e => {
+    globeDragging = true; globeLastX = e.clientX; globeLastY = e.clientY;
+    globeVelX = 0; globeVelY = 0;
+    canvas.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!globeDragging) return;
+    const dx = e.clientX - globeLastX, dy = e.clientY - globeLastY;
+    globeRotY += dx * 0.008; globeRotX += dy * 0.008;
+    globeVelY = dx * 0.008; globeVelX = dy * 0.008;
+    globeLastX = e.clientX; globeLastY = e.clientY;
+  });
+  window.addEventListener('mouseup', () => { globeDragging = false; canvas.style.cursor = 'grab'; });
+
+  // Touch support
+  canvas.addEventListener('touchstart', e => { const t=e.touches[0]; globeDragging=true; globeLastX=t.clientX; globeLastY=t.clientY; globeVelX=0; globeVelY=0; }, {passive:true});
+  canvas.addEventListener('touchmove', e => { if(!globeDragging) return; const t=e.touches[0]; const dx=t.clientX-globeLastX,dy=t.clientY-globeLastY; globeRotY+=dx*.008; globeRotX+=dy*.008; globeVelY=dx*.008; globeVelX=dy*.008; globeLastX=t.clientX; globeLastY=t.clientY; e.preventDefault(); }, {passive:false});
+  canvas.addEventListener('touchend', () => { globeDragging = false; });
+
+  drawGlobe();
+}
+
+function drawGlobe() {
+  const canvas = document.getElementById('link-globe');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, R = W/2 - 8;
+
+  // Inertia
+  if (!globeDragging) { globeRotY += globeVelY; globeRotX += globeVelX; globeVelY *= 0.95; globeVelX *= 0.95; if (Math.abs(globeVelY) < 0.0005) globeVelY = 0.002; }
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw latitude/longitude grid lines
+  ctx.strokeStyle = 'rgba(0,212,255,0.08)';
+  ctx.lineWidth = 0.5;
+  for (let lat = -80; lat <= 80; lat += 20) {
+    const cosLat = Math.cos(lat * Math.PI/180);
+    const sinLat = Math.sin(lat * Math.PI/180);
+    const r2 = R * cosLat;
+    if (r2 < 1) continue;
+    const y = cy + R * sinLat * Math.cos(globeRotX) - R * Math.cos(lat * Math.PI/180) * 0;
+    ctx.beginPath();
+    for (let lng = 0; lng <= 360; lng += 2) {
+      const a = (lng * Math.PI/180) + globeRotY;
+      const x3d = Math.cos(a) * cosLat;
+      const z3d = Math.sin(a) * cosLat;
+      const y3d = sinLat;
+      const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
+      const y2 = y3d * cosX - z3d * sinX;
+      const z2 = y3d * sinX + z3d * cosX;
+      const px = cx + R * x3d, py = cy - R * y2;
+      if (lng === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  for (let lng = 0; lng < 360; lng += 20) {
+    ctx.beginPath();
+    for (let lat2 = -90; lat2 <= 90; lat2 += 2) {
+      const a = (lng * Math.PI/180) + globeRotY;
+      const cosLat2 = Math.cos(lat2 * Math.PI/180);
+      const sinLat2 = Math.sin(lat2 * Math.PI/180);
+      const x3d = Math.cos(a) * cosLat2;
+      const z3d = Math.sin(a) * cosLat2;
+      const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
+      const y2 = sinLat2 * cosX - z3d * sinX;
+      const px = cx + R * x3d, py = cy - R * y2;
+      if (lat2 === -90) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Draw link nodes on globe surface
+  const count = userLinks.filter(l => l.url).length;
+  const allPlatforms = PLATFORMS.slice(0, Math.max(count, 8));
+  const total = allPlatforms.length;
+
+  allPlatforms.forEach((p, i) => {
+    const linked = userLinks.find(l => l.platform === p.id && l.url);
+    // Distribute using Fibonacci sphere
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const theta = goldenAngle * i;
+    const y3d = 1 - (i / (total - 1)) * 2;
+    const rSphere = Math.sqrt(1 - y3d * y3d);
+    const x3d = Math.cos(theta + globeRotY) * rSphere;
+    const z3d = Math.sin(theta + globeRotY) * rSphere;
+
+    // Apply X rotation
+    const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
+    const y2 = y3d * cosX - z3d * sinX;
+    const z2 = y3d * sinX + z3d * cosX;
+
+    const px = cx + R * x3d;
+    const py = cy - R * y2;
+    const visible = z2 > -0.1; // front hemisphere
+
+    if (!visible) return;
+
+    const scale = 0.5 + z2 * 0.5;
+    const radius = linked ? 10 * scale : 6 * scale;
+    const alpha = linked ? 0.9 * scale : 0.3 * scale;
+
+    // Glow
+    if (linked) {
+      const grd = ctx.createRadialGradient(px, py, 0, px, py, radius * 2.5);
+      grd.addColorStop(0, p.color + '66');
+      grd.addColorStop(1, 'transparent');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(px, py, radius * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Node circle
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = linked ? p.color : 'rgba(0,212,255,0.3)';
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Emoji
+    if (linked) {
+      ctx.globalAlpha = alpha;
+      ctx.font = (radius * 1.2) + 'px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.icon, px, py);
+    }
+
+    ctx.globalAlpha = 1;
+  });
+
+  globeAnimId = requestAnimationFrame(drawGlobe);
 }
 
 /* ══════════════════════════════════════════════
@@ -1001,9 +1179,16 @@ function escHtml(str) { return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt
 /* ══════════════════════════════════════════════
    SCORECARD
 ══════════════════════════════════════════════ */
-function renderCmdScorecard() {
+async function renderCmdScorecard() {
   const body = document.getElementById('cmd-score-body');
   if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view your scorecard.</div>'; return; }
+  body.innerHTML = '<div class="empty-state">Loading…</div>';
+  // Refresh from API
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) { const fresh = await r.json(); currentUser = {...currentUser, ...fresh}; }
+  } catch(e) {}
   const score = currentUser.influence_score || 0;
   const tier  = currentUser.tier || 'Scout';
   const tierColors = { Scout:'var(--muted)', Signature:'var(--hot)', Icon:'var(--lav)', Syndicate:'var(--gold)' };
@@ -1029,9 +1214,9 @@ function renderCmdScorecard() {
     <div class="cmd-score-hero">
       <div>
         <div class="cmd-score-num" id="cmd-score-anim">${score.toLocaleString()}</div>
-        <div class="cmd-score-lbl">Influence Score</div>
+        <div class="cmd-score-lbl">Influence Tokens</div>
         <div class="cmd-score-bar-track"><div class="cmd-score-bar-fill" style="width:0%" id="cmd-score-bar"></div></div>
-        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${pct}% to Syndicate (10,000 pts)</div>
+        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${pct}% to Syndicate (10,000 tokens)</div>
       </div>
       <div style="margin-left:auto;text-align:center">
         <div style="font-family:'Orbitron',sans-serif;font-size:1rem;color:${tc};text-shadow:0 0 15px ${tc}">${tier}</div>
@@ -1050,7 +1235,7 @@ function renderCmdScorecard() {
               <div><div class="cmd-cat-name">${c.name}</div><div class="cmd-cat-meta">${c.meta}</div></div>
             </div>
             <div class="cmd-cat-bar-track"><div class="cmd-cat-bar-fill" style="width:${cpct}%;background:${c.color};height:100%;border-radius:999px"></div></div>
-            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} pts</div>
+            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} tokens</div>
           </div>`;
         }).join('')}
       </div>
@@ -1071,7 +1256,7 @@ function renderCmdScorecard() {
           }[t.name] || [];
           return `<div class="cmd-tier ${isCurrent?'current':''}">
             <div class="cmd-tier-name" style="${t.name==='Syndicate'?'color:var(--gold)':''}">${t.name}</div>
-            <div class="cmd-tier-range">${t.range} pts</div>
+            <div class="cmd-tier-range">${t.range} tokens</div>
             <div class="cmd-tier-bar-track"><div class="cmd-tier-bar-fill" style="width:${passed?100:tpct}%;background:${passed?'var(--mint)':isCurrent?'var(--blue)':'rgba(0,212,255,.2)'}"></div></div>
             ${perks.map(p => `<div class="cmd-tier-perk"><span style="color:${passed||isCurrent?'var(--mint)':'rgba(0,212,255,.3)'}">${passed||isCurrent?'✓':'→'}</span>${p}</div>`).join('')}
           </div>`;

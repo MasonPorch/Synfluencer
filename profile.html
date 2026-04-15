@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Synfluencer — Profile</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--hot:#FF3CAC;--gold:#FFD700;--mint:#00F5C4;--lav:#C8B4FF;--deep:#B721FF;--bg:#00000a;--card:rgba(255,255,255,.04);--border:rgba(255,255,255,.08);--txt:#F5F0FF;--muted:#9A8FAE}
+html,body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-height:100vh}
+canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* NAV */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:56px;background:rgba(0,0,10,.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.nav-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;background:linear-gradient(90deg,var(--hot),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-back{font-size:.8rem;color:var(--muted);text-decoration:none;transition:color .15s}
+.nav-back:hover{color:var(--txt)}
+
+/* PAGE */
+.page{position:relative;z-index:2;max-width:680px;margin:0 auto;padding:80px 1.5rem 3rem}
+
+/* PROFILE HEADER */
+.profile-header{display:flex;align-items:flex-start;gap:1.4rem;margin-bottom:1.8rem}
+.profile-av{
+  width:90px;height:90px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--hot),var(--deep));
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;font-weight:700;color:#fff;
+  border:3px solid rgba(255,60,172,.35);
+  box-shadow:0 0 30px rgba(255,60,172,.2);
+  overflow:hidden;
+}
+.profile-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profile-info{flex:1}
+.profile-name{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;line-height:1.1;margin-bottom:.25rem}
+.profile-handle{font-size:.82rem;color:var(--muted);margin-bottom:.4rem}
+.profile-tier{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;padding:.22rem .65rem;border-radius:999px;background:rgba(255,60,172,.1);color:var(--hot);border:1px solid rgba(255,60,172,.2);margin-bottom:.6rem}
+.profile-bio{font-size:.85rem;color:rgba(245,240,255,.7);line-height:1.6;margin-bottom:.75rem}
+
+/* STATS ROW */
+.stats-row{display:flex;gap:0;margin-bottom:1.5rem;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.stat-cell{flex:1;text-align:center;padding:.85rem .5rem}
+.stat-cell+.stat-cell{border-left:1px solid var(--border)}
+.stat-val{font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;line-height:1}
+.stat-lbl{font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:.2rem}
+
+/* TOKENS BADGE */
+.tokens-badge{display:flex;align-items:center;gap:.5rem;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.18);border-radius:10px;padding:.6rem 1rem;margin-bottom:1.5rem}
+.tokens-ico{font-size:1.1rem}
+.tokens-val{font-family:'Syne',sans-serif;font-size:1rem;font-weight:800;color:var(--gold)}
+.tokens-lbl{font-size:.7rem;color:rgba(255,215,0,.6);text-transform:uppercase;letter-spacing:.08em}
+
+/* ACTION BUTTONS */
+.profile-actions{display:flex;gap:.6rem;margin-bottom:1.8rem;flex-wrap:wrap}
+.btn-follow{background:linear-gradient(135deg,var(--hot),var(--deep));color:#fff;border:none;padding:.5rem 1.4rem;border-radius:999px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;box-shadow:0 0 20px rgba(255,60,172,.3);transition:all .2s}
+.btn-follow:hover{opacity:.9;transform:translateY(-1px)}
+.btn-follow.following{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:var(--muted);box-shadow:none}
+.btn-share{background:none;border:1px solid var(--border);color:var(--muted);padding:.5rem 1.1rem;border-radius:999px;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
+.btn-share:hover{border-color:rgba(255,255,255,.25);color:var(--txt)}
+
+/* LINKS */
+.links-section{margin-bottom:1.8rem}
+.links-title{font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:.7rem}
+.link-card{
+  display:flex;align-items:center;gap:.75rem;
+  background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:.65rem 1rem;margin-bottom:.5rem;
+  text-decoration:none;color:var(--txt);
+  transition:border-color .2s,background .2s;
+}
+.link-card:hover{border-color:rgba(255,60,172,.3);background:rgba(255,60,172,.04)}
+.link-ico{font-size:1.1rem;width:24px;text-align:center;flex-shrink:0}
+.link-label{font-size:.82rem;font-weight:500;flex:1}
+.link-arrow{font-size:.75rem;color:var(--muted)}
+
+/* INTERESTS */
+.interests-section{margin-bottom:1.8rem}
+.interest-tag{display:inline-block;font-size:.7rem;padding:.25rem .65rem;border-radius:999px;background:rgba(200,180,255,.08);color:var(--lav);border:1px solid rgba(200,180,255,.15);margin:.2rem .2rem 0 0}
+
+/* POSTS GRID */
+.posts-section{}
+.posts-title{font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:.9rem}
+.posts-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
+.pgrid-item{aspect-ratio:1;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;cursor:pointer;position:relative;transition:transform .2s}
+.pgrid-item:hover{transform:scale(1.03)}
+.pgrid-item img,.pgrid-item video{width:100%;height:100%;object-fit:cover}
+.pgrid-no-media{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem;text-align:center;height:100%}
+.pgrid-emoji{font-size:1.6rem;margin-bottom:.3rem}
+.pgrid-caption{font-size:.6rem;color:var(--muted);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.pgrid-pts{position:absolute;bottom:.3rem;right:.4rem;font-size:.6rem;color:var(--gold);font-weight:700;background:rgba(0,0,0,.5);padding:.1rem .3rem;border-radius:4px}
+.pgrid-overlay{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+.pgrid-item:hover .pgrid-overlay{opacity:1}
+.pgrid-overlay-stats{color:#fff;font-size:.75rem;display:flex;gap:.6rem}
+
+/* EMPTY */
+.empty-profile{padding:3rem;text-align:center;color:var(--muted);font-size:.85rem}
+
+/* NOT FOUND */
+.not-found{padding:4rem 2rem;text-align:center}
+.not-found h2{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:.5rem}
+.not-found p{color:var(--muted);font-size:.88rem}
+
+/* LOADING */
+.loading-state{padding:4rem;text-align:center;color:var(--muted);font-size:.85rem}
+.loading-spinner{width:32px;height:32px;border:2px solid rgba(255,60,172,.2);border-top-color:var(--hot);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<nav class="nav">
+  <a class="nav-back" href="/portal">← Portal</a>
+  <div class="nav-logo">synfluencer</div>
+  <div style="width:80px"></div>
+</nav>
+
+<div class="page" id="profile-page">
+  <div class="loading-state"><div class="loading-spinner"></div>Loading profile…</div>
+</div>
+
+<script>
+// Star background
+(function(){
+  const c=document.getElementById('bg'),x=c.getContext('2d');
+  let W,H;
+  function resize(){W=c.width=innerWidth;H=c.height=innerHeight}
+  resize();window.addEventListener('resize',resize);
+  const S=[];for(let i=0;i<900;i++){const m=Math.random();S.push({x:Math.random(),y:Math.random(),r:m<.7?.3+Math.random()*.4:m<.9?.7+Math.random()*.5:1+Math.random()*.7,a:.2+Math.random()*.6,tw:Math.random()*Math.PI*2,sp:.004+Math.random()*.012})}
+  let t=0;
+  function draw(){x.clearRect(0,0,W,H);x.fillStyle='#00000a';x.fillRect(0,0,W,H);
+    S.forEach(s=>{const tw=.3+.7*Math.sin(s.tw+t*s.sp);x.globalAlpha=s.a*tw;x.fillStyle='#fff';x.beginPath();x.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);x.fill();s.tw+=.003});
+    x.globalAlpha=1;t++;requestAnimationFrame(draw)}
+  draw();
+})();
+
+const PLATFORM_ICONS = {tiktok:'🎵',instagram:'📸',x:'𝕏',youtube:'▶️',onlyfans:'💙',linkedin:'💼',snapchat:'👻',pinterest:'📌',twitch:'🎮',reddit:'👾',cameo:'🎬',website:'🌐',other:'🔗'};
+const TOKEN_ICON = '🪙';
+
+let profileUser = null;
+let authToken = localStorage.getItem('syn_token');
+let currentUserId = null;
+try { const u = JSON.parse(localStorage.getItem('syn_user')); if (u) currentUserId = u.user_id || u.id; } catch(e){}
+
+async function loadProfile() {
+  const username = location.pathname.replace('/u/','').replace(/\//g,'').toLowerCase();
+  if (!username) { render404(); return; }
+
+  try {
+    const headers = authToken ? {'Authorization':'Bearer '+authToken} : {};
+    const r = await fetch('/api/users/' + username, {headers});
+    if (r.status === 404) { render404(); return; }
+    if (!r.ok) throw new Error();
+    profileUser = await r.json();
+    renderProfile();
+  } catch(e) {
+    document.getElementById('profile-page').innerHTML = '<div class="empty-profile">Could not load profile. Try again later.</div>';
+  }
+}
+
+function renderProfile() {
+  const u = profileUser;
+  const isOwnProfile = currentUserId && (currentUserId === u.user_id || currentUserId === u.id);
+  document.title = (u.display_name || u.username) + ' — Synfluencer';
+
+  const tierLabel = {Scout:'Scout',Signature:'Signature',Icon:'★ Icon',Syndicate:'👑 Syndicate'}[u.tier] || u.tier;
+  const ageStr = u.age ? ` · Age ${u.age}` : '';
+
+  // Avatar
+  const avHtml = u.avatar_url
+    ? `<img src="${esc(u.avatar_url)}" alt=""/>`
+    : `<span>${(u.display_name||u.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}</span>`;
+
+  // Interests
+  const interests = (u.interests||'').split(',').filter(Boolean);
+  const interestHtml = interests.length
+    ? `<div class="interests-section"><div class="interests-title" style="font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:.6rem">Niches</div>${interests.map(t=>`<span class="interest-tag">${t}</span>`).join('')}</div>`
+    : '';
+
+  // Links
+  const linksHtml = (u.links||[]).length
+    ? `<div class="links-section"><div class="links-title">Links</div>${u.links.map(l=>{
+        const ico = PLATFORM_ICONS[l.platform] || '🔗';
+        const lbl = l.label || l.platform || l.url;
+        return `<a class="link-card" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="link-ico">${ico}</span><span class="link-label">${esc(lbl)}</span><span class="link-arrow">↗</span></a>`;
+      }).join('')}</div>`
+    : '';
+
+  // Follow button
+  const followBtnHtml = isOwnProfile
+    ? `<button class="btn-share" onclick="location.href='/command#links'">✏️ Edit Profile</button>`
+    : `<button class="btn-follow${u.is_following?' following':''}" id="follow-btn" onclick="toggleFollow()">${u.is_following ? '✓ Following' : '+ Follow'}</button>`;
+
+  // Posts grid
+  const postsHtml = u.posts && u.posts.length
+    ? `<div class="posts-section"><div class="posts-title">${u.post_count} Posts</div><div class="posts-grid">${u.posts.map(p=>{
+        const media = p.media_url && p.media_type==='image'
+          ? `<img src="${esc(p.media_url)}" loading="lazy"/>`
+          : p.media_url && p.media_type==='video'
+          ? `<video src="${esc(p.media_url)}" muted></video>`
+          : `<div class="pgrid-no-media"><div class="pgrid-emoji">${p.emoji||'✨'}</div><div class="pgrid-caption">${esc(p.caption)}</div></div>`;
+        return `<div class="pgrid-item" title="${esc(p.caption)}">
+          ${media}
+          <div class="pgrid-pts">${TOKEN_ICON} ${p.pts}</div>
+          <div class="pgrid-overlay"><div class="pgrid-overlay-stats"><span>❤️ ${p.like_count}</span><span>${TOKEN_ICON} +${p.pts}</span></div></div>
+        </div>`;
+      }).join('')}</div></div>`
+    : `<div class="empty-profile" style="margin-top:1rem">No posts yet</div>`;
+
+  document.getElementById('profile-page').innerHTML = `
+    <div class="profile-header">
+      <div class="profile-av" style="background:${esc(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)')}">${avHtml}</div>
+      <div class="profile-info">
+        <div class="profile-name">${esc(u.display_name||u.username)}</div>
+        <div class="profile-handle">@${esc(u.username)}${ageStr}</div>
+        <div class="profile-tier">${tierLabel}</div>
+        ${u.bio ? `<div class="profile-bio">${esc(u.bio)}</div>` : ''}
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-cell"><div class="stat-val">${u.post_count||0}</div><div class="stat-lbl">Posts</div></div>
+      <div class="stat-cell"><div class="stat-val">${fmt(u.follower_count||0)}</div><div class="stat-lbl">Followers</div></div>
+      <div class="stat-cell"><div class="stat-val">${fmt(u.following_count||0)}</div><div class="stat-lbl">Following</div></div>
+    </div>
+
+    <div class="tokens-badge">
+      <div class="tokens-ico">${TOKEN_ICON}</div>
+      <div>
+        <div class="tokens-val">${fmt(u.influence_score||0)} Tokens</div>
+        <div class="tokens-lbl">Influence tokens · ${esc(u.tier||'Scout')} tier</div>
+      </div>
+    </div>
+
+    <div class="profile-actions">
+      ${followBtnHtml}
+      <button class="btn-share" onclick="shareProfile()">📤 Share</button>
+    </div>
+
+    ${linksHtml}
+    ${interestHtml}
+    ${postsHtml}
+  `;
+}
+
+function render404() {
+  document.getElementById('profile-page').innerHTML = `
+    <div class="not-found">
+      <div style="font-size:3rem;margin-bottom:1rem">👤</div>
+      <h2>Profile not found</h2>
+      <p>This profile doesn't exist or may have been removed.</p>
+      <a href="/portal" style="display:inline-block;margin-top:1.2rem;color:var(--hot);text-decoration:none;font-size:.85rem">← Back to Portal</a>
+    </div>`;
+}
+
+async function toggleFollow() {
+  if (!authToken) { location.href = '/portal'; return; }
+  const btn = document.getElementById('follow-btn');
+  try {
+    const r = await fetch('/api/me/follow/' + profileUser.id, {method:'POST',headers:{'Authorization':'Bearer '+authToken,'Content-Type':'application/json'}});
+    if (!r.ok) throw new Error();
+    const data = await r.json();
+    profileUser.is_following = data.following;
+    if (data.following) { profileUser.follower_count++; } else { profileUser.follower_count = Math.max(0, (profileUser.follower_count||1)-1); }
+    if (btn) { btn.textContent = data.following ? '✓ Following' : '+ Follow'; btn.className = 'btn-follow' + (data.following?' following':''); }
+    // Update stats row
+    renderProfile();
+  } catch(e) { alert('Could not update follow'); }
+}
+
+function shareProfile() {
+  const url = location.href;
+  if (navigator.share) { navigator.share({title: (profileUser?.display_name||'') + ' on Synfluencer', url}); }
+  else { navigator.clipboard.writeText(url).then(()=>{ alert('Link copied!'); }); }
+}
+
+function fmt(n) { return n >= 1000 ? (n/1000).toFixed(1)+'K' : String(n); }
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+loadProfile();
+</script>
+</body>
+</html>

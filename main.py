@@ -56,6 +56,7 @@ class User(Base):
     interests       = Column(Text,        default="")   # comma-sep niche tags
     following       = Column(Text,        default="")   # comma-sep user IDs
     avatar_url      = Column(Text,        default="")
+    bio_links       = Column(Text,        default="")
     tier            = Column(String(50),  default="Scout")
     influence_score = Column(Integer,     default=0)
     is_active       = Column(Boolean,     default=True)
@@ -206,6 +207,7 @@ class ProfileUpdate(BaseModel):
     age:          Optional[int] = None
     interests:    Optional[str] = None
     avatar_url:   Optional[str] = None
+    bio_links:    Optional[str] = None
 
 class LoginReq(BaseModel):
     email:    EmailStr
@@ -478,6 +480,7 @@ def startup():
         "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS interests TEXT DEFAULT ''",
         "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS following TEXT DEFAULT ''",
         "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS bio_links TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
@@ -577,6 +580,7 @@ def update_me(req: ProfileUpdate, u: User = Depends(get_current_user), db: Sessi
     if req.age          is not None: u.age = req.age
     if req.interests    is not None: u.interests = req.interests
     if req.avatar_url   is not None: u.avatar_url = req.avatar_url
+    if req.bio_links    is not None: u.bio_links = req.bio_links
     db.commit(); db.refresh(u)
     return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
             "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "", "tier": u.tier,
@@ -1213,6 +1217,55 @@ async def live_websocket(stream_id: int, ws: WebSocket, db: Session = Depends(ge
         live_manager.disconnect(stream_id, ws)
         count = live_manager.viewer_count(stream_id)
         await live_manager.broadcast(stream_id, {"type": "viewer_count", "count": count})
+
+
+@app.post("/api/me/avatar")
+async def upload_avatar(file: UploadFile = File(...), u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    content_type = file.content_type or ""
+    if not content_type.startswith("image/"): raise HTTPException(400, "Images only")
+    file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024: raise HTTPException(400, "Image too large (max 10MB)")
+    if len(file_bytes) == 0: raise HTTPException(400, "Empty file")
+    result = await upload_to_cloudinary(file_bytes, file.filename or "avatar", "image")
+    u.avatar_url = result["url"]
+    db.commit()
+    return {"avatar_url": u.avatar_url}
+
+@app.get("/api/users/{username}")
+def get_user_profile(username: str, request: Request = None, db: Session = Depends(get_db)):
+    viewer = get_optional_user(request, db) if request else None
+    u = db.query(User).filter(User.username == username.lower()).first()
+    if not u: raise HTTPException(404, "User not found")
+    # Follower count = users who have this user's id in their following list
+    follower_count = db.query(User).filter(User.following.contains(str(u.id))).count()
+    following_ids = [x for x in (u.following or "").split(",") if x.strip().isdigit()]
+    following_count = len(following_ids)
+    posts = db.query(Post).filter(Post.author_id == u.id).order_by(Post.created_at.desc()).limit(30).all()
+    is_following = viewer and str(u.id) in (viewer.following or "").split(",")
+    # Parse links from user meta (stored as JSON in bio_links field or fallback to empty)
+    links = []
+    try:
+        import json
+        if u.bio_links: links = json.loads(u.bio_links)
+    except: pass
+    return {
+        "user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
+        "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "",
+        "tier": u.tier, "influence_score": u.influence_score,
+        "bio": u.bio or "", "age": u.age or 0, "interests": u.interests or "",
+        "follower_count": follower_count, "following_count": following_count,
+        "post_count": len(posts), "is_following": bool(is_following),
+        "links": links,
+        "posts": [fmt_post(p, viewer.id if viewer else None) for p in posts],
+    }
+
+@app.get("/u/{username}")
+def user_profile_page(username: str):
+    return FileResponse("/app/profile.html")
+
+@app.get("/profile.html")
+def profile_html(): return FileResponse("/app/profile.html")
+
 
 # ── Mux webhook (stream goes active/idle) ──
 @app.post("/api/live/webhook")
