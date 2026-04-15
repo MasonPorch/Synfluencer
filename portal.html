@@ -524,11 +524,21 @@
       <div class="sb-sec">Main</div>
       <button class="sb-btn on" data-panel="hub">✦ The Hub</button>
       <button class="sb-btn" data-panel="events">📅 Events <span class="sb-badge">3</span></button>
-      <div class="sb-sec">Command</div>
-      <button class="sb-btn" id="sb-command" data-panel="command" style="display:none">⬡ Command Center</button>
-      <button class="sb-btn" id="sb-scorecard-cmd" data-panel="command" data-cmd-panel="scorecard" style="display:none;padding-left:2rem;font-size:.73rem">⭐ Scorecard</button>
-      <button class="sb-btn" id="sb-sponsors-cmd" data-panel="command" data-cmd-panel="sponsors" style="display:none;padding-left:2rem;font-size:.73rem">🤝 Sponsors</button>
-      <button class="sb-btn" id="sb-crm-cmd" data-panel="command" data-cmd-panel="crm" style="display:none;padding-left:2rem;font-size:.73rem">📱 Platform CRM</button>
+      <div class="sb-sec" id="sb-cmd-sec" style="display:none">Command</div>
+      <!-- Command Center dropdown in sidebar -->
+      <div id="sb-command-group" style="display:none">
+        <button class="sb-btn" id="sb-command" onclick="toggleCmdDropdown()" style="display:flex;align-items:center;justify-content:space-between;width:100%">
+          <span>⬡ Command Center</span>
+          <span id="sb-cmd-arrow" style="font-size:.65rem;transition:transform .2s">▶</span>
+        </button>
+        <div id="sb-cmd-dropdown" style="display:none;flex-direction:column;background:rgba(0,0,0,.2)">
+          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem">🪐 Identity</button>
+          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem">🔗 My Links</button>
+          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem">⭐ Scorecard</button>
+          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem">🤝 Sponsors</button>
+          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem">📱 Platform CRM</button>
+        </div>
+      </div>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
       <a class="sb-btn" id="sb-studio" href="/studio" style="display:none;text-decoration:none">🎬 Studio</a>
       <div class="sb-footer" id="sb-user-area">
@@ -933,22 +943,8 @@
       <!-- ══ COMMAND CENTER PANEL ══ -->
       <div id="panel-command" class="panel">
         <div style="display:flex;height:100%;overflow:hidden">
-
-          <!-- Command sub-sidebar -->
-          <nav style="width:180px;flex-shrink:0;border-right:1px solid rgba(0,212,255,.12);background:rgba(0,8,18,.6);padding:1rem 0;overflow-y:auto">
-            <div style="font-family:'Syne',sans-serif;font-size:.65rem;font-weight:800;letter-spacing:.08em;color:rgba(0,212,255,.5);padding:.2rem 1rem .8rem;text-transform:uppercase">Navigation</div>
-            <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,212,255,.3);padding:.7rem 1rem .25rem;font-family:'Orbitron',sans-serif">Core</div>
-            <button class="cmd-sb-btn active" id="cmd-subnav-identity"  onclick="cmdNav(this,'identity')">🪐 Identity</button>
-            <button class="cmd-sb-btn" id="cmd-subnav-links"      onclick="cmdNav(this,'links')">🔗 My Links</button>
-            <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,212,255,.3);padding:.7rem 1rem .25rem;font-family:'Orbitron',sans-serif">Analytics</div>
-            <button class="cmd-sb-btn" id="cmd-subnav-scorecard"  onclick="cmdNav(this,'scorecard')">⭐ Scorecard</button>
-            <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,212,255,.3);padding:.7rem 1rem .25rem;font-family:'Orbitron',sans-serif">Business</div>
-            <button class="cmd-sb-btn" id="cmd-subnav-sponsors"   onclick="cmdNav(this,'sponsors')">🤝 Sponsors</button>
-            <button class="cmd-sb-btn" id="cmd-subnav-crm"        onclick="cmdNav(this,'crm')">📱 Platform CRM</button>
-          </nav>
-
           <!-- Command panels -->
-<div class="cmd-main">
+          <div class="cmd-main">
 
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active">
@@ -1095,7 +1091,7 @@
       </div>
 
     </div><!-- /cmd-main -->
-        </div>
+          </div><!-- /flex -->
       </div>
 
 
@@ -2410,6 +2406,17 @@ document.querySelectorAll('.cmd-modal-backdrop').forEach(m => {
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(renderNicheBar, 400);
 });
+
+function toggleCmdDropdown(forceOpen) {
+  const drop = document.getElementById('sb-cmd-dropdown');
+  const arrow = document.getElementById('sb-cmd-arrow');
+  if (!drop) return;
+  const isOpen = drop.style.display === 'flex';
+  const open = forceOpen !== undefined ? forceOpen : !isOpen;
+  drop.style.display = open ? 'flex' : 'none';
+  drop.style.flexDirection = 'column';
+  if (arrow) arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
 </script>
 <!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 <!-- ADD SPONSOR MODAL -->
