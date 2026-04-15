@@ -2462,9 +2462,13 @@ function updateNavButtons() {
 function updateNavBar(nb) {
   if (currentUser) {
     const initials = (currentUser.display_name||currentUser.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const avStyle = currentUser.avatar_url
+      ? `background-image:url(${currentUser.avatar_url});background-size:cover;background-position:center;background-color:transparent;`
+      : `background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};`;
+    const avContent = currentUser.avatar_url ? '' : initials;
     nb.innerHTML = `
       <div style="display:flex;align-items:center;gap:.6rem">
-        <div style="width:26px;height:26px;border-radius:50%;background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;cursor:pointer" onclick="synNav('scorecard')">${initials}</div>
+        <div style="width:26px;height:26px;border-radius:50%;${avStyle}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;cursor:pointer;flex-shrink:0;overflow:hidden" onclick="synNav('scorecard')">${avContent}</div>
         <span style="font-size:.78rem;color:var(--muted)">${escHtml(currentUser.display_name||currentUser.username)}</span>
         <button onclick="doLogout()" class="btn-ghost" style="font-size:.72rem;padding:.28rem .65rem">Sign out</button>
       </div>`;
