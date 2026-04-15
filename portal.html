@@ -94,6 +94,17 @@
   }
   /* Modal must sit above the gate */
   .modal-backdrop { z-index: 10000 !important; }
+  /* Niche pills */
+  .niche-pill{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--muted);border-radius:999px;padding:.28rem .7rem;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:all .15s;flex-shrink:0}
+  .niche-pill:hover,.niche-pill-on{background:rgba(255,60,172,.12);border-color:rgba(255,60,172,.3);color:var(--hot)}
+  /* Interest chips (onboarding) */
+  .interest-chip{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--muted);border-radius:999px;padding:.3rem .75rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
+  .interest-chip-on{background:rgba(255,60,172,.14);border-color:rgba(255,60,172,.4);color:var(--hot)}
+  /* Follow button on posts */
+  .follow-btn{font-size:.68rem!important;padding:.15rem .55rem!important;border-radius:999px!important;border:1px solid rgba(255,255,255,.15)!important;transition:all .15s}
+  .follow-btn:hover{border-color:rgba(255,60,172,.4)!important;color:var(--hot)!important}
+  /* mc-av-wrap hover for pfp */
+  .mc-av-wrap:hover #pfp-hover-overlay{opacity:1!important}
 </style>
 </head>
 <body>
@@ -182,8 +193,11 @@
           <div class="feed-col">
             <div class="feed-top">
               <div class="feed-title">The Hub ✦</div>
-              <div class="hub-tabs">
-                <button class="htab on" onclick="switchTab(this,'reel')">Reel</button>
+              <div class="hub-tabs" style="flex-wrap:wrap;gap:.3rem">
+                <button class="htab on" onclick="switchTab(this,'reel')">✦ Reel</button>
+                <button class="htab" onclick="switchTab(this,'fyp')">✨ FYP</button>
+                <button class="htab" onclick="switchTab(this,'following')">👥 Following</button>
+                <button class="htab" id="htab-niche" onclick="switchTab(this,'niche')">🎨 Niches</button>
                 <button class="htab" onclick="switchTab(this,'grid')">Grid</button>
                 <button class="htab htab-live" onclick="switchTab(this,'live')"><span class="htab-live-dot"></span>Live</button>
               </div>
@@ -193,10 +207,18 @@
               </div>
             </div>
             <div class="stories" id="stories-row"></div>
+            <!-- Niche bar — shown when Niches tab active -->
+            <div id="niche-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;padding:.6rem 1rem;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none"></div>
             <div class="reel" id="reel"></div>
             <div class="grid-view" id="grid"></div>
             <!-- ══ LIVE TAB ══ -->
             <div class="live-view" id="live-view" style="display:none"></div>
+            <!-- ══ FYP TAB ══ -->
+            <div id="fyp-view" style="display:none"></div>
+            <!-- ══ FOLLOWING TAB ══ -->
+            <div id="following-view" style="display:none"></div>
+            <!-- ══ NICHE TAB ══ -->
+            <div id="niche-view" style="display:none"></div>
           </div>
           <aside class="hub-right">
             <div class="my-card" id="my-score-card">
@@ -220,6 +242,7 @@
                 <div class="mc-stat"><span class="mc-sv">—</span><span class="mc-sl">City rank</span></div>
                 <div class="mc-stat"><span class="mc-sv" style="color:var(--gold)">—</span><span class="mc-sl">National</span></div>
               </div>
+              <div id="mc-bio" style="font-size:.7rem;color:var(--muted);margin-top:.6rem;line-height:1.5;display:none"></div>
               <div id="mc-login-prompt" style="margin-top:.85rem">
                 <button onclick="openModal('login')" style="width:100%;background:none;border:1px solid rgba(255,60,172,.2);color:var(--hot);border-radius:8px;padding:.38rem;font-size:.73rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in to track score →</button>
               </div>
@@ -635,6 +658,12 @@ async function handlePfpUpload(input) {
 }
 </script>
 <script src="/synfluencer.js"></script>
+<script>
+// Init niche bar after JS loads
+document.addEventListener('DOMContentLoaded', function() {
+  setTimeout(renderNicheBar, 400);
+});
+</script>
 <!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 </body>
 </html>
