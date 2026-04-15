@@ -686,53 +686,69 @@ function renderGrid() {
 function updateLeaderboardWidget() {
   const widget = document.getElementById('lb-list-widget');
   if (!widget) return;
+
+  // Build user map from posts
   const seen = new Map();
-  allPosts.forEach(p => { if (!seen.has(p.author.id)) seen.set(p.author.id, p.author); });
+  allPosts.forEach(p => {
+    if (!seen.has(p.author.id)) seen.set(p.author.id, { ...p.author });
+  });
+  // Include current user even if no posts
   if (currentUser && !seen.has(currentUser.user_id)) {
     seen.set(currentUser.user_id, {
       id: currentUser.user_id,
       display_name: currentUser.display_name,
       username: currentUser.username,
       avatar_color: currentUser.avatar_color,
+      avatar_url: currentUser.avatar_url || '',
       tier: currentUser.tier,
-      initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2),
+      initials: (currentUser.display_name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2),
       influence_score: currentUser.influence_score || 0
     });
   }
-  const users = Array.from(seen.values()).sort((a, b) => (b.influence_score || 0) - (a.influence_score || 0));
-  const top = users[0] ? (users[0].influence_score || 1) : 1;
-  if (!users.length) { widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Be the first to post!</div>'; return; }
 
-  let html = '';
-  // Podium (top 3)
-  if (users.length >= 3) {
-    html += '<div style="display:flex;justify-content:center;align-items:flex-end;gap:.7rem;padding:.9rem .5rem .6rem">';
-    [[users[1],2,'🥈'],[users[0],1,'🥇'],[users[2],3,'🥉']].forEach(([u, rank, medal]) => {
-      const isYou = currentUser && u.id === currentUser.user_id;
-      const sz = rank === 1 ? '44px' : '36px';
-      html += `<div style="display:flex;flex-direction:column;align-items:center;gap:.25rem">
-        <div style="font-size:${rank===1?'1.3rem':'.95rem'}">${medal}</div>
-        <div style="width:${sz};height:${sz};border-radius:50%;background:${escHtml(u.avatar_color||'var(--card2)')};display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;border:2px solid ${isYou?'var(--hot)':'transparent'}">${escHtml((u.initials||'?').slice(0,2))}</div>
-        <div style="font-size:.62rem;font-weight:500;max-width:55px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(u.display_name||u.username)}</div>
-        <div style="font-family:'Syne',sans-serif;font-size:.76rem;font-weight:800;color:${rank===1?'var(--gold)':rank===2?'rgba(192,192,192,.9)':'#cd7f32'}">${(u.influence_score||0).toLocaleString()}</div>
-      </div>`;
-    });
-    html += '</div>';
+  const users = Array.from(seen.values()).sort((a, b) => (b.influence_score||0) - (a.influence_score||0));
+  if (!users.length) {
+    widget.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Be the first to post!</div>';
+    return;
   }
-  users.slice(0, 20).forEach((u, i) => {
-    const isYou = currentUser && u.id === currentUser.user_id;
-    const pct = Math.round(((u.influence_score || 0) / top) * 100);
-    html += `<div class="lb-row${isYou?' you':''}">
-      <div class="lb-num${i<3?' top3':''}${isYou?' y':''}">${i+1}</div>
-      <div class="lb-av" style="background:${escHtml(u.avatar_color||'var(--card2)')}">${escHtml((u.initials||'?').slice(0,2))}</div>
-      <div class="lb-info">
-        <div class="lb-name${isYou?' you':''}">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.56rem;color:var(--muted)">(you)</span>':''}</div>
-        <div class="lb-sub" style="color:${isYou?'var(--hot)':'var(--muted)'}">${u.tier||'Scout'}</div>
+
+  const rankColors = ['var(--gold)', 'rgba(200,200,200,.85)', '#cd7f32'];
+  const rankMedals = ['🥇','🥈','🥉'];
+  let html = '';
+
+  users.slice(0, 25).forEach((u, i) => {
+    const isYou = currentUser && (u.id === currentUser.user_id || u.id === currentUser.id);
+    const rank = i + 1;
+    const top = users[0].influence_score || 1;
+    const pct = Math.min(100, Math.round(((u.influence_score||0) / top) * 100));
+    const tokColor = rank === 1 ? 'var(--gold)' : rank === 2 ? 'rgba(200,200,200,.85)' : rank === 3 ? '#cd7f32' : isYou ? 'var(--hot)' : 'var(--lav)';
+
+    // Avatar — image or initials
+    const avStyle = u.avatar_url
+      ? `background-image:url(${escHtml(u.avatar_url)});background-size:cover;background-position:center;`
+      : `background:${escHtml(u.avatar_color||'var(--card2)')};`;
+    const avContent = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
+
+    html += `<div class="lb-row${isYou?' you':''}" style="padding:.45rem .85rem;display:flex;align-items:center;gap:.6rem;border-bottom:1px solid var(--border);transition:background .15s${isYou?';background:rgba(255,60,172,.04)':''}">
+      <div style="width:18px;text-align:center;font-size:${rank<=3?'.9rem':'.68rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rank<=3?rankMedals[rank-1]:rank}</div>
+      <div style="width:28px;height:28px;border-radius:50%;${avStyle}display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avContent}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.76rem;font-weight:${isYou?'600':'500'};color:${isYou?'var(--txt)':'var(--txt)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(u.display_name||u.username)}${isYou?' <span style="font-size:.58rem;color:var(--muted)">(you)</span>':''}</div>
+        <div style="font-size:.6rem;color:var(--muted);margin-top:.05rem">${tierIcon(u.tier)} ${u.tier||'Scout'}</div>
       </div>
-      <div class="lb-score-bar"><div class="lb-score-fill" style="width:${pct}%;background:${isYou?'var(--hot)':'var(--lav)'}"></div></div>
-      <div class="lb-right"><div class="lb-pts${isYou?' you':''}">${(u.influence_score||0).toLocaleString()}</div></div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-family:'Syne',sans-serif;font-size:.75rem;font-weight:800;color:${tokColor}">${(u.influence_score||0).toLocaleString()}</div>
+        <div style="font-size:.55rem;color:var(--muted)">🪙 tokens</div>
+      </div>
     </div>`;
   });
+
+  if (!currentUser) {
+    html += `<div style="padding:.85rem 1rem;text-align:center">
+      <button onclick="openModal('login')" style="background:none;border:1px solid rgba(255,60,172,.25);color:var(--hot);border-radius:8px;padding:.35rem .85rem;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in to appear →</button>
+    </div>`;
+  }
+
   widget.innerHTML = html;
 }
 

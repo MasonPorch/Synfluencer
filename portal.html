@@ -168,7 +168,7 @@
 
     <!-- SIDEBAR -->
     <nav class="sb">
-      <div class="sb-logo" style="display:flex;align-items:center;gap:.4rem"><img src="/logo.gif" style="height:16px;width:auto;display:inline-block;vertical-align:middle;filter:drop-shadow(0 0 4px rgba(255,60,172,.4))" alt=""/>synfluencer</div>
+
       <div class="sb-sec">Main</div>
       <button class="sb-btn on" data-panel="hub">✦ The Hub</button>
       <button class="sb-btn" data-panel="events">📅 Events <span class="sb-badge">3</span></button>
@@ -221,30 +221,25 @@
             <div id="niche-view" style="display:none"></div>
           </div>
           <aside class="hub-right">
-            <div class="my-card" id="my-score-card">
-              <div class="mc-top">
-                <div class="mc-av-wrap" style="position:relative;flex-shrink:0;cursor:pointer" onclick="document.getElementById('pfp-upload-input').click()" title="Change profile picture">
-                  <div class="mc-av" id="mc-av-initials" style="position:relative">?</div>
-                  <div style="position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;font-size:.7rem;color:#fff;pointer-events:none" id="pfp-hover-overlay">📷</div>
-                  <input type="file" id="pfp-upload-input" accept="image/*" style="display:none" onchange="handlePfpUpload(this)">
-                </div>
-                <div>
-                  <div class="mc-name" id="mc-name">Guest</div>
-                  <div class="mc-tier" id="mc-tier">Join to track your score</div>
-                </div>
+            <!-- Hidden score card elements kept for JS compatibility -->
+            <div style="display:none">
+              <div id="mc-av-initials"></div>
+              <div id="mc-name"></div>
+              <div id="mc-tier"></div>
+              <div id="mc-score"></div>
+              <div id="mc-bar-fill"></div>
+              <div id="mc-bio"></div>
+              <div id="mc-login-prompt"></div>
+              <input type="file" id="pfp-upload-input" accept="image/*" onchange="handlePfpUpload(this)">
+            </div>
+            <!-- Leaderboard widget -->
+            <div class="my-card" style="padding:0;overflow:hidden">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem .6rem;border-bottom:1px solid var(--border)">
+                <div style="font-family:'Syne',sans-serif;font-size:.78rem;font-weight:700">🏆 Token Leaderboard</div>
+                <div style="font-size:.62rem;color:var(--muted)">Most 🪙 tokens</div>
               </div>
-              <div class="mc-score" id="mc-score">—</div>
-              <div class="mc-lbl">🪙 Influence Tokens</div>
-              <div class="mc-bar-track"><div class="mc-bar-fill" id="mc-bar-fill"></div></div>
-              <div class="mc-bar-lbls"><span>Scout</span><span style="color:var(--gold)">Syndicate 10K 🪙</span></div>
-              <div class="mc-stats">
-                <div class="mc-stat"><span class="mc-sv" style="color:var(--hot)">—</span><span class="mc-sl">This week</span></div>
-                <div class="mc-stat"><span class="mc-sv">—</span><span class="mc-sl">City rank</span></div>
-                <div class="mc-stat"><span class="mc-sv" style="color:var(--gold)">—</span><span class="mc-sl">National</span></div>
-              </div>
-              <div id="mc-bio" style="font-size:.7rem;color:var(--muted);margin-top:.6rem;line-height:1.5;display:none"></div>
-              <div id="mc-login-prompt" style="margin-top:.85rem">
-                <button onclick="openModal('login')" style="width:100%;background:none;border:1px solid rgba(255,60,172,.2);color:var(--hot);border-radius:8px;padding:.38rem;font-size:.73rem;cursor:pointer;font-family:'DM Sans',sans-serif">Sign in to track score →</button>
+              <div id="lb-list-widget" style="overflow-y:auto;max-height:420px;padding:.4rem 0">
+                <div style="padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)">Loading leaderboard…</div>
               </div>
             </div>
           </aside>
