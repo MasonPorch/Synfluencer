@@ -3013,10 +3013,12 @@ function initSolarSystem() {
   solarScene.add(new THREE.Points(sg, new THREE.PointsMaterial({size:1.25,vertexColors:true,sizeAttenuation:false})));
 
   /* Milky Way haze ring */
-  solarScene.add(new THREE.Mesh(
+  var mwMesh = new THREE.Mesh(
     new THREE.TorusGeometry(1300, 260, 8, 80),
     new THREE.MeshBasicMaterial({color:0x7788bb,transparent:true,opacity:0.020,side:THREE.DoubleSide})
-  )).rotation.x = Math.PI * 0.52;
+  );
+  mwMesh.rotation.x = Math.PI * 0.52;
+  solarScene.add(mwMesh);
 
   /* ── SUN ── */
   var sunTex = mkTex(512, 512, function(x, W2, H2) {
