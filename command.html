@@ -387,6 +387,10 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 .ring-tooltip.show{display:block}
 .ring-tooltip a{color:var(--blue);text-decoration:none;pointer-events:auto}
 
+/* Globe container sizing */
+#link-globe-wrap { flex-shrink: 0 !important; }
+#link-globe { width: 100% !important; height: 100% !important; }
+
 /* Scrollbar */
 ::-webkit-scrollbar{width:4px}
 ::-webkit-scrollbar-track{background:rgba(0,212,255,.03)}
@@ -542,8 +546,9 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
           <!-- 3D Globe -->
           <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:.75rem">
-            <div id="link-globe-wrap" style="width:260px;height:260px;position:relative;cursor:grab;user-select:none">
-              <canvas id="link-globe" width="260" height="260" style="border-radius:50%;background:radial-gradient(ellipse at 35% 30%,rgba(0,212,255,.12),rgba(0,50,100,.08),rgba(0,10,25,.9));border:1px solid rgba(0,212,255,.2);box-shadow:0 0 40px rgba(0,212,255,.15)"></canvas>
+            <div id="link-globe-wrap" style="width:300px;height:300px;position:relative;cursor:grab;user-select:none">
+              <canvas id="link-globe" width="300" height="300" style="border-radius:50%;box-shadow:0 0 60px rgba(0,150,255,.25),0 0 120px rgba(0,80,180,.12);display:block"></canvas>
+              <div id="globe-tooltip" style="display:none;position:absolute;background:rgba(0,10,25,.95);border:1px solid rgba(0,212,255,.3);border-radius:8px;padding:.45rem .75rem;font-size:.72rem;color:#e8f4ff;pointer-events:none;white-space:nowrap;z-index:10;max-width:200px;font-family:'DM Sans',sans-serif;line-height:1.45"></div>
             </div>
             <div style="font-size:.6rem;color:rgba(0,212,255,.35);letter-spacing:.1em;font-family:'Orbitron',sans-serif">DRAG TO ROTATE</div>
           </div>
@@ -727,7 +732,7 @@ function cmdNav(btn, panel) {
   if (panel === 'scorecard') renderCmdScorecard();
   if (panel === 'sponsors')  renderCmdSponsors();
   if (panel === 'crm')       renderCmdCrm();
-  if (panel === 'links')     { renderLinks(); setTimeout(initGlobe, 50); }
+  if (panel === 'links')     { renderLinks(); if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80); }
 }
 
 /* ══════════════════════════════════════════════
@@ -936,148 +941,333 @@ function refreshRingHighlights() {
 
 
 /* ══════════════════════════════════════════════
-   3D LINK GLOBE
+   3D LINK GLOBE — full perspective sphere with clickable nodes
 ══════════════════════════════════════════════ */
-let globeRotX = 0.3, globeRotY = 0, globeAnimId = null;
+let globeRotX = 0.35, globeRotY = 0;
 let globeDragging = false, globeLastX = 0, globeLastY = 0;
-let globeVelX = 0, globeVelY = 0.003;
+let globeVelX = 0, globeVelY = 0.004;
+let globeAnimId = null;
+let globeClickStart = null;   // track mousedown position to distinguish drag vs click
+let globeNodes = [];           // {px, py, z2, scale, link, platform} — updated each frame for hit-testing
 
 function initGlobe() {
   const canvas = document.getElementById('link-globe');
   if (!canvas) return;
+  if (globeAnimId) cancelAnimationFrame(globeAnimId);
 
+  // ── Mouse drag ──
   canvas.addEventListener('mousedown', e => {
-    globeDragging = true; globeLastX = e.clientX; globeLastY = e.clientY;
+    globeDragging = true;
+    globeLastX = e.clientX; globeLastY = e.clientY;
+    globeClickStart = { x: e.clientX, y: e.clientY };
     globeVelX = 0; globeVelY = 0;
     canvas.style.cursor = 'grabbing';
   });
   window.addEventListener('mousemove', e => {
     if (!globeDragging) return;
     const dx = e.clientX - globeLastX, dy = e.clientY - globeLastY;
-    globeRotY += dx * 0.008; globeRotX += dy * 0.008;
-    globeVelY = dx * 0.008; globeVelX = dy * 0.008;
+    globeRotY += dx * 0.007;
+    globeRotX += dy * 0.007;
+    // clamp X so globe doesn't flip upside down
+    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
+    globeVelY = dx * 0.007; globeVelX = dy * 0.007;
     globeLastX = e.clientX; globeLastY = e.clientY;
   });
-  window.addEventListener('mouseup', () => { globeDragging = false; canvas.style.cursor = 'grab'; });
+  window.addEventListener('mouseup', e => {
+    if (!globeDragging) return;
+    globeDragging = false;
+    canvas.style.cursor = 'grab';
+    // If barely moved → treat as a click on a node
+    if (globeClickStart) {
+      const moved = Math.abs(e.clientX - globeClickStart.x) + Math.abs(e.clientY - globeClickStart.y);
+      if (moved < 6) globeHandleClick(e);
+    }
+    globeClickStart = null;
+  });
 
-  // Touch support
-  canvas.addEventListener('touchstart', e => { const t=e.touches[0]; globeDragging=true; globeLastX=t.clientX; globeLastY=t.clientY; globeVelX=0; globeVelY=0; }, {passive:true});
-  canvas.addEventListener('touchmove', e => { if(!globeDragging) return; const t=e.touches[0]; const dx=t.clientX-globeLastX,dy=t.clientY-globeLastY; globeRotY+=dx*.008; globeRotX+=dy*.008; globeVelY=dx*.008; globeVelX=dy*.008; globeLastX=t.clientX; globeLastY=t.clientY; e.preventDefault(); }, {passive:false});
-  canvas.addEventListener('touchend', () => { globeDragging = false; });
+  // ── Touch drag ──
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    globeDragging = true; globeLastX = t.clientX; globeLastY = t.clientY;
+    globeClickStart = { x: t.clientX, y: t.clientY };
+    globeVelX = 0; globeVelY = 0;
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (!globeDragging) return;
+    const t = e.touches[0];
+    const dx = t.clientX - globeLastX, dy = t.clientY - globeLastY;
+    globeRotY += dx * 0.007; globeRotX += dy * 0.007;
+    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
+    globeVelY = dx * 0.007; globeVelX = dy * 0.007;
+    globeLastX = t.clientX; globeLastY = t.clientY;
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchend', e => {
+    globeDragging = false;
+    if (globeClickStart && e.changedTouches[0]) {
+      const t = e.changedTouches[0];
+      const moved = Math.abs(t.clientX - globeClickStart.x) + Math.abs(t.clientY - globeClickStart.y);
+      if (moved < 10) globeHandleClick(t);
+    }
+    globeClickStart = null;
+  });
+
+  // ── Hover cursor change ──
+  canvas.addEventListener('mousemove', e => {
+    if (globeDragging) return;
+    const hit = globeGetNodeAt(e);
+    canvas.style.cursor = hit ? 'pointer' : 'grab';
+    // Tooltip
+    const tip = document.getElementById('globe-tooltip');
+    if (tip) {
+      if (hit) {
+        tip.style.display = 'block';
+        tip.style.left = (e.offsetX + 14) + 'px';
+        tip.style.top = (e.offsetY - 8) + 'px';
+        const pl = PLATFORMS.find(p => p.id === hit.platform);
+        tip.innerHTML = '<strong>' + (pl ? pl.label : hit.platform) + '</strong><br><span style="color:rgba(0,212,255,.6);font-size:.65rem">' + hit.link.url + '</span>';
+      } else {
+        tip.style.display = 'none';
+      }
+    }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    const tip = document.getElementById('globe-tooltip');
+    if (tip) tip.style.display = 'none';
+  });
 
   drawGlobe();
 }
 
+function globeGetNodeAt(e) {
+  // Convert event coords to canvas-local coords
+  const canvas = document.getElementById('link-globe');
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX !== undefined ? e.clientX : e.pageX) - rect.left;
+  const my = (e.clientY !== undefined ? e.clientY : e.pageY) - rect.top;
+  // Hit-test against stored node positions (largest/closest first)
+  const sorted = [...globeNodes].sort((a, b) => b.z2 - a.z2);
+  for (const node of sorted) {
+    const dx = mx - node.px, dy = my - node.py;
+    if (Math.sqrt(dx*dx + dy*dy) <= node.hitR) return node;
+  }
+  return null;
+}
+
+function globeHandleClick(e) {
+  const hit = globeGetNodeAt(e);
+  if (!hit) return;
+  const url = hit.link.url;
+  if (!url) return;
+  const full = url.startsWith('http') ? url : 'https://' + url;
+  window.open(full, '_blank', 'noopener');
+}
+
+function project3D(x3d, y3d, z3d) {
+  // Apply X rotation (tilt)
+  const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
+  const y2 = y3d * cosX - z3d * sinX;
+  const z2 = y3d * sinX + z3d * cosX;
+  return { x: x3d, y: y2, z: z2 };
+}
+
 function drawGlobe() {
   const canvas = document.getElementById('link-globe');
-  if (!canvas) return;
+  if (!canvas) { globeAnimId = null; return; }
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  const cx = W/2, cy = H/2, R = W/2 - 8;
+  const cx = W / 2, cy = H / 2, R = W / 2 - 10;
 
-  // Inertia
-  if (!globeDragging) { globeRotY += globeVelY; globeRotX += globeVelX; globeVelY *= 0.95; globeVelX *= 0.95; if (Math.abs(globeVelY) < 0.0005) globeVelY = 0.002; }
+  // Inertia + auto-spin
+  if (!globeDragging) {
+    globeRotY += globeVelY;
+    globeRotX += globeVelX;
+    globeVelY *= 0.96;
+    globeVelX *= 0.96;
+    if (Math.abs(globeVelY) < 0.0008) globeVelY = 0.004; // keep slow auto-spin
+    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
+  }
 
   ctx.clearRect(0, 0, W, H);
 
-  // Draw latitude/longitude grid lines
-  ctx.strokeStyle = 'rgba(0,212,255,0.08)';
-  ctx.lineWidth = 0.5;
-  for (let lat = -80; lat <= 80; lat += 20) {
-    const cosLat = Math.cos(lat * Math.PI/180);
-    const sinLat = Math.sin(lat * Math.PI/180);
-    const r2 = R * cosLat;
-    if (r2 < 1) continue;
-    const y = cy + R * sinLat * Math.cos(globeRotX) - R * Math.cos(lat * Math.PI/180) * 0;
+  // ── Atmosphere glow (outer ring) ──
+  const atmoGrd = ctx.createRadialGradient(cx, cy, R * 0.88, cx, cy, R * 1.06);
+  atmoGrd.addColorStop(0, 'rgba(0,180,255,0.13)');
+  atmoGrd.addColorStop(1, 'rgba(0,100,200,0)');
+  ctx.fillStyle = atmoGrd;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.06, 0, Math.PI * 2); ctx.fill();
+
+  // ── Globe base sphere with dark-side shading ──
+  const sphereGrd = ctx.createRadialGradient(cx - R*0.3, cy - R*0.3, R*0.05, cx, cy, R);
+  sphereGrd.addColorStop(0, 'rgba(0,40,80,0.95)');
+  sphereGrd.addColorStop(0.4, 'rgba(0,20,50,0.98)');
+  sphereGrd.addColorStop(0.75, 'rgba(0,8,22,1)');
+  sphereGrd.addColorStop(1, 'rgba(0,3,12,1)');
+  ctx.fillStyle = sphereGrd;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+  // Clip everything to the sphere
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+
+  // ── Grid lines ──
+  const GRID_COLOR_BACK = 'rgba(0,180,255,0.04)';
+  const GRID_COLOR_FRONT = 'rgba(0,212,255,0.12)';
+
+  // Latitude lines
+  for (let lat = -75; lat <= 75; lat += 15) {
+    const latR = lat * Math.PI / 180;
+    const cosLat = Math.cos(latR), sinLat = Math.sin(latR);
     ctx.beginPath();
-    for (let lng = 0; lng <= 360; lng += 2) {
-      const a = (lng * Math.PI/180) + globeRotY;
-      const x3d = Math.cos(a) * cosLat;
-      const z3d = Math.sin(a) * cosLat;
-      const y3d = sinLat;
-      const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
-      const y2 = y3d * cosX - z3d * sinX;
-      const z2 = y3d * sinX + z3d * cosX;
-      const px = cx + R * x3d, py = cy - R * y2;
-      if (lng === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    let first = true;
+    for (let lng = 0; lng <= 360; lng += 3) {
+      const lngR = (lng * Math.PI / 180) + globeRotY;
+      const x3d = Math.cos(lngR) * cosLat;
+      const z3d_raw = Math.sin(lngR) * cosLat;
+      const { x, y, z } = project3D(x3d, sinLat, z3d_raw);
+      const px = cx + R * x, py = cy - R * y;
+      ctx.strokeStyle = z > 0 ? GRID_COLOR_FRONT : GRID_COLOR_BACK;
+      if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
-  for (let lng = 0; lng < 360; lng += 20) {
+
+  // Longitude lines
+  for (let lng = 0; lng < 360; lng += 15) {
+    const lngR = (lng * Math.PI / 180) + globeRotY;
     ctx.beginPath();
-    for (let lat2 = -90; lat2 <= 90; lat2 += 2) {
-      const a = (lng * Math.PI/180) + globeRotY;
-      const cosLat2 = Math.cos(lat2 * Math.PI/180);
-      const sinLat2 = Math.sin(lat2 * Math.PI/180);
-      const x3d = Math.cos(a) * cosLat2;
-      const z3d = Math.sin(a) * cosLat2;
-      const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
-      const y2 = sinLat2 * cosX - z3d * sinX;
-      const px = cx + R * x3d, py = cy - R * y2;
-      if (lat2 === -90) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    let first = true;
+    for (let lat2 = -90; lat2 <= 90; lat2 += 3) {
+      const latR = lat2 * Math.PI / 180;
+      const cosLat = Math.cos(latR), sinLat = Math.sin(latR);
+      const x3d = Math.cos(lngR) * cosLat;
+      const z3d_raw = Math.sin(lngR) * cosLat;
+      const { x, y, z } = project3D(x3d, sinLat, z3d_raw);
+      const px = cx + R * x, py = cy - R * y;
+      ctx.strokeStyle = z > 0 ? GRID_COLOR_FRONT : GRID_COLOR_BACK;
+      if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
 
-  // Draw link nodes on globe surface
-  const count = userLinks.filter(l => l.url).length;
-  const allPlatforms = PLATFORMS.slice(0, Math.max(count, 8));
-  const total = allPlatforms.length;
+  // ── Light overlay (specular highlight) ──
+  const lightGrd = ctx.createRadialGradient(cx - R*0.35, cy - R*0.35, 0, cx - R*0.1, cy - R*0.1, R*0.9);
+  lightGrd.addColorStop(0, 'rgba(100,200,255,0.09)');
+  lightGrd.addColorStop(0.5, 'rgba(0,100,200,0.03)');
+  lightGrd.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = lightGrd;
+  ctx.fillRect(0, 0, W, H);
 
-  allPlatforms.forEach((p, i) => {
-    const linked = userLinks.find(l => l.platform === p.id && l.url);
-    // Distribute using Fibonacci sphere
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const theta = goldenAngle * i;
-    const y3d = 1 - (i / (total - 1)) * 2;
-    const rSphere = Math.sqrt(1 - y3d * y3d);
-    const x3d = Math.cos(theta + globeRotY) * rSphere;
-    const z3d = Math.sin(theta + globeRotY) * rSphere;
+  // ── Dark side shadow ──
+  const shadowGrd = ctx.createRadialGradient(cx + R*0.5, cy + R*0.4, 0, cx + R*0.3, cy + R*0.3, R*1.1);
+  shadowGrd.addColorStop(0, 'rgba(0,0,0,0.65)');
+  shadowGrd.addColorStop(0.6, 'rgba(0,0,0,0.25)');
+  shadowGrd.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = shadowGrd;
+  ctx.fillRect(0, 0, W, H);
 
-    // Apply X rotation
-    const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
-    const y2 = y3d * cosX - z3d * sinX;
-    const z2 = y3d * sinX + z3d * cosX;
+  ctx.restore(); // end sphere clip
 
-    const px = cx + R * x3d;
-    const py = cy - R * y2;
-    const visible = z2 > -0.1; // front hemisphere
+  // ── Sphere rim ──
+  ctx.strokeStyle = 'rgba(0,200,255,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
 
-    if (!visible) return;
+  // ── Place link nodes using Fibonacci sphere distribution ──
+  const linkedLinks = userLinks.filter(l => l.url && l.url.trim());
+  const total = Math.max(linkedLinks.length, 1);
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-    const scale = 0.5 + z2 * 0.5;
-    const radius = linked ? 10 * scale : 6 * scale;
-    const alpha = linked ? 0.9 * scale : 0.3 * scale;
+  // Collect back nodes first, then front (painter's algorithm)
+  const nodeData = [];
+  linkedLinks.forEach((link, i) => {
+    const pl = PLATFORMS.find(p => p.id === link.platform) || { icon: '🔗', label: link.label || link.platform, color: '#00d4ff', id: link.platform };
+    const y3d = 1 - (i / Math.max(total - 1, 1)) * 2;
+    const rSphere = Math.sqrt(Math.max(0, 1 - y3d * y3d));
+    const theta = goldenAngle * i + globeRotY;
+    const x3d = Math.cos(theta) * rSphere;
+    const z3d_raw = Math.sin(theta) * rSphere;
+    const { x, y, z } = project3D(x3d, y3d, z3d_raw);
+    const px = cx + R * x, py = cy - R * y;
+    const depth = (z + 1) / 2; // 0 (back) → 1 (front)
+    const radius = (8 + depth * 8);
+    nodeData.push({ px, py, z2: z, depth, radius, hitR: radius + 4, link, platform: pl.id, pl, i });
+  });
 
-    // Glow
-    if (linked) {
-      const grd = ctx.createRadialGradient(px, py, 0, px, py, radius * 2.5);
-      grd.addColorStop(0, p.color + '66');
-      grd.addColorStop(1, 'transparent');
-      ctx.fillStyle = grd;
-      ctx.beginPath();
-      ctx.arc(px, py, radius * 2.5, 0, Math.PI * 2);
-      ctx.fill();
+  // Sort back-to-front
+  nodeData.sort((a, b) => a.z2 - b.z2);
+  globeNodes = nodeData; // store for hit-testing
+
+  nodeData.forEach(({ px, py, z2, depth, radius, link, pl }) => {
+    const frontFace = z2 > -0.15;
+    const alpha = frontFace ? 0.35 + depth * 0.65 : 0.12;
+
+    if (!frontFace) {
+      // Back-face: tiny dim dot
+      ctx.globalAlpha = 0.1;
+      ctx.fillStyle = pl.color;
+      ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
     }
 
-    // Node circle
+    // ── Glow halo ──
+    const glowR = radius * 2.8;
+    const glowGrd = ctx.createRadialGradient(px, py, 0, px, py, glowR);
+    glowGrd.addColorStop(0, pl.color + '55');
+    glowGrd.addColorStop(0.5, pl.color + '22');
+    glowGrd.addColorStop(1, 'transparent');
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.fillStyle = glowGrd;
+    ctx.beginPath(); ctx.arc(px, py, glowR, 0, Math.PI * 2); ctx.fill();
+
+    // ── Node circle with gradient fill ──
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = linked ? p.color : 'rgba(0,212,255,0.3)';
-    ctx.beginPath();
-    ctx.arc(px, py, radius, 0, Math.PI * 2);
-    ctx.fill();
+    const nodeGrd = ctx.createRadialGradient(px - radius*0.3, py - radius*0.3, 0, px, py, radius);
+    nodeGrd.addColorStop(0, pl.color + 'ff');
+    nodeGrd.addColorStop(0.6, pl.color + 'cc');
+    nodeGrd.addColorStop(1, pl.color + '44');
+    ctx.fillStyle = nodeGrd;
+    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.fill();
 
-    // Emoji
-    if (linked) {
-      ctx.globalAlpha = alpha;
-      ctx.font = (radius * 1.2) + 'px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(p.icon, px, py);
-    }
+    // ── Border ring ──
+    ctx.strokeStyle = pl.color;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.stroke();
+
+    // ── Specular highlight on node ──
+    const specGrd = ctx.createRadialGradient(px - radius*0.35, py - radius*0.35, 0, px, py, radius);
+    specGrd.addColorStop(0, 'rgba(255,255,255,0.35)');
+    specGrd.addColorStop(0.4, 'rgba(255,255,255,0.05)');
+    specGrd.addColorStop(1, 'transparent');
+    ctx.fillStyle = specGrd;
+    ctx.globalAlpha = alpha * 0.6;
+    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.fill();
+
+    // ── Emoji icon ──
+    ctx.globalAlpha = alpha;
+    ctx.font = (radius * 1.1) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pl.icon, px, py);
 
     ctx.globalAlpha = 1;
   });
+
+  // Empty globe message
+  if (linkedLinks.length === 0) {
+    ctx.globalAlpha = 0.35;
+    ctx.font = '12px Orbitron, sans-serif';
+    ctx.fillStyle = '#00d4ff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ADD LINKS', cx, cy - 8);
+    ctx.font = '9px sans-serif';
+    ctx.fillText('TO SEE THEM HERE', cx, cy + 10);
+    ctx.globalAlpha = 1;
+  }
 
   globeAnimId = requestAnimationFrame(drawGlobe);
 }
@@ -1138,6 +1328,7 @@ function removeLink(i) {
   userLinks.splice(i, 1);
   renderLinks();
   refreshRingHighlights();
+  if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
 }
 
 async function saveLinks() {
@@ -1163,6 +1354,7 @@ async function saveLinks() {
   }
   renderLinks();
   refreshRingHighlights();
+  if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
 }
 
 function copyPublicUrl() {
