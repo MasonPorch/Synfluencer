@@ -1685,32 +1685,14 @@ function populateIdentity() {
   }
 
   // ── Refresh sun hologram texture with current avatar ──
-  if (window._sunHoloTex && currentUser.avatar_url) {
-    var avImg = new Image();
-    if (currentUser.avatar_url.startsWith('http')) avImg.crossOrigin='anonymous';
-    avImg.onload = function() {
-      var c=document.createElement('canvas'); c.width=c.height=256;
-      var ctx=c.getContext('2d');
-      ctx.clearRect(0,0,256,256);
-      ctx.fillStyle='rgba(0,12,30,0.5)';
-      ctx.beginPath(); ctx.arc(128,128,118,0,Math.PI*2); ctx.fill();
-      ctx.save(); ctx.beginPath(); ctx.arc(128,128,112,0,Math.PI*2); ctx.clip();
-      ctx.drawImage(avImg,16,16,224,224); ctx.restore();
-      // Scanlines
-      ctx.globalAlpha=0.06;
-      for(var sy=0;sy<256;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,256,1);}
-      ctx.globalAlpha=1;
-      // Camera icon
-      ctx.fillStyle='rgba(0,212,255,0.8)'; ctx.font='bold 36px Arial';
-      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('📷',185,185);
-      // Rim
-      var rim=ctx.createRadialGradient(128,128,96,128,128,128);
-      rim.addColorStop(0,'rgba(0,212,255,0)'); rim.addColorStop(.78,'rgba(0,212,255,0)');
-      rim.addColorStop(.92,'rgba(0,212,255,0.65)'); rim.addColorStop(1,'rgba(0,212,255,0)');
-      ctx.fillStyle=rim; ctx.fillRect(0,0,256,256);
-      window._sunHoloTex.image=c; window._sunHoloTex.needsUpdate=true;
+  if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx && currentUser.avatar_url) {
+    var avImg2 = new Image();
+    if (currentUser.avatar_url.startsWith('http')) avImg2.crossOrigin = 'anonymous';
+    avImg2.onload = function() {
+      window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, avImg2);
+      window._sunHoloTex.needsUpdate = true;
     };
-    avImg.src = currentUser.avatar_url;
+    avImg2.src = currentUser.avatar_url;
   }
 }
 
@@ -1732,26 +1714,12 @@ async function cmdUploadPfp(input) {
     // Update portal avatar
     const mcAv = document.getElementById('mc-av-initials');
     if (mcAv) { mcAv.style.backgroundImage = 'url(' + e.target.result + ')'; mcAv.style.backgroundSize = 'cover'; mcAv.textContent = ''; }
-    // Update sun hologram immediately with preview
-    if (window._sunHoloTex) {
+    // Update sun hologram immediately with preview using shared draw function
+    if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx) {
       var prev = new Image();
       prev.onload = function() {
-        var c=document.createElement('canvas'); c.width=c.height=256;
-        var ctx=c.getContext('2d');
-        ctx.fillStyle='rgba(0,12,30,0.5)';
-        ctx.beginPath(); ctx.arc(128,128,118,0,Math.PI*2); ctx.fill();
-        ctx.save(); ctx.beginPath(); ctx.arc(128,128,112,0,Math.PI*2); ctx.clip();
-        ctx.drawImage(prev,16,16,224,224); ctx.restore();
-        ctx.globalAlpha=0.06;
-        for(var sy=0;sy<256;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,256,1);}
-        ctx.globalAlpha=1;
-        ctx.fillStyle='rgba(0,212,255,0.8)'; ctx.font='bold 36px Arial';
-        ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('📷',185,185);
-        var rim=ctx.createRadialGradient(128,128,96,128,128,128);
-        rim.addColorStop(0,'rgba(0,212,255,0)'); rim.addColorStop(.78,'rgba(0,212,255,0)');
-        rim.addColorStop(.92,'rgba(0,212,255,0.65)'); rim.addColorStop(1,'rgba(0,212,255,0)');
-        ctx.fillStyle=rim; ctx.fillRect(0,0,256,256);
-        window._sunHoloTex.image=c; window._sunHoloTex.needsUpdate=true;
+        window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, prev);
+        window._sunHoloTex.needsUpdate = true;
       };
       prev.src = e.target.result;
     }
@@ -1788,19 +1756,13 @@ async function cmdUploadPfp(input) {
     const d = await r.json();
     if (d.avatar_url && currentUser) {
       currentUser.avatar_url = d.avatar_url;
-      // Update solar system sun texture with new avatar
-      if (window._solarSunTex && d.avatar_url) {
+      // Update solar system sun holo with new avatar (server-confirmed URL)
+      if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx && d.avatar_url) {
         var tmpImg = new Image();
         if (d.avatar_url.startsWith('http')) tmpImg.crossOrigin='anonymous';
         tmpImg.onload = function() {
-          var c2=document.createElement('canvas'); c2.width=c2.height=512;
-          var x2=c2.getContext('2d');
-          var g2=x2.createRadialGradient(256,256,12,256,256,256);
-          g2.addColorStop(0,'#fff9d8');g2.addColorStop(.26,'#ffe055');g2.addColorStop(.62,'#ff8e00');g2.addColorStop(.88,'#cc3300');g2.addColorStop(1,'#881100');
-          x2.fillStyle=g2; x2.fillRect(0,0,512,512);
-          x2.save(); x2.beginPath(); x2.arc(256,256,215,0,Math.PI*2); x2.clip();
-          x2.globalAlpha=0.92; x2.drawImage(tmpImg,41,41,430,430); x2.restore();
-          window._solarSunTex.image=c2; window._solarSunTex.needsUpdate=true;
+          window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, tmpImg);
+          window._sunHoloTex.needsUpdate = true;
         };
         tmpImg.src = d.avatar_url;
       }
@@ -3604,72 +3566,124 @@ function initSolarSystem() {
     solarScene.add(mkGlow(g[0],g[1]));
   });
 
-  /* ── SUN AVATAR HOLOGRAM ──
-     Floats above the sun, always faces camera (billboard).
-     Click it to change profile photo. Same system as planet holos.
+  /* ── PROFILE PICTURE HOLOGRAM above the Sun ──
+     Large, solid, clearly visible circle showing the user's avatar.
+     Floats well above the sun (y=70+bob), always faces camera.
+     Click to change photo. NormalBlending so the photo is fully opaque.
   */
-  var sunHoloSize = 38;
-  var sunHoloTex = mkTex(256, 256, function(ctx, W, H) {
-    // Dark glass background
-    ctx.clearRect(0,0,W,H);
-    ctx.fillStyle='rgba(0,12,30,0.5)';
-    ctx.beginPath(); ctx.arc(W/2,H/2,W*.46,0,Math.PI*2); ctx.fill();
-    // Avatar image drawn into circle
-    var avSrc = (typeof currentUser!=='undefined'&&currentUser) ? currentUser.avatar_url : null;
-    if (avSrc) {
-      var avImg = new Image();
-      if (avSrc.startsWith('http')) avImg.crossOrigin='anonymous';
-      avImg.onload = function() {
-        ctx.save();
-        ctx.beginPath(); ctx.arc(W/2,H/2,W*.44,0,Math.PI*2); ctx.clip();
-        ctx.drawImage(avImg,W*.06,H*.06,W*.88,H*.88);
-        ctx.restore();
-        // Scanline overlay
-        ctx.globalAlpha=0.06;
-        for(var sy=0;sy<H;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,W,1);}
-        ctx.globalAlpha=1;
-        // Camera icon hint bottom-right
-        ctx.fillStyle='rgba(0,212,255,0.85)';
-        ctx.font='bold '+Math.round(W*.18)+'px Arial';
-        ctx.textAlign='center'; ctx.textBaseline='middle';
-        ctx.fillText('📷',W*.72,H*.72);
-        sunHoloTex.needsUpdate=true;
-      };
-      avImg.src=avSrc;
+  var sunHoloSize = 52;  // large enough to be clearly visible
+
+  /* Helper that draws the hologram canvas:
+     solid white circle → avatar clipped into it → glowing cyan border ring */
+  function drawSunHoloCanvas(ctx, W, H, avatarImg) {
+    ctx.clearRect(0, 0, W, H);
+
+    // ── Outer glow aura ──
+    var aura = ctx.createRadialGradient(W/2,H/2, W*.38, W/2,H/2, W*.52);
+    aura.addColorStop(0, 'rgba(0,212,255,0.0)');
+    aura.addColorStop(0.6,'rgba(0,212,255,0.0)');
+    aura.addColorStop(0.82,'rgba(0,212,255,0.55)');
+    aura.addColorStop(1,  'rgba(0,212,255,0.0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, W, H);
+
+    // ── Solid white circle background (avatar will paint over this) ──
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ── Avatar or placeholder ──
+    if (avatarImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(avatarImg, W * 0.07, H * 0.07, W * 0.86, H * 0.86);
+      ctx.restore();
     } else {
-      // No avatar — show camera icon centered
-      ctx.fillStyle='rgba(0,212,255,0.7)';
-      ctx.font='bold '+Math.round(W*.36)+'px Arial';
-      ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText('📷',W/2,H*.46);
-      // Label
-      ctx.font=Math.round(W*.1)+'px DM Sans,Arial';
-      ctx.fillStyle='rgba(0,212,255,0.5)';
-      ctx.fillText('Add Photo',W/2,H*.72);
+      // No avatar yet — dark circle with camera icon
+      ctx.fillStyle = '#0a0f22';
+      ctx.beginPath();
+      ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,212,255,0.75)';
+      ctx.font = 'bold ' + Math.round(W * 0.3) + 'px Arial';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('📷', W/2, H * 0.44);
+      ctx.font = Math.round(W * 0.09) + 'px DM Sans,Arial';
+      ctx.fillStyle = 'rgba(0,212,255,0.55)';
+      ctx.fillText('Tap to add photo', W/2, H * 0.68);
     }
-    // Rim glow
-    var rim=ctx.createRadialGradient(W/2,H/2,W*.38,W/2,H/2,W*.5);
-    rim.addColorStop(0,'rgba(0,212,255,0)');
-    rim.addColorStop(.78,'rgba(0,212,255,0)');
-    rim.addColorStop(.92,'rgba(0,212,255,0.65)');
-    rim.addColorStop(1,'rgba(0,212,255,0)');
-    ctx.fillStyle=rim; ctx.fillRect(0,0,W,H);
-  });
+
+    // ── Cyan border ring (solid, bright) ──
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = W * 0.045;
+    ctx.shadowColor = '#00d4ff';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // ── Small 📷 badge bottom-right (change photo hint) ──
+    ctx.fillStyle = 'rgba(0,10,25,0.88)';
+    ctx.beginPath();
+    ctx.arc(W * 0.72, H * 0.72, W * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = W * 0.025;
+    ctx.beginPath();
+    ctx.arc(W * 0.72, H * 0.72, W * 0.11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = Math.round(W * 0.13) + 'px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('📷', W * 0.72, H * 0.73);
+  }
+
+  // Build initial texture
+  var sunHoloCanvas = document.createElement('canvas');
+  sunHoloCanvas.width = sunHoloCanvas.height = 512; // high res for crispness
+  var sunHoloCtx = sunHoloCanvas.getContext('2d');
+  drawSunHoloCanvas(sunHoloCtx, 512, 512, null);
+
+  // If avatar available immediately, paint it in
+  var avSrc = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.avatar_url : null;
+  if (avSrc) {
+    var initAvImg = new Image();
+    if (avSrc.startsWith('http')) initAvImg.crossOrigin = 'anonymous';
+    initAvImg.onload = function() {
+      drawSunHoloCanvas(sunHoloCtx, 512, 512, initAvImg);
+      sunHoloTex.needsUpdate = true;
+    };
+    initAvImg.src = avSrc;
+  }
+
+  var sunHoloTex = new THREE.CanvasTexture(sunHoloCanvas);
   window._sunHoloTex = sunHoloTex;
+  window._sunHoloCanvas = sunHoloCanvas;
+  window._sunHoloCtx = sunHoloCtx;
+  window._drawSunHoloCanvas = drawSunHoloCanvas;
+
   var sunHoloMat = new THREE.MeshBasicMaterial({
-    map:sunHoloTex, transparent:true, opacity:0.92,
-    side:THREE.DoubleSide, depthWrite:false,
-    blending:THREE.AdditiveBlending
+    map: sunHoloTex,
+    transparent: true,
+    opacity: 1.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    // NormalBlending = solid, full opacity — avatar shows as-is
+    blending: THREE.NormalBlending,
   });
-  var sunHoloMesh = new THREE.Mesh(new THREE.PlaneGeometry(sunHoloSize,sunHoloSize), sunHoloMat);
+  var sunHoloMesh = new THREE.Mesh(new THREE.PlaneGeometry(sunHoloSize, sunHoloSize), sunHoloMat);
   sunHoloMesh.userData = { isSunHolo:true, url:null, plat:{label:'Profile Photo'} };
   solarScene.add(sunHoloMesh);
   window._sunHoloMesh = sunHoloMesh;
-  // Glow behind sun holo
-  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize*2.2);
+
+  // Glow aura behind holo
+  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize * 2.8);
   solarScene.add(sunHoloGlow);
   window._sunHoloGlow = sunHoloGlow;
-  // Add sun holo to raycast targets
+
+  // Add to raycast targets
   solarHolos.push(sunHoloMesh);
 
   /* ── LINKED PLATFORMS ── */
@@ -3850,13 +3864,14 @@ function initSolarSystem() {
 
     /* Update sun hologram — floats above the sun, always faces camera */
     if (window._sunHoloMesh) {
-      var sunHoloY = 28 + Math.sin(solarT * 1.1) * 2.2;
+      // Float well above the sun (radius 24) — y=70 puts it clearly above with gentle bob
+      var sunHoloY = 70 + Math.sin(solarT * 0.9) * 3.0;
       window._sunHoloMesh.position.set(0, sunHoloY, 0);
+      // Billboard — always face the camera
       window._sunHoloMesh.quaternion.copy(solarCamera.quaternion);
-      window._sunHoloMesh.quaternion.multiply(
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), solarT*0.18)
-      );
-      window._sunHoloMesh.material.opacity = 0.88 + Math.sin(solarT*1.8)*0.12;
+      // No spin — keeps avatar photo legible and stable
+      // Opacity stays solid (NormalBlending, not additive)
+      window._sunHoloMesh.material.opacity = 1.0;
       if (window._sunHoloGlow) window._sunHoloGlow.position.set(0, sunHoloY, 0);
     }
 
