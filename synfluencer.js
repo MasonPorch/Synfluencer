@@ -2325,22 +2325,41 @@ function openOnboarding() {
     '<button class="interest-chip" data-tag="' + n.tag + '" onclick="toggleInterest(this)">' + n.emoji + ' ' + n.label + '</button>'
   ).join('');
 
-  modal.innerHTML = '<div class="modal" style="max-width:520px">' +
-    '<h3>✦ What are you into?</h3>' +
-    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
-    '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
-    '<div class="form-group">' +
-      '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
-    '</div>' +
-    '<div class="form-group">' +
-      '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
-    '</div>' +
-    '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
-    '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
-    '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
-  '</div>';
+  modal.innerHTML =
+    '<div class="modal" style="' +
+      'max-width:520px;' +
+      'width:calc(100vw - 2rem);' +
+      'max-height:90dvh;' +
+      'max-height:90vh;' +
+      'display:flex;' +
+      'flex-direction:column;' +
+      'overflow:hidden;' +
+      'padding:1.2rem 1.2rem .8rem;' +
+    '">' +
+      /* sticky header — never scrolls away */
+      '<div style="flex-shrink:0">' +
+        '<h3 style="margin:0 0 .35rem">✦ What are you into?</h3>' +
+        '<p style="color:var(--muted);font-size:.82rem;margin:0 0 .9rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
+      '</div>' +
+      /* scrollable niche grid */
+      '<div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;margin:0 -.3rem;padding:.1rem .3rem">' +
+        '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem">' + nicheButtons + '</div>' +
+        '<div class="form-group" style="margin-bottom:.7rem">' +
+          '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+          '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none;font-size:16px"></textarea>' +
+        '</div>' +
+        '<div class="form-group" style="margin-bottom:.7rem">' +
+          '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+          '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px;font-size:16px">' +
+        '</div>' +
+      '</div>' +
+      /* sticky footer buttons — always visible */
+      '<div style="flex-shrink:0;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.07)">' +
+        '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.6rem">0 selected</div>' +
+        '<button onclick="saveOnboarding()" class="btn-full" style="margin-bottom:.4rem">Start My Feed →</button>' +
+        '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);padding:.4rem 0;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
+      '</div>' +
+    '</div>';
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
 }
