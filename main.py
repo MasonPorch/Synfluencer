@@ -339,27 +339,33 @@ def update_tier(user: User):
 # ══════════════════════════════════════════════
 
 async def upload_to_cloudinary(file_bytes: bytes, filename: str, resource_type: str) -> dict:
-    if not CLOUDINARY_CLOUD or not CLOUDINARY_KEY or not CLOUDINARY_SECRET:
-        # Fallback: store as base64 data URL directly
-        import base64, mimetypes
+    import base64, mimetypes
+    def base64_fallback():
         mime = mimetypes.guess_type(filename)[0] or ("image/jpeg" if resource_type == "image" else "video/mp4")
         b64 = base64.b64encode(file_bytes).decode()
-        data_url = f"data:{mime};base64,{b64}"
-        return {"url": data_url, "public_id": ""}
+        return {"url": f"data:{mime};base64,{b64}", "public_id": ""}
+
+    if not CLOUDINARY_CLOUD or not CLOUDINARY_KEY or not CLOUDINARY_SECRET:
+        return base64_fallback()
+
     import hashlib, hmac, time
-    timestamp = str(int(time.time()))
-    params = f"timestamp={timestamp}"
-    sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
-    url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/upload"
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        r = await client.post(url, data={
-            "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig,
-        }, files={"file": (filename, file_bytes)})
-        if r.status_code != 200:
-            print(f"[CLOUDINARY ERROR] {r.text[:300]}")
-            raise HTTPException(502, "Media upload failed")
-        data = r.json()
-        return {"url": data.get("secure_url",""), "public_id": data.get("public_id","")}
+    try:
+        timestamp = str(int(time.time()))
+        params = f"timestamp={timestamp}"
+        sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
+        url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/upload"
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(url, data={
+                "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig,
+            }, files={"file": (filename, file_bytes)})
+            if r.status_code != 200:
+                print(f"[CLOUDINARY ERROR] {r.text[:300]} — falling back to base64")
+                return base64_fallback()
+            data = r.json()
+            return {"url": data.get("secure_url", ""), "public_id": data.get("public_id", "")}
+    except Exception as e:
+        print(f"[CLOUDINARY EXCEPTION] {e} — falling back to base64")
+        return base64_fallback()
 
 async def delete_from_cloudinary(public_id: str, resource_type: str):
     if not public_id or not CLOUDINARY_CLOUD: return
