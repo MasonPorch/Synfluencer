@@ -3802,6 +3802,103 @@ function initSolarSystem() {
   );
   solarScene.add(abBelt);
 
+  /* ── DATA LINES (planet → center) ── */
+  // Each planet gets a dynamic line that draws from its current world pos to center
+  // Plus an animated "packet" sphere that slides along it
+  var dataLines = [];      // { line, packetMesh, phase, speed, color }
+  var dataLineGeo = [];    // BufferGeometry refs for updating positions each frame
+
+  var DATA_COLORS = [
+    '#00d4c8','#e8206c','#dddddd','#ff2020','#00aff0',
+    '#0077b5','#fffc00','#e60023','#9147ff','#ff4500','#ffd700'
+  ];
+
+  solarData.forEach(function(ud, i) {
+    var col = new THREE.Color(DATA_COLORS[i % DATA_COLORS.length]);
+
+    // Line: two vertices — planet pos (updated each frame) + center (0,0,0)
+    var geo = new THREE.BufferGeometry();
+    var positions = new Float32Array(6); // 2 points × 3 coords
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    var mat = new THREE.LineBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.35,
+      linewidth: 1,
+    });
+    var line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
+    solarScene.add(line);
+
+    // Animated packet — small glowing sphere sliding along the line
+    var packetGeo = new THREE.SphereGeometry(1.1, 8, 8);
+    var packetMat = new THREE.MeshBasicMaterial({ color: col });
+    var packetMesh = new THREE.Mesh(packetGeo, packetMat);
+    solarScene.add(packetMesh);
+
+    // Packet glow sprite
+    var packetGlow = mkGlow('#' + col.getHexString(), 8);
+    solarScene.add(packetGlow);
+
+    dataLines.push({
+      line: line,
+      geo: geo,
+      packetMesh: packetMesh,
+      packetGlow: packetGlow,
+      ud: ud,
+      phase: i / solarData.length, // stagger phases
+      speed: 0.28 + Math.random() * 0.18, // each packet at slightly different speed
+    });
+  });
+
+  /* ── SYNFLUENCER LOGO PLANE above avatar hologram ── */
+  // Canvas-drawn logo text
+  var logoCanvas = document.createElement('canvas');
+  logoCanvas.width = 512; logoCanvas.height = 96;
+  var logoCtx = logoCanvas.getContext('2d');
+
+  function drawLogoCanvas() {
+    logoCtx.clearRect(0, 0, 512, 96);
+    // Glow text effect
+    logoCtx.save();
+    logoCtx.shadowColor = '#FF3CAC';
+    logoCtx.shadowBlur = 18;
+    // Main text
+    logoCtx.font = 'bold 52px Orbitron, Arial Black, sans-serif';
+    logoCtx.textAlign = 'center';
+    logoCtx.textBaseline = 'middle';
+    // Gradient fill
+    var grad = logoCtx.createLinearGradient(0, 0, 512, 0);
+    grad.addColorStop(0,   '#FF3CAC');
+    grad.addColorStop(0.5, '#C8B4FF');
+    grad.addColorStop(1,   '#00F5C4');
+    logoCtx.fillStyle = grad;
+    logoCtx.fillText('SYNFLUENCER', 256, 52);
+    logoCtx.restore();
+    // Subtle scanline
+    logoCtx.globalAlpha = 0.04;
+    for (var sy = 0; sy < 96; sy += 3) {
+      logoCtx.fillStyle = '#ffffff';
+      logoCtx.fillRect(0, sy, 512, 1);
+    }
+    logoCtx.globalAlpha = 1;
+  }
+  drawLogoCanvas();
+
+  var logoTex = new THREE.CanvasTexture(logoCanvas);
+  var logoMat = new THREE.MeshBasicMaterial({
+    map: logoTex,
+    transparent: true,
+    opacity: 0.92,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  var logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(80, 15), logoMat);
+  logoPlane.userData = { isLogo: true };
+  solarScene.add(logoPlane);
+  window._solarLogoPlane = logoPlane;
+
   /* ── INTERACTION ── */
   var domEl = solarRenderer.domElement;
   var allTargets = solarMeshes.concat(solarHolos);
@@ -3860,7 +3957,7 @@ function initSolarSystem() {
     solarData.forEach(function(ud) {
       // Orbit
       // Gentle slow orbit — visible movement but not fast
-      ud.pivot.rotation.y += ud.speed * dt * 1600 * 0.0012;
+      ud.pivot.rotation.y += ud.speed * dt * 1600 * 0.006; // 5× faster — clearly visible
       // Axis rotation
       var axSpd = dt * 0.32 * (ud.orb < 120 ? 2.8 : ud.orb < 230 ? 1.6 : 0.9);
       ud.grp.children[0] && (ud.grp.children[0].rotation.y += axSpd);
@@ -3895,6 +3992,59 @@ function initSolarSystem() {
     });
 
     abBelt.rotation.y += dt * 0.012;
+
+    /* ── ANIMATE DATA LINES ── */
+    // Each line redraws from current planet world pos → center each frame
+    // Packet slides along it using phase + speed
+    if (typeof dataLines !== 'undefined') {
+      dataLines.forEach(function(dl) {
+        // Get planet's current world position
+        var wp = new THREE.Vector3();
+        if (dl.ud.grp && dl.ud.grp.children[0]) {
+          dl.ud.grp.children[0].getWorldPosition(wp);
+        } else {
+          return;
+        }
+
+        // Update line geometry: point 0 = planet, point 1 = center
+        var pos = dl.geo.attributes.position.array;
+        pos[0] = wp.x; pos[1] = wp.y; pos[2] = wp.z; // planet end
+        pos[3] = 0;    pos[4] = 0;    pos[5] = 0;    // center
+        dl.geo.attributes.position.needsUpdate = true;
+
+        // Pulse line opacity — flicker like a data signal
+        dl.line.material.opacity = 0.15 + Math.abs(Math.sin(solarT * 1.4 + dl.phase * 6.28)) * 0.35;
+
+        // Advance packet phase (wraps 0→1→0 = back and forth)
+        dl.phase = (dl.phase + dl.speed * dt) % 2.0;
+        // Convert 0-2 to 0-1-0 (ping-pong)
+        var t = dl.phase < 1.0 ? dl.phase : 2.0 - dl.phase;
+
+        // Packet position: lerp between planet and center
+        var px = wp.x * (1 - t);
+        var py = wp.y * (1 - t);
+        var pz = wp.z * (1 - t);
+        dl.packetMesh.position.set(px, py, pz);
+        dl.packetGlow.position.set(px, py, pz);
+
+        // Packet pulses as it approaches center
+        var pulse = 0.6 + Math.sin(solarT * 8 + dl.phase * 12) * 0.4;
+        var scl = pulse * (1.0 + (1.0 - t) * 0.5); // bigger near planet
+        dl.packetMesh.scale.setScalar(scl);
+        dl.packetMesh.material.opacity = 0.5 + t * 0.5; // brighter near center
+      });
+    }
+
+    /* ── ANIMATE LOGO PLANE ── */
+    if (window._solarLogoPlane) {
+      // Float just above the avatar holo
+      var sunHoloY = Math.sin(solarT * 0.7) * 2.5; // sync with holo bob
+      window._solarLogoPlane.position.set(0, sunHoloY + 44, 0); // 44 units above holo center
+      // Billboard
+      window._solarLogoPlane.quaternion.copy(solarCamera.quaternion);
+      // Subtle pulse opacity
+      window._solarLogoPlane.material.opacity = 0.82 + Math.sin(solarT * 1.2) * 0.12;
+    }
 
     /* Raycasting hover */
     solarRay.setFromCamera(solarMouse, solarCamera);
