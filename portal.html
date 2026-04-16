@@ -172,8 +172,8 @@
 
 /* ── PANELS ── */
 .cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex;flex:1;min-height:0}
-#cmd-panel-identity{min-height:520px}
+.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative}
+#cmd-panel-identity{min-height:520px;height:100%;flex:1}
 
 /* ── HERO (identity + orbital) ── */
 .hero-section{
@@ -1258,13 +1258,13 @@
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active" style="position:relative;overflow:hidden">
 
-        <!-- Hidden compat elements for JS -->
-        <div style="display:none">
-          <div id="orbit-scene"><div id="orbit-ring"></div></div>
+        <!-- orbit-scene/ring kept for JS compat only — never rendered -->
+        <div id="orbit-scene" style="display:none;pointer-events:none;visibility:hidden;position:absolute;width:0;height:0;overflow:hidden">
+          <div id="orbit-ring"></div>
         </div>
 
         <!-- Full-bleed Three.js solar system -->
-        <div id="solar-wrap" style="position:absolute;inset:0;background:#00000a">
+        <div id="solar-wrap" style="position:absolute;inset:0;background:#00000a;z-index:1">
           <div id="solar-three" style="width:100%;height:100%"></div>
         </div>
 
@@ -1598,10 +1598,9 @@ function cmdNav(btn, panel) {
   if (panel === 'crm')       renderCmdCrm();
   if (panel === 'links')     { renderLinks(); if (typeof globeAnimId!=='undefined' && globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80); }
   if (panel === 'identity') {
-    if (typeof initRingCanvas==='function') setTimeout(initRingCanvas, 80);
+    // Solar system only — orbital ring disabled for identity panel
     if (typeof initSolarSystem==='function') setTimeout(initSolarSystem, 80);
-  // Refresh tier HUD whenever identity panel opens
-  if (typeof populateIdentity==='function') setTimeout(populateIdentity, 150);
+    if (typeof populateIdentity==='function') setTimeout(populateIdentity, 150);
   }
 }
 
@@ -1833,6 +1832,9 @@ let ring_cards = [];   // { el, pl, link, angle }
 let ring_initialized = false;
 
 function initRingCanvas() {
+  // Disabled — identity panel uses Three.js solar system, not CSS orbital ring
+  // Only init if called from the links panel explicitly (it won't be)
+  if (!document.getElementById('orbit-ring-active')) return;
   const scene = document.getElementById('orbit-scene');
   const ring  = document.getElementById('orbit-ring');
   if (!scene || !ring) return;
