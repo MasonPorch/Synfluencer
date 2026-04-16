@@ -7,7 +7,7 @@ Synfluencer Backend
 - DMs (per-user message threads)
 """
 from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
 from sqlalchemy.ext.declarative import declarative_base
@@ -796,19 +796,19 @@ def require_admin(u: User = Depends(get_current_user)):
 def portal(): return FileResponse("/app/portal.html")
 
 @app.get("/command")
-def command_center(): return FileResponse("/app/command.html")
+def command_center_redirect(): return RedirectResponse(url="/", status_code=301)
 
 @app.get("/studio")
 def studio(): return FileResponse("/app/studio.html")
 
 @app.get("/command.js")
-def command_js(): return FileResponse("/app/command.js", media_type="application/javascript")
+def command_js(): return RedirectResponse(url="/", status_code=301)
 
 @app.get("/studio.js")
 def studio_js(): return FileResponse("/app/studio.js", media_type="application/javascript")
 
 @app.get("/command.css")
-def command_css(): return FileResponse("/app/command.css", media_type="text/css")
+def command_css(): return RedirectResponse(url="/", status_code=301)
 
 @app.get("/studio.css")
 def studio_css(): return FileResponse("/app/studio.css", media_type="text/css")
