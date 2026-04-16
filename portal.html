@@ -3502,23 +3502,24 @@ function initSolarSystem() {
   solarControls.dampingFactor = 0.08;
   solarControls.autoRotate = false;
 
-  /* ── LIGHTING (balanced PBR) ──
-     Key principle: Sun PointLight + generous AmbientLight so dark sides are
-     visible but still darker. No blown-out surfaces.
+  /* ── LIGHTING ──
+     No sun sphere, so no PointLight at center.
+     Use multi-directional fills for even cinematic lighting on all planets.
   */
-  var sunLight = new THREE.PointLight(0xfff8e0, 3.2, 3000);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.bias = -0.0005;
-  solarScene.add(sunLight);
+  solarScene.add(new THREE.AmbientLight(0x1a2244, 2.2));
 
-  // Soft ambient — makes dark sides of planets visible without killing realism
-  solarScene.add(new THREE.AmbientLight(0x0e1630, 1.8));
+  // Three directional lights from different angles for planet depth
+  var dLight1 = new THREE.DirectionalLight(0xfff4e0, 1.8);
+  dLight1.position.set(400, 300, 400);
+  solarScene.add(dLight1);
 
-  // Faint fill from above/behind for specular interest
-  var fill = new THREE.DirectionalLight(0x223366, 0.35);
-  fill.position.set(0, 800, 0);
-  solarScene.add(fill);
+  var dLight2 = new THREE.DirectionalLight(0x4466cc, 0.6);
+  dLight2.position.set(-400, 200, -200);
+  solarScene.add(dLight2);
+
+  var dLight3 = new THREE.DirectionalLight(0x223355, 0.4);
+  dLight3.position.set(0, -500, 0);
+  solarScene.add(dLight3);
 
   /* ── STARFIELD ── */
   var sv=[], sc=[];
@@ -3543,48 +3544,12 @@ function initSolarSystem() {
   mwMesh.rotation.x = Math.PI * 0.52;
   solarScene.add(mwMesh);
 
-  /* ── SUN ── */
-  var sunTex = mkTex(512, 512, function(x, W2, H2) {
-    var g = x.createRadialGradient(W2*.5,H2*.5,12, W2*.5,H2*.5,W2*.5);
-    g.addColorStop(0,'#fff9d8'); g.addColorStop(.26,'#ffe055'); g.addColorStop(.62,'#ff8e00'); g.addColorStop(.88,'#cc3300'); g.addColorStop(1,'#881100');
-    x.fillStyle=g; x.fillRect(0,0,W2,H2);
-    for (var i=0; i<900; i++) {
-      x.fillStyle='rgba('+(105+Math.random()*85|0)+','+(22+Math.random()*42|0)+',0,'+(0.045+Math.random()*0.095)+')';
-      x.beginPath(); x.arc(Math.random()*W2,Math.random()*H2,1+Math.random()*9,0,Math.PI*2); x.fill();
-    }
-    // Load avatar from any source (http OR data URL)
-    var avatarSrc = (typeof currentUser!=='undefined'&&currentUser) ? currentUser.avatar_url : null;
-    if (avatarSrc) {
-      var img = new Image();
-      if (avatarSrc.startsWith('http')) img.crossOrigin='anonymous';
-      img.onload = function() {
-        x.save(); x.beginPath(); x.arc(W2/2,H2/2,W2*.42,0,Math.PI*2); x.clip();
-        x.globalAlpha=0.92; x.drawImage(img,W2*.08,H2*.08,W2*.84,H2*.84); x.restore();
-        // Add subtle glow ring over avatar
-        var gring = x.createRadialGradient(W2*.5,H2*.5,W2*.38,W2*.5,H2*.5,W2*.5);
-        gring.addColorStop(0,'transparent'); gring.addColorStop(0.8,'transparent');
-        gring.addColorStop(1,'rgba(255,120,0,0.6)');
-        x.fillStyle=gring; x.fillRect(0,0,W2,H2);
-        sunTex.needsUpdate=true;
-      };
-      img.src = avatarSrc;
-    }
-  });
-  // Re-apply avatar when user changes their photo
-  window._solarSunTex = sunTex;
-  var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(24,64,64), new THREE.MeshBasicMaterial({map:sunTex}));
-  solarScene.add(sunMesh);
-  // Sun corona glow sprites — layered, subtler than before
-  [['#ff9010',290],['#ffcc44',180],['#fff4a0',95]].forEach(function(g) {
-    solarScene.add(mkGlow(g[0],g[1]));
-  });
-
-  /* ── PROFILE PICTURE HOLOGRAM above the Sun ──
-     Large, solid, clearly visible circle showing the user's avatar.
-     Floats well above the sun (y=70+bob), always faces camera.
-     Click to change photo. NormalBlending so the photo is fully opaque.
+  /* ── AVATAR HOLOGRAM at center (replaces sun sphere) ──
+     Large solid circle showing user's profile photo.
+     Sits at the center (y=0), gently bobs, always faces camera.
+     Click it to change photo.
   */
-  var sunHoloSize = 52;  // large enough to be clearly visible
+  var sunHoloSize = 72;  // big — this IS the center of the system
 
   /* Helper that draws the hologram canvas:
      solid white circle → avatar clipped into it → glowing cyan border ring */
@@ -3659,7 +3624,9 @@ function initSolarSystem() {
   var sunHoloCtx = sunHoloCanvas.getContext('2d');
   drawSunHoloCanvas(sunHoloCtx, 512, 512, null);
 
-  // If avatar available immediately, paint it in
+  var sunHoloTex = new THREE.CanvasTexture(sunHoloCanvas);
+
+  // If avatar available immediately, paint it in (after tex is created)
   var avSrc = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.avatar_url : null;
   if (avSrc) {
     var initAvImg = new Image();
@@ -3670,8 +3637,6 @@ function initSolarSystem() {
     };
     initAvImg.src = avSrc;
   }
-
-  var sunHoloTex = new THREE.CanvasTexture(sunHoloCanvas);
   window._sunHoloTex = sunHoloTex;
   window._sunHoloCanvas = sunHoloCanvas;
   window._sunHoloCtx = sunHoloCtx;
@@ -3692,7 +3657,11 @@ function initSolarSystem() {
   window._sunHoloMesh = sunHoloMesh;
 
   // Glow aura behind holo
-  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize * 2.8);
+  // Two glow layers — cyan outer, warm pink inner — makes it feel like a living center
+  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize * 3.5);
+  var sunHoloGlow2 = mkGlow('#ff3cac', sunHoloSize * 1.8);
+  solarScene.add(sunHoloGlow2);
+  window._sunHoloGlow2 = sunHoloGlow2;
   solarScene.add(sunHoloGlow);
   window._sunHoloGlow = sunHoloGlow;
 
@@ -3877,15 +3846,14 @@ function initSolarSystem() {
 
     /* Update sun hologram — floats above the sun, always faces camera */
     if (window._sunHoloMesh) {
-      // Float well above the sun (radius 24) — y=70 puts it clearly above with gentle bob
-      var sunHoloY = 70 + Math.sin(solarT * 0.9) * 3.0;
+      // Center of the system — gentle bob only (no Y offset needed)
+      var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
       window._sunHoloMesh.position.set(0, sunHoloY, 0);
       // Billboard — always face the camera
       window._sunHoloMesh.quaternion.copy(solarCamera.quaternion);
-      // No spin — keeps avatar photo legible and stable
-      // Opacity stays solid (NormalBlending, not additive)
       window._sunHoloMesh.material.opacity = 1.0;
-      if (window._sunHoloGlow) window._sunHoloGlow.position.set(0, sunHoloY, 0);
+      if (window._sunHoloGlow)  window._sunHoloGlow.position.set(0, sunHoloY, 0);
+      if (window._sunHoloGlow2) window._sunHoloGlow2.position.set(0, sunHoloY, 0);
     }
 
     /* Orbit + rotate planets */
