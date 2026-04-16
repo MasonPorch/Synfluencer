@@ -3960,36 +3960,35 @@ function initSolarSystem() {
     if (window._angelGlow)  { window._angelGlow.position.set(0, logoY, -1);  window._angelGlow.material.opacity  = 0.5 + Math.sin(solarT*1.3)*0.15; }
     if (window._angelGlow2) { window._angelGlow2.position.set(0, logoY, -0.5); window._angelGlow2.material.opacity = 0.6 + Math.sin(solarT*1.8)*0.2; }
 
-    /* ── ANIMATE DATA STREAKS (short blue lines traveling planet → logo) ── */
+    /* ── ANIMATE DATA STREAKS (neon dashes traveling planet → logo) ── */
     if (typeof dataLines !== 'undefined' && dataLines.length) {
       dataLines.forEach(function(dl) {
         if (!dl.ud.grp || !dl.ud.grp.children[0]) return;
 
-        // Planet world position (head source)
         var wp = new THREE.Vector3();
         dl.ud.grp.children[0].getWorldPosition(wp);
         var tx = 0, ty = logoY, tz = 0;
 
-        // Advance phase 0 → 1 (wraps, no ping-pong — always planet→logo)
+        // Advance phase 0→1 continuously (planet → logo, no ping-pong)
         dl.phase = (dl.phase + dl.speed * dt) % 1.0;
-        var tHead = dl.phase;                          // leading edge
-        var tTail = Math.max(0, tHead - 0.07);         // trailing edge ~7% behind
+        var tHead = dl.phase;
+        var tTail = Math.max(0, tHead - 0.06); // ~6% of path = short dash
 
-        // Lerp head and tail along the straight path
         var pos = dl.geo.attributes.position.array;
-        // head
+        // head point
         pos[0] = wp.x + (tx - wp.x) * tHead;
         pos[1] = wp.y + (ty - wp.y) * tHead;
         pos[2] = wp.z + (tz - wp.z) * tHead;
-        // tail
+        // tail point
         pos[3] = wp.x + (tx - wp.x) * tTail;
         pos[4] = wp.y + (ty - wp.y) * tTail;
         pos[5] = wp.z + (tz - wp.z) * tTail;
         dl.geo.attributes.position.needsUpdate = true;
 
-        // Fade in near planet, bright in middle, fade out near logo
-        var brightness = Math.sin(tHead * Math.PI) * 0.85 + 0.15;
-        dl.streak.material.opacity = brightness;
+        // Brightness: fade in from planet, full brightness mid-path, fade out at logo
+        var b = Math.sin(tHead * Math.PI);
+        dl.coreLine.material.opacity  = 0.7 + b * 0.28;
+        dl.glowLine.material.opacity  = 0.12 + b * 0.3;
       });
     }
 
@@ -4052,25 +4051,60 @@ function initSolarSystem() {
      Each planet gets: a Line to logo + animated packet
      Packets are large glow sprites so they're VISIBLE
      ═══════════════════════════════════════════════════ */
-  // Short traveling blue line segments — no spheres, no glow blobs
-  var STREAK_LEN = 0.08; // fraction of path length each streak occupies
-  solarData.forEach(function(ud, i) {
-    var BLUES = [0x00f0ff, 0x40c8ff, 0x00aaff, 0x7be0ff, 0x0080ff, 0x00e5cc, 0x38b6ff];
-    var col = new THREE.Color(BLUES[i % BLUES.length]);
+  // Neon data streaks — multi-layer additive blending for glow effect
+  // Colors: mix of cyan, pink/magenta, white-blue to match the aesthetic
+  var STREAK_COLORS = [
+    { core: 0x00f8ff, glow: 0x0088ff }, // cyan
+    { core: 0xff44cc, glow: 0x8800ff }, // magenta/pink
+    { core: 0x88ddff, glow: 0x0044ff }, // light blue
+    { core: 0x00ffcc, glow: 0x00aaff }, // teal
+    { core: 0xff88ff, glow: 0xaa00ff }, // pink-purple
+    { core: 0x44aaff, glow: 0x0022cc }, // blue
+    { core: 0xffffff, glow: 0x4488ff }, // white-blue
+    { core: 0x00eeff, glow: 0x0055cc }, // cyan2
+    { core: 0xff33aa, glow: 0x660088 }, // hot pink
+    { core: 0x66ffff, glow: 0x0077aa }, // light cyan
+    { core: 0xcc88ff, glow: 0x5500cc }, // lavender
+  ];
 
+  solarData.forEach(function(ud, i) {
+    var sc = STREAK_COLORS[i % STREAK_COLORS.length];
+
+    // Each streak = 2 lines stacked: a wide dim glow line + a thin bright core
+    // Both share the same 2-point geometry (head + tail), updated every frame
     var geo = new THREE.BufferGeometry();
-    var positions = new Float32Array(6); // head (xyz) + tail (xyz)
+    var positions = new Float32Array(6);
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    var streak = new THREE.Line(geo, new THREE.LineBasicMaterial({
-      color: col, transparent: true, opacity: 0.9, linewidth: 1
+
+    // Outer glow — wider, dimmer, additive
+    var glowLine = new THREE.Line(geo, new THREE.LineBasicMaterial({
+      color: new THREE.Color(sc.glow),
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      linewidth: 1,
     }));
-    streak.frustumCulled = false;
-    solarScene.add(streak);
+    glowLine.frustumCulled = false;
+    solarScene.add(glowLine);
+
+    // Inner core — bright, additive
+    var coreLine = new THREE.Line(geo, new THREE.LineBasicMaterial({
+      color: new THREE.Color(sc.core),
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      linewidth: 1,
+    }));
+    coreLine.frustumCulled = false;
+    solarScene.add(coreLine);
 
     dataLines.push({
-      streak: streak, geo: geo, ud: ud,
-      phase: (i / solarData.length), // staggered starts 0–1
-      speed: 0.28 + (i % 5) * 0.04,
+      geo: geo, glowLine: glowLine, coreLine: coreLine, ud: ud,
+      phase: i / solarData.length,           // staggered so no two start together
+      speed: 0.22 + (i % 6) * 0.035,        // slightly different speeds
+      sc: sc,
     });
   });
 
