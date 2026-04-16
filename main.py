@@ -340,7 +340,12 @@ def update_tier(user: User):
 
 async def upload_to_cloudinary(file_bytes: bytes, filename: str, resource_type: str) -> dict:
     if not CLOUDINARY_CLOUD or not CLOUDINARY_KEY or not CLOUDINARY_SECRET:
-        raise HTTPException(502, "Media storage not configured")
+        # Fallback: store as base64 data URL directly
+        import base64, mimetypes
+        mime = mimetypes.guess_type(filename)[0] or ("image/jpeg" if resource_type == "image" else "video/mp4")
+        b64 = base64.b64encode(file_bytes).decode()
+        data_url = f"data:{mime};base64,{b64}"
+        return {"url": data_url, "public_id": ""}
     import hashlib, hmac, time
     timestamp = str(int(time.time()))
     params = f"timestamp={timestamp}"
@@ -633,9 +638,12 @@ async def upload_media(file: UploadFile = File(...), current_user: User = Depend
 # ══════════════════════════════════════════════
 
 @app.get("/api/posts")
-def get_posts(limit: int = 20, offset: int = 0, request: Request = None, db: Session = Depends(get_db)):
+def get_posts(limit: int = 20, offset: int = 0, tag: str = "", request: Request = None, db: Session = Depends(get_db)):
     u = get_optional_user(request, db) if request else None
-    posts = db.query(Post).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
+    q = db.query(Post).order_by(Post.created_at.desc())
+    if tag:
+        q = q.filter(Post.tag == tag)
+    posts = q.offset(offset).limit(limit).all()
     return [fmt_post(p, u.id if u else None) for p in posts]
 
 @app.post("/api/posts", status_code=201)

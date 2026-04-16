@@ -336,11 +336,17 @@ async function loadFeed(offset) {
     if (!offset) reel.innerHTML = '';
     if (posts.length === 0 && !offset) { reel.innerHTML = buildEmptyFeed(); return; }
 
+    // Remove any existing "load more" button before appending
+    reel.querySelectorAll('.load-more-wrap').forEach(el => el.remove());
+
     posts.forEach(p => reel.insertAdjacentHTML('beforeend', buildPost(p)));
-    reel.insertAdjacentHTML('beforeend', `
-      <div style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
-        <button onclick="loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
-      </div>`);
+
+    if (posts.length >= 20) {
+      reel.insertAdjacentHTML('beforeend', `
+        <div class="load-more-wrap" style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
+          <button onclick="this.closest('.load-more-wrap').remove();loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
+        </div>`);
+    }
 
     renderStories(posts);
     updateLeaderboardWidget();
@@ -521,21 +527,53 @@ async function deletePost(id, btn) {
 function switchTab(btn, tab) {
   document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
   if (btn) btn.classList.add('on');
+  // Close niche dropdown if open
+  const nd = document.getElementById('niche-dropdown');
+  if (nd) nd.style.display = 'none';
   const reel       = document.getElementById('reel');
-  const grid       = document.getElementById('grid');
-  const liveView   = document.getElementById('live-view');
   const fypView    = document.getElementById('fyp-view');
   const followView = document.getElementById('following-view');
   const nicheView  = document.getElementById('niche-view');
-  [reel, grid, liveView, fypView, followView, nicheView].forEach(el => { if (el) el.style.display = 'none'; });
-  if (tab === 'grid')           { if (grid)        { grid.style.display = 'grid'; renderGrid(); } }
-  else if (tab === 'live')      { if (liveView)    { liveView.style.display = 'flex'; renderLiveTab(); } }
-  else if (tab === 'fyp')       { if (fypView)     { fypView.style.display = ''; renderFYP(); } }
+  const liveView   = document.getElementById('live-view');
+  [reel, fypView, followView, nicheView, liveView].forEach(el => { if (el) el.style.display = 'none'; });
+  if (tab === 'live')       { if (liveView)    { liveView.style.display = 'flex'; renderLiveTab(); } }
   else if (tab === 'following') { if (followView)  { followView.style.display = ''; renderFollowing(); } }
   else if (tab === 'niche')     { if (nicheView)   { nicheView.style.display = ''; renderNiche(currentNiche); } }
-  else                          { if (reel)        { reel.style.display = ''; } }
+  else if (tab === 'fyp')       { if (fypView)     { fypView.style.display = ''; renderFYP(); } }
+  else                          { if (fypView)     { fypView.style.display = ''; renderFYP(); } } // default = FYP
 }
 
+/* Niche dropdown toggle */
+function toggleNicheDropdown(btn) {
+  const dd = document.getElementById('niche-dropdown');
+  if (!dd) return;
+  if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
+  // Build dropdown content
+  dd.innerHTML = NICHE_LIST.map(n =>
+    `<button onclick="selectNicheFromDropdown('${n.tag}','${n.emoji} ${n.label}')" style="display:block;width:100%;text-align:left;padding:.4rem .75rem;background:none;border:none;color:var(--txt);font-size:.8rem;cursor:pointer;border-radius:7px;font-family:'DM Sans',sans-serif;white-space:nowrap" onmouseover="this.style.background='rgba(255,255,255,.06)'" onmouseout="this.style.background='none'">${n.emoji} ${n.label}</button>`
+  ).join('');
+  dd.style.display = 'block';
+  document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
+  btn.classList.add('on');
+  // Close when clicking outside
+  setTimeout(() => {
+    function closeDD(e) { if (!dd.contains(e.target) && e.target !== btn) { dd.style.display='none'; document.removeEventListener('click',closeDD); } }
+    document.addEventListener('click', closeDD);
+  }, 0);
+}
+
+function selectNicheFromDropdown(tag, label) {
+  const dd = document.getElementById('niche-dropdown');
+  if (dd) dd.style.display = 'none';
+  const btn = document.getElementById('htab-niche');
+  if (btn) { document.querySelectorAll('.htab').forEach(t=>t.classList.remove('on')); btn.classList.add('on'); }
+  currentNiche = tag;
+  const nicheView = document.getElementById('niche-view');
+  [document.getElementById('reel'), document.getElementById('fyp-view'),
+   document.getElementById('following-view'), document.getElementById('live-view')
+  ].forEach(el => { if(el) el.style.display='none'; });
+  if (nicheView) { nicheView.style.display = ''; renderNiche(tag); }
+}
 
 /* ══════════════════════════════════════════════
    NICHE REGISTRY
@@ -674,11 +712,18 @@ function renderNiche(tag) {
   if (!container) return;
   if (!tag) { container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Pick a niche above</div>'; return; }
   const n = NICHE_LIST.find(x => x.tag === tag);
-  const filtered = allPosts.filter(p => postNicheTags(p).includes(tag));
-  container.innerHTML = '<div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);font-size:.82rem;font-weight:600">' + (n ? n.emoji + ' ' + n.label : tag) + ' · ' + filtered.length + ' posts</div>';
-  if (!filtered.length) { container.insertAdjacentHTML('beforeend', '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No posts tagged with this niche yet</div>'); return; }
-  filtered.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
+  container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Loading…</div>';
+  fetch(API + '/api/posts?limit=40&tag=' + encodeURIComponent(tag), {
+    headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+  }).then(r => r.ok ? r.json() : []).then(posts => {
+    container.innerHTML = '<div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);font-size:.82rem;font-weight:600">' + (n ? n.emoji + ' ' + n.label : tag) + ' · ' + posts.length + ' posts</div>';
+    if (!posts.length) { container.insertAdjacentHTML('beforeend', '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No posts tagged with this niche yet</div>'); return; }
+    posts.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
+  }).catch(() => {
+    container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Could not load niche feed</div>';
+  });
 }
+
 
 
 function renderGrid() {
@@ -973,12 +1018,16 @@ function openPostModal() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem">
         <div class="form-group" style="margin:0">
-          <label>Emoji</label>
-          <input id="postEmoji" class="form-input" value="✨" maxlength="4" style="text-align:center;font-size:1.2rem">
+          <label>Niche</label>
+          <div style="position:relative">
+            <input id="nicheSearch" class="form-input" placeholder="Search niche…" autocomplete="off" oninput="filterNicheOptions(this.value)" onfocus="document.getElementById('nicheOpts').style.display='block'" style="font-size:.82rem">
+            <div id="nicheOpts" style="display:none;position:absolute;top:110%;left:0;right:0;background:#0d1117;border:1px solid var(--border);border-radius:10px;z-index:300;max-height:180px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.7)"></div>
+          </div>
+          <input type="hidden" id="postTag" value="">
         </div>
         <div class="form-group" style="margin:0">
-          <label>Event tag</label>
-          <input id="postTag" class="form-input" placeholder="Art Basel After-Party" maxlength="80">
+          <label>Event tag <span style="color:var(--muted);font-size:.68rem">(optional)</span></label>
+          <input id="postEventTag" class="form-input" placeholder="Art Basel After-Party" maxlength="80">
         </div>
       </div>
       <div class="form-group">
@@ -1006,6 +1055,36 @@ function openPostModal() {
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
   document.getElementById('postCaption').focus();
+  // Populate niche options on open
+  filterNicheOptions('');
+  // Close niche dropdown on outside click
+  document.addEventListener('mousedown', function closeOpts(e) {
+    const opts = document.getElementById('nicheOpts');
+    const inp  = document.getElementById('nicheSearch');
+    if (opts && inp && !opts.contains(e.target) && e.target !== inp) { opts.style.display='none'; }
+    if (!document.getElementById('postModal')) document.removeEventListener('mousedown', closeOpts);
+  });
+}
+
+function filterNicheOptions(query) {
+  const opts = document.getElementById('nicheOpts');
+  const inp  = document.getElementById('nicheSearch');
+  if (!opts) return;
+  const q = (query || '').toLowerCase().trim();
+  const filtered = q ? NICHE_LIST.filter(n => n.label.toLowerCase().includes(q) || n.tag.toLowerCase().includes(q)) : NICHE_LIST;
+  opts.style.display = filtered.length ? 'block' : 'none';
+  opts.innerHTML = filtered.map(n =>
+    `<button type="button" onmousedown="selectPostNiche('${n.tag}','${n.emoji} ${n.label}')" style="display:block;width:100%;text-align:left;padding:.38rem .75rem;background:none;border:none;color:var(--txt);font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap" onmouseover="this.style.background='rgba(255,255,255,.07)'" onmouseout="this.style.background='none'">${n.emoji} ${n.label}</button>`
+  ).join('');
+}
+
+function selectPostNiche(tag, label) {
+  const inp = document.getElementById('nicheSearch');
+  const hidden = document.getElementById('postTag');
+  const opts = document.getElementById('nicheOpts');
+  if (inp) inp.value = label;
+  if (hidden) hidden.value = tag;
+  if (opts) opts.style.display = 'none';
 }
 
 async function handleMediaSelect(input) {
@@ -1052,8 +1131,9 @@ async function handleMediaSelect(input) {
 
 async function submitPost() {
   const caption = document.getElementById('postCaption').value.trim();
-  const emoji = document.getElementById('postEmoji').value || '✨';
-  const tag = document.getElementById('postTag').value.trim();
+  const tag = document.getElementById('postTag').value.trim(); // niche tag from dropdown
+  const eventTag = (document.getElementById('postEventTag') || {}).value?.trim() || '';
+  const emoji = NICHE_LIST.find(n=>n.tag===tag)?.emoji || '✨'; // derive emoji from niche
   const mediaUrl = document.getElementById('uploadedUrl').value;
   const mediaType = document.getElementById('uploadedType').value;
   const mediaPid = document.getElementById('uploadedPid').value;
@@ -1064,7 +1144,7 @@ async function submitPost() {
   try {
     const body = new FormData();
     body.append('caption', caption); body.append('emoji', emoji);
-    body.append('tag', tag); body.append('media_url', mediaUrl);
+    body.append('tag', tag || eventTag); body.append('media_url', mediaUrl);
     body.append('media_type', mediaType); body.append('media_public_id', mediaPid);
     const res = await fetch(API + '/api/posts', {
       method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body
@@ -1236,7 +1316,7 @@ function renderLeaderboard() {
       const isYou = currentUser && u.id === currentUser.user_id;
       const pct = Math.round(((u.influence_score||0) / topScore) * 100);
       const rank = i + 1;
-      return `<div class="lb-row${isYou?' you':''}">
+      return `<div class="lb-row${isYou?' you':''}" onclick="window.open('/u/${escHtml(u.username||u.id)}','_blank')" style="cursor:pointer" title="View ${escHtml(u.display_name||u.username)}'s profile">
         <div class="lb-num${rank<=3?' top3':''}${isYou?' y':''}">${rank}</div>
         <div class="lb-av" style="background:${escHtml(u.avatar_color)}">${escHtml(u.initials||'?')}</div>
         <div class="lb-info">
@@ -2325,41 +2405,22 @@ function openOnboarding() {
     '<button class="interest-chip" data-tag="' + n.tag + '" onclick="toggleInterest(this)">' + n.emoji + ' ' + n.label + '</button>'
   ).join('');
 
-  modal.innerHTML =
-    '<div class="modal" style="' +
-      'max-width:520px;' +
-      'width:calc(100vw - 2rem);' +
-      'max-height:90dvh;' +
-      'max-height:90vh;' +
-      'display:flex;' +
-      'flex-direction:column;' +
-      'overflow:hidden;' +
-      'padding:1.2rem 1.2rem .8rem;' +
-    '">' +
-      /* sticky header — never scrolls away */
-      '<div style="flex-shrink:0">' +
-        '<h3 style="margin:0 0 .35rem">✦ What are you into?</h3>' +
-        '<p style="color:var(--muted);font-size:.82rem;margin:0 0 .9rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
-      '</div>' +
-      /* scrollable niche grid */
-      '<div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;margin:0 -.3rem;padding:.1rem .3rem">' +
-        '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem">' + nicheButtons + '</div>' +
-        '<div class="form-group" style="margin-bottom:.7rem">' +
-          '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-          '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none;font-size:16px"></textarea>' +
-        '</div>' +
-        '<div class="form-group" style="margin-bottom:.7rem">' +
-          '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-          '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px;font-size:16px">' +
-        '</div>' +
-      '</div>' +
-      /* sticky footer buttons — always visible */
-      '<div style="flex-shrink:0;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.07)">' +
-        '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.6rem">0 selected</div>' +
-        '<button onclick="saveOnboarding()" class="btn-full" style="margin-bottom:.4rem">Start My Feed →</button>' +
-        '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);padding:.4rem 0;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
-      '</div>' +
-    '</div>';
+  modal.innerHTML = '<div class="modal" style="max-width:520px">' +
+    '<h3>✦ What are you into?</h3>' +
+    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
+    '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
+    '<div class="form-group">' +
+      '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+      '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
+    '</div>' +
+    '<div class="form-group">' +
+      '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+      '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
+    '</div>' +
+    '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
+    '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
+    '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
+  '</div>';
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
 }
