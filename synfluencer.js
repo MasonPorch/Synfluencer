@@ -1082,6 +1082,8 @@ async function submitPost() {
       updateSidebarUser();
       syncScoreCard();
       updateLeaderboardWidget();
+      // Refresh solar tier HUD immediately after token gain
+      if (typeof populateIdentity === 'function') setTimeout(populateIdentity, 100);
     }
   } catch(e) {
     errEl.textContent = e.message || 'Could not publish. Try again.';

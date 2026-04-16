@@ -727,6 +727,14 @@
   .events-grid { grid-template-columns: 1fr !important; }
 }
 
+
+/* ── Solar Identity HUD ── */
+#solar-hud-top { animation: hudFadeIn .6s .3s cubic-bezier(.16,1,.3,1) both; }
+@keyframes hudFadeIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+#solar-tier-hud { min-width:170px; }
+#solar-tier-name { transition:color .4s; }
+#solar-tier-bar  { transition:width .9s cubic-bezier(.16,1,.3,1),background .4s; }
+
 </style>
 <script>
 /* Mobile viewport height fix.
@@ -1260,18 +1268,38 @@
           <div id="solar-three" style="width:100%;height:100%"></div>
         </div>
 
-        <!-- HUD: avatar + name + tier (top center) -->
-        <div style="position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;padding:1.2rem 1rem .6rem;z-index:10;pointer-events:none">
-          <div class="av-wrap" style="pointer-events:auto" onclick="document.getElementById('cmd-pfp-input').click()" title="Change photo">
-            <img class="av-img" id="cmd-av-img" src="" alt="" onerror="this.style.display='none';document.getElementById('cmd-av-fallback').style.display='flex'"/>
-            <div class="av-fallback" id="cmd-av-fallback" style="display:none">?</div>
-            <div class="av-ring"></div>
-            <div class="av-edit"><span>📷</span>Change Photo</div>
-            <input type="file" id="cmd-pfp-input" accept="image/*" style="display:none" onchange="cmdUploadPfp(this)"/>
+        <!-- Hidden avatar elements kept for JS compatibility -->
+        <div style="display:none">
+          <img id="cmd-av-img" src="" alt=""/>
+          <div id="cmd-av-fallback"></div>
+        </div>
+        <!-- Hidden file input — triggered by sun hologram click -->
+        <input type="file" id="cmd-pfp-input" accept="image/*" style="display:none" onchange="cmdUploadPfp(this)"/>
+
+        <!-- HUD: name + tier progress (top-left) -->
+        <div id="solar-hud-top" style="position:absolute;top:1rem;left:1.1rem;z-index:15;pointer-events:none;max-width:220px">
+          <!-- Username -->
+          <div id="cmd-display-name" style="font-family:'Orbitron',sans-serif;font-size:.82rem;font-weight:700;color:#fff;letter-spacing:.08em;text-shadow:0 2px 18px rgba(0,0,0,.95),0 0 30px rgba(0,0,0,.9);margin-bottom:.35rem">—</div>
+          <!-- Tier badge + progress -->
+          <div id="solar-tier-hud" style="background:rgba(0,4,14,.72);border:1px solid rgba(0,212,255,.2);border-radius:10px;padding:.45rem .7rem;backdrop-filter:blur(16px)">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
+              <div id="solar-tier-name" style="font-family:'Orbitron',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.1em;color:#00d4ff">SCOUT</div>
+              <div id="solar-tier-pts" style="font-size:.58rem;color:rgba(200,230,255,.55);font-family:'DM Sans',sans-serif">0 🪙</div>
+            </div>
+            <!-- Progress bar -->
+            <div style="background:rgba(0,212,255,.1);border-radius:999px;height:4px;overflow:hidden;margin-bottom:.28rem">
+              <div id="solar-tier-bar" style="height:100%;border-radius:999px;background:linear-gradient(90deg,#00d4ff,#7c5cfc);width:0%;transition:width .8s cubic-bezier(.16,1,.3,1)"></div>
+            </div>
+            <!-- Next tier label -->
+            <div id="solar-tier-next" style="font-size:.52rem;color:rgba(200,230,255,.45);font-family:'DM Sans',sans-serif;text-align:right">0% to Signature</div>
           </div>
-          <div class="identity-name" id="cmd-display-name" style="text-shadow:0 2px 24px rgba(0,0,0,.95),0 0 40px rgba(0,0,0,.8)">—</div>
-          <div class="identity-tier" id="cmd-tier-label" style="text-shadow:0 1px 12px rgba(0,0,0,.9)">—</div>
-          <div id="cmd-bio" style="font-size:.7rem;color:rgba(200,230,255,.5);margin-top:.2rem;text-align:center;max-width:320px;line-height:1.5;text-shadow:0 1px 8px rgba(0,0,0,.9)"></div>
+          <!-- Bio -->
+          <div id="cmd-bio" style="font-size:.65rem;color:rgba(200,230,255,.45);margin-top:.35rem;line-height:1.5;text-shadow:0 1px 8px rgba(0,0,0,.9)"></div>
+        </div>
+
+        <!-- Hidden compat -->
+        <div style="display:none">
+          <div id="cmd-tier-label"></div>
         </div>
 
         <!-- Metric IDs kept for JS compatibility, hidden from view -->
@@ -1572,6 +1600,8 @@ function cmdNav(btn, panel) {
   if (panel === 'identity') {
     if (typeof initRingCanvas==='function') setTimeout(initRingCanvas, 80);
     if (typeof initSolarSystem==='function') setTimeout(initSolarSystem, 80);
+  // Refresh tier HUD whenever identity panel opens
+  if (typeof populateIdentity==='function') setTimeout(populateIdentity, 150);
   }
 }
 
@@ -1589,33 +1619,98 @@ function populateIdentity() {
   if (!currentUser) return;
   const dn = currentUser.display_name || currentUser.username || '?';
   const initials = dn.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+  const score = currentUser.influence_score || 0;
 
-  // Avatar
+  // Keep hidden img element synced (used by other JS)
   const img = document.getElementById('cmd-av-img');
   const fallback = document.getElementById('cmd-av-fallback');
-  if (currentUser.avatar_url) {
-    img.src = currentUser.avatar_url;
-    img.style.display = 'block';
-    fallback.style.display = 'none';
-  } else {
-    img.style.display = 'none';
-    fallback.style.display = 'flex';
-    fallback.textContent = initials;
-    fallback.style.background = currentUser.avatar_color || 'linear-gradient(135deg,#0a2a4a,#0d3d6b)';
+  if (img) {
+    if (currentUser.avatar_url) { img.src = currentUser.avatar_url; img.style.display = 'block'; if(fallback) fallback.style.display='none'; }
+    else { img.style.display='none'; if(fallback){fallback.style.display='flex';fallback.textContent=initials;} }
   }
 
-  document.getElementById('cmd-display-name').textContent = dn;
-  const ageStr = currentUser.age ? ' · Age ' + currentUser.age : '';
-  document.getElementById('cmd-tier-label').textContent = (currentUser.tier || 'Scout') + ' Tier' + ageStr;
+  // ── Top-left HUD: username ──
+  const nameEl = document.getElementById('cmd-display-name');
+  if (nameEl) nameEl.textContent = dn;
+
+  // ── Tier progress bar ──
+  const TIERS = [
+    { name:'Scout',     min:0,     max:2500,  next:'Signature' },
+    { name:'Signature', min:2500,  max:6000,  next:'Icon'      },
+    { name:'Icon',      min:6000,  max:10000, next:'Syndicate' },
+    { name:'Syndicate', min:10000, max:10000, next:null        },
+  ];
+  const TIER_COLORS = {
+    Scout:'#00d4ff', Signature:'#FF3CAC', Icon:'#C8B4FF', Syndicate:'#FFD700'
+  };
+  const tier = currentUser.tier || 'Scout';
+  const td = TIERS.find(t => t.name === tier) || TIERS[0];
+  let pct = 0, nextLabel = '';
+  if (td.next === null) {
+    // Max tier
+    pct = 100;
+    nextLabel = '👑 Max Tier';
+  } else {
+    const span = td.max - td.min;
+    const prog = Math.max(0, score - td.min);
+    pct = Math.min(100, Math.round((prog / span) * 100));
+    const needed = Math.max(0, td.max - score);
+    nextLabel = pct + '% — ' + needed.toLocaleString() + ' 🪙 to ' + td.next;
+  }
+  const tierColor = TIER_COLORS[tier] || '#00d4ff';
+
+  const tierNameEl = document.getElementById('solar-tier-name');
+  const tierPtsEl  = document.getElementById('solar-tier-pts');
+  const tierBarEl  = document.getElementById('solar-tier-bar');
+  const tierNextEl = document.getElementById('solar-tier-next');
+
+  if (tierNameEl) { tierNameEl.textContent = tier.toUpperCase(); tierNameEl.style.color = tierColor; }
+  if (tierPtsEl)  tierPtsEl.textContent = score.toLocaleString() + ' 🪙';
+  if (tierBarEl)  { tierBarEl.style.width = pct + '%'; tierBarEl.style.background = 'linear-gradient(90deg,' + tierColor + ',#7c5cfc)'; }
+  if (tierNextEl) tierNextEl.textContent = nextLabel;
+
+  // Hidden compat elements
+  const tlEl = document.getElementById('cmd-tier-label'); if(tlEl) tlEl.textContent = tier;
+  const ptsEl = document.getElementById('cmd-pts'); if(ptsEl) ptsEl.textContent = score.toLocaleString();
+  const tvEl  = document.getElementById('cmd-tier-val'); if(tvEl) tvEl.textContent = tier;
+  const cvEl  = document.getElementById('cmd-city-val'); if(cvEl) cvEl.textContent = currentUser.city || '—';
+
   const bioEl = document.getElementById('cmd-bio'); if (bioEl) bioEl.textContent = currentUser.bio || '';
-  document.getElementById('cmd-pts').textContent = (currentUser.influence_score || 0).toLocaleString();
-  document.getElementById('cmd-tier-val').textContent = currentUser.tier || 'Scout';
-  document.getElementById('cmd-city-val').textContent = currentUser.city || '—';
+
   const pubUrlEl = document.getElementById('public-url');
   if (pubUrlEl) {
     const uname = currentUser.username || '';
     pubUrlEl.textContent = 'synfluencer.org/u/' + (uname || '—');
     pubUrlEl.href = uname ? '/u/' + uname : '#';
+  }
+
+  // ── Refresh sun hologram texture with current avatar ──
+  if (window._sunHoloTex && currentUser.avatar_url) {
+    var avImg = new Image();
+    if (currentUser.avatar_url.startsWith('http')) avImg.crossOrigin='anonymous';
+    avImg.onload = function() {
+      var c=document.createElement('canvas'); c.width=c.height=256;
+      var ctx=c.getContext('2d');
+      ctx.clearRect(0,0,256,256);
+      ctx.fillStyle='rgba(0,12,30,0.5)';
+      ctx.beginPath(); ctx.arc(128,128,118,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(128,128,112,0,Math.PI*2); ctx.clip();
+      ctx.drawImage(avImg,16,16,224,224); ctx.restore();
+      // Scanlines
+      ctx.globalAlpha=0.06;
+      for(var sy=0;sy<256;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,256,1);}
+      ctx.globalAlpha=1;
+      // Camera icon
+      ctx.fillStyle='rgba(0,212,255,0.8)'; ctx.font='bold 36px Arial';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('📷',185,185);
+      // Rim
+      var rim=ctx.createRadialGradient(128,128,96,128,128,128);
+      rim.addColorStop(0,'rgba(0,212,255,0)'); rim.addColorStop(.78,'rgba(0,212,255,0)');
+      rim.addColorStop(.92,'rgba(0,212,255,0.65)'); rim.addColorStop(1,'rgba(0,212,255,0)');
+      ctx.fillStyle=rim; ctx.fillRect(0,0,256,256);
+      window._sunHoloTex.image=c; window._sunHoloTex.needsUpdate=true;
+    };
+    avImg.src = currentUser.avatar_url;
   }
 }
 
@@ -1632,12 +1727,34 @@ async function cmdUploadPfp(input) {
   reader.onload = function(e) {
     const img = document.getElementById('cmd-av-img');
     const fb  = document.getElementById('cmd-av-fallback');
-    img.src = e.target.result;
-    img.style.display = 'block';
-    fb.style.display = 'none';
-    // Also update portal avatar if on same session
+    if (img) { img.src = e.target.result; img.style.display = 'block'; }
+    if (fb)  fb.style.display = 'none';
+    // Update portal avatar
     const mcAv = document.getElementById('mc-av-initials');
     if (mcAv) { mcAv.style.backgroundImage = 'url(' + e.target.result + ')'; mcAv.style.backgroundSize = 'cover'; mcAv.textContent = ''; }
+    // Update sun hologram immediately with preview
+    if (window._sunHoloTex) {
+      var prev = new Image();
+      prev.onload = function() {
+        var c=document.createElement('canvas'); c.width=c.height=256;
+        var ctx=c.getContext('2d');
+        ctx.fillStyle='rgba(0,12,30,0.5)';
+        ctx.beginPath(); ctx.arc(128,128,118,0,Math.PI*2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.arc(128,128,112,0,Math.PI*2); ctx.clip();
+        ctx.drawImage(prev,16,16,224,224); ctx.restore();
+        ctx.globalAlpha=0.06;
+        for(var sy=0;sy<256;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,256,1);}
+        ctx.globalAlpha=1;
+        ctx.fillStyle='rgba(0,212,255,0.8)'; ctx.font='bold 36px Arial';
+        ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('📷',185,185);
+        var rim=ctx.createRadialGradient(128,128,96,128,128,128);
+        rim.addColorStop(0,'rgba(0,212,255,0)'); rim.addColorStop(.78,'rgba(0,212,255,0)');
+        rim.addColorStop(.92,'rgba(0,212,255,0.65)'); rim.addColorStop(1,'rgba(0,212,255,0)');
+        ctx.fillStyle=rim; ctx.fillRect(0,0,256,256);
+        window._sunHoloTex.image=c; window._sunHoloTex.needsUpdate=true;
+      };
+      prev.src = e.target.result;
+    }
   };
   reader.readAsDataURL(file);
 
@@ -2410,7 +2527,17 @@ async function renderCmdScorecard() {
   const tier  = currentUser.tier || 'Scout';
   const tierColors = { Scout:'var(--muted)', Signature:'var(--hot)', Icon:'var(--lav)', Syndicate:'var(--gold)' };
   const tc = tierColors[tier] || 'var(--blue)';
-  const pct = Math.min(100, Math.round((score / 10000) * 100));
+  // Per-tier progress (not just /10000 overall)
+  const TIER_RANGES = [
+    { name:'Scout',     from:0,     to:2500  },
+    { name:'Signature', from:2500,  to:6000  },
+    { name:'Icon',      from:6000,  to:10000 },
+    { name:'Syndicate', from:10000, to:10000 },
+  ];
+  const curTierRange = TIER_RANGES.find(t=>t.name===tier) || TIER_RANGES[0];
+  const pct = curTierRange.name === 'Syndicate' ? 100 :
+    Math.min(100, Math.round(((score - curTierRange.from) / (curTierRange.to - curTierRange.from)) * 100));
+  const pctOverall = Math.min(100, Math.round((score / 10000) * 100));
 
   const cats = [
     { icon:'🎪', name:'Event Attendance',   meta:'Galas, shows, activations', pts: Math.round(score*.28), color:'var(--blue)' },
@@ -2433,7 +2560,10 @@ async function renderCmdScorecard() {
         <div class="cmd-score-num" id="cmd-score-anim">${score.toLocaleString()}</div>
         <div class="cmd-score-lbl">Influence Tokens</div>
         <div class="cmd-score-bar-track"><div class="cmd-score-bar-fill" style="width:0%" id="cmd-score-bar"></div></div>
-        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${pct}% to Syndicate (10,000 tokens)</div>
+        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${
+          curTierRange.name==='Syndicate' ? '👑 Max tier reached' :
+          pct+'% to '+TIER_RANGES[TIER_RANGES.indexOf(curTierRange)+1].name+' · '+(curTierRange.to-score).toLocaleString()+' 🪙 needed'
+        }</div>
       </div>
       <div style="margin-left:auto;text-align:center">
         <div style="font-family:'Orbitron',sans-serif;font-size:1rem;color:${tc};text-shadow:0 0 15px ${tc}">${tier}</div>
@@ -3474,6 +3604,74 @@ function initSolarSystem() {
     solarScene.add(mkGlow(g[0],g[1]));
   });
 
+  /* ── SUN AVATAR HOLOGRAM ──
+     Floats above the sun, always faces camera (billboard).
+     Click it to change profile photo. Same system as planet holos.
+  */
+  var sunHoloSize = 38;
+  var sunHoloTex = mkTex(256, 256, function(ctx, W, H) {
+    // Dark glass background
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='rgba(0,12,30,0.5)';
+    ctx.beginPath(); ctx.arc(W/2,H/2,W*.46,0,Math.PI*2); ctx.fill();
+    // Avatar image drawn into circle
+    var avSrc = (typeof currentUser!=='undefined'&&currentUser) ? currentUser.avatar_url : null;
+    if (avSrc) {
+      var avImg = new Image();
+      if (avSrc.startsWith('http')) avImg.crossOrigin='anonymous';
+      avImg.onload = function() {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(W/2,H/2,W*.44,0,Math.PI*2); ctx.clip();
+        ctx.drawImage(avImg,W*.06,H*.06,W*.88,H*.88);
+        ctx.restore();
+        // Scanline overlay
+        ctx.globalAlpha=0.06;
+        for(var sy=0;sy<H;sy+=3){ctx.fillStyle='#00ffff';ctx.fillRect(0,sy,W,1);}
+        ctx.globalAlpha=1;
+        // Camera icon hint bottom-right
+        ctx.fillStyle='rgba(0,212,255,0.85)';
+        ctx.font='bold '+Math.round(W*.18)+'px Arial';
+        ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText('📷',W*.72,H*.72);
+        sunHoloTex.needsUpdate=true;
+      };
+      avImg.src=avSrc;
+    } else {
+      // No avatar — show camera icon centered
+      ctx.fillStyle='rgba(0,212,255,0.7)';
+      ctx.font='bold '+Math.round(W*.36)+'px Arial';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('📷',W/2,H*.46);
+      // Label
+      ctx.font=Math.round(W*.1)+'px DM Sans,Arial';
+      ctx.fillStyle='rgba(0,212,255,0.5)';
+      ctx.fillText('Add Photo',W/2,H*.72);
+    }
+    // Rim glow
+    var rim=ctx.createRadialGradient(W/2,H/2,W*.38,W/2,H/2,W*.5);
+    rim.addColorStop(0,'rgba(0,212,255,0)');
+    rim.addColorStop(.78,'rgba(0,212,255,0)');
+    rim.addColorStop(.92,'rgba(0,212,255,0.65)');
+    rim.addColorStop(1,'rgba(0,212,255,0)');
+    ctx.fillStyle=rim; ctx.fillRect(0,0,W,H);
+  });
+  window._sunHoloTex = sunHoloTex;
+  var sunHoloMat = new THREE.MeshBasicMaterial({
+    map:sunHoloTex, transparent:true, opacity:0.92,
+    side:THREE.DoubleSide, depthWrite:false,
+    blending:THREE.AdditiveBlending
+  });
+  var sunHoloMesh = new THREE.Mesh(new THREE.PlaneGeometry(sunHoloSize,sunHoloSize), sunHoloMat);
+  sunHoloMesh.userData = { isSunHolo:true, url:null, plat:{label:'Profile Photo'} };
+  solarScene.add(sunHoloMesh);
+  window._sunHoloMesh = sunHoloMesh;
+  // Glow behind sun holo
+  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize*2.2);
+  solarScene.add(sunHoloGlow);
+  window._sunHoloGlow = sunHoloGlow;
+  // Add sun holo to raycast targets
+  solarHolos.push(sunHoloMesh);
+
   /* ── LINKED PLATFORMS ── */
   var linked = {};
   if (typeof userLinks !== 'undefined' && userLinks) {
@@ -3619,7 +3817,14 @@ function initSolarSystem() {
     solarRay.setFromCamera(solarMouse, solarCamera);
     var hits = solarRay.intersectObjects(allTargets);
     if (hits.length) {
-      var u = hits[0].object.userData.url;
+      var ud = hits[0].object.userData;
+      if (ud.isSunHolo) {
+        // Sun hologram clicked — open photo picker
+        var inp = document.getElementById('cmd-pfp-input');
+        if (inp) inp.click();
+        return;
+      }
+      var u = ud.url;
       if (u) window.open(u.startsWith('http')?u:'https://'+u,'_blank','noopener');
     }
   });
@@ -3642,6 +3847,18 @@ function initSolarSystem() {
     solarAnimId = requestAnimationFrame(animate);
     var now = performance.now(), dt = Math.min((now-prevT)/1000, 0.05); prevT = now;
     solarT += dt;
+
+    /* Update sun hologram — floats above the sun, always faces camera */
+    if (window._sunHoloMesh) {
+      var sunHoloY = 28 + Math.sin(solarT * 1.1) * 2.2;
+      window._sunHoloMesh.position.set(0, sunHoloY, 0);
+      window._sunHoloMesh.quaternion.copy(solarCamera.quaternion);
+      window._sunHoloMesh.quaternion.multiply(
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), solarT*0.18)
+      );
+      window._sunHoloMesh.material.opacity = 0.88 + Math.sin(solarT*1.8)*0.12;
+      if (window._sunHoloGlow) window._sunHoloGlow.position.set(0, sunHoloY, 0);
+    }
 
     /* Orbit + rotate planets */
     solarData.forEach(function(ud) {
@@ -3701,17 +3918,29 @@ function initSolarSystem() {
     if (hits.length) {
       var obj = hits[0].object;
       var ud  = obj.userData;
-      var planet = ud.planet || obj;
-      if (planet.material && planet.userData) {
-        planet.material.emissiveIntensity = planet.userData.baseEmi + 0.45 + Math.sin(solarT*3.5)*0.12;
-      }
-      solarHovObj = obj;
-      domEl.style.cursor = ud.url ? 'pointer' : 'default';
-      if (tip) {
-        tip.style.display='block';
-        if (tN) tN.textContent = (ud.plat||{label:''}).label;
-        if (tI) tI.textContent = ud.url || 'Not linked';
-        if (tC) tC.style.display = ud.url ? 'block' : 'none';
+      if (ud.isSunHolo) {
+        // Hover on sun holo
+        solarHovObj = obj;
+        domEl.style.cursor = 'pointer';
+        if (tip) {
+          tip.style.display='block';
+          if (tN) tN.textContent = 'YOUR PROFILE';
+          if (tI) tI.textContent = 'Click to change photo';
+          if (tC) { tC.textContent = 'Tap to upload →'; tC.style.display='block'; }
+        }
+      } else {
+        var planet = ud.planet || obj;
+        if (planet.material && planet.userData) {
+          planet.material.emissiveIntensity = planet.userData.baseEmi + 0.45 + Math.sin(solarT*3.5)*0.12;
+        }
+        solarHovObj = obj;
+        domEl.style.cursor = ud.url ? 'pointer' : 'default';
+        if (tip) {
+          tip.style.display='block';
+          if (tN) tN.textContent = (ud.plat||{label:''}).label;
+          if (tI) tI.textContent = ud.url || 'Not linked';
+          if (tC) { tC.textContent = 'Click to open →'; tC.style.display = ud.url ? 'block' : 'none'; }
+        }
       }
     } else {
       if (tip) tip.style.display = 'none';
