@@ -109,6 +109,10 @@
 /* ══ COMMAND CENTER (embedded) ══ */
 /* Bridge vars: command center uses --blue/--text, portal uses different names */
 #panel-command { --blue: #00d4ff; --text: #e8f4ff; --muted: rgba(200,230,255,.4); --card: rgba(0,18,36,.7); --border2: rgba(0,212,255,.2); }
+/* Ensure panel-command passes its full height down the flex chain */
+#panel-command { display:none; flex-direction:column; }
+#panel-command.visible { display:flex !important; height:100% !important; }
+#panel-command > div { display:flex; flex-direction:column; flex:1; min-height:0; height:100%; overflow:hidden; }
 
 :root{
   --bg:#010408;--border:rgba(0,212,255,.15);--text:#e8f4ff;--muted:rgba(200,230,255,.4);
@@ -168,12 +172,12 @@
 .cmd-sb-sec{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(0,212,255,.3);padding:.9rem 1.1rem .3rem;font-family:'Orbitron',sans-serif}
 
 /* ── MAIN CONTENT ── */
-.cmd-main{flex:1;overflow-y:auto;padding:0}
+.cmd-main{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0}
 
 /* ── PANELS ── */
-.cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
-#cmd-panel-identity{flex:1;min-height:0;position:relative;overflow:hidden}
+.cmd-panel{display:none;flex-direction:column;flex:0;height:0;overflow:hidden}
+.cmd-panel.active{display:flex;flex:1;min-height:0;height:100%;position:relative;overflow:hidden}
+#cmd-panel-identity{flex:1;min-height:0;height:100%;position:relative;overflow:hidden}
 
 /* ── HERO (identity + orbital) ── */
 .hero-section{
@@ -1253,7 +1257,7 @@
             <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'crm')" role="tab">📱 CRM</button>
           </div>
           <!-- Command panels -->
-          <div class="cmd-main" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
+          <div class="cmd-main" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;height:100%">
 
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active">
@@ -3447,22 +3451,26 @@ var solarPivots=[];
 function initSolarSystem() {
   var container = document.getElementById('solar-three');
   if (!container || typeof THREE === 'undefined') { setTimeout(initSolarSystem, 250); return; }
+  // If the panel-command isn't visible yet, retry shortly
+  var pCmd = document.getElementById('panel-command');
+  if (!pCmd || !pCmd.classList.contains('visible')) { setTimeout(initSolarSystem, 200); return; }
   if (solarAnimId) { cancelAnimationFrame(solarAnimId); solarAnimId = null; }
   if (solarRenderer) { try { solarRenderer.dispose(); } catch(e){} container.innerHTML = ''; }
   solarMeshes=[]; solarHolos=[]; solarData=[]; solarPivots=[];
 
   var isMobile = window.innerWidth <= 768;
-  // solar-three is position:absolute so offsetWidth=0 — get size from parent wrap or panel
-  var wrap = document.getElementById('solar-wrap');
-  var panel = document.getElementById('cmd-panel-identity');
-  var W = (wrap && wrap.offsetWidth > 10 ? wrap.offsetWidth : 0) ||
-          (panel && panel.offsetWidth > 10 ? panel.offsetWidth : 0) ||
-          (isMobile ? window.innerWidth : 900);
-  var H = (wrap && wrap.offsetHeight > 10 ? wrap.offsetHeight : 0) ||
-          (panel && panel.offsetHeight > 10 ? panel.offsetHeight : 0) ||
-          (isMobile ? Math.min(window.innerHeight * 0.55, 480) : 520);
-  if (W < 100) W = isMobile ? window.innerWidth : 900;
-  if (H < 100) H = isMobile ? 380 : 520;
+  // solar-three is position:absolute so offsetWidth=0 — walk up the chain for real dimensions
+  var wrap    = document.getElementById('solar-wrap');
+  var panel   = document.getElementById('cmd-panel-identity');
+  var cmdMain = document.querySelector('.cmd-main');
+  var pCmd    = document.getElementById('panel-command');
+  var pArea   = document.querySelector('.panel-area');
+  function pw(el){ return el && el.offsetWidth  > 10 ? el.offsetWidth  : 0; }
+  function ph(el){ return el && el.offsetHeight > 10 ? el.offsetHeight : 0; }
+  var W = pw(wrap) || pw(panel) || pw(cmdMain) || pw(pCmd) || pw(pArea) || (isMobile ? window.innerWidth : window.innerWidth - 250);
+  var H = ph(wrap) || ph(panel) || ph(cmdMain) || ph(pCmd) || ph(pArea) || (isMobile ? Math.min(window.innerHeight * 0.55, 480) : window.innerHeight - 60);
+  if (W < 100) W = isMobile ? window.innerWidth : Math.max(600, window.innerWidth - 250);
+  if (H < 100) H = isMobile ? 380 : Math.max(400, window.innerHeight - 60);
 
   /* Renderer */
   solarRenderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
@@ -3952,51 +3960,43 @@ function initSolarSystem() {
     if (window._angelGlow)  { window._angelGlow.position.set(0, logoY, -1);  window._angelGlow.material.opacity  = 0.5 + Math.sin(solarT*1.3)*0.15; }
     if (window._angelGlow2) { window._angelGlow2.position.set(0, logoY, -0.5); window._angelGlow2.material.opacity = 0.6 + Math.sin(solarT*1.8)*0.2; }
 
-    /* ── ANIMATE DATA STREAKS (planet → logo, trail dots only, no lines) ── */
+    /* ── ANIMATE DATA LINES (planet → logo) ── */
     if (typeof dataLines !== 'undefined' && dataLines.length) {
       dataLines.forEach(function(dl) {
-        if (!dl.ud.grp || !dl.ud.grp.children[0]) return;
-
-        // Get planet world position
+        // Planet world position
         var wp = new THREE.Vector3();
+        if (!dl.ud.grp || !dl.ud.grp.children[0]) return;
         dl.ud.grp.children[0].getWorldPosition(wp);
 
+        // Target = logo position
         var tx = 0, ty = logoY, tz = 0;
 
-        // Advance phase (0 → 1 → 0 ping-pong)
+        // Update line: planet → logo
+        var pos = dl.geo.attributes.position.array;
+        pos[0] = wp.x; pos[1] = wp.y; pos[2] = wp.z;  // planet end
+        pos[3] = tx;   pos[4] = ty;   pos[5] = tz;     // logo end
+        dl.geo.attributes.position.needsUpdate = true;
+
+        // Signal flicker
+        dl.line.material.opacity = 0.3 + Math.abs(Math.sin(solarT * 1.8 + dl.phase * 3.14)) * 0.3;
+
+        // Advance phase (ping-pong 0→2→0)
         dl.phase = (dl.phase + dl.speed * dt) % 2.0;
         var t = dl.phase < 1.0 ? dl.phase : 2.0 - dl.phase;
 
-        // Lead dot position along the path
-        var lx = wp.x + (tx - wp.x) * t;
-        var ly = wp.y + (ty - wp.y) * t;
-        var lz = wp.z + (tz - wp.z) * t;
+        // Packet lerps from planet (t=0) → logo (t=1)
+        var px = wp.x + (tx - wp.x) * t;
+        var py = wp.y + (ty - wp.y) * t;
+        var pz = wp.z + (tz - wp.z) * t;
+        dl.packetMesh.position.set(px, py, pz);
+        dl.packetGlow.position.set(px, py, pz);
 
-        // Trail spacing — each dot is slightly behind the lead along the path
-        var TRAIL = dl.trailDots.length;
-        var trailGap = 0.032; // t-space between trail dots
-        for (var d = 0; d < TRAIL; d++) {
-          var tOff = t - d * trailGap;
-          if (tOff < 0) tOff = 0;
-          var dx = wp.x + (tx - wp.x) * tOff;
-          var dy = wp.y + (ty - wp.y) * tOff;
-          var dz = wp.z + (tz - wp.z) * tOff;
-          dl.trailDots[d].position.set(dx, dy, dz);
-
-          // Lead dot brightness pulses; trail fades out
-          var baseOp = d === 0 ? (0.75 + Math.sin(solarT * 6 + dl.phase * 5) * 0.25) : (0.85 - d * 0.13);
-          dl.trailDots[d].material.opacity = Math.max(0, baseOp);
-
-          // Lead dot scale pulses slightly
-          if (d === 0) {
-            var scl = 1.0 + Math.sin(solarT * 8) * 0.2;
-            dl.trailDots[d].scale.setScalar(scl);
-            if (dl.trailDots[d].userData.glow) {
-              dl.trailDots[d].userData.glow.position.set(dx, dy, dz);
-              dl.trailDots[d].userData.glow.material.opacity = 0.4 + Math.sin(solarT * 6) * 0.2;
-            }
-          }
-        }
+        // Pulse: brighten as packet approaches logo
+        var brightness = 0.5 + t * 0.5;
+        var scl = 0.7 + Math.sin(solarT * 9 + dl.phase * 8) * 0.3 + t * 0.6;
+        dl.packetMesh.scale.setScalar(Math.max(0.1, scl));
+        dl.packetMesh.material.opacity = brightness;
+        dl.packetGlow.material.opacity = brightness * 0.6;
       });
     }
 
@@ -4059,40 +4059,39 @@ function initSolarSystem() {
      Each planet gets: a Line to logo + animated packet
      Packets are large glow sprites so they're VISIBLE
      ═══════════════════════════════════════════════════ */
-  // Blue data streak colors — all cyan/blue family
-  var STREAK_COLORS = [0x00f0ff, 0x40c8ff, 0x00aaff, 0x7be0ff, 0x0080ff, 0x00e5cc, 0x38b6ff];
-
   solarData.forEach(function(ud, i) {
-    // Each stream: 6 trail dots (no line, just dots that form a streak)
-    var TRAIL = 6;
-    var trailDots = [];
-    for (var d = 0; d < TRAIL; d++) {
-      var hexC = STREAK_COLORS[i % STREAK_COLORS.length];
-      // Dots get smaller and dimmer toward the tail
-      var r = 0.9 - d * 0.12;
-      var dot = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(0.15, r), 6, 6),
-        new THREE.MeshBasicMaterial({
-          color: hexC,
-          transparent: true,
-          opacity: 1.0 - d * 0.14
-        })
-      );
-      // Core lead dot gets a small glow
-      if (d === 0) {
-        var dg = mkGlow(hexC, 7);
-        solarScene.add(dg);
-        dot.userData.glow = dg;
-      }
-      solarScene.add(dot);
-      trailDots.push(dot);
-    }
+    var hexCol = DATA_COLORS[i % DATA_COLORS.length];
+    var col = new THREE.Color(hexCol);
+
+    // Line: 2 verts, both updated every frame (planet → angel logo)
+    var geo = new THREE.BufferGeometry();
+    var positions = new Float32Array(6);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    var lineMat = new THREE.LineBasicMaterial({
+      color: col, transparent: true, opacity: 0.7
+    });
+    var line = new THREE.Line(geo, lineMat);
+    line.frustumCulled = false;
+    solarScene.add(line);
+
+    // Packet: large bright sphere + large glow sprite so it's clearly visible
+    // Sphere radius 3.5 = visible at this scene scale
+    var packetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.8, 8, 8),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0 })
+    );
+    solarScene.add(packetMesh);
+
+    // Large glow sprite behind packet — this makes it really pop
+    var packetGlow = mkGlow(hexCol, 12);
+    solarScene.add(packetGlow);
 
     dataLines.push({
-      trailDots: trailDots,
+      line: line, geo: geo,
+      packetMesh: packetMesh, packetGlow: packetGlow,
       ud: ud,
       phase: (i / solarData.length) * 2.0,
-      speed: 0.38 + (i % 5) * 0.07,
+      speed: 0.4 + (i % 5) * 0.09,
     });
   });
 
