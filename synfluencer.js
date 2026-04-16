@@ -393,9 +393,9 @@ function buildPost(p) {
   return `
   <div class="post" id="post-${p.id}" data-postid="${p.id}">
     <div class="post-hdr">
-      <a href="/u/${escHtml(p.author.username)}" style="text-decoration:none" onclick="event.stopPropagation()"><div class="post-av" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div></a>
+      <a href="/u/${escHtml(p.author.username)}" target="_top" style="text-decoration:none" onclick="event.stopPropagation()"><div class="post-av" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div></a>
       <div style="flex:1">
-        <div class="post-author"><a href="/u/${escHtml(p.author.username)}" style="color:inherit;text-decoration:none" onclick="event.stopPropagation()">${escHtml(p.author.display_name)}</a> <span class="tier-pill" style="${tierStyle}">${tierIcon(p.author.tier)} ${escHtml(p.author.tier)}</span> ${youTag}</div>
+        <div class="post-author"><a href="/u/${escHtml(p.author.username)}" target="_top" style="color:inherit;text-decoration:none" onclick="event.stopPropagation()">${escHtml(p.author.display_name)}</a> <span class="tier-pill" style="${tierStyle}">${tierIcon(p.author.tier)} ${escHtml(p.author.tier)}</span> ${youTag}</div>
         <div class="post-time">${escHtml(p.time_ago)} ${tagHtml}</div>
       </div>
       <button class="post-menu" onclick="togglePostMenu(${p.id},this)">···</button>
@@ -859,7 +859,7 @@ async function updateLeaderboardWidget() {
       : `background:${escHtml(u.avatar_color||'#FF3CAC')};`;
     const avInner = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
 
-    html += `<div style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}${u.username?'cursor:pointer;':''}" ${u.username?`onclick="window.location.href='/u/${escHtml(u.username)}'"`:''} title="${u.username?'View profile':''}">
+    html += `<div style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}${u.username?'cursor:pointer;':''}" ${u.username?`onclick="window.top.location.href='/u/${escHtml(u.username)}'"`:''} title="${u.username?'View profile':''}">
       <div style="width:20px;text-align:center;font-size:${rank<=3?'.9rem':'.65rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rankDisplay}</div>
       <div style="width:28px;height:28px;border-radius:50%;${avBg}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avInner}</div>
       <div style="flex:1;min-width:0">
@@ -1316,7 +1316,7 @@ function renderLeaderboard() {
       const isYou = currentUser && u.id === currentUser.user_id;
       const pct = Math.round(((u.influence_score||0) / topScore) * 100);
       const rank = i + 1;
-      return `<div class="lb-row${isYou?' you':''}" ${u.username ? `onclick="window.location.href='/u/${escHtml(u.username)}'"` : ''} style="${u.username?'cursor:pointer':''}" title="${u.username?'View '+escHtml(u.display_name||u.username)+'\'s profile':''}">
+      return `<div class="lb-row${isYou?' you':''}" ${u.username ? `onclick="window.top.location.href='/u/${escHtml(u.username)}'"` : ''} style="${u.username?'cursor:pointer':''}" title="${u.username?'View '+escHtml(u.display_name||u.username)+'\'s profile':''}">
         <div class="lb-num${rank<=3?' top3':''}${isYou?' y':''}">${rank}</div>
         <div class="lb-av" style="background:${escHtml(u.avatar_color)}">${escHtml(u.initials||'?')}</div>
         <div class="lb-info">
@@ -2543,7 +2543,7 @@ function updateSidebarUser() {
     sbUser.innerHTML = `
       <div class="sb-av" style="background:${currentUser.avatar_url ? 'none' : (currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)')};${currentUser.avatar_url ? 'background-image:url('+currentUser.avatar_url+');background-size:cover;background-position:center' : ''}">${currentUser.avatar_url ? '' : initials}</div>
       <div style="flex:1;min-width:0">
-        <a href="/u/${currentUser.username}" style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);text-decoration:none;display:block">${escHtml(currentUser.display_name||currentUser.username)}</a>
+        <a href="/u/${currentUser.username}" target="_top" style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);text-decoration:none;display:block">${escHtml(currentUser.display_name||currentUser.username)}</a>
         <div style="font-size:.6rem;color:var(--hot)">${tierIcon(currentUser.tier)} ${currentUser.tier}</div>
       </div>
       <button onclick="doLogout()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.7rem;padding:.2rem" title="Sign out">⎋</button>`;
