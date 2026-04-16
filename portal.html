@@ -172,8 +172,8 @@
 
 /* ── PANELS ── */
 .cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative}
-#cmd-panel-identity{min-height:520px;height:100%;flex:1}
+.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
+#cmd-panel-identity{flex:1;min-height:0;position:relative;overflow:hidden}
 
 /* ── HERO (identity + orbital) ── */
 .hero-section{
@@ -1253,10 +1253,10 @@
             <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'crm')" role="tab">📱 CRM</button>
           </div>
           <!-- Command panels -->
-          <div class="cmd-main" style="flex:1;min-height:0;overflow-y:auto">
+          <div class="cmd-main" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
 
       <!-- ══ IDENTITY PANEL ══ -->
-      <div id="cmd-panel-identity" class="cmd-panel active" style="position:relative;overflow:hidden">
+      <div id="cmd-panel-identity" class="cmd-panel active">
 
         <!-- orbit-scene/ring kept for JS compat only — never rendered -->
         <div id="orbit-scene" style="display:none;pointer-events:none;visibility:hidden;position:absolute;width:0;height:0;overflow:hidden">
@@ -1264,8 +1264,8 @@
         </div>
 
         <!-- Full-bleed Three.js solar system -->
-        <div id="solar-wrap" style="position:absolute;inset:0;background:#00000a;z-index:1">
-          <div id="solar-three" style="width:100%;height:100%"></div>
+        <div id="solar-wrap" style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;background:#00000a;z-index:1">
+          <div id="solar-three" style="width:100%;height:100%;display:block;position:absolute;inset:0"></div>
         </div>
 
         <!-- Hidden avatar elements kept for JS compatibility -->
@@ -3452,8 +3452,15 @@ function initSolarSystem() {
   solarMeshes=[]; solarHolos=[]; solarData=[]; solarPivots=[];
 
   var isMobile = window.innerWidth <= 768;
-  var W = container.offsetWidth  || (isMobile ? window.innerWidth : 900);
-  var H = container.offsetHeight || (isMobile ? Math.min(window.innerHeight * 0.55, 480) : 520);
+  // solar-three is position:absolute so offsetWidth=0 — get size from parent wrap or panel
+  var wrap = document.getElementById('solar-wrap');
+  var panel = document.getElementById('cmd-panel-identity');
+  var W = (wrap && wrap.offsetWidth > 10 ? wrap.offsetWidth : 0) ||
+          (panel && panel.offsetWidth > 10 ? panel.offsetWidth : 0) ||
+          (isMobile ? window.innerWidth : 900);
+  var H = (wrap && wrap.offsetHeight > 10 ? wrap.offsetHeight : 0) ||
+          (panel && panel.offsetHeight > 10 ? panel.offsetHeight : 0) ||
+          (isMobile ? Math.min(window.innerHeight * 0.55, 480) : 520);
   if (W < 100) W = isMobile ? window.innerWidth : 900;
   if (H < 100) H = isMobile ? 380 : 520;
 
@@ -3466,16 +3473,20 @@ function initSolarSystem() {
   solarRenderer.shadowMap.enabled = true;
   solarRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(solarRenderer.domElement);
+  // Make the WebGL canvas fill the solar-wrap completely
+  solarRenderer.domElement.style.cssText = 'position:absolute;top:0;left:0;width:100%!important;height:100%!important;display:block';
   solarRenderer.domElement.style.cursor = 'grab';
 
-  /* Resize observer */
+  /* Resize observer — watch wrap/panel not the absolute container */
+  var resizeEl = wrap || panel || container;
   new ResizeObserver(function() {
-    var nW=container.offsetWidth, nH=container.offsetHeight;
+    var nW = resizeEl.offsetWidth;
+    var nH = resizeEl.offsetHeight;
     if (nW<10||nH<10) return;
     solarCamera.aspect = nW/nH;
     solarCamera.updateProjectionMatrix();
     solarRenderer.setSize(nW, nH);
-  }).observe(container);
+  }).observe(resizeEl);
 
   /* Scene & camera */
   solarScene = new THREE.Scene();
