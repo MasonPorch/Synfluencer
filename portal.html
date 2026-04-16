@@ -3803,136 +3803,45 @@ function initSolarSystem() {
   solarScene.add(abBelt);
 
   /* ═══════════════════════════════════════════════
-     SYNFLUENCER LOGO above avatar — drawn with a
-     canvas using loaded fonts so it renders correctly
+     ANGEL / BIBLICALLY ACCURATE LOGO above avatar
+     Loads from embedded data URL, transparent PNG
      ═══════════════════════════════════════════════ */
-  var logoCanvas = document.createElement('canvas');
-  logoCanvas.width = 1024; logoCanvas.height = 160;
-  var logoCtx = logoCanvas.getContext('2d');
-  var logoTex = new THREE.CanvasTexture(logoCanvas);
+  var angelImg = new Image();
+  var angelTex = new THREE.Texture();
+  angelImg.onload = function() {
+    angelTex.image = angelImg;
+    angelTex.needsUpdate = true;
+  };
+  angelImg.src = 'data:image/png;base64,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';
 
-  function drawLogoCanvas() {
-    var W = 1024, H = 160;
-    logoCtx.clearRect(0, 0, W, H);
-
-    // Dark semi-transparent backing strip so text is readable against any bg
-    logoCtx.fillStyle = 'rgba(0,0,8,0.55)';
-    var rr = 20;
-    logoCtx.beginPath();
-    logoCtx.moveTo(rr,0); logoCtx.lineTo(W-rr,0);
-    logoCtx.quadraticCurveTo(W,0,W,rr);
-    logoCtx.lineTo(W,H-rr); logoCtx.quadraticCurveTo(W,H,W-rr,H);
-    logoCtx.lineTo(rr,H); logoCtx.quadraticCurveTo(0,H,0,H-rr);
-    logoCtx.lineTo(0,rr); logoCtx.quadraticCurveTo(0,0,rr,0);
-    logoCtx.closePath(); logoCtx.fill();
-
-    // Border glow
-    logoCtx.strokeStyle = 'rgba(255,60,172,0.6)';
-    logoCtx.lineWidth = 2;
-    logoCtx.stroke();
-
-    // Gradient text — use fonts that definitely exist in canvas
-    var grad = logoCtx.createLinearGradient(0, 0, W, 0);
-    grad.addColorStop(0,   '#FF3CAC');
-    grad.addColorStop(0.45,'#C8B4FF');
-    grad.addColorStop(1,   '#00F5C4');
-
-    // Try Orbitron (if loaded via Google Fonts), fallback to Impact then Arial Black
-    var fontStr = 'bold 88px "Orbitron", "Impact", "Arial Black", sans-serif';
-    logoCtx.font = fontStr;
-    logoCtx.textAlign = 'center';
-    logoCtx.textBaseline = 'middle';
-
-    // Glow pass
-    logoCtx.save();
-    logoCtx.shadowColor = '#FF3CAC';
-    logoCtx.shadowBlur = 28;
-    logoCtx.fillStyle = grad;
-    logoCtx.fillText('SYNFLUENCER', W/2, H/2 + 4);
-    logoCtx.fillText('SYNFLUENCER', W/2, H/2 + 4); // double for stronger glow
-    logoCtx.restore();
-
-    // Crisp pass on top
-    logoCtx.fillStyle = grad;
-    logoCtx.fillText('SYNFLUENCER', W/2, H/2 + 4);
-
-    // Scanlines
-    logoCtx.globalAlpha = 0.05;
-    for (var sy = 0; sy < H; sy += 3) {
-      logoCtx.fillStyle = '#ffffff';
-      logoCtx.fillRect(0, sy, W, 1);
-    }
-    logoCtx.globalAlpha = 1;
-    logoTex.needsUpdate = true;
-  }
-
-  // Draw immediately, then re-draw after fonts load (300ms covers Google Fonts)
-  drawLogoCanvas();
-  setTimeout(drawLogoCanvas, 350);
-  setTimeout(drawLogoCanvas, 900);
-
-  var logoMat = new THREE.MeshBasicMaterial({
-    map: logoTex,
+  var angelMat = new THREE.MeshBasicMaterial({
+    map: angelTex,
     transparent: true,
     opacity: 1.0,
     side: THREE.DoubleSide,
     depthWrite: false,
-    blending: THREE.NormalBlending,  // SOLID — not additive (additive = invisible on dark bg)
+    blending: THREE.NormalBlending,
   });
-  // Wide plane — logo needs to be large in scene units
-  var logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(120, 19), logoMat);
+  // Square plane — the cross/angel image is roughly square
+  var logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), angelMat);
   logoPlane.userData = { isLogo: true };
   solarScene.add(logoPlane);
   window._solarLogoPlane = logoPlane;
 
-  /* ═══════════════════════════════════════════════
-     DATA LINES — from each planet → to logo position
-     Animated glowing packets slide along each line
-     ═══════════════════════════════════════════════ */
-  var dataLines = [];
+  // Pulsing glow ring behind the angel
+  var angelGlow  = mkGlow('#ff3cac', 85);
+  var angelGlow2 = mkGlow('#C8B4FF', 55);
+  solarScene.add(angelGlow);
+  solarScene.add(angelGlow2);
+  window._angelGlow  = angelGlow;
+  window._angelGlow2 = angelGlow2;
 
+  /* dataLines built after solarData is populated — see below */
+  var dataLines = [];
   var DATA_COLORS = [
     '#00d4c8','#e8206c','#dddddd','#ff2020','#00aff0',
     '#0077b5','#fffc00','#e60023','#9147ff','#ff4500','#ffd700'
   ];
-
-  solarData.forEach(function(ud, i) {
-    var hexCol = DATA_COLORS[i % DATA_COLORS.length];
-    var col = new THREE.Color(hexCol);
-
-    // Line with 2 vertices: planet pos → logo pos (both updated every frame)
-    var geo = new THREE.BufferGeometry();
-    var positions = new Float32Array(6);
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    var mat = new THREE.LineBasicMaterial({
-      color: col,
-      transparent: true,
-      opacity: 0.5,
-      linewidth: 1,
-    });
-    var line = new THREE.Line(geo, mat);
-    line.frustumCulled = false;
-    solarScene.add(line);
-
-    // Packet dot sliding along the line
-    var packetMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1.4, 8, 8),
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0 })
-    );
-    solarScene.add(packetMesh);
-
-    // Glow behind packet
-    var packetGlow = mkGlow(hexCol, 10);
-    solarScene.add(packetGlow);
-
-    dataLines.push({
-      line: line, geo: geo,
-      packetMesh: packetMesh, packetGlow: packetGlow,
-      ud: ud,
-      phase: (i / solarData.length) * 2.0,  // stagger start positions
-      speed: 0.35 + (i % 5) * 0.08,         // varied speeds
-    });
-  });
 
   /* ── INTERACTION ── */
   var domEl = solarRenderer.domElement;
@@ -3992,7 +3901,7 @@ function initSolarSystem() {
     solarData.forEach(function(ud) {
       // Orbit
       // Gentle slow orbit — visible movement but not fast
-      ud.pivot.rotation.y += ud.speed * dt * 1600 * 0.022; // fast and clearly visible
+      ud.pivot.rotation.y += ud.speed * dt * 1600 * 0.08; // fast, clearly visible orbits
       // Axis rotation
       var axSpd = dt * 0.32 * (ud.orb < 120 ? 2.8 : ud.orb < 230 ? 1.6 : 0.9);
       ud.grp.children[0] && (ud.grp.children[0].rotation.y += axSpd);
@@ -4029,14 +3938,16 @@ function initSolarSystem() {
     abBelt.rotation.y += dt * 0.012;
 
     /* ── LOGO POSITION (computed first — lines target it) ── */
-    var sunHoloY = Math.sin(solarT * 0.7) * 2.5;  // avatar bob
-    var logoY = sunHoloY + 52;                      // logo sits 52 units above avatar
+    var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
+    var logoY = sunHoloY + 52;
     if (window._solarLogoPlane) {
       window._solarLogoPlane.position.set(0, logoY, 0);
       window._solarLogoPlane.quaternion.copy(solarCamera.quaternion);
-      // Gentle brightness pulse
-      window._solarLogoPlane.material.opacity = 0.88 + Math.sin(solarT * 1.1) * 0.12;
+      window._solarLogoPlane.material.opacity = 1.0;
     }
+    // Angel glow pulses behind the logo
+    if (window._angelGlow)  { window._angelGlow.position.set(0, logoY, -1);  window._angelGlow.material.opacity  = 0.5 + Math.sin(solarT*1.3)*0.15; }
+    if (window._angelGlow2) { window._angelGlow2.position.set(0, logoY, -0.5); window._angelGlow2.material.opacity = 0.6 + Math.sin(solarT*1.8)*0.2; }
 
     /* ── ANIMATE DATA LINES (planet → logo) ── */
     if (typeof dataLines !== 'undefined' && dataLines.length) {
@@ -4056,7 +3967,7 @@ function initSolarSystem() {
         dl.geo.attributes.position.needsUpdate = true;
 
         // Signal flicker
-        dl.line.material.opacity = 0.25 + Math.abs(Math.sin(solarT * 2.2 + dl.phase)) * 0.45;
+        dl.line.material.opacity = 0.55 + Math.abs(Math.sin(solarT * 2.2 + dl.phase)) * 0.35;
 
         // Advance phase (ping-pong 0→2→0)
         dl.phase = (dl.phase + dl.speed * dt) % 2.0;
@@ -4131,6 +4042,47 @@ function initSolarSystem() {
 
   // Push all userData to solarData array for easy iteration
   solarMeshes.forEach(function(m) { solarData.push(m.userData); });
+
+  /* ═══════════════════════════════════════════════════
+     BUILD DATA LINES — now solarData is fully populated
+     Each planet gets: a Line to logo + animated packet
+     Packets are large glow sprites so they're VISIBLE
+     ═══════════════════════════════════════════════════ */
+  solarData.forEach(function(ud, i) {
+    var hexCol = DATA_COLORS[i % DATA_COLORS.length];
+    var col = new THREE.Color(hexCol);
+
+    // Line: 2 verts, both updated every frame (planet → angel logo)
+    var geo = new THREE.BufferGeometry();
+    var positions = new Float32Array(6);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    var lineMat = new THREE.LineBasicMaterial({
+      color: col, transparent: true, opacity: 0.7
+    });
+    var line = new THREE.Line(geo, lineMat);
+    line.frustumCulled = false;
+    solarScene.add(line);
+
+    // Packet: large bright sphere + large glow sprite so it's clearly visible
+    // Sphere radius 3.5 = visible at this scene scale
+    var packetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(3.5, 8, 8),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0 })
+    );
+    solarScene.add(packetMesh);
+
+    // Large glow sprite behind packet — this makes it really pop
+    var packetGlow = mkGlow(hexCol, 28);
+    solarScene.add(packetGlow);
+
+    dataLines.push({
+      line: line, geo: geo,
+      packetMesh: packetMesh, packetGlow: packetGlow,
+      ud: ud,
+      phase: (i / solarData.length) * 2.0,
+      speed: 0.4 + (i % 5) * 0.09,
+    });
+  });
 
   animate();
 }
