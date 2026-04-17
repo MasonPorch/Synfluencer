@@ -138,31 +138,6 @@ class DMMessage(Base):
     thread = relationship("DMThread", back_populates="messages")
 
 
-# ─── Bilateral DMs ───────────────────────────────────────────────────────────
-class DirectThread(Base):
-    __tablename__ = "syn_direct_threads"
-    id             = Column(Integer, primary_key=True, index=True)
-    user_a_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always lower id
-    user_b_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always higher id
-    last_preview   = Column(String(200), default="")
-    last_sender_id = Column(Integer, default=0)
-    unread_a       = Column(Boolean, default=False)
-    unread_b       = Column(Boolean, default=False)
-    updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-    created_at     = Column(DateTime(timezone=True), server_default=func.now())
-    msgs           = relationship("DirectMessage", back_populates="thread",
-                                  cascade="all, delete-orphan", order_by="DirectMessage.created_at")
-
-class DirectMessage(Base):
-    __tablename__ = "syn_direct_messages"
-    id         = Column(Integer, primary_key=True, index=True)
-    thread_id  = Column(Integer, ForeignKey("syn_direct_threads.id"), nullable=False)
-    sender_id  = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
-    body       = Column(Text, nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    thread     = relationship("DirectThread", back_populates="msgs")
-
-
 class Contact(Base):
     """CRM contact — a brand, agent, or person the influencer manages."""
     __tablename__ = "syn_contacts"
@@ -311,13 +286,6 @@ class DMThreadCreate(BaseModel):
 class DMMessageCreate(BaseModel):
     body:    str
     from_me: Optional[bool] = True
-
-class DStart(BaseModel):
-    recipient_id: int
-    body:         str
-
-class DSend(BaseModel):
-    body: str
 
 # ══════════════════════════════════════════════
 # ADMIN EMAILS — auto-granted on login/register
@@ -804,121 +772,6 @@ def delete_thread(thread_id: int, u: User = Depends(get_current_user), db: Sessi
     thread = db.query(DMThread).filter(DMThread.id == thread_id, DMThread.owner_id == u.id).first()
     if not thread: raise HTTPException(404, "Thread not found")
     db.delete(thread); db.commit()
-
-# ─── helpers ────────────────────────────────────────────────────────────────
-def _ago(dt):
-    try:
-        s = max(0,(datetime.utcnow()-dt.replace(tzinfo=None)).total_seconds())
-        if s<60: return "just now"
-        if s<3600: return f"{int(s//60)}m ago"
-        if s<86400: return f"{int(s//3600)}h ago"
-        return f"{int(s//86400)}d ago"
-    except: return ""
-
-def _fmt_dt(t, my_id, db):
-    oid = t.user_b_id if t.user_a_id==my_id else t.user_a_id
-    o   = db.query(User).filter(User.id==oid).first()
-    unread = t.unread_a if t.user_a_id==my_id else t.unread_b
-    return {
-        "id": t.id,
-        "other_user": {
-            "id": o.id, "username": o.username,
-            "display_name": o.display_name or o.username,
-            "avatar_color": o.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
-            "avatar_url": o.avatar_url or "", "tier": o.tier or ""
-        } if o else {"id":oid,"username":"?","display_name":"Unknown","avatar_color":"","avatar_url":"","tier":""},
-        "last_preview": t.last_preview or "",
-        "last_sender_id": t.last_sender_id or 0,
-        "unread": bool(unread),
-        "time_ago": _ago(t.updated_at or t.created_at)
-    }
-
-def _fmt_dm(m, my_id):
-    return {"id":m.id,"body":m.body,"sender_id":m.sender_id,
-            "from_me":m.sender_id==my_id,"time_ago":_ago(m.created_at),
-            "created_at":m.created_at.isoformat()}
-
-# ─── user search ────────────────────────────────────────────────────────────
-@app.get("/api/users/search")
-def user_search(q: str="", u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    if not q or len(q.strip())<1: return []
-    lk=f"%{q.strip().lower()}%"
-    rows=db.query(User).filter(User.is_active==True, User.id!=u.id,
-        (User.username.ilike(lk)|User.display_name.ilike(lk))).limit(15).all()
-    return [{"id":r.id,"username":r.username,"display_name":r.display_name or r.username,
-             "avatar_color":r.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
-             "avatar_url":r.avatar_url or "","tier":r.tier or ""} for r in rows]
-
-# ─── direct message routes ───────────────────────────────────────────────────
-@app.get("/api/direct")
-def direct_inbox(u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    from sqlalchemy import or_
-    ts=db.query(DirectThread).filter(
-        or_(DirectThread.user_a_id==u.id, DirectThread.user_b_id==u.id)
-    ).order_by(DirectThread.updated_at.desc()).all()
-    return [_fmt_dt(t,u.id,db) for t in ts]
-
-@app.post("/api/direct", status_code=201)
-def direct_start(req: DStart, u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    if req.recipient_id==u.id: raise HTTPException(400,"Cannot message yourself")
-    rec=db.query(User).filter(User.id==req.recipient_id,User.is_active==True).first()
-    if not rec: raise HTTPException(404,"User not found")
-    body=(req.body or "").strip()
-    if not body: raise HTTPException(400,"Body required")
-    a,b=min(u.id,req.recipient_id),max(u.id,req.recipient_id)
-    t=db.query(DirectThread).filter(DirectThread.user_a_id==a,DirectThread.user_b_id==b).first()
-    if not t:
-        t=DirectThread(user_a_id=a,user_b_id=b); db.add(t); db.commit(); db.refresh(t)
-    msg=DirectMessage(thread_id=t.id,sender_id=u.id,body=body); db.add(msg)
-    t.last_preview=body[:80]; t.last_sender_id=u.id; t.updated_at=datetime.utcnow()
-    if u.id==a: t.unread_b=True
-    else: t.unread_a=True
-    db.commit(); db.refresh(t)
-    r=_fmt_dt(t,u.id,db); r["messages"]=[_fmt_dm(m,u.id) for m in t.msgs]; return r
-
-@app.get("/api/direct/{tid}")
-def direct_get(tid: int, u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    from sqlalchemy import or_
-    t=db.query(DirectThread).filter(DirectThread.id==tid,
-        or_(DirectThread.user_a_id==u.id,DirectThread.user_b_id==u.id)).first()
-    if not t: raise HTTPException(404,"Not found")
-    if u.id==t.user_a_id: t.unread_a=False
-    else: t.unread_b=False
-    db.commit()
-    r=_fmt_dt(t,u.id,db); r["messages"]=[_fmt_dm(m,u.id) for m in t.msgs]; return r
-
-@app.post("/api/direct/{tid}/messages", status_code=201)
-def direct_send(tid: int, req: DSend, u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    from sqlalchemy import or_
-    t=db.query(DirectThread).filter(DirectThread.id==tid,
-        or_(DirectThread.user_a_id==u.id,DirectThread.user_b_id==u.id)).first()
-    if not t: raise HTTPException(404,"Not found")
-    body=(req.body or "").strip()
-    if not body: raise HTTPException(400,"Body required")
-    msg=DirectMessage(thread_id=tid,sender_id=u.id,body=body); db.add(msg)
-    t.last_preview=body[:80]; t.last_sender_id=u.id; t.updated_at=datetime.utcnow()
-    if u.id==t.user_a_id: t.unread_b=True
-    else: t.unread_a=True
-    db.commit(); db.refresh(msg)
-    return _fmt_dm(msg,u.id)
-
-@app.get("/api/direct/{tid}/poll")
-def direct_poll(tid: int, after: str="", u: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    from sqlalchemy import or_
-    t=db.query(DirectThread).filter(DirectThread.id==tid,
-        or_(DirectThread.user_a_id==u.id,DirectThread.user_b_id==u.id)).first()
-    if not t: raise HTTPException(404,"Not found")
-    msgs=t.msgs
-    if after:
-        try:
-            adt=datetime.fromisoformat(after.replace("Z",""))
-            msgs=[m for m in msgs if m.created_at.replace(tzinfo=None)>adt]
-        except: pass
-    if u.id==t.user_a_id: t.unread_a=False
-    else: t.unread_b=False
-    db.commit()
-    return [_fmt_dm(m,u.id) for m in msgs]
-
 
 def require_admin(u: User = Depends(get_current_user)):
     if not u.is_admin:
@@ -1413,6 +1266,28 @@ async def upload_avatar(file: UploadFile = File(...), u: User = Depends(get_curr
     u.avatar_url = avatar_url
     db.commit()
     return {"avatar_url": u.avatar_url}
+
+
+@app.get("/api/users/search")
+def search_users(q: str = "", u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Search platform users by username or display name — used for CRM Name autocomplete and DMs."""
+    if not q or len(q.strip()) < 1:
+        return []
+    like = f"%{q.strip().lower()}%"
+    rows = db.query(User).filter(
+        User.is_active == True,
+        User.id != u.id,
+        (User.username.ilike(like) | User.display_name.ilike(like))
+    ).limit(15).all()
+    return [
+        {"id": r.id, "username": r.username,
+         "display_name": r.display_name or r.username,
+         "avatar_color": r.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
+         "avatar_url":   r.avatar_url or "",
+         "tier":         r.tier or "",
+         "email":        r.email}
+        for r in rows
+    ]
 
 @app.get("/api/users/{username}")
 def get_user_profile(username: str, request: Request = None, db: Session = Depends(get_db)):
