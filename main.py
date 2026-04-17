@@ -7,7 +7,7 @@ Synfluencer Backend
 - DMs (per-user message threads)
 """
 from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
 from sqlalchemy.ext.declarative import declarative_base
@@ -136,6 +136,31 @@ class DMMessage(Base):
     from_me    = Column(Boolean, default=False)  # True = sent by the user, False = received
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     thread = relationship("DMThread", back_populates="messages")
+
+
+# ── Real bilateral user-to-user DMs ──────────────────────────────────────────
+class DirectThread(Base):
+    """A bilateral DM thread between two registered users."""
+    __tablename__ = "syn_direct_threads"
+    id           = Column(Integer, primary_key=True, index=True)
+    user_a_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always lower user_id
+    user_b_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always higher user_id
+    last_preview = Column(String(200), default="")
+    last_sender_id = Column(Integer, default=0)
+    updated_at   = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    messages     = relationship("DirectMessage", back_populates="thread",
+                                cascade="all, delete-orphan", order_by="DirectMessage.created_at")
+
+class DirectMessage(Base):
+    """A single message in a DirectThread."""
+    __tablename__ = "syn_direct_messages"
+    id         = Column(Integer, primary_key=True, index=True)
+    thread_id  = Column(Integer, ForeignKey("syn_direct_threads.id"), nullable=False)
+    sender_id  = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    body       = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    thread     = relationship("DirectThread", back_populates="messages")
 
 
 class Contact(Base):
@@ -287,6 +312,13 @@ class DMMessageCreate(BaseModel):
     body:    str
     from_me: Optional[bool] = True
 
+class DirectMessageCreate(BaseModel):
+    body: str
+
+class DirectThreadStart(BaseModel):
+    recipient_id: int
+    body:         str
+
 # ══════════════════════════════════════════════
 # ADMIN EMAILS — auto-granted on login/register
 # ══════════════════════════════════════════════
@@ -339,33 +371,22 @@ def update_tier(user: User):
 # ══════════════════════════════════════════════
 
 async def upload_to_cloudinary(file_bytes: bytes, filename: str, resource_type: str) -> dict:
-    import base64, mimetypes
-    def base64_fallback():
-        mime = mimetypes.guess_type(filename)[0] or ("image/jpeg" if resource_type == "image" else "video/mp4")
-        b64 = base64.b64encode(file_bytes).decode()
-        return {"url": f"data:{mime};base64,{b64}", "public_id": ""}
-
     if not CLOUDINARY_CLOUD or not CLOUDINARY_KEY or not CLOUDINARY_SECRET:
-        return base64_fallback()
-
+        raise HTTPException(502, "Media storage not configured")
     import hashlib, hmac, time
-    try:
-        timestamp = str(int(time.time()))
-        params = f"timestamp={timestamp}"
-        sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
-        url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/upload"
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            r = await client.post(url, data={
-                "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig,
-            }, files={"file": (filename, file_bytes)})
-            if r.status_code != 200:
-                print(f"[CLOUDINARY ERROR] {r.text[:300]} — falling back to base64")
-                return base64_fallback()
-            data = r.json()
-            return {"url": data.get("secure_url", ""), "public_id": data.get("public_id", "")}
-    except Exception as e:
-        print(f"[CLOUDINARY EXCEPTION] {e} — falling back to base64")
-        return base64_fallback()
+    timestamp = str(int(time.time()))
+    params = f"timestamp={timestamp}"
+    sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
+    url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/upload"
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.post(url, data={
+            "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig,
+        }, files={"file": (filename, file_bytes)})
+        if r.status_code != 200:
+            print(f"[CLOUDINARY ERROR] {r.text[:300]}")
+            raise HTTPException(502, "Media upload failed")
+        data = r.json()
+        return {"url": data.get("secure_url",""), "public_id": data.get("public_id","")}
 
 async def delete_from_cloudinary(public_id: str, resource_type: str):
     if not public_id or not CLOUDINARY_CLOUD: return
@@ -644,12 +665,9 @@ async def upload_media(file: UploadFile = File(...), current_user: User = Depend
 # ══════════════════════════════════════════════
 
 @app.get("/api/posts")
-def get_posts(limit: int = 20, offset: int = 0, tag: str = "", request: Request = None, db: Session = Depends(get_db)):
+def get_posts(limit: int = 20, offset: int = 0, request: Request = None, db: Session = Depends(get_db)):
     u = get_optional_user(request, db) if request else None
-    q = db.query(Post).order_by(Post.created_at.desc())
-    if tag:
-        q = q.filter(Post.tag == tag)
-    posts = q.offset(offset).limit(limit).all()
+    posts = db.query(Post).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
     return [fmt_post(p, u.id if u else None) for p in posts]
 
 @app.post("/api/posts", status_code=201)
@@ -787,7 +805,131 @@ def delete_thread(thread_id: int, u: User = Depends(get_current_user), db: Sessi
     if not thread: raise HTTPException(404, "Thread not found")
     db.delete(thread); db.commit()
 
-def require_admin(u: User = Depends(get_current_user)):
+# ══════════════════════════════════════════════
+# USER SEARCH (for starting DMs)
+# ══════════════════════════════════════════════
+
+@app.get("/api/users/search")
+def search_users(q: str = "", u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not q or len(q) < 2:
+        return []
+    q_lower = f"%{q.lower()}%"
+    users = db.query(User).filter(
+        User.is_active == True,
+        User.id != u.id,
+        (User.username.ilike(q_lower) | User.display_name.ilike(q_lower))
+    ).limit(10).all()
+    return [{"id": us.id, "username": us.username, "display_name": us.display_name,
+             "avatar_color": us.avatar_color or "linear-gradient(135deg,var(--hot),#B721FF)",
+             "avatar_url": us.avatar_url or "", "tier": us.tier} for us in users]
+
+# ══════════════════════════════════════════════
+# DIRECT MESSAGES (bilateral user-to-user)
+# ══════════════════════════════════════════════
+
+def _fmt_direct_thread(thread: DirectThread, my_id: int, db: Session) -> dict:
+    d = thread.updated_at or thread.created_at
+    d = d.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = (f"{int(s//60)}m ago" if s < 3600
+                else f"{int(s//3600)}h ago" if s < 86400
+                else f"{int(s//86400)}d ago")
+    other_id = thread.user_b_id if thread.user_a_id == my_id else thread.user_a_id
+    other = db.query(User).filter(User.id == other_id).first()
+    unread = (thread.last_sender_id != 0 and thread.last_sender_id != my_id and bool(thread.last_preview))
+    return {
+        "id": thread.id,
+        "other_user": {
+            "id": other.id, "username": other.username,
+            "display_name": other.display_name,
+            "avatar_color": other.avatar_color or "linear-gradient(135deg,var(--hot),#B721FF)",
+            "avatar_url": other.avatar_url or "", "tier": other.tier
+        } if other else {"id": other_id, "username": "unknown", "display_name": "Unknown",
+                         "avatar_color": "linear-gradient(135deg,var(--hot),#B721FF)", "avatar_url": "", "tier": ""},
+        "last_preview": thread.last_preview,
+        "last_sender_id": thread.last_sender_id,
+        "unread": unread,
+        "time_ago": time_ago,
+    }
+
+def _fmt_direct_message(msg: DirectMessage, my_id: int) -> dict:
+    d = msg.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = (f"{int(s//60)}m ago" if s < 3600
+                else f"{int(s//3600)}h ago" if s < 86400
+                else f"{int(s//86400)}d ago")
+    return {"id": msg.id, "body": msg.body, "sender_id": msg.sender_id,
+            "from_me": msg.sender_id == my_id, "time_ago": time_ago,
+            "created_at": msg.created_at.isoformat()}
+
+@app.get("/api/direct")
+def list_direct_threads(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import or_
+    threads = db.query(DirectThread).filter(
+        or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
+    ).order_by(DirectThread.updated_at.desc()).all()
+    return [_fmt_direct_thread(t, u.id, db) for t in threads]
+
+@app.post("/api/direct", status_code=201)
+def start_direct_thread(req: DirectThreadStart, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import or_, and_
+    if req.recipient_id == u.id:
+        raise HTTPException(400, "Cannot message yourself")
+    recipient = db.query(User).filter(User.id == req.recipient_id, User.is_active == True).first()
+    if not recipient:
+        raise HTTPException(404, "User not found")
+    if not req.body.strip():
+        raise HTTPException(400, "Message body required")
+    # Ensure canonical ordering: lower id = user_a
+    a_id = min(u.id, req.recipient_id)
+    b_id = max(u.id, req.recipient_id)
+    # Check if thread already exists
+    thread = db.query(DirectThread).filter(
+        DirectThread.user_a_id == a_id, DirectThread.user_b_id == b_id
+    ).first()
+    if not thread:
+        thread = DirectThread(user_a_id=a_id, user_b_id=b_id,
+                              last_preview=req.body.strip()[:80], last_sender_id=u.id)
+        db.add(thread); db.commit(); db.refresh(thread)
+    msg = DirectMessage(thread_id=thread.id, sender_id=u.id, body=req.body.strip())
+    db.add(msg)
+    thread.last_preview = req.body.strip()[:80]
+    thread.last_sender_id = u.id
+    thread.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(msg)
+    result = _fmt_direct_thread(thread, u.id, db)
+    result["messages"] = [_fmt_direct_message(m, u.id) for m in thread.messages]
+    return result
+
+@app.get("/api/direct/{thread_id}")
+def get_direct_thread(thread_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import or_
+    thread = db.query(DirectThread).filter(
+        DirectThread.id == thread_id,
+        or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
+    ).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    result = _fmt_direct_thread(thread, u.id, db)
+    result["messages"] = [_fmt_direct_message(m, u.id) for m in thread.messages]
+    return result
+
+@app.post("/api/direct/{thread_id}/messages", status_code=201)
+def send_direct_message(thread_id: int, req: DirectMessageCreate,
+                        u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import or_
+    thread = db.query(DirectThread).filter(
+        DirectThread.id == thread_id,
+        or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
+    ).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    if not req.body.strip(): raise HTTPException(400, "Message body required")
+    msg = DirectMessage(thread_id=thread_id, sender_id=u.id, body=req.body.strip())
+    db.add(msg)
+    thread.last_preview = req.body.strip()[:80]
+    thread.last_sender_id = u.id
+    thread.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(msg)
+    return _fmt_direct_message(msg, u.id)
     if not u.is_admin:
         raise HTTPException(403, "Admin access required")
     return u
@@ -796,19 +938,19 @@ def require_admin(u: User = Depends(get_current_user)):
 def portal(): return FileResponse("/app/portal.html")
 
 @app.get("/command")
-def command_center_redirect(): return RedirectResponse(url="/", status_code=301)
+def command_center(): return FileResponse("/app/command.html")
 
 @app.get("/studio")
 def studio(): return FileResponse("/app/studio.html")
 
 @app.get("/command.js")
-def command_js(): return RedirectResponse(url="/", status_code=301)
+def command_js(): return FileResponse("/app/command.js", media_type="application/javascript")
 
 @app.get("/studio.js")
 def studio_js(): return FileResponse("/app/studio.js", media_type="application/javascript")
 
 @app.get("/command.css")
-def command_css(): return RedirectResponse(url="/", status_code=301)
+def command_css(): return FileResponse("/app/command.css", media_type="text/css")
 
 @app.get("/studio.css")
 def studio_css(): return FileResponse("/app/studio.css", media_type="text/css")
