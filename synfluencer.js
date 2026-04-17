@@ -209,7 +209,7 @@ function synNav(panel) {
   if (btn) btn.classList.add('on');
 
   // Show / hide panels
-  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command'];
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command', 'messages'];
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
@@ -218,6 +218,7 @@ function synNav(panel) {
 
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
+  if (panel === 'messages') { loadDMInbox(); }
   if (panel === 'command') {
     if (typeof toggleCmdDropdown === 'function') toggleCmdDropdown(true);
     if (typeof populateIdentity === 'function') populateIdentity();
@@ -336,17 +337,11 @@ async function loadFeed(offset) {
     if (!offset) reel.innerHTML = '';
     if (posts.length === 0 && !offset) { reel.innerHTML = buildEmptyFeed(); return; }
 
-    // Remove any existing "load more" button before appending
-    reel.querySelectorAll('.load-more-wrap').forEach(el => el.remove());
-
     posts.forEach(p => reel.insertAdjacentHTML('beforeend', buildPost(p)));
-
-    if (posts.length >= 20) {
-      reel.insertAdjacentHTML('beforeend', `
-        <div class="load-more-wrap" style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
-          <button onclick="this.closest('.load-more-wrap').remove();loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
-        </div>`);
-    }
+    reel.insertAdjacentHTML('beforeend', `
+      <div style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
+        <button onclick="loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
+      </div>`);
 
     renderStories(posts);
     updateLeaderboardWidget();
@@ -393,9 +388,9 @@ function buildPost(p) {
   return `
   <div class="post" id="post-${p.id}" data-postid="${p.id}">
     <div class="post-hdr">
-      <a href="/u/${escHtml(p.author.username)}" target="_top" style="text-decoration:none" onclick="event.stopPropagation()"><div class="post-av" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div></a>
+      <div class="post-av" style="background:${escHtml(p.author.avatar_color)}">${escHtml(p.author.initials)}</div>
       <div style="flex:1">
-        <div class="post-author"><a href="/u/${escHtml(p.author.username)}" target="_top" style="color:inherit;text-decoration:none" onclick="event.stopPropagation()">${escHtml(p.author.display_name)}</a> <span class="tier-pill" style="${tierStyle}">${tierIcon(p.author.tier)} ${escHtml(p.author.tier)}</span> ${youTag}</div>
+        <div class="post-author">${escHtml(p.author.display_name)} <span class="tier-pill" style="${tierStyle}">${tierIcon(p.author.tier)} ${escHtml(p.author.tier)}</span> ${youTag}</div>
         <div class="post-time">${escHtml(p.time_ago)} ${tagHtml}</div>
       </div>
       <button class="post-menu" onclick="togglePostMenu(${p.id},this)">···</button>
@@ -408,6 +403,7 @@ function buildPost(p) {
       <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
       <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
       ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act follow-btn" id="follow-' + p.author.id + '" onclick="toggleFollow(' + p.author.id + ',this)" style="font-size:.7rem">' + (isFollowing(p.author.id) ? '✓ Following' : '+ Follow') + '</button>' : ''}
+      ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act" data-dmuid="' + p.author.id + '" data-dmname="' + (p.author.display_name||p.author.username||'').replace(/"/g,\'\').replace(/</g,\'\') + '" onclick="openDMFromProfile(parseInt(this.dataset.dmuid),this.dataset.dmname)" style="font-size:.7rem">💬 Message</button>' : ''}
       <div class="pts-tag"><div class="pts-tag-dot"></div>🪙 +${p.pts} tokens</div>
     </div>
   </div>`;
@@ -527,53 +523,21 @@ async function deletePost(id, btn) {
 function switchTab(btn, tab) {
   document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
   if (btn) btn.classList.add('on');
-  // Close niche dropdown if open
-  const nd = document.getElementById('niche-dropdown');
-  if (nd) nd.style.display = 'none';
   const reel       = document.getElementById('reel');
+  const grid       = document.getElementById('grid');
+  const liveView   = document.getElementById('live-view');
   const fypView    = document.getElementById('fyp-view');
   const followView = document.getElementById('following-view');
   const nicheView  = document.getElementById('niche-view');
-  const liveView   = document.getElementById('live-view');
-  [reel, fypView, followView, nicheView, liveView].forEach(el => { if (el) el.style.display = 'none'; });
-  if (tab === 'live')       { if (liveView)    { liveView.style.display = 'flex'; renderLiveTab(); } }
+  [reel, grid, liveView, fypView, followView, nicheView].forEach(el => { if (el) el.style.display = 'none'; });
+  if (tab === 'grid')           { if (grid)        { grid.style.display = 'grid'; renderGrid(); } }
+  else if (tab === 'live')      { if (liveView)    { liveView.style.display = 'flex'; renderLiveTab(); } }
+  else if (tab === 'fyp')       { if (fypView)     { fypView.style.display = ''; renderFYP(); } }
   else if (tab === 'following') { if (followView)  { followView.style.display = ''; renderFollowing(); } }
   else if (tab === 'niche')     { if (nicheView)   { nicheView.style.display = ''; renderNiche(currentNiche); } }
-  else if (tab === 'fyp')       { if (fypView)     { fypView.style.display = ''; renderFYP(); } }
-  else                          { if (fypView)     { fypView.style.display = ''; renderFYP(); } } // default = FYP
+  else                          { if (reel)        { reel.style.display = ''; } }
 }
 
-/* Niche dropdown toggle */
-function toggleNicheDropdown(btn) {
-  const dd = document.getElementById('niche-dropdown');
-  if (!dd) return;
-  if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
-  // Build dropdown content
-  dd.innerHTML = NICHE_LIST.map(n =>
-    `<button onclick="selectNicheFromDropdown('${n.tag}','${n.emoji} ${n.label}')" style="display:block;width:100%;text-align:left;padding:.4rem .75rem;background:none;border:none;color:var(--txt);font-size:.8rem;cursor:pointer;border-radius:7px;font-family:'DM Sans',sans-serif;white-space:nowrap" onmouseover="this.style.background='rgba(255,255,255,.06)'" onmouseout="this.style.background='none'">${n.emoji} ${n.label}</button>`
-  ).join('');
-  dd.style.display = 'block';
-  document.querySelectorAll('.htab').forEach(t => t.classList.remove('on'));
-  btn.classList.add('on');
-  // Close when clicking outside
-  setTimeout(() => {
-    function closeDD(e) { if (!dd.contains(e.target) && e.target !== btn) { dd.style.display='none'; document.removeEventListener('click',closeDD); } }
-    document.addEventListener('click', closeDD);
-  }, 0);
-}
-
-function selectNicheFromDropdown(tag, label) {
-  const dd = document.getElementById('niche-dropdown');
-  if (dd) dd.style.display = 'none';
-  const btn = document.getElementById('htab-niche');
-  if (btn) { document.querySelectorAll('.htab').forEach(t=>t.classList.remove('on')); btn.classList.add('on'); }
-  currentNiche = tag;
-  const nicheView = document.getElementById('niche-view');
-  [document.getElementById('reel'), document.getElementById('fyp-view'),
-   document.getElementById('following-view'), document.getElementById('live-view')
-  ].forEach(el => { if(el) el.style.display='none'; });
-  if (nicheView) { nicheView.style.display = ''; renderNiche(tag); }
-}
 
 /* ══════════════════════════════════════════════
    NICHE REGISTRY
@@ -712,18 +676,11 @@ function renderNiche(tag) {
   if (!container) return;
   if (!tag) { container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Pick a niche above</div>'; return; }
   const n = NICHE_LIST.find(x => x.tag === tag);
-  container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Loading…</div>';
-  fetch(API + '/api/posts?limit=40&tag=' + encodeURIComponent(tag), {
-    headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
-  }).then(r => r.ok ? r.json() : []).then(posts => {
-    container.innerHTML = '<div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);font-size:.82rem;font-weight:600">' + (n ? n.emoji + ' ' + n.label : tag) + ' · ' + posts.length + ' posts</div>';
-    if (!posts.length) { container.insertAdjacentHTML('beforeend', '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No posts tagged with this niche yet</div>'); return; }
-    posts.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
-  }).catch(() => {
-    container.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">Could not load niche feed</div>';
-  });
+  const filtered = allPosts.filter(p => postNicheTags(p).includes(tag));
+  container.innerHTML = '<div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);font-size:.82rem;font-weight:600">' + (n ? n.emoji + ' ' + n.label : tag) + ' · ' + filtered.length + ' posts</div>';
+  if (!filtered.length) { container.insertAdjacentHTML('beforeend', '<div style="padding:2rem;text-align:center;color:var(--muted);font-size:.8rem">No posts tagged with this niche yet</div>'); return; }
+  filtered.forEach(p => container.insertAdjacentHTML('beforeend', buildPost(p)));
 }
-
 
 
 function renderGrid() {
@@ -859,7 +816,7 @@ async function updateLeaderboardWidget() {
       : `background:${escHtml(u.avatar_color||'#FF3CAC')};`;
     const avInner = u.avatar_url ? '' : escHtml((u.initials||'?').slice(0,2));
 
-    html += `<div style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}${u.username?'cursor:pointer;':''}" ${u.username?`onclick="window.top.location.href='/u/${escHtml(u.username)}'"`:''} title="${u.username?'View profile':''}">
+    html += `<div style="padding:.42rem .85rem;display:flex;align-items:center;gap:.55rem;border-bottom:1px solid var(--border);${isYou?'background:rgba(255,60,172,.045);':''}">
       <div style="width:20px;text-align:center;font-size:${rank<=3?'.9rem':'.65rem'};font-weight:700;color:${rank<=3?rankColors[rank-1]:'var(--muted)'};flex-shrink:0">${rankDisplay}</div>
       <div style="width:28px;height:28px;border-radius:50%;${avBg}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;border:1.5px solid ${isYou?'var(--hot)':'transparent'}">${avInner}</div>
       <div style="flex:1;min-width:0">
@@ -1018,16 +975,12 @@ function openPostModal() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem">
         <div class="form-group" style="margin:0">
-          <label>Niche</label>
-          <div style="position:relative">
-            <input id="nicheSearch" class="form-input" placeholder="Search niche…" autocomplete="off" oninput="filterNicheOptions(this.value)" onfocus="document.getElementById('nicheOpts').style.display='block'" style="font-size:.82rem">
-            <div id="nicheOpts" style="display:none;position:absolute;top:110%;left:0;right:0;background:#0d1117;border:1px solid var(--border);border-radius:10px;z-index:300;max-height:180px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.7)"></div>
-          </div>
-          <input type="hidden" id="postTag" value="">
+          <label>Emoji</label>
+          <input id="postEmoji" class="form-input" value="✨" maxlength="4" style="text-align:center;font-size:1.2rem">
         </div>
         <div class="form-group" style="margin:0">
-          <label>Event tag <span style="color:var(--muted);font-size:.68rem">(optional)</span></label>
-          <input id="postEventTag" class="form-input" placeholder="Art Basel After-Party" maxlength="80">
+          <label>Event tag</label>
+          <input id="postTag" class="form-input" placeholder="Art Basel After-Party" maxlength="80">
         </div>
       </div>
       <div class="form-group">
@@ -1055,36 +1008,6 @@ function openPostModal() {
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
   document.getElementById('postCaption').focus();
-  // Populate niche options on open
-  filterNicheOptions('');
-  // Close niche dropdown on outside click
-  document.addEventListener('mousedown', function closeOpts(e) {
-    const opts = document.getElementById('nicheOpts');
-    const inp  = document.getElementById('nicheSearch');
-    if (opts && inp && !opts.contains(e.target) && e.target !== inp) { opts.style.display='none'; }
-    if (!document.getElementById('postModal')) document.removeEventListener('mousedown', closeOpts);
-  });
-}
-
-function filterNicheOptions(query) {
-  const opts = document.getElementById('nicheOpts');
-  const inp  = document.getElementById('nicheSearch');
-  if (!opts) return;
-  const q = (query || '').toLowerCase().trim();
-  const filtered = q ? NICHE_LIST.filter(n => n.label.toLowerCase().includes(q) || n.tag.toLowerCase().includes(q)) : NICHE_LIST;
-  opts.style.display = filtered.length ? 'block' : 'none';
-  opts.innerHTML = filtered.map(n =>
-    `<button type="button" onmousedown="selectPostNiche('${n.tag}','${n.emoji} ${n.label}')" style="display:block;width:100%;text-align:left;padding:.38rem .75rem;background:none;border:none;color:var(--txt);font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap" onmouseover="this.style.background='rgba(255,255,255,.07)'" onmouseout="this.style.background='none'">${n.emoji} ${n.label}</button>`
-  ).join('');
-}
-
-function selectPostNiche(tag, label) {
-  const inp = document.getElementById('nicheSearch');
-  const hidden = document.getElementById('postTag');
-  const opts = document.getElementById('nicheOpts');
-  if (inp) inp.value = label;
-  if (hidden) hidden.value = tag;
-  if (opts) opts.style.display = 'none';
 }
 
 async function handleMediaSelect(input) {
@@ -1131,9 +1054,8 @@ async function handleMediaSelect(input) {
 
 async function submitPost() {
   const caption = document.getElementById('postCaption').value.trim();
-  const tag = document.getElementById('postTag').value.trim(); // niche tag from dropdown
-  const eventTag = (document.getElementById('postEventTag') || {}).value?.trim() || '';
-  const emoji = NICHE_LIST.find(n=>n.tag===tag)?.emoji || '✨'; // derive emoji from niche
+  const emoji = document.getElementById('postEmoji').value || '✨';
+  const tag = document.getElementById('postTag').value.trim();
   const mediaUrl = document.getElementById('uploadedUrl').value;
   const mediaType = document.getElementById('uploadedType').value;
   const mediaPid = document.getElementById('uploadedPid').value;
@@ -1144,7 +1066,7 @@ async function submitPost() {
   try {
     const body = new FormData();
     body.append('caption', caption); body.append('emoji', emoji);
-    body.append('tag', tag || eventTag); body.append('media_url', mediaUrl);
+    body.append('tag', tag); body.append('media_url', mediaUrl);
     body.append('media_type', mediaType); body.append('media_public_id', mediaPid);
     const res = await fetch(API + '/api/posts', {
       method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body
@@ -1316,7 +1238,7 @@ function renderLeaderboard() {
       const isYou = currentUser && u.id === currentUser.user_id;
       const pct = Math.round(((u.influence_score||0) / topScore) * 100);
       const rank = i + 1;
-      return `<div class="lb-row${isYou?' you':''}" ${u.username ? `onclick="window.top.location.href='/u/${escHtml(u.username)}'"` : ''} style="${u.username?'cursor:pointer':''}" title="${u.username?'View '+escHtml(u.display_name||u.username)+'\'s profile':''}">
+      return `<div class="lb-row${isYou?' you':''}">
         <div class="lb-num${rank<=3?' top3':''}${isYou?' y':''}">${rank}</div>
         <div class="lb-av" style="background:${escHtml(u.avatar_color)}">${escHtml(u.initials||'?')}</div>
         <div class="lb-info">
@@ -2251,6 +2173,289 @@ function sendReply() {}
 function deleteCurrentThread() {}
 
 /* ══════════════════════════════════════════════
+   DIRECT MESSAGES (Instagram-style bilateral DMs)
+══════════════════════════════════════════════ */
+
+let dmThreads = [];
+let activeDMThreadId = null;
+let dmPollTimer = null;
+
+async function loadDMInbox() {
+  if (!currentUser) return;
+  try {
+    const r = await fetch(API + '/api/direct', { headers: authHeaders() });
+    if (!r.ok) return;
+    dmThreads = await r.json();
+    renderDMInbox();
+    updateDMUnreadBadge();
+  } catch(e) { console.error('loadDMInbox', e); }
+}
+
+function renderDMInbox() {
+  const list = document.getElementById('dm-inbox-list');
+  if (!list) return;
+  if (!dmThreads.length) {
+    list.innerHTML = `<div style="padding:2rem 1rem;text-align:center;color:var(--muted);font-size:.82rem">No messages yet.<br><br><button onclick="openNewDM()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;padding:.38rem .9rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif">Start a conversation</button></div>`;
+    return;
+  }
+  list.innerHTML = dmThreads.map(t => {
+    const u = t.other_user;
+    const initials = (u.display_name || u.username || '?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const avatarStyle = u.avatar_url
+      ? `background:url(${u.avatar_url}) center/cover no-repeat`
+      : `background:${u.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'}`;
+    const active = activeDMThreadId === t.id ? 'background:rgba(0,212,255,.08);' : '';
+    const unreadDot = t.unread ? `<span style="width:8px;height:8px;border-radius:50%;background:var(--hot);flex-shrink:0"></span>` : '';
+    return `<div onclick="openDMThread(${t.id})" style="display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;cursor:pointer;${active}border-bottom:1px solid var(--border);transition:background .15s" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='${activeDMThreadId===t.id?'rgba(0,212,255,.08)':'transparent'}'">
+      <div style="width:40px;height:40px;border-radius:50%;${avatarStyle};display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':initials}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:.3rem">
+          <span style="font-weight:${t.unread?700:500};font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(u.display_name||u.username)}</span>
+          <span style="font-size:.68rem;color:var(--muted);white-space:nowrap">${t.time_ago}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:.4rem">
+          <span style="font-size:.75rem;color:${t.unread?'var(--txt)':'var(--muted)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${t.unread?500:400};flex:1">${escHtml(t.last_preview||'')}</span>
+          ${unreadDot}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function openDMThread(threadId) {
+  activeDMThreadId = threadId;
+  renderDMInbox(); // re-render to highlight active
+
+  // Show thread view, hide others
+  const threadView = document.getElementById('dm-thread-view');
+  const emptyState = document.getElementById('dm-empty-state');
+  const newScreen  = document.getElementById('dm-new-screen');
+  if (emptyState)  emptyState.style.display = 'none';
+  if (newScreen)   { newScreen.style.display = 'none'; newScreen.classList.remove('dm-fullscreen'); }
+  if (threadView)  { threadView.style.display = 'flex'; threadView.classList.add('dm-fullscreen'); }
+
+  try {
+    const r = await fetch(API + `/api/direct/${threadId}`, { headers: authHeaders() });
+    if (!r.ok) return;
+    const data = await r.json();
+    // Update thread in list
+    const idx = dmThreads.findIndex(t => t.id === threadId);
+    if (idx >= 0) { dmThreads[idx] = { ...dmThreads[idx], ...data, messages: undefined }; dmThreads[idx].unread = false; }
+    renderDMInbox();
+    updateDMUnreadBadge();
+    // Populate header
+    const u = data.other_user;
+    const initials = (u.display_name||u.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const avatarEl = document.getElementById('dm-thread-avatar');
+    const nameEl   = document.getElementById('dm-thread-name');
+    const unameEl  = document.getElementById('dm-thread-username');
+    if (avatarEl) {
+      if (u.avatar_url) { avatarEl.style.backgroundImage = `url(${u.avatar_url})`; avatarEl.style.backgroundSize='cover'; avatarEl.style.backgroundPosition='center'; avatarEl.textContent=''; }
+      else { avatarEl.style.background = u.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'; avatarEl.textContent = initials; avatarEl.style.backgroundImage=''; }
+    }
+    if (nameEl)  nameEl.textContent  = u.display_name || u.username;
+    if (unameEl) unameEl.textContent = u.username ? '@'+u.username : '';
+    renderDMMessages(data.messages || []);
+    // Start polling for new messages
+    clearInterval(dmPollTimer);
+    dmPollTimer = setInterval(() => pollDMMessages(threadId), 4000);
+  } catch(e) { console.error('openDMThread', e); }
+}
+
+function renderDMMessages(messages) {
+  const list = document.getElementById('dm-messages-list');
+  if (!list) return;
+  if (!messages.length) {
+    list.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:.8rem;margin-top:2rem">Say hello! 👋</div>`;
+    return;
+  }
+  const myId = currentUser && (currentUser.user_id || currentUser.id);
+  list.innerHTML = messages.map(m => {
+    const fromMe = m.from_me || m.sender_id === myId;
+    return `<div style="display:flex;justify-content:${fromMe?'flex-end':'flex-start'};margin-bottom:.15rem">
+      <div style="max-width:70%;background:${fromMe?'linear-gradient(135deg,var(--hot),#B721FF)':'var(--card2)'};color:${fromMe?'#fff':'var(--txt)'};padding:.5rem .85rem;border-radius:${fromMe?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.4;word-break:break-word">${escHtml(m.body)}</div>
+    </div>
+    <div style="text-align:${fromMe?'right':'left'};font-size:.65rem;color:var(--muted);margin-bottom:.3rem;padding:0 .3rem">${m.time_ago}</div>`;
+  }).join('');
+  list.scrollTop = list.scrollHeight;
+}
+
+async function pollDMMessages(threadId) {
+  if (!currentUser || activeDMThreadId !== threadId) { clearInterval(dmPollTimer); return; }
+  try {
+    const r = await fetch(API + `/api/direct/${threadId}`, { headers: authHeaders() });
+    if (!r.ok) return;
+    const data = await r.json();
+    renderDMMessages(data.messages || []);
+  } catch(e) {}
+}
+
+async function sendDM() {
+  if (!currentUser || !activeDMThreadId) return;
+  const input = document.getElementById('dm-compose-input');
+  if (!input) return;
+  const body = input.value.trim();
+  if (!body) return;
+  input.value = '';
+  try {
+    const r = await fetch(API + `/api/direct/${activeDMThreadId}/messages`, {
+      method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body })
+    });
+    if (!r.ok) return;
+    // Reload full thread to get updated messages
+    const tr = await fetch(API + `/api/direct/${activeDMThreadId}`, { headers: authHeaders() });
+    if (tr.ok) { const data = await tr.json(); renderDMMessages(data.messages||[]); }
+    // Reload inbox preview
+    loadDMInbox();
+  } catch(e) { console.error('sendDM', e); }
+}
+
+function openNewDM() {
+  activeDMThreadId = null;
+  const newScreen  = document.getElementById('dm-new-screen');
+  const threadView = document.getElementById('dm-thread-view');
+  const emptyState = document.getElementById('dm-empty-state');
+  if (threadView)  { threadView.style.display = 'none'; threadView.classList.remove('dm-fullscreen'); }
+  if (emptyState)  emptyState.style.display = 'none';
+  if (newScreen)   { newScreen.style.display = 'flex'; newScreen.classList.add('dm-fullscreen'); }
+  clearInterval(dmPollTimer);
+  const input = document.getElementById('dm-search-input');
+  if (input) { input.value = ''; input.focus(); }
+  const results = document.getElementById('dm-search-results');
+  if (results) results.innerHTML = '';
+}
+
+function closeDMNew() {
+  const newScreen  = document.getElementById('dm-new-screen');
+  const emptyState = document.getElementById('dm-empty-state');
+  if (newScreen) { newScreen.style.display = 'none'; newScreen.classList.remove('dm-fullscreen'); }
+  if (emptyState) emptyState.style.display = 'flex';
+  if (activeDMThreadId) openDMThread(activeDMThreadId);
+}
+
+function closeDMThread() {
+  activeDMThreadId = null;
+  clearInterval(dmPollTimer);
+  const threadView = document.getElementById('dm-thread-view');
+  const emptyState = document.getElementById('dm-empty-state');
+  if (threadView) { threadView.style.display = 'none'; threadView.classList.remove('dm-fullscreen'); }
+  if (emptyState) emptyState.style.display = 'flex';
+  renderDMInbox();
+}
+
+let dmSearchTimer = null;
+async function dmSearchUsers(q) {
+  clearTimeout(dmSearchTimer);
+  const results = document.getElementById('dm-search-results');
+  if (!results) return;
+  if (!q || q.length < 2) { results.innerHTML = ''; return; }
+  dmSearchTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(API + `/api/users/search?q=${encodeURIComponent(q)}`, { headers: authHeaders() });
+      if (!r.ok) return;
+      const users = await r.json();
+      if (!users.length) {
+        results.innerHTML = `<div style="padding:1.5rem 1rem;text-align:center;color:var(--muted);font-size:.82rem">No users found</div>`;
+        return;
+      }
+      results.innerHTML = users.map(u => {
+        const initials = (u.display_name||u.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+        return `<div onclick="startDMWithUser(${u.id},'${escHtml(u.display_name||u.username)}')" style="display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border)" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='transparent'">
+          <div style="width:38px;height:38px;border-radius:50%;background:${u.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};${u.avatar_url?'background-image:url('+u.avatar_url+');background-size:cover;background-position:center':''}display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':initials}</div>
+          <div>
+            <div style="font-size:.85rem;font-weight:500">${escHtml(u.display_name||u.username)}</div>
+            <div style="font-size:.72rem;color:var(--muted)">@${escHtml(u.username)}</div>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(e) { console.error('dmSearchUsers', e); }
+  }, 300);
+}
+
+async function startDMWithUser(userId, displayName) {
+  // Check if thread already exists
+  const existing = dmThreads.find(t => t.other_user && t.other_user.id === userId);
+  if (existing) { closeDMNew(); await openDMThread(existing.id); return; }
+  // Otherwise open compose with this user pre-selected
+  const newScreen  = document.getElementById('dm-new-screen');
+  const threadView = document.getElementById('dm-thread-view');
+  const emptyState = document.getElementById('dm-empty-state');
+  if (newScreen)  { newScreen.style.display = 'none'; newScreen.classList.remove('dm-fullscreen'); }
+  if (emptyState) emptyState.style.display = 'none';
+  if (threadView) { threadView.style.display = 'flex'; threadView.classList.add('dm-fullscreen'); }
+
+  // Set up header for new conversation
+  const nameEl   = document.getElementById('dm-thread-name');
+  const unameEl  = document.getElementById('dm-thread-username');
+  const avatarEl = document.getElementById('dm-thread-avatar');
+  const initials = (displayName||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  if (nameEl)  nameEl.textContent  = displayName;
+  if (unameEl) unameEl.textContent = '';
+  if (avatarEl){ avatarEl.textContent = initials; avatarEl.style.backgroundImage = ''; }
+
+  const msgList = document.getElementById('dm-messages-list');
+  if (msgList) msgList.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:.8rem;margin-top:2rem">Start a conversation with ${escHtml(displayName)} 👋</div>`;
+
+  // Override sendDM to send first message
+  activeDMThreadId = null;
+  const input = document.getElementById('dm-compose-input');
+  if (input) {
+    input.value = '';
+    input.focus();
+    input.onkeydown = async (e) => {
+      if (e.key === 'Enter') await sendFirstDM(userId);
+    };
+    const sendBtn = input.parentElement && input.parentElement.querySelector('button');
+    if (sendBtn) sendBtn.onclick = () => sendFirstDM(userId);
+  }
+}
+
+async function sendFirstDM(recipientId) {
+  const input = document.getElementById('dm-compose-input');
+  if (!input) return;
+  const body = input.value.trim();
+  if (!body) return;
+  input.value = '';
+  try {
+    const r = await fetch(API + '/api/direct', {
+      method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipient_id: recipientId, body })
+    });
+    if (!r.ok) { toast('Failed to send message', 'var(--hot)'); return; }
+    const data = await r.json();
+    activeDMThreadId = data.id;
+    // Restore normal sendDM
+    const composeInput = document.getElementById('dm-compose-input');
+    if (composeInput) {
+      composeInput.onkeydown = (e) => { if(e.key==='Enter') sendDM(); };
+      const sendBtn = composeInput.parentElement && composeInput.parentElement.querySelector('button');
+      if (sendBtn) sendBtn.onclick = sendDM;
+    }
+    await loadDMInbox();
+    renderDMMessages(data.messages||[]);
+    clearInterval(dmPollTimer);
+    dmPollTimer = setInterval(() => pollDMMessages(data.id), 4000);
+  } catch(e) { console.error('sendFirstDM', e); }
+}
+
+function updateDMUnreadBadge() {
+  const badge = document.getElementById('dm-unread-badge');
+  if (!badge) return;
+  const count = dmThreads.filter(t => t.unread).length;
+  if (count > 0) { badge.textContent = count; badge.style.display = ''; }
+  else { badge.style.display = 'none'; }
+}
+
+// Open DM from post — called by "Message" button on posts
+async function openDMFromProfile(userId, displayName) {
+  if (!currentUser) { toast('Sign in to send messages', 'var(--hot)'); openModal('login'); return; }
+  synNav('messages');
+  // Small delay to let panel render
+  setTimeout(() => startDMWithUser(userId, displayName), 150);
+}
+
+/* ══════════════════════════════════════════════
    /* ══════════════════════════════════════════════
    AUTH MODALS
 ══════════════════════════════════════════════ */
@@ -2487,6 +2692,9 @@ function onAuthSuccess() {
   // Reload current panel data if needed
   if (currentPanel === 'sponsors') loadSponsors();
   if (currentPanel === 'crm') loadCRM();
+  if (currentPanel === 'messages') loadDMInbox();
+  // Load DM inbox in background to populate unread badge
+  if (currentUser) setTimeout(loadDMInbox, 800);
 }
 
 function doLogout() {
@@ -2495,6 +2703,9 @@ function doLogout() {
   allSponsors = [];
   allThreads = [];
   allContacts = [];
+  dmThreads = [];
+  activeDMThreadId = null;
+  clearInterval(dmPollTimer);
   currentThreadId = null;
   currentContactId = null;
   currentPanel = 'hub';
@@ -2527,6 +2738,12 @@ function updateSidebarUser() {
   const cmdSec   = document.getElementById('sb-cmd-sec');
   if (cmdGroup) cmdGroup.style.display = currentUser ? '' : 'none';
   if (cmdSec)   cmdSec.style.display   = currentUser ? '' : 'none';
+  // Messages button — visible when logged in
+  const sbMessages = document.getElementById('sb-messages');
+  if (sbMessages) sbMessages.style.display = currentUser ? '' : 'none';
+  // Mobile messages button
+  const mobMessages = document.getElementById('mob-btn-messages');
+  if (mobMessages) mobMessages.style.display = currentUser ? '' : 'none';
   // Keep legacy IDs working if they still exist
   ['sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
     const el = document.getElementById(id);
@@ -2543,7 +2760,7 @@ function updateSidebarUser() {
     sbUser.innerHTML = `
       <div class="sb-av" style="background:${currentUser.avatar_url ? 'none' : (currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)')};${currentUser.avatar_url ? 'background-image:url('+currentUser.avatar_url+');background-size:cover;background-position:center' : ''}">${currentUser.avatar_url ? '' : initials}</div>
       <div style="flex:1;min-width:0">
-        <a href="/u/${currentUser.username}" target="_top" style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);text-decoration:none;display:block">${escHtml(currentUser.display_name||currentUser.username)}</a>
+        <a href="/u/${currentUser.username}" style="font-size:.72rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);text-decoration:none;display:block">${escHtml(currentUser.display_name||currentUser.username)}</a>
         <div style="font-size:.6rem;color:var(--hot)">${tierIcon(currentUser.tier)} ${currentUser.tier}</div>
       </div>
       <button onclick="doLogout()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.7rem;padding:.2rem" title="Sign out">⎋</button>`;
