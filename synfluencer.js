@@ -209,7 +209,7 @@ function synNav(panel) {
   if (btn) btn.classList.add('on');
 
   // Show / hide panels
-  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command', 'messages'];
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command'];
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
@@ -231,7 +231,6 @@ function synNav(panel) {
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'sponsors') loadSponsors();
   if (panel === 'crm') loadCRM();
-  if (panel === 'messages') { dmLoadInbox(); dmShowEmpty(); }
 }
 
 /* ══════════════════════════════════════════════
@@ -403,7 +402,6 @@ function buildPost(p) {
       <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
       <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
       ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act follow-btn" id="follow-' + p.author.id + '" onclick="toggleFollow(' + p.author.id + ',this)" style="font-size:.7rem">' + (isFollowing(p.author.id) ? '✓ Following' : '+ Follow') + '</button>' : ''}
-      ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act" data-uid="'+p.author.id+'" data-name="'+(p.author.display_name||p.author.username||'').replace(/"/g,'&quot;')+'" onclick="dmOpenWithUser(+this.dataset.uid,this.dataset.name)" style="font-size:.7rem">✉ Message</button>' : ''}
       <div class="pts-tag"><div class="pts-tag-dot"></div>🪙 +${p.pts} tokens</div>
     </div>
   </div>`;
@@ -2057,6 +2055,55 @@ async function deleteContact() {
 }
 
 /* ── ADD CONTACT MODAL ── */
+
+let _acSearchT = null;
+async function acNameSearch(q) {
+  clearTimeout(_acSearchT);
+  const drop = document.getElementById('ac-name-drop');
+  if (!drop) return;
+  if (!q || q.trim().length < 1) { drop.style.display = 'none'; return; }
+  _acSearchT = setTimeout(async () => {
+    try {
+      const r = await fetch(API + '/api/users/search?q=' + encodeURIComponent(q.trim()), { headers: authHeaders() });
+      if (!r.ok) { drop.style.display = 'none'; return; }
+      const users = await r.json();
+      if (!users.length) { drop.style.display = 'none'; return; }
+      drop.innerHTML = users.map(u => {
+        const ini = ((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
+        const av = u.avatar_url
+          ? `<div style="width:32px;height:32px;border-radius:50%;background:url(${u.avatar_url}) center/cover no-repeat;flex-shrink:0"></div>`
+          : `<div style="width:32px;height:32px;border-radius:50%;background:${u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)'};display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;color:#fff;flex-shrink:0">${ini}</div>`;
+        return `<div onmousedown="acNameSelect(${JSON.stringify(u).replace(/"/g,'&quot;')})"
+          style="display:flex;align-items:center;gap:.65rem;padding:.55rem .85rem;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s"
+          onmouseover="this.style.background='rgba(0,212,255,.07)'" onmouseout="this.style.background='transparent'">
+          ${av}
+          <div style="flex:1;min-width:0">
+            <div style="font-size:.84rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(u.display_name||u.username)}</div>
+            <div style="font-size:.7rem;color:var(--muted)">@${escHtml(u.username)} · ${escHtml(u.tier||'')}</div>
+          </div>
+          <div style="font-size:.68rem;color:var(--blue);flex-shrink:0">Select →</div>
+        </div>`;
+      }).join('');
+      drop.style.display = 'block';
+    } catch(e) { drop.style.display = 'none'; }
+  }, 200);
+}
+
+function acNameSelect(u) {
+  const nameInp = document.getElementById('ac-name');
+  if (nameInp) nameInp.value = u.display_name || u.username;
+  // Auto-fill platform
+  const platSel = document.getElementById('ac-platform');
+  if (platSel) platSel.value = 'SF';
+  // Auto-fill email if available (username@synfluencer hint)
+  const emailInp = document.getElementById('ac-email');
+  if (emailInp && !emailInp.value) emailInp.value = u.email || '';
+  // Store the linked user id on the name input for reference
+  if (nameInp) nameInp.dataset.linkedUserId = u.id;
+  const drop = document.getElementById('ac-name-drop');
+  if (drop) drop.style.display = 'none';
+}
+
 function openAddContactModal() {
   if (!currentUser) { openModal('login'); return; }
   document.getElementById('addContactModal')?.remove();
@@ -2069,7 +2116,12 @@ function openAddContactModal() {
       <h3>👤 Add Contact</h3>
       <p>Add a brand, agent, or opportunity to your CRM.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
-        <div class="form-group"><label>Name *</label><input id="ac-name" class="form-input" placeholder="Nexora Beauty"></div>
+        <div class="form-group" style="position:relative">
+          <label>Name * <span style="font-size:.65rem;color:var(--muted);font-weight:400">(platform user or brand)</span></label>
+          <input id="ac-name" class="form-input" placeholder="Search by username or enter brand name…" autocomplete="off"
+            oninput="acNameSearch(this.value)" onblur="setTimeout(()=>document.getElementById('ac-name-drop')&&(document.getElementById('ac-name-drop').style.display='none'),200)">
+          <div id="ac-name-drop" style="display:none;position:absolute;top:100%;left:0;right:0;background:#0d1117;border:1px solid var(--border);border-radius:0 0 10px 10px;z-index:999;max-height:200px;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.6)"></div>
+        </div>
         <div class="form-group"><label>Company</label><input id="ac-company" class="form-input" placeholder="Nexora Inc."></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
@@ -2165,284 +2217,6 @@ async function submitAddContact() {
 
 // Legacy aliases for any old references
 function loadDMThreads() { loadCRM(); }
-/* ═══════════════════════════════════════════
-   DIRECT MESSAGES
-═══════════════════════════════════════════ */
-const _dm = { threads:[], tid:null, lastTs:null, poll:null };
-
-function dmShowEmpty() {
-  _el('dm-empty',  e=>{ if(e){ e.style.display='flex'; }});
-  _el('dm-convo',  e=>{ if(e){ e.style.display='none'; }});
-  _el('dm-new-pane',e=>{ if(e){ e.style.display='none'; }});
-}
-function _el(id,fn){ const e=document.getElementById(id); fn(e); }
-
-async function dmLoadInbox(){
-  if(!currentUser) return;
-  try{
-    const r=await fetch(API+'/api/direct',{headers:authHeaders()});
-    if(!r.ok) return;
-    _dm.threads=await r.json();
-    _dmRenderList();
-    _dmBadge();
-  }catch(e){ console.error(e); }
-}
-
-function _dmRenderList(){
-  const box=document.getElementById('dm-list');
-  if(!box) return;
-  if(!_dm.threads.length){
-    box.innerHTML=`<div style="padding:2rem 1rem;text-align:center;color:var(--muted);font-size:.8rem;line-height:1.8">No messages yet.<br><button onclick="dmNew()" style="margin-top:.6rem;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;padding:.35rem .9rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif">Start a conversation</button></div>`;
-    return;
-  }
-  const myId=currentUser&&(currentUser.user_id||currentUser.id);
-  box.innerHTML=_dm.threads.map(t=>{
-    const u=t.other_user||{};
-    const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-    const av=u.avatar_url?`url(${u.avatar_url}) center/cover no-repeat`:(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)');
-    const active=_dm.tid===t.id;
-    return `<div onclick="dmOpen(${t.id})" role="button" style="display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border);background:${active?'rgba(0,212,255,.08)':'transparent'};transition:background .12s" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='${active?'rgba(0,212,255,.08)':'transparent'}'">
-      <div style="width:40px;height:40px;border-radius:50%;background:${av};display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':ini}</div>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;justify-content:space-between;gap:.3rem">
-          <span style="font-weight:${t.unread?700:500};font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(u.display_name||u.username||'')}</span>
-          <span style="font-size:.65rem;color:var(--muted);white-space:nowrap;flex-shrink:0">${t.time_ago||''}</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:.3rem">
-          <span style="font-size:.76rem;color:${t.unread?'var(--text)':'var(--muted)'};font-weight:${t.unread?500:400};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escHtml(t.last_preview||'')}</span>
-          ${t.unread?'<span style="width:7px;height:7px;border-radius:50%;background:var(--hot);flex-shrink:0"></span>':''}
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function _dmBadge(){
-  const b=document.getElementById('dm-badge');
-  if(!b) return;
-  const n=_dm.threads.filter(t=>t.unread).length;
-  b.textContent=n; b.style.display=n?'inline':'none';
-}
-
-async function dmOpen(tid){
-  if(!currentUser){openModal('login');return;}
-  clearInterval(_dm.poll);
-  _dm.tid=tid; _dm.lastTs=null;
-  _dmRenderList();
-  _el('dm-empty',e=>{if(e)e.style.display='none';});
-  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
-  _el('dm-convo',e=>{if(e){e.style.display='flex';}});
-  try{
-    const r=await fetch(API+`/api/direct/${tid}`,{headers:authHeaders()});
-    if(!r.ok) return;
-    const data=await r.json();
-    const t=_dm.threads.find(x=>x.id===tid); if(t){t.unread=false;} _dmRenderList(); _dmBadge();
-    _dmSetHeader(data.other_user||{});
-    _dmRenderMsgs(data.messages||[]);
-    if(data.messages&&data.messages.length) _dm.lastTs=data.messages[data.messages.length-1].created_at;
-    _dm.poll=setInterval(()=>_dmPoll(tid),3500);
-    const inp=document.getElementById('dm-compose'); if(inp) setTimeout(()=>inp.focus(),80);
-  }catch(e){console.error(e);}
-}
-
-function _dmSetHeader(u){
-  const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-  _el('dm-convo-av',el=>{
-    if(!el) return;
-    if(u.avatar_url){el.style.backgroundImage=`url(${u.avatar_url})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.textContent='';}
-    else{el.style.backgroundImage='';el.style.background=u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)';el.textContent=ini;}
-  });
-  _el('dm-convo-name',el=>{if(el)el.textContent=u.display_name||u.username||'';});
-  _el('dm-convo-handle',el=>{if(el)el.textContent=u.username?'@'+u.username:'';});
-}
-
-function _dmRenderMsgs(msgs){
-  const box=document.getElementById('dm-msgs'); if(!box) return;
-  const myId=currentUser&&(currentUser.user_id||currentUser.id);
-  if(!msgs.length){box.innerHTML='<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">No messages yet. Say hello! 👋</div>';return;}
-  box.innerHTML=msgs.map(m=>{
-    const mine=m.from_me||m.sender_id===myId;
-    return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.1rem">
-      <div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.48rem .88rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div>
-      <div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${m.time_ago||''}</div>
-    </div>`;
-  }).join('');
-  box.scrollTop=box.scrollHeight;
-}
-
-async function _dmPoll(tid){
-  if(!currentUser||_dm.tid!==tid){clearInterval(_dm.poll);return;}
-  try{
-    const qs=_dm.lastTs?`?after=${encodeURIComponent(_dm.lastTs)}`:'';
-    const r=await fetch(API+`/api/direct/${tid}/poll${qs}`,{headers:authHeaders()});
-    if(!r.ok) return;
-    const msgs=await r.json();
-    if(!msgs.length) return;
-    _dm.lastTs=msgs[msgs.length-1].created_at;
-    const box=document.getElementById('dm-msgs'); if(!box) return;
-    const myId=currentUser&&(currentUser.user_id||currentUser.id);
-    msgs.forEach(m=>{
-      const mine=m.from_me||m.sender_id===myId;
-      const d=document.createElement('div');
-      d.style.cssText=`display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.1rem`;
-      d.innerHTML=`<div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.48rem .88rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div><div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${m.time_ago||''}</div>`;
-      box.appendChild(d);
-    });
-    box.scrollTop=box.scrollHeight;
-    const t=_dm.threads.find(x=>x.id===tid);
-    if(t){t.last_preview=msgs[msgs.length-1].body;t.time_ago=msgs[msgs.length-1].time_ago;_dmRenderList();}
-  }catch(e){}
-}
-
-async function dmSend(){
-  if(!currentUser||!_dm.tid) return;
-  const inp=document.getElementById('dm-compose'); if(!inp) return;
-  const body=inp.value.trim(); if(!body) return;
-  inp.value=''; inp.focus();
-  try{
-    const r=await fetch(API+`/api/direct/${_dm.tid}/messages`,{method:'POST',headers:authHeaders(),body:JSON.stringify({body})});
-    if(!r.ok){inp.value=body;return;}
-    const msg=await r.json();
-    _dm.lastTs=msg.created_at;
-    const box=document.getElementById('dm-msgs'); if(!box) return;
-    const d=document.createElement('div');
-    d.style.cssText='display:flex;flex-direction:column;align-items:flex-end;margin-bottom:.1rem';
-    d.innerHTML=`<div style="max-width:72%;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;padding:.48rem .88rem;border-radius:18px 18px 4px 18px;font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(msg.body)}</div><div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${msg.time_ago||'just now'}</div>`;
-    box.appendChild(d); box.scrollTop=box.scrollHeight;
-    const t=_dm.threads.find(x=>x.id===_dm.tid);
-    if(t){t.last_preview=body;t.time_ago='just now';_dmRenderList();}
-    else await dmLoadInbox();
-  }catch(e){inp.value=body;console.error(e);}
-}
-
-function dmNew(){
-  if(!currentUser){openModal('login');return;}
-  clearInterval(_dm.poll);
-  _el('dm-empty',e=>{if(e)e.style.display='none';});
-  _el('dm-convo',e=>{if(e)e.style.display='none';});
-  _el('dm-new-pane',e=>{if(e)e.style.display='flex';});
-  const inp=document.getElementById('dm-search-input');
-  if(inp){inp.value='';setTimeout(()=>inp.focus(),80);}
-  const res=document.getElementById('dm-search-list'); if(res)res.innerHTML='';
-}
-
-function dmCloseNew(){
-  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
-  if(_dm.tid) dmOpen(_dm.tid);
-  else dmShowEmpty();
-}
-
-function dmBack(){
-  clearInterval(_dm.poll); _dm.tid=null;
-  _el('dm-convo',e=>{if(e)e.style.display='none';});
-  dmShowEmpty(); _dmRenderList();
-}
-
-let _dmSt=null;
-function dmSearch(q){
-  clearTimeout(_dmSt);
-  const box=document.getElementById('dm-search-list'); if(!box) return;
-  const trimmed=(q||'').trim();
-  if(!trimmed){box.innerHTML='';return;}
-  _dmSt=setTimeout(async()=>{
-    try{
-      const r=await fetch(API+`/api/users/search?q=${encodeURIComponent(trimmed)}`,{headers:authHeaders()});
-      if(!r.ok) return;
-      const users=await r.json();
-      if(!users.length){
-        box.innerHTML=`<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.82rem">No users found for "<b>${escHtml(trimmed)}</b>"</div>`;
-        return;
-      }
-      box.innerHTML=users.map(u=>{
-        const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-        return `<div onclick="dmStartWith(${u.id})" role="button" style="display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border);transition:background .12s" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='transparent'">
-          <div style="width:40px;height:40px;border-radius:50%;background:${u.avatar_url?`url(${u.avatar_url}) center/cover no-repeat`:(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)')};display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':ini}</div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:500;font-size:.86rem">${escHtml(u.display_name||u.username)}</div>
-            <div style="font-size:.72rem;color:var(--muted)">@${escHtml(u.username)}</div>
-          </div>
-          <div style="font-size:.7rem;color:var(--muted)">Message →</div>
-        </div>`;
-      }).join('');
-    }catch(e){console.error(e);}
-  },220);
-}
-
-async function dmStartWith(userId){
-  if(!currentUser){openModal('login');return;}
-  const ex=_dm.threads.find(t=>t.other_user&&t.other_user.id===userId);
-  if(ex){dmCloseNew();dmOpen(ex.id);return;}
-  // Need to create thread — first get user info from search results
-  const nameEl=document.querySelector(`[onclick="dmStartWith(${userId})"] div div:first-child`);
-  const name=nameEl?nameEl.textContent:`User`;
-  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
-  _el('dm-empty',e=>{if(e)e.style.display='none';});
-  _el('dm-convo',e=>{if(e){e.style.display='flex';}});
-  _dmSetHeader({display_name:name,username:'',avatar_color:'linear-gradient(135deg,#FF3CAC,#B721FF)',avatar_url:''});
-  const box=document.getElementById('dm-msgs');
-  if(box) box.innerHTML=`<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">Send a message to start the conversation 👋</div>`;
-  _dm.tid=null;
-  const inp=document.getElementById('dm-compose');
-  if(inp){
-    inp.value=''; inp.focus();
-    inp.onkeydown=async e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();await _dmFirstMsg(userId);}};
-    const btn=inp.parentElement&&inp.parentElement.querySelector('button');
-    if(btn) btn.onclick=()=>_dmFirstMsg(userId);
-  }
-}
-
-async function _dmFirstMsg(recipientId){
-  const inp=document.getElementById('dm-compose'); if(!inp) return;
-  const body=inp.value.trim(); if(!body) return;
-  inp.value='';
-  // Restore normal send
-  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();dmSend();}};
-  const btn=inp.parentElement&&inp.parentElement.querySelector('button');
-  if(btn) btn.onclick=dmSend;
-  try{
-    const r=await fetch(API+'/api/direct',{method:'POST',headers:authHeaders(),body:JSON.stringify({recipient_id:recipientId,body})});
-    if(!r.ok){inp.value=body;toast('Failed to send','var(--hot)');return;}
-    const data=await r.json();
-    _dm.tid=data.id;
-    const ex=_dm.threads.findIndex(t=>t.id===data.id);
-    const item={id:data.id,other_user:data.other_user,last_preview:body,unread:false,time_ago:'just now'};
-    if(ex>=0) _dm.threads[ex]=item; else _dm.threads.unshift(item);
-    _dmRenderList(); _dmSetHeader(data.other_user||{});
-    _dmRenderMsgs(data.messages||[]);
-    if(data.messages&&data.messages.length) _dm.lastTs=data.messages[data.messages.length-1].created_at;
-    clearInterval(_dm.poll); _dm.poll=setInterval(()=>_dmPoll(data.id),3500);
-    inp.focus();
-  }catch(e){inp.value=body;console.error(e);}
-}
-
-// Called from post "Message" button
-function dmOpenWithUser(userId,name){
-  if(!currentUser){toast('Sign in to send messages','var(--hot)');openModal('login');return;}
-  synNav('messages');
-  setTimeout(async()=>{
-    await dmLoadInbox();
-    const ex=_dm.threads.find(t=>t.other_user&&t.other_user.id===userId);
-    if(ex){dmOpen(ex.id);}
-    else{dmStartWith_named(userId,name);}
-  },250);
-}
-
-function dmStartWith_named(userId,name){
-  _el('dm-empty',e=>{if(e)e.style.display='none';});
-  _el('dm-convo',e=>{if(e)e.style.display='flex';});
-  _dmSetHeader({display_name:name,username:'',avatar_color:'linear-gradient(135deg,#FF3CAC,#B721FF)',avatar_url:''});
-  const box=document.getElementById('dm-msgs');
-  if(box) box.innerHTML=`<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">Send ${escHtml(name)} a message 👋</div>`;
-  _dm.tid=null;
-  const inp=document.getElementById('dm-compose');
-  if(inp){
-    inp.value=''; inp.focus();
-    inp.onkeydown=async e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();await _dmFirstMsg(userId);}};
-    const btn=inp.parentElement&&inp.parentElement.querySelector('button');
-    if(btn) btn.onclick=()=>_dmFirstMsg(userId);
-  }
-}
-
 function openNewThreadModal() { openAddContactModal(); }
 function renderThreadList() {}
 function filterDMs() {}
@@ -2687,8 +2461,6 @@ function onAuthSuccess() {
   // Reload current panel data if needed
   if (currentPanel === 'sponsors') loadSponsors();
   if (currentPanel === 'crm') loadCRM();
-  if (currentPanel === 'messages') { dmLoadInbox(); dmShowEmpty(); }
-  if (currentUser) setTimeout(dmLoadInbox, 700);
 }
 
 function doLogout() {
@@ -2697,7 +2469,6 @@ function doLogout() {
   allSponsors = [];
   allThreads = [];
   allContacts = [];
-  _dm.threads=[]; _dm.tid=null; _dm.lastTs=null; clearInterval(_dm.poll);
   currentThreadId = null;
   currentContactId = null;
   currentPanel = 'hub';
@@ -2730,7 +2501,6 @@ function updateSidebarUser() {
   const cmdSec   = document.getElementById('sb-cmd-sec');
   if (cmdGroup) cmdGroup.style.display = currentUser ? '' : 'none';
   if (cmdSec)   cmdSec.style.display   = currentUser ? '' : 'none';
-  ['sb-dm-btn','mob-btn-dm'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=currentUser?'':' none';});
   // Keep legacy IDs working if they still exist
   ['sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
     const el = document.getElementById(id);
