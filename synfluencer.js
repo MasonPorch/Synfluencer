@@ -231,7 +231,7 @@ function synNav(panel) {
   if (panel === 'scorecard') renderScorecard();
   if (panel === 'sponsors') loadSponsors();
   if (panel === 'crm') loadCRM();
-  if (panel === 'messages') dmInit();
+  if (panel === 'messages') { dmLoadInbox(); dmShowEmpty(); }
 }
 
 /* ══════════════════════════════════════════════
@@ -403,7 +403,7 @@ function buildPost(p) {
       <button class="act" onclick="this.style.color='var(--lav)'">💬 <span>Reply</span></button>
       <button class="act" onclick="this.classList.toggle('saved')">🔖</button>
       ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act follow-btn" id="follow-' + p.author.id + '" onclick="toggleFollow(' + p.author.id + ',this)" style="font-size:.7rem">' + (isFollowing(p.author.id) ? '✓ Following' : '+ Follow') + '</button>' : ''}
-      ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act" data-uid="' + p.author.id + '" data-uname="' + (p.author.display_name||p.author.username||'').replace(/"/g,'') + '" onclick="dmMessageUser(parseInt(this.dataset.uid),this.dataset.uname)" style="font-size:.7rem">✉ Message</button>' : ''}
+      ${currentUser && p.author.id !== currentUser.user_id ? '<button class="act" data-uid="'+p.author.id+'" data-name="'+(p.author.display_name||p.author.username||'').replace(/"/g,'&quot;')+'" onclick="dmOpenWithUser(+this.dataset.uid,this.dataset.name)" style="font-size:.7rem">✉ Message</button>' : ''}
       <div class="pts-tag"><div class="pts-tag-dot"></div>🪙 +${p.pts} tokens</div>
     </div>
   </div>`;
@@ -2165,391 +2165,290 @@ async function submitAddContact() {
 
 // Legacy aliases for any old references
 function loadDMThreads() { loadCRM(); }
-function openNewThreadModal() { openAddContactModal(); }
-function renderThreadList() {}
-function filterDMs() {}
-function dmFilter() {}
-function sendReply() {}
-function deleteCurrentThread() {}
-/* ══════════════════════════════════════════════
-   DIRECT MESSAGES  — Instagram-style bilateral DMs
-══════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   DIRECT MESSAGES
+═══════════════════════════════════════════ */
+const _dm = { threads:[], tid:null, lastTs:null, poll:null };
 
-const dmState = {
-  threads:    [],    // [{id, other_user, last_preview, unread, time_ago}]
-  activeId:   null,  // current open thread id
-  lastMsgTime: null, // ISO string of last seen message for polling
-  pollTimer:  null,
-};
+function dmShowEmpty() {
+  _el('dm-empty',  e=>{ if(e){ e.style.display='flex'; }});
+  _el('dm-convo',  e=>{ if(e){ e.style.display='none'; }});
+  _el('dm-new-pane',e=>{ if(e){ e.style.display='none'; }});
+}
+function _el(id,fn){ const e=document.getElementById(id); fn(e); }
 
-// ── Init / open the messages panel ──────────────────────────────
-function dmInit() {
-  if (!currentUser) return;
-  dmLoadInbox();
-  const threadView = document.getElementById('dm-thread');
-  const emptyView  = document.getElementById('dm-empty');
-  const newView    = document.getElementById('dm-new');
-  if (threadView) { threadView.style.display = 'none'; threadView.classList.remove('dm-fs'); }
-  if (newView)    { newView.style.display = 'none';    newView.classList.remove('dm-fs'); }
-  if (emptyView)  emptyView.style.display = 'flex';
+async function dmLoadInbox(){
+  if(!currentUser) return;
+  try{
+    const r=await fetch(API+'/api/direct',{headers:authHeaders()});
+    if(!r.ok) return;
+    _dm.threads=await r.json();
+    _dmRenderList();
+    _dmBadge();
+  }catch(e){ console.error(e); }
 }
 
-// ── Load / refresh inbox list ────────────────────────────────────
-async function dmLoadInbox() {
-  if (!currentUser) return;
-  try {
-    const r = await fetch(API + '/api/direct', { headers: authHeaders() });
-    if (!r.ok) return;
-    dmState.threads = await r.json();
-    dmRenderInbox();
-    dmUpdateBadge();
-  } catch(e) { console.error('dmLoadInbox', e); }
-}
-
-function dmRenderInbox() {
-  const list = document.getElementById('dm-inbox-list');
-  if (!list) return;
-  if (!dmState.threads.length) {
-    list.innerHTML = `<div style="padding:2rem 1rem;text-align:center;color:var(--muted);font-size:.8rem;line-height:1.7">No messages yet.<br><button onclick="dmOpenNew()" style="margin-top:.8rem;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;padding:.38rem .9rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif">Start a conversation</button></div>`;
+function _dmRenderList(){
+  const box=document.getElementById('dm-list');
+  if(!box) return;
+  if(!_dm.threads.length){
+    box.innerHTML=`<div style="padding:2rem 1rem;text-align:center;color:var(--muted);font-size:.8rem;line-height:1.8">No messages yet.<br><button onclick="dmNew()" style="margin-top:.6rem;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;padding:.35rem .9rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif">Start a conversation</button></div>`;
     return;
   }
-  list.innerHTML = dmState.threads.map(t => {
-    const u = t.other_user || {};
-    const initials = ((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-    const avStyle = u.avatar_url
-      ? `background:url(${u.avatar_url}) center/cover no-repeat`
-      : `background:${u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)'}`;
-    const active = dmState.activeId === t.id;
-    const bg = active ? 'rgba(0,212,255,.08)' : 'transparent';
-    return `<div
-      role="button" tabindex="0"
-      onclick="dmOpenThread(${t.id})"
-      onkeydown="if(event.key==='Enter')dmOpenThread(${t.id})"
-      style="display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border);background:${bg};transition:background .12s"
-      onmouseover="this.style.background='rgba(0,212,255,.05)'"
-      onmouseout="this.style.background='${active?'rgba(0,212,255,.08)':'transparent'}'">
-      <div style="width:40px;height:40px;border-radius:50%;${avStyle};display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':initials}</div>
+  const myId=currentUser&&(currentUser.user_id||currentUser.id);
+  box.innerHTML=_dm.threads.map(t=>{
+    const u=t.other_user||{};
+    const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
+    const av=u.avatar_url?`url(${u.avatar_url}) center/cover no-repeat`:(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)');
+    const active=_dm.tid===t.id;
+    return `<div onclick="dmOpen(${t.id})" role="button" style="display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border);background:${active?'rgba(0,212,255,.08)':'transparent'};transition:background .12s" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='${active?'rgba(0,212,255,.08)':'transparent'}'">
+      <div style="width:40px;height:40px;border-radius:50%;background:${av};display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':ini}</div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:.3rem">
-          <span style="font-weight:${t.unread?700:500};font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${escHtml(u.display_name||u.username||'')}</span>
-          <span style="font-size:.66rem;color:var(--muted);white-space:nowrap;flex-shrink:0">${t.time_ago||''}</span>
+        <div style="display:flex;justify-content:space-between;gap:.3rem">
+          <span style="font-weight:${t.unread?700:500};font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(u.display_name||u.username||'')}</span>
+          <span style="font-size:.65rem;color:var(--muted);white-space:nowrap;flex-shrink:0">${t.time_ago||''}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:.35rem">
+        <div style="display:flex;align-items:center;gap:.3rem">
           <span style="font-size:.76rem;color:${t.unread?'var(--text)':'var(--muted)'};font-weight:${t.unread?500:400};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escHtml(t.last_preview||'')}</span>
-          ${t.unread?'<span style="width:8px;height:8px;border-radius:50%;background:var(--hot);flex-shrink:0"></span>':''}
+          ${t.unread?'<span style="width:7px;height:7px;border-radius:50%;background:var(--hot);flex-shrink:0"></span>':''}
         </div>
       </div>
     </div>`;
   }).join('');
 }
 
-function dmUpdateBadge() {
-  const badge = document.getElementById('dm-unread-badge');
-  if (!badge) return;
-  const n = dmState.threads.filter(t => t.unread).length;
-  if (n > 0) { badge.textContent = n; badge.style.display = 'inline'; }
-  else badge.style.display = 'none';
+function _dmBadge(){
+  const b=document.getElementById('dm-badge');
+  if(!b) return;
+  const n=_dm.threads.filter(t=>t.unread).length;
+  b.textContent=n; b.style.display=n?'inline':'none';
 }
 
-// ── Open a thread ────────────────────────────────────────────────
-async function dmOpenThread(threadId) {
-  if (!currentUser) { openModal('login'); return; }
-  dmState.activeId = threadId;
-  clearInterval(dmState.pollTimer);
-
-  const threadEl = document.getElementById('dm-thread');
-  const emptyEl  = document.getElementById('dm-empty');
-  const newEl    = document.getElementById('dm-new');
-  if (emptyEl)  emptyEl.style.display = 'none';
-  if (newEl)    { newEl.style.display = 'none'; newEl.classList.remove('dm-fs'); }
-  if (threadEl) { threadEl.style.display = 'flex'; threadEl.classList.add('dm-fs'); }
-
-  dmRenderInbox(); // re-highlight active
-
-  try {
-    const r = await fetch(API + `/api/direct/${threadId}`, { headers: authHeaders() });
-    if (!r.ok) return;
-    const data = await r.json();
-    // Mark as read in local state
-    const t = dmState.threads.find(x => x.id === threadId);
-    if (t) t.unread = false;
-    dmRenderInbox();
-    dmUpdateBadge();
-    // Populate header
-    dmSetHeader(data.other_user || {});
-    dmRenderMessages(data.messages || []);
-    if (data.messages && data.messages.length) {
-      dmState.lastMsgTime = data.messages[data.messages.length-1].created_at;
-    }
-    // Start poll
-    dmState.pollTimer = setInterval(() => dmPoll(threadId), 3500);
-    // Focus input
-    const inp = document.getElementById('dm-input');
-    if (inp) setTimeout(() => inp.focus(), 80);
-  } catch(e) { console.error('dmOpenThread', e); }
+async function dmOpen(tid){
+  if(!currentUser){openModal('login');return;}
+  clearInterval(_dm.poll);
+  _dm.tid=tid; _dm.lastTs=null;
+  _dmRenderList();
+  _el('dm-empty',e=>{if(e)e.style.display='none';});
+  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
+  _el('dm-convo',e=>{if(e){e.style.display='flex';}});
+  try{
+    const r=await fetch(API+`/api/direct/${tid}`,{headers:authHeaders()});
+    if(!r.ok) return;
+    const data=await r.json();
+    const t=_dm.threads.find(x=>x.id===tid); if(t){t.unread=false;} _dmRenderList(); _dmBadge();
+    _dmSetHeader(data.other_user||{});
+    _dmRenderMsgs(data.messages||[]);
+    if(data.messages&&data.messages.length) _dm.lastTs=data.messages[data.messages.length-1].created_at;
+    _dm.poll=setInterval(()=>_dmPoll(tid),3500);
+    const inp=document.getElementById('dm-compose'); if(inp) setTimeout(()=>inp.focus(),80);
+  }catch(e){console.error(e);}
 }
 
-function dmSetHeader(u) {
-  const av   = document.getElementById('dm-hdr-av');
-  const name = document.getElementById('dm-hdr-name');
-  const un   = document.getElementById('dm-hdr-user');
-  const initials = ((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-  if (av) {
-    if (u.avatar_url) { av.style.backgroundImage=`url(${u.avatar_url})`; av.style.backgroundSize='cover'; av.style.backgroundPosition='center'; av.textContent=''; }
-    else { av.style.background=u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)'; av.style.backgroundImage=''; av.textContent=initials; }
-  }
-  if (name) name.textContent = u.display_name || u.username || '';
-  if (un)   un.textContent   = u.username ? '@'+u.username : '';
+function _dmSetHeader(u){
+  const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
+  _el('dm-convo-av',el=>{
+    if(!el) return;
+    if(u.avatar_url){el.style.backgroundImage=`url(${u.avatar_url})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.textContent='';}
+    else{el.style.backgroundImage='';el.style.background=u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)';el.textContent=ini;}
+  });
+  _el('dm-convo-name',el=>{if(el)el.textContent=u.display_name||u.username||'';});
+  _el('dm-convo-handle',el=>{if(el)el.textContent=u.username?'@'+u.username:'';});
 }
 
-function dmRenderMessages(msgs) {
-  const box = document.getElementById('dm-msgs');
-  if (!box) return;
-  const myId = currentUser && (currentUser.user_id || currentUser.id);
-  if (!msgs.length) {
-    box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem 0">No messages yet. Say hello! 👋</div>`;
-    return;
-  }
-  box.innerHTML = msgs.map(m => {
-    const mine = m.from_me || m.sender_id === myId;
-    return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.15rem">
-      <div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.5rem .9rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div>
-      <div style="font-size:.65rem;color:var(--muted);margin-top:.15rem;padding:0 .3rem">${m.time_ago||''}</div>
+function _dmRenderMsgs(msgs){
+  const box=document.getElementById('dm-msgs'); if(!box) return;
+  const myId=currentUser&&(currentUser.user_id||currentUser.id);
+  if(!msgs.length){box.innerHTML='<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">No messages yet. Say hello! 👋</div>';return;}
+  box.innerHTML=msgs.map(m=>{
+    const mine=m.from_me||m.sender_id===myId;
+    return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.1rem">
+      <div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.48rem .88rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div>
+      <div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${m.time_ago||''}</div>
     </div>`;
   }).join('');
-  box.scrollTop = box.scrollHeight;
+  box.scrollTop=box.scrollHeight;
 }
 
-// ── Polling for new messages ─────────────────────────────────────
-async function dmPoll(threadId) {
-  if (!currentUser || dmState.activeId !== threadId) { clearInterval(dmState.pollTimer); return; }
-  try {
-    const after = dmState.lastMsgTime ? `?after=${encodeURIComponent(dmState.lastMsgTime)}` : '';
-    const r = await fetch(API + `/api/direct/${threadId}/poll${after}`, { headers: authHeaders() });
-    if (!r.ok) return;
-    const newMsgs = await r.json();
-    if (newMsgs.length) {
-      dmState.lastMsgTime = newMsgs[newMsgs.length-1].created_at;
-      // Append only new messages
-      const box = document.getElementById('dm-msgs');
-      if (box) {
-        const myId = currentUser && (currentUser.user_id || currentUser.id);
-        newMsgs.forEach(m => {
-          const mine = m.from_me || m.sender_id === myId;
-          const div = document.createElement('div');
-          div.style.cssText = `display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.15rem`;
-          div.innerHTML = `<div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.5rem .9rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div><div style="font-size:.65rem;color:var(--muted);margin-top:.15rem;padding:0 .3rem">${m.time_ago||''}</div>`;
-          box.appendChild(div);
-        });
-        box.scrollTop = box.scrollHeight;
-        // Update inbox preview
-        const t = dmState.threads.find(x => x.id === threadId);
-        if (t && newMsgs.length) { t.last_preview = newMsgs[newMsgs.length-1].body; t.time_ago = newMsgs[newMsgs.length-1].time_ago; dmRenderInbox(); }
-      }
-    }
-  } catch(e) {}
-}
-
-// ── Send a message ───────────────────────────────────────────────
-async function dmSend() {
-  if (!currentUser || !dmState.activeId) return;
-  const inp = document.getElementById('dm-input');
-  if (!inp) return;
-  const body = inp.value.trim();
-  if (!body) return;
-  inp.value = '';
-  inp.focus();
-  try {
-    const r = await fetch(API + `/api/direct/${dmState.activeId}/messages`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ body })
+async function _dmPoll(tid){
+  if(!currentUser||_dm.tid!==tid){clearInterval(_dm.poll);return;}
+  try{
+    const qs=_dm.lastTs?`?after=${encodeURIComponent(_dm.lastTs)}`:'';
+    const r=await fetch(API+`/api/direct/${tid}/poll${qs}`,{headers:authHeaders()});
+    if(!r.ok) return;
+    const msgs=await r.json();
+    if(!msgs.length) return;
+    _dm.lastTs=msgs[msgs.length-1].created_at;
+    const box=document.getElementById('dm-msgs'); if(!box) return;
+    const myId=currentUser&&(currentUser.user_id||currentUser.id);
+    msgs.forEach(m=>{
+      const mine=m.from_me||m.sender_id===myId;
+      const d=document.createElement('div');
+      d.style.cssText=`display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'};margin-bottom:.1rem`;
+      d.innerHTML=`<div style="max-width:72%;background:${mine?'linear-gradient(135deg,var(--hot),#B721FF)':'rgba(255,255,255,.1)'};color:${mine?'#fff':'var(--text)'};padding:.48rem .88rem;border-radius:${mine?'18px 18px 4px 18px':'18px 18px 18px 4px'};font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(m.body)}</div><div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${m.time_ago||''}</div>`;
+      box.appendChild(d);
     });
-    if (!r.ok) { inp.value = body; return; }
-    const msg = await r.json();
-    dmState.lastMsgTime = msg.created_at;
-    // Append immediately to thread
-    const box = document.getElementById('dm-msgs');
-    if (box) {
-      const div = document.createElement('div');
-      div.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;margin-bottom:.15rem';
-      div.innerHTML = `<div style="max-width:72%;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;padding:.5rem .9rem;border-radius:18px 18px 4px 18px;font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(msg.body)}</div><div style="font-size:.65rem;color:var(--muted);margin-top:.15rem;padding:0 .3rem">${msg.time_ago||'just now'}</div>`;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-    // Update inbox
-    const t = dmState.threads.find(x => x.id === dmState.activeId);
-    if (t) { t.last_preview = body; t.time_ago = 'just now'; dmRenderInbox(); }
+    box.scrollTop=box.scrollHeight;
+    const t=_dm.threads.find(x=>x.id===tid);
+    if(t){t.last_preview=msgs[msgs.length-1].body;t.time_ago=msgs[msgs.length-1].time_ago;_dmRenderList();}
+  }catch(e){}
+}
+
+async function dmSend(){
+  if(!currentUser||!_dm.tid) return;
+  const inp=document.getElementById('dm-compose'); if(!inp) return;
+  const body=inp.value.trim(); if(!body) return;
+  inp.value=''; inp.focus();
+  try{
+    const r=await fetch(API+`/api/direct/${_dm.tid}/messages`,{method:'POST',headers:authHeaders(),body:JSON.stringify({body})});
+    if(!r.ok){inp.value=body;return;}
+    const msg=await r.json();
+    _dm.lastTs=msg.created_at;
+    const box=document.getElementById('dm-msgs'); if(!box) return;
+    const d=document.createElement('div');
+    d.style.cssText='display:flex;flex-direction:column;align-items:flex-end;margin-bottom:.1rem';
+    d.innerHTML=`<div style="max-width:72%;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;padding:.48rem .88rem;border-radius:18px 18px 4px 18px;font-size:.85rem;line-height:1.45;word-break:break-word">${escHtml(msg.body)}</div><div style="font-size:.63rem;color:var(--muted);margin-top:.12rem;padding:0 .3rem">${msg.time_ago||'just now'}</div>`;
+    box.appendChild(d); box.scrollTop=box.scrollHeight;
+    const t=_dm.threads.find(x=>x.id===_dm.tid);
+    if(t){t.last_preview=body;t.time_ago='just now';_dmRenderList();}
     else await dmLoadInbox();
-  } catch(e) { inp.value = body; console.error('dmSend', e); }
+  }catch(e){inp.value=body;console.error(e);}
 }
 
-// ── New message / user search ────────────────────────────────────
-function dmOpenNew() {
-  if (!currentUser) { openModal('login'); return; }
-  clearInterval(dmState.pollTimer);
-  const newEl    = document.getElementById('dm-new');
-  const emptyEl  = document.getElementById('dm-empty');
-  const threadEl = document.getElementById('dm-thread');
-  if (threadEl) { threadEl.style.display = 'none'; threadEl.classList.remove('dm-fs'); }
-  if (emptyEl)  emptyEl.style.display = 'none';
-  if (newEl)    { newEl.style.display = 'flex'; newEl.classList.add('dm-fs'); }
-  const q = document.getElementById('dm-search-q');
-  if (q) { q.value = ''; q.focus(); }
-  document.getElementById('dm-search-results').innerHTML = '';
+function dmNew(){
+  if(!currentUser){openModal('login');return;}
+  clearInterval(_dm.poll);
+  _el('dm-empty',e=>{if(e)e.style.display='none';});
+  _el('dm-convo',e=>{if(e)e.style.display='none';});
+  _el('dm-new-pane',e=>{if(e)e.style.display='flex';});
+  const inp=document.getElementById('dm-search-input');
+  if(inp){inp.value='';setTimeout(()=>inp.focus(),80);}
+  const res=document.getElementById('dm-search-list'); if(res)res.innerHTML='';
 }
 
-function dmCloseNew() {
-  const newEl   = document.getElementById('dm-new');
-  const emptyEl = document.getElementById('dm-empty');
-  if (newEl) { newEl.style.display = 'none'; newEl.classList.remove('dm-fs'); }
-  if (dmState.activeId) dmOpenThread(dmState.activeId);
-  else if (emptyEl) emptyEl.style.display = 'flex';
+function dmCloseNew(){
+  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
+  if(_dm.tid) dmOpen(_dm.tid);
+  else dmShowEmpty();
 }
 
-function dmCloseThread() {
-  clearInterval(dmState.pollTimer);
-  dmState.activeId = null;
-  const threadEl = document.getElementById('dm-thread');
-  const emptyEl  = document.getElementById('dm-empty');
-  if (threadEl) { threadEl.style.display = 'none'; threadEl.classList.remove('dm-fs'); }
-  if (emptyEl)  emptyEl.style.display = 'flex';
-  dmRenderInbox();
+function dmBack(){
+  clearInterval(_dm.poll); _dm.tid=null;
+  _el('dm-convo',e=>{if(e)e.style.display='none';});
+  dmShowEmpty(); _dmRenderList();
 }
 
-let _dmSearchTimer = null;
-async function dmSearch(q) {
-  clearTimeout(_dmSearchTimer);
-  const box = document.getElementById('dm-search-results');
-  if (!box) return;
-  if (!q || q.trim().length < 2) { box.innerHTML = ''; return; }
-  _dmSearchTimer = setTimeout(async () => {
-    try {
-      const r = await fetch(API + `/api/users/search?q=${encodeURIComponent(q.trim())}`, { headers: authHeaders() });
-      if (!r.ok) return;
-      const users = await r.json();
-      if (!users.length) {
-        box.innerHTML = `<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.82rem">No users found</div>`;
+let _dmSt=null;
+function dmSearch(q){
+  clearTimeout(_dmSt);
+  const box=document.getElementById('dm-search-list'); if(!box) return;
+  const trimmed=(q||'').trim();
+  if(!trimmed){box.innerHTML='';return;}
+  _dmSt=setTimeout(async()=>{
+    try{
+      const r=await fetch(API+`/api/users/search?q=${encodeURIComponent(trimmed)}`,{headers:authHeaders()});
+      if(!r.ok) return;
+      const users=await r.json();
+      if(!users.length){
+        box.innerHTML=`<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.82rem">No users found for "<b>${escHtml(trimmed)}</b>"</div>`;
         return;
       }
-      box.innerHTML = users.map(u => {
-        const initials = ((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-        return `<div
-          onclick="dmStartWith(${u.id})"
-          style="display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border)"
-          onmouseover="this.style.background='rgba(0,212,255,.05)'"
-          onmouseout="this.style.background='transparent'">
-          <div style="width:38px;height:38px;border-radius:50%;background:${u.avatar_url?`url(${u.avatar_url}) center/cover no-repeat`:(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)')};display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':initials}</div>
+      box.innerHTML=users.map(u=>{
+        const ini=((u.display_name||u.username||'?')).split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
+        return `<div onclick="dmStartWith(${u.id})" role="button" style="display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;cursor:pointer;border-bottom:1px solid var(--border);transition:background .12s" onmouseover="this.style.background='rgba(0,212,255,.05)'" onmouseout="this.style.background='transparent'">
+          <div style="width:40px;height:40px;border-radius:50%;background:${u.avatar_url?`url(${u.avatar_url}) center/cover no-repeat`:(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)')};display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0">${u.avatar_url?'':ini}</div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:.86rem;font-weight:500;color:var(--text)">${escHtml(u.display_name||u.username)}</div>
+            <div style="font-weight:500;font-size:.86rem">${escHtml(u.display_name||u.username)}</div>
             <div style="font-size:.72rem;color:var(--muted)">@${escHtml(u.username)}</div>
           </div>
+          <div style="font-size:.7rem;color:var(--muted)">Message →</div>
         </div>`;
       }).join('');
-    } catch(e) { console.error('dmSearch', e); }
-  }, 280);
+    }catch(e){console.error(e);}
+  },220);
 }
 
-// Start or open conversation with a user by ID
-async function dmStartWith(userId) {
-  if (!currentUser) { openModal('login'); return; }
-  // Check if thread exists already
-  const existing = dmState.threads.find(t => t.other_user && t.other_user.id === userId);
-  if (existing) { dmCloseNew(); dmOpenThread(existing.id); return; }
-  // Show compose for new thread — get user info from search results or fetch
-  const newEl    = document.getElementById('dm-new');
-  const threadEl = document.getElementById('dm-thread');
-  const emptyEl  = document.getElementById('dm-empty');
-  if (newEl)    { newEl.style.display = 'none'; newEl.classList.remove('dm-fs'); }
-  if (emptyEl)  emptyEl.style.display = 'none';
-  if (threadEl) { threadEl.style.display = 'flex'; threadEl.classList.add('dm-fs'); }
-
-  // Find the user data from search results DOM
-  const nameEl = document.querySelector(`[onclick="dmStartWith(${userId})"] div div:first-child`);
-  const name = nameEl ? nameEl.textContent : 'User';
-  dmSetHeader({ display_name: name, username: '', avatar_color: 'linear-gradient(135deg,#FF3CAC,#B721FF)', avatar_url: '' });
-
-  const box = document.getElementById('dm-msgs');
-  if (box) box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem 0">Starting a conversation… say hello! 👋</div>`;
-
-  // Wire send for first message
-  dmState.activeId = null;
-  const inp = document.getElementById('dm-input');
-  if (inp) {
-    inp.value = '';
-    inp.focus();
-    inp.onkeydown = async (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); await dmSendFirst(userId); }
-    };
-    const sendBtn = inp.parentElement && inp.parentElement.querySelector('button');
-    if (sendBtn) sendBtn.onclick = () => dmSendFirst(userId);
+async function dmStartWith(userId){
+  if(!currentUser){openModal('login');return;}
+  const ex=_dm.threads.find(t=>t.other_user&&t.other_user.id===userId);
+  if(ex){dmCloseNew();dmOpen(ex.id);return;}
+  // Need to create thread — first get user info from search results
+  const nameEl=document.querySelector(`[onclick="dmStartWith(${userId})"] div div:first-child`);
+  const name=nameEl?nameEl.textContent:`User`;
+  _el('dm-new-pane',e=>{if(e)e.style.display='none';});
+  _el('dm-empty',e=>{if(e)e.style.display='none';});
+  _el('dm-convo',e=>{if(e){e.style.display='flex';}});
+  _dmSetHeader({display_name:name,username:'',avatar_color:'linear-gradient(135deg,#FF3CAC,#B721FF)',avatar_url:''});
+  const box=document.getElementById('dm-msgs');
+  if(box) box.innerHTML=`<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">Send a message to start the conversation 👋</div>`;
+  _dm.tid=null;
+  const inp=document.getElementById('dm-compose');
+  if(inp){
+    inp.value=''; inp.focus();
+    inp.onkeydown=async e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();await _dmFirstMsg(userId);}};
+    const btn=inp.parentElement&&inp.parentElement.querySelector('button');
+    if(btn) btn.onclick=()=>_dmFirstMsg(userId);
   }
 }
 
-async function dmSendFirst(recipientId) {
-  const inp = document.getElementById('dm-input');
-  if (!inp) return;
-  const body = inp.value.trim();
-  if (!body) return;
-  inp.value = '';
-
-  // Restore normal send wiring
-  inp.onkeydown = (e) => { if (e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); dmSend(); } };
-  const sendBtn = inp.parentElement && inp.parentElement.querySelector('button');
-  if (sendBtn) sendBtn.onclick = dmSend;
-
-  try {
-    const r = await fetch(API + '/api/direct', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ recipient_id: recipientId, body })
-    });
-    if (!r.ok) { inp.value = body; toast('Failed to send message', 'var(--hot)'); return; }
-    const data = await r.json();
-    dmState.activeId = data.id;
-    // Add to threads
-    const exists = dmState.threads.find(t => t.id === data.id);
-    if (!exists) dmState.threads.unshift({ id: data.id, other_user: data.other_user, last_preview: body, unread: false, time_ago: 'just now' });
-    dmRenderInbox();
-    dmSetHeader(data.other_user || {});
-    dmRenderMessages(data.messages || []);
-    if (data.messages && data.messages.length) dmState.lastMsgTime = data.messages[data.messages.length-1].created_at;
-    clearInterval(dmState.pollTimer);
-    dmState.pollTimer = setInterval(() => dmPoll(data.id), 3500);
+async function _dmFirstMsg(recipientId){
+  const inp=document.getElementById('dm-compose'); if(!inp) return;
+  const body=inp.value.trim(); if(!body) return;
+  inp.value='';
+  // Restore normal send
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();dmSend();}};
+  const btn=inp.parentElement&&inp.parentElement.querySelector('button');
+  if(btn) btn.onclick=dmSend;
+  try{
+    const r=await fetch(API+'/api/direct',{method:'POST',headers:authHeaders(),body:JSON.stringify({recipient_id:recipientId,body})});
+    if(!r.ok){inp.value=body;toast('Failed to send','var(--hot)');return;}
+    const data=await r.json();
+    _dm.tid=data.id;
+    const ex=_dm.threads.findIndex(t=>t.id===data.id);
+    const item={id:data.id,other_user:data.other_user,last_preview:body,unread:false,time_ago:'just now'};
+    if(ex>=0) _dm.threads[ex]=item; else _dm.threads.unshift(item);
+    _dmRenderList(); _dmSetHeader(data.other_user||{});
+    _dmRenderMsgs(data.messages||[]);
+    if(data.messages&&data.messages.length) _dm.lastTs=data.messages[data.messages.length-1].created_at;
+    clearInterval(_dm.poll); _dm.poll=setInterval(()=>_dmPoll(data.id),3500);
     inp.focus();
-  } catch(e) { inp.value = body; console.error('dmSendFirst', e); }
+  }catch(e){inp.value=body;console.error(e);}
 }
 
 // Called from post "Message" button
-function dmMessageUser(userId, displayName) {
-  if (!currentUser) { toast('Sign in to send messages', 'var(--hot)'); openModal('login'); return; }
+function dmOpenWithUser(userId,name){
+  if(!currentUser){toast('Sign in to send messages','var(--hot)');openModal('login');return;}
   synNav('messages');
-  setTimeout(async () => {
-    const existing = dmState.threads.find(t => t.other_user && t.other_user.id === userId);
-    if (existing) { dmOpenThread(existing.id); return; }
-    // Load inbox first so we have up-to-date threads, then check again
+  setTimeout(async()=>{
     await dmLoadInbox();
-    const existing2 = dmState.threads.find(t => t.other_user && t.other_user.id === userId);
-    if (existing2) { dmOpenThread(existing2.id); return; }
-    // New conversation
-    dmSetHeader({ display_name: displayName, username: '', avatar_color: 'linear-gradient(135deg,#FF3CAC,#B721FF)', avatar_url: '' });
-    const threadEl = document.getElementById('dm-thread');
-    const emptyEl  = document.getElementById('dm-empty');
-    if (emptyEl)  emptyEl.style.display = 'none';
-    if (threadEl) { threadEl.style.display = 'flex'; threadEl.classList.add('dm-fs'); }
-    const box = document.getElementById('dm-msgs');
-    if (box) box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem 0">Send ${escHtml(displayName)} a message 👋</div>`;
-    dmState.activeId = null;
-    const inp = document.getElementById('dm-input');
-    if (inp) {
-      inp.value = ''; inp.focus();
-      inp.onkeydown = async (e) => { if (e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); await dmSendFirst(userId); } };
-      const sendBtn = inp.parentElement && inp.parentElement.querySelector('button');
-      if (sendBtn) sendBtn.onclick = () => dmSendFirst(userId);
-    }
-  }, 200);
+    const ex=_dm.threads.find(t=>t.other_user&&t.other_user.id===userId);
+    if(ex){dmOpen(ex.id);}
+    else{dmStartWith_named(userId,name);}
+  },250);
 }
 
+function dmStartWith_named(userId,name){
+  _el('dm-empty',e=>{if(e)e.style.display='none';});
+  _el('dm-convo',e=>{if(e)e.style.display='flex';});
+  _dmSetHeader({display_name:name,username:'',avatar_color:'linear-gradient(135deg,#FF3CAC,#B721FF)',avatar_url:''});
+  const box=document.getElementById('dm-msgs');
+  if(box) box.innerHTML=`<div style="text-align:center;color:var(--muted);font-size:.8rem;padding:2rem">Send ${escHtml(name)} a message 👋</div>`;
+  _dm.tid=null;
+  const inp=document.getElementById('dm-compose');
+  if(inp){
+    inp.value=''; inp.focus();
+    inp.onkeydown=async e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();await _dmFirstMsg(userId);}};
+    const btn=inp.parentElement&&inp.parentElement.querySelector('button');
+    if(btn) btn.onclick=()=>_dmFirstMsg(userId);
+  }
+}
+
+function openNewThreadModal() { openAddContactModal(); }
+function renderThreadList() {}
+function filterDMs() {}
+function dmFilter() {}
+function sendReply() {}
+function deleteCurrentThread() {}
 
 /* ══════════════════════════════════════════════
    /* ══════════════════════════════════════════════
@@ -2788,9 +2687,8 @@ function onAuthSuccess() {
   // Reload current panel data if needed
   if (currentPanel === 'sponsors') loadSponsors();
   if (currentPanel === 'crm') loadCRM();
-  if (currentPanel === 'messages') dmInit();
-  // Background load for unread badge
-  if (currentUser) setTimeout(dmLoadInbox, 600);
+  if (currentPanel === 'messages') { dmLoadInbox(); dmShowEmpty(); }
+  if (currentUser) setTimeout(dmLoadInbox, 700);
 }
 
 function doLogout() {
@@ -2799,10 +2697,7 @@ function doLogout() {
   allSponsors = [];
   allThreads = [];
   allContacts = [];
-  dmState.threads = [];
-  dmState.activeId = null;
-  dmState.lastMsgTime = null;
-  clearInterval(dmState.pollTimer);
+  _dm.threads=[]; _dm.tid=null; _dm.lastTs=null; clearInterval(_dm.poll);
   currentThreadId = null;
   currentContactId = null;
   currentPanel = 'hub';
@@ -2835,10 +2730,7 @@ function updateSidebarUser() {
   const cmdSec   = document.getElementById('sb-cmd-sec');
   if (cmdGroup) cmdGroup.style.display = currentUser ? '' : 'none';
   if (cmdSec)   cmdSec.style.display   = currentUser ? '' : 'none';
-  const sbMsgBtn = document.getElementById('sb-messages-btn');
-  if (sbMsgBtn) sbMsgBtn.style.display = currentUser ? '' : 'none';
-  const mobMsgBtn = document.getElementById('mob-btn-messages');
-  if (mobMsgBtn) mobMsgBtn.style.display = currentUser ? '' : 'none';
+  ['sb-dm-btn','mob-btn-dm'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=currentUser?'':' none';});
   // Keep legacy IDs working if they still exist
   ['sb-scorecard-cmd','sb-sponsors-cmd','sb-crm-cmd'].forEach(id => {
     const el = document.getElementById(id);
