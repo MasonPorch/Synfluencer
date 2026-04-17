@@ -138,22 +138,24 @@ class DMMessage(Base):
     thread = relationship("DMThread", back_populates="messages")
 
 
-# ── Real bilateral user-to-user DMs ──────────────────────────────────────────
+# ── Bilateral user-to-user DM tables ────────────────────────────────────────
 class DirectThread(Base):
-    """A bilateral DM thread between two registered users."""
+    """One conversation between two users. Always: user_a_id < user_b_id."""
     __tablename__ = "syn_direct_threads"
-    id           = Column(Integer, primary_key=True, index=True)
-    user_a_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always lower user_id
-    user_b_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)  # always higher user_id
-    last_preview = Column(String(200), default="")
+    id             = Column(Integer, primary_key=True, index=True)
+    user_a_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    user_b_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    last_preview   = Column(String(200), default="")
     last_sender_id = Column(Integer, default=0)
-    updated_at   = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-    created_at   = Column(DateTime(timezone=True), server_default=func.now())
-    messages     = relationship("DirectMessage", back_populates="thread",
-                                cascade="all, delete-orphan", order_by="DirectMessage.created_at")
+    unread_a       = Column(Boolean, default=False)
+    unread_b       = Column(Boolean, default=False)
+    updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    messages       = relationship("DirectMessage", back_populates="thread",
+                                  cascade="all, delete-orphan", order_by="DirectMessage.created_at")
 
 class DirectMessage(Base):
-    """A single message in a DirectThread."""
+    """One message inside a DirectThread."""
     __tablename__ = "syn_direct_messages"
     id         = Column(Integer, primary_key=True, index=True)
     thread_id  = Column(Integer, ForeignKey("syn_direct_threads.id"), nullable=False)
@@ -312,12 +314,59 @@ class DMMessageCreate(BaseModel):
     body:    str
     from_me: Optional[bool] = True
 
-class DirectMessageCreate(BaseModel):
-    body: str
-
 class DirectThreadStart(BaseModel):
     recipient_id: int
     body:         str
+
+class DirectMessageSend(BaseModel):
+    body: str
+
+# ══════════════════════════════════════════════
+# DIRECT MESSAGE HELPERS
+# ══════════════════════════════════════════════
+
+def _time_ago(dt: datetime) -> str:
+    try:
+        dt = dt.replace(tzinfo=None)
+        s = max(0, (datetime.utcnow() - dt).total_seconds())
+        if s < 60:    return "just now"
+        if s < 3600:  return f"{int(s//60)}m ago"
+        if s < 86400: return f"{int(s//3600)}h ago"
+        return f"{int(s//86400)}d ago"
+    except:
+        return ""
+
+def _fmt_dthread(thread, my_id: int, db) -> dict:
+    other_id = thread.user_b_id if thread.user_a_id == my_id else thread.user_a_id
+    other    = db.query(User).filter(User.id == other_id).first()
+    unread   = thread.unread_a if thread.user_a_id == my_id else thread.unread_b
+    return {
+        "id": thread.id,
+        "other_user": {
+            "id":           other.id,
+            "username":     other.username,
+            "display_name": other.display_name or other.username,
+            "avatar_color": other.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
+            "avatar_url":   other.avatar_url or "",
+            "tier":         other.tier or "",
+        } if other else {"id": other_id, "username": "unknown", "display_name": "Unknown",
+                         "avatar_color": "linear-gradient(135deg,#FF3CAC,#B721FF)",
+                         "avatar_url": "", "tier": ""},
+        "last_preview":   thread.last_preview or "",
+        "last_sender_id": thread.last_sender_id or 0,
+        "unread":         bool(unread),
+        "time_ago":       _time_ago(thread.updated_at or thread.created_at),
+    }
+
+def _fmt_dmsg(msg, my_id: int) -> dict:
+    return {
+        "id":         msg.id,
+        "body":       msg.body,
+        "sender_id":  msg.sender_id,
+        "from_me":    msg.sender_id == my_id,
+        "time_ago":   _time_ago(msg.created_at),
+        "created_at": msg.created_at.isoformat(),
+    }
 
 # ══════════════════════════════════════════════
 # ADMIN EMAILS — auto-granted on login/register
@@ -806,61 +855,28 @@ def delete_thread(thread_id: int, u: User = Depends(get_current_user), db: Sessi
     db.delete(thread); db.commit()
 
 # ══════════════════════════════════════════════
-# USER SEARCH (for starting DMs)
+# USER SEARCH  (for starting DMs)
 # ══════════════════════════════════════════════
 
 @app.get("/api/users/search")
 def search_users(q: str = "", u: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not q or len(q) < 2:
+    if not q or len(q.strip()) < 2:
         return []
-    q_lower = f"%{q.lower()}%"
+    like = f"%{q.strip().lower()}%"
     users = db.query(User).filter(
         User.is_active == True,
         User.id != u.id,
-        (User.username.ilike(q_lower) | User.display_name.ilike(q_lower))
-    ).limit(10).all()
-    return [{"id": us.id, "username": us.username, "display_name": us.display_name,
-             "avatar_color": us.avatar_color or "linear-gradient(135deg,var(--hot),#B721FF)",
-             "avatar_url": us.avatar_url or "", "tier": us.tier} for us in users]
+        (User.username.ilike(like) | User.display_name.ilike(like))
+    ).limit(12).all()
+    return [{"id": us.id, "username": us.username,
+             "display_name": us.display_name or us.username,
+             "avatar_color": us.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
+             "avatar_url":   us.avatar_url or "",
+             "tier":         us.tier or ""} for us in users]
 
 # ══════════════════════════════════════════════
-# DIRECT MESSAGES (bilateral user-to-user)
+# DIRECT MESSAGES  (bilateral user-to-user)
 # ══════════════════════════════════════════════
-
-def _fmt_direct_thread(thread: DirectThread, my_id: int, db: Session) -> dict:
-    d = thread.updated_at or thread.created_at
-    d = d.replace(tzinfo=None)
-    s = (datetime.utcnow() - d).total_seconds()
-    time_ago = (f"{int(s//60)}m ago" if s < 3600
-                else f"{int(s//3600)}h ago" if s < 86400
-                else f"{int(s//86400)}d ago")
-    other_id = thread.user_b_id if thread.user_a_id == my_id else thread.user_a_id
-    other = db.query(User).filter(User.id == other_id).first()
-    unread = (thread.last_sender_id != 0 and thread.last_sender_id != my_id and bool(thread.last_preview))
-    return {
-        "id": thread.id,
-        "other_user": {
-            "id": other.id, "username": other.username,
-            "display_name": other.display_name,
-            "avatar_color": other.avatar_color or "linear-gradient(135deg,var(--hot),#B721FF)",
-            "avatar_url": other.avatar_url or "", "tier": other.tier
-        } if other else {"id": other_id, "username": "unknown", "display_name": "Unknown",
-                         "avatar_color": "linear-gradient(135deg,var(--hot),#B721FF)", "avatar_url": "", "tier": ""},
-        "last_preview": thread.last_preview,
-        "last_sender_id": thread.last_sender_id,
-        "unread": unread,
-        "time_ago": time_ago,
-    }
-
-def _fmt_direct_message(msg: DirectMessage, my_id: int) -> dict:
-    d = msg.created_at.replace(tzinfo=None)
-    s = (datetime.utcnow() - d).total_seconds()
-    time_ago = (f"{int(s//60)}m ago" if s < 3600
-                else f"{int(s//3600)}h ago" if s < 86400
-                else f"{int(s//86400)}d ago")
-    return {"id": msg.id, "body": msg.body, "sender_id": msg.sender_id,
-            "from_me": msg.sender_id == my_id, "time_ago": time_ago,
-            "created_at": msg.created_at.isoformat()}
 
 @app.get("/api/direct")
 def list_direct_threads(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -868,37 +884,38 @@ def list_direct_threads(u: User = Depends(get_current_user), db: Session = Depen
     threads = db.query(DirectThread).filter(
         or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
     ).order_by(DirectThread.updated_at.desc()).all()
-    return [_fmt_direct_thread(t, u.id, db) for t in threads]
+    return [_fmt_dthread(t, u.id, db) for t in threads]
 
 @app.post("/api/direct", status_code=201)
-def start_direct_thread(req: DirectThreadStart, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from sqlalchemy import or_, and_
+def start_direct_thread(req: DirectThreadStart,
+                        u: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
     if req.recipient_id == u.id:
         raise HTTPException(400, "Cannot message yourself")
-    recipient = db.query(User).filter(User.id == req.recipient_id, User.is_active == True).first()
-    if not recipient:
+    recip = db.query(User).filter(User.id == req.recipient_id, User.is_active == True).first()
+    if not recip:
         raise HTTPException(404, "User not found")
-    if not req.body.strip():
+    body = (req.body or "").strip()
+    if not body:
         raise HTTPException(400, "Message body required")
-    # Ensure canonical ordering: lower id = user_a
     a_id = min(u.id, req.recipient_id)
     b_id = max(u.id, req.recipient_id)
-    # Check if thread already exists
     thread = db.query(DirectThread).filter(
         DirectThread.user_a_id == a_id, DirectThread.user_b_id == b_id
     ).first()
     if not thread:
-        thread = DirectThread(user_a_id=a_id, user_b_id=b_id,
-                              last_preview=req.body.strip()[:80], last_sender_id=u.id)
+        thread = DirectThread(user_a_id=a_id, user_b_id=b_id)
         db.add(thread); db.commit(); db.refresh(thread)
-    msg = DirectMessage(thread_id=thread.id, sender_id=u.id, body=req.body.strip())
+    msg = DirectMessage(thread_id=thread.id, sender_id=u.id, body=body)
     db.add(msg)
-    thread.last_preview = req.body.strip()[:80]
+    thread.last_preview   = body[:80]
     thread.last_sender_id = u.id
-    thread.updated_at = datetime.utcnow()
-    db.commit(); db.refresh(msg)
-    result = _fmt_direct_thread(thread, u.id, db)
-    result["messages"] = [_fmt_direct_message(m, u.id) for m in thread.messages]
+    thread.updated_at     = datetime.utcnow()
+    if u.id == a_id: thread.unread_b = True
+    else:            thread.unread_a = True
+    db.commit(); db.refresh(thread)
+    result = _fmt_dthread(thread, u.id, db)
+    result["messages"] = [_fmt_dmsg(m, u.id) for m in thread.messages]
     return result
 
 @app.get("/api/direct/{thread_id}")
@@ -909,27 +926,56 @@ def get_direct_thread(thread_id: int, u: User = Depends(get_current_user), db: S
         or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
     ).first()
     if not thread: raise HTTPException(404, "Thread not found")
-    result = _fmt_direct_thread(thread, u.id, db)
-    result["messages"] = [_fmt_direct_message(m, u.id) for m in thread.messages]
+    if u.id == thread.user_a_id: thread.unread_a = False
+    else:                        thread.unread_b = False
+    db.commit()
+    result = _fmt_dthread(thread, u.id, db)
+    result["messages"] = [_fmt_dmsg(m, u.id) for m in thread.messages]
     return result
 
 @app.post("/api/direct/{thread_id}/messages", status_code=201)
-def send_direct_message(thread_id: int, req: DirectMessageCreate,
-                        u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def send_direct_msg(thread_id: int, req: DirectMessageSend,
+                    u: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from sqlalchemy import or_
     thread = db.query(DirectThread).filter(
         DirectThread.id == thread_id,
         or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
     ).first()
     if not thread: raise HTTPException(404, "Thread not found")
-    if not req.body.strip(): raise HTTPException(400, "Message body required")
-    msg = DirectMessage(thread_id=thread_id, sender_id=u.id, body=req.body.strip())
+    body = (req.body or "").strip()
+    if not body: raise HTTPException(400, "Body required")
+    msg = DirectMessage(thread_id=thread_id, sender_id=u.id, body=body)
     db.add(msg)
-    thread.last_preview = req.body.strip()[:80]
+    thread.last_preview   = body[:80]
     thread.last_sender_id = u.id
-    thread.updated_at = datetime.utcnow()
+    thread.updated_at     = datetime.utcnow()
+    if u.id == thread.user_a_id: thread.unread_b = True
+    else:                        thread.unread_a = True
     db.commit(); db.refresh(msg)
-    return _fmt_direct_message(msg, u.id)
+    return _fmt_dmsg(msg, u.id)
+
+@app.get("/api/direct/{thread_id}/poll")
+def poll_direct_thread(thread_id: int, after: str = "",
+                       u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return messages newer than `after` ISO timestamp for lightweight polling."""
+    from sqlalchemy import or_
+    thread = db.query(DirectThread).filter(
+        DirectThread.id == thread_id,
+        or_(DirectThread.user_a_id == u.id, DirectThread.user_b_id == u.id)
+    ).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    msgs = thread.messages
+    if after:
+        try:
+            after_dt = datetime.fromisoformat(after.replace("Z",""))
+            msgs = [m for m in msgs if m.created_at.replace(tzinfo=None) > after_dt]
+        except: pass
+    if u.id == thread.user_a_id: thread.unread_a = False
+    else:                        thread.unread_b = False
+    db.commit()
+    return [_fmt_dmsg(m, u.id) for m in msgs]
+
+def require_admin(u: User = Depends(get_current_user)):
     if not u.is_admin:
         raise HTTPException(403, "Admin access required")
     return u

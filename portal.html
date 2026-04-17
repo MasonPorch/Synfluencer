@@ -674,22 +674,21 @@
     width: 100% !important;
   }
 
-  /* Messages panel: stack inbox on top, convo below on mobile */
-  #panel-messages > div { flex-direction: column !important; }
-  #dm-inbox-col {
+  /* Messages panel — on mobile stack inbox above thread */
+  #panel-messages > #dm-root { flex-direction: column !important; }
+  #dm-inbox-side {
     width: 100% !important;
     min-width: unset !important;
     border-right: none !important;
     border-bottom: 1px solid var(--border) !important;
-    max-height: 40% !important;
+    max-height: 38% !important;
+    flex-shrink: 0 !important;
   }
   #dm-back-btn { display: block !important; }
-  #dm-thread-view.dm-fullscreen,
-  #dm-new-screen.dm-fullscreen {
-    position: absolute !important;
-    inset: 0 !important;
-    background: var(--bg) !important;
-    z-index: 10 !important;
+  /* Full-screen thread on mobile */
+  #dm-thread.dm-fs, #dm-new.dm-fs {
+    position: absolute !important; inset: 0 !important;
+    z-index: 20 !important; background: var(--bg) !important;
   }
 
   /* Bottom nav */
@@ -843,7 +842,7 @@
       <div class="sb-sec">Main</div>
       <button class="sb-btn on" data-panel="hub">✦ The Hub</button>
       <button class="sb-btn" data-panel="events">📅 Events <span class="sb-badge">3</span></button>
-      <button class="sb-btn" id="sb-messages" data-panel="messages" style="display:none">💬 Messages <span class="sb-badge" id="dm-unread-badge" style="display:none">0</span></button>
+      <button class="sb-btn" id="sb-messages-btn" data-panel="messages" style="display:none">💬 Messages <span id="dm-unread-badge" style="display:none;background:var(--hot);color:#fff;border-radius:10px;font-size:.6rem;padding:.1rem .4rem;margin-left:.3rem">0</span></button>
       <div class="sb-sec" id="sb-cmd-sec" style="display:none">Command</div>
       <!-- Command Center dropdown in sidebar -->
       <div id="sb-command-group" style="display:none">
@@ -1260,69 +1259,67 @@
 
       <!-- ══ LEADERBOARD ══ -->
 
+
       <!-- ══ MESSAGES PANEL ══ -->
       <div id="panel-messages" class="panel">
-        <div style="display:flex;height:100%;min-height:0;overflow:hidden">
+        <div id="dm-root" style="display:flex;height:100%;min-height:0;overflow:hidden;position:relative">
 
-          <!-- Inbox list -->
-          <div id="dm-inbox-col" style="width:320px;min-width:260px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--card)">
-            <div style="padding:.9rem 1rem .7rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.6rem">
-              <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;flex:1">Messages</div>
-              <button onclick="openNewDM()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;padding:.3rem .75rem;font-size:.75rem;cursor:pointer;font-family:'DM Sans',sans-serif">+ New</button>
+          <!-- LEFT: Inbox list -->
+          <div id="dm-inbox-side" style="width:300px;min-width:260px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg)">
+            <div style="padding:.85rem 1rem .7rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem">
+              <div style="font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;flex:1;color:var(--text)">Messages</div>
+              <button onclick="dmOpenNew()" title="New message" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:8px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;flex-shrink:0">+</button>
             </div>
-            <div id="dm-inbox-list" style="flex:1;overflow-y:auto;padding:.4rem 0">
-              <div style="padding:2rem 1rem;text-align:center;color:var(--muted);font-size:.82rem">Loading...</div>
-            </div>
+            <div id="dm-inbox-list" style="flex:1;overflow-y:auto"></div>
           </div>
 
-          <!-- Conversation view -->
-          <div id="dm-convo-col" style="flex:1;min-width:0;display:flex;flex-direction:column">
+          <!-- RIGHT: Conversation OR search overlay -->
+          <div id="dm-convo-side" style="flex:1;min-width:0;display:flex;flex-direction:column;position:relative">
 
-            <!-- New DM search screen -->
-            <div id="dm-new-screen" style="display:none;flex-direction:column;height:100%">
-              <div style="padding:.9rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.6rem">
-                <button onclick="closeDMNew()" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">←</button>
-                <span style="font-family:'Syne',sans-serif;font-size:.9rem;font-weight:700">New Message</span>
-              </div>
-              <div style="padding:.75rem 1rem">
-                <input id="dm-search-input" type="text" placeholder="Search users..." oninput="dmSearchUsers(this.value)"
-                  style="width:100%;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:.55rem .85rem;color:var(--txt);font-size:.85rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box">
-              </div>
-              <div id="dm-search-results" style="flex:1;overflow-y:auto;padding:0 .5rem"></div>
+            <!-- Empty state -->
+            <div id="dm-empty" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;color:var(--muted);padding:2rem">
+              <div style="font-size:3rem">💬</div>
+              <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--text)">Your Messages</div>
+              <div style="font-size:.8rem;text-align:center;max-width:200px;line-height:1.6">Send private messages to any Synfluencer creator</div>
+              <button onclick="dmOpenNew()" style="margin-top:.5rem;background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:10px;padding:.5rem 1.4rem;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif">Start a conversation</button>
             </div>
 
-            <!-- Empty state (no thread selected) -->
-            <div id="dm-empty-state" style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.8rem;color:var(--muted)">
-              <div style="font-size:2.5rem">💬</div>
-              <div style="font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700">Your Messages</div>
-              <div style="font-size:.8rem;text-align:center;max-width:220px;line-height:1.5">Send direct messages to other creators on Synfluencer</div>
-              <button onclick="openNewDM()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:10px;padding:.5rem 1.3rem;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:.4rem">Send a Message</button>
-            </div>
-
-            <!-- Active conversation -->
-            <div id="dm-thread-view" style="display:none;flex-direction:column;height:100%">
-              <!-- Thread header -->
-              <div id="dm-thread-header" style="padding:.75rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;background:var(--card)">
-                <button id="dm-back-btn" onclick="closeDMThread()" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer;display:none">←</button>
-                <div id="dm-thread-avatar" style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--hot),#B721FF);display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;color:#fff;flex-shrink:0"></div>
+            <!-- Active thread -->
+            <div id="dm-thread" style="display:none;flex-direction:column;height:100%">
+              <div id="dm-thread-hdr" style="padding:.7rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.65rem;background:var(--bg);flex-shrink:0">
+                <button id="dm-back-btn" onclick="dmCloseThread()" style="display:none;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:.1rem .3rem">←</button>
+                <div id="dm-hdr-av" style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--hot),#B721FF);display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;color:#fff;flex-shrink:0"></div>
                 <div style="flex:1;min-width:0">
-                  <div id="dm-thread-name" style="font-weight:600;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-                  <div id="dm-thread-username" style="font-size:.72rem;color:var(--muted)"></div>
+                  <div id="dm-hdr-name" style="font-weight:600;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)"></div>
+                  <div id="dm-hdr-user" style="font-size:.7rem;color:var(--muted)"></div>
                 </div>
               </div>
-              <!-- Messages -->
-              <div id="dm-messages-list" style="flex:1;overflow-y:auto;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.4rem"></div>
-              <!-- Compose -->
-              <div style="padding:.65rem .85rem;border-top:1px solid var(--border);display:flex;gap:.5rem;background:var(--card)">
-                <input id="dm-compose-input" type="text" placeholder="Message..." onkeydown="if(event.key==='Enter')sendDM()"
-                  style="flex:1;background:var(--card2);border:1px solid var(--border);border-radius:22px;padding:.5rem .95rem;color:var(--txt);font-size:.85rem;font-family:'DM Sans',sans-serif;outline:none">
-                <button onclick="sendDM()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:22px;padding:.5rem 1rem;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap">Send</button>
+              <div id="dm-msgs" style="flex:1;overflow-y:auto;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.3rem"></div>
+              <div style="padding:.6rem .85rem;border-top:1px solid var(--border);display:flex;gap:.5rem;align-items:center;background:var(--bg);flex-shrink:0">
+                <input id="dm-input" type="text" placeholder="Message…" autocomplete="off"
+                  style="flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:22px;padding:.52rem 1rem;color:var(--text);font-size:.85rem;font-family:'DM Sans',sans-serif;outline:none"
+                  onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();dmSend();}">
+                <button onclick="dmSend()" style="background:linear-gradient(135deg,var(--hot),#B721FF);color:#fff;border:none;border-radius:22px;padding:.52rem 1.1rem;font-size:.82rem;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0">Send</button>
               </div>
             </div>
 
-          </div><!-- end convo col -->
-        </div>
-      </div><!-- end panel-messages -->
+            <!-- New message / search overlay -->
+            <div id="dm-new" style="display:none;flex-direction:column;height:100%;background:var(--bg)">
+              <div style="padding:.7rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.65rem;flex-shrink:0">
+                <button onclick="dmCloseNew()" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:.1rem .3rem">←</button>
+                <span style="font-family:'Syne',sans-serif;font-size:.88rem;font-weight:700;color:var(--text)">New Message</span>
+              </div>
+              <div style="padding:.7rem 1rem;flex-shrink:0">
+                <input id="dm-search-q" type="text" placeholder="Search people…" autocomplete="off"
+                  oninput="dmSearch(this.value)"
+                  style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:10px;padding:.52rem .9rem;color:var(--text);font-size:.85rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box">
+              </div>
+              <div id="dm-search-results" style="flex:1;overflow-y:auto"></div>
+            </div>
+
+          </div><!-- /convo side -->
+        </div><!-- /dm-root -->
+      </div><!-- /panel-messages -->
 
       <!-- ══ COMMAND CENTER PANEL ══ -->
       <div id="panel-command" class="panel">
@@ -1537,6 +1534,10 @@
     <button class="mob-nav-btn" id="mob-btn-scorecard" onclick="mobileNav('scorecard')" aria-label="Scorecard">
       <span class="mob-icon">⭐</span>
       <span>SCORE</span>
+    </button>
+    <button class="mob-nav-btn" id="mob-btn-sponsors" onclick="mobileNav('sponsors')" aria-label="Sponsors">
+      <span class="mob-icon">🤝</span>
+      <span>DEALS</span>
     </button>
   </div>
 </nav>
@@ -2977,8 +2978,7 @@ function syncMobileNav(panel) {
     hub:'hub', events:'events',
     command:'command', identity:'command',
     links:'command', scorecard:'scorecard',
-    sponsors:'sponsors', crm:'command',
-    messages:'messages'
+    sponsors:'sponsors', crm:'command', messages:'messages'
   };
   var active = map[panel] || panel;
   document.querySelectorAll('.mob-nav-btn').forEach(function(b) {
@@ -2989,8 +2989,7 @@ function syncMobileNav(panel) {
     hub:'mob-btn-hub', events:'mob-btn-events',
     command:'mob-btn-command', identity:'mob-btn-command',
     links:'mob-btn-command', scorecard:'mob-btn-scorecard',
-    sponsors:'mob-btn-sponsors', crm:'mob-btn-command',
-    messages:'mob-btn-messages'
+    sponsors:'mob-btn-sponsors', crm:'mob-btn-command', messages:'mob-btn-messages'
   };
   var target = btnMap[panel] || 'mob-btn-hub';
   var el = document.getElementById(target);
