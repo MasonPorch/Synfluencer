@@ -91,34 +91,49 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 /* ── HERO (identity + orbital) ── */
 .hero-section{
   display:flex;flex-direction:column;align-items:center;
-  padding:2rem 1rem 1rem;
+  padding:2.5rem 1rem 1.2rem;
   position:relative;
-  background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(0,120,200,.06),transparent 70%);
+  background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(0,120,200,.08),rgba(255,60,172,.04) 50%,transparent 75%);
+  overflow:hidden;
+}
+.hero-section::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(circle 200px at 15% 30%,rgba(0,212,255,.04),transparent),
+    radial-gradient(circle 150px at 85% 60%,rgba(255,60,172,.04),transparent);
+  pointer-events:none;
 }
 
 /* ── AVATAR ── */
-.av-wrap{position:relative;width:120px;height:120px;cursor:pointer}
+.av-wrap{position:relative;width:110px;height:110px;cursor:pointer}
 .av-wrap:hover .av-edit{opacity:1}
-.av-img{width:120px;height:120px;border-radius:50%;border:3px solid var(--blue);box-shadow:0 0 30px rgba(0,212,255,.45);object-fit:cover;display:block}
+.av-img{width:110px;height:110px;border-radius:50%;border:2px solid rgba(0,212,255,.6);box-shadow:0 0 0 4px rgba(0,212,255,.12),0 0 30px rgba(0,212,255,.35);object-fit:cover;display:block}
 .av-fallback{
-  width:120px;height:120px;border-radius:50%;border:3px solid var(--blue);
-  background:linear-gradient(135deg,#0a2a4a,#0d3d6b);
+  width:110px;height:110px;border-radius:50%;border:2px solid rgba(0,212,255,.6);
+  background:linear-gradient(135deg,#061a30,#0a2a4a 50%,#0d3d6b);
   display:flex;align-items:center;justify-content:center;
-  font-family:'Orbitron',sans-serif;font-size:36px;color:#00d4ff;
+  font-family:'Orbitron',sans-serif;font-size:32px;color:#00d4ff;
   text-shadow:0 0 20px #00d4ff;font-weight:700;
+  box-shadow:0 0 0 4px rgba(0,212,255,.12),0 0 30px rgba(0,212,255,.35);
 }
 .av-edit{
   position:absolute;inset:0;border-radius:50%;
-  background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;
   opacity:0;transition:opacity .2s;font-size:.65rem;color:#fff;flex-direction:column;gap:.2rem;
   pointer-events:none;
 }
 .av-edit span{font-size:1.1rem}
 .av-ring{
-  position:absolute;inset:-10px;border-radius:50%;
-  border:1.5px solid rgba(0,212,255,.4);
-  box-shadow:0 0 20px rgba(0,212,255,.25);
+  position:absolute;inset:-8px;border-radius:50%;
+  border:1px solid rgba(0,212,255,.3);
+  box-shadow:0 0 22px rgba(0,212,255,.18),inset 0 0 22px rgba(0,212,255,.04);
   pointer-events:none;
+  animation:av-ring-pulse 3s ease-in-out infinite;
+}
+@keyframes av-ring-pulse{
+  0%,100%{box-shadow:0 0 22px rgba(0,212,255,.18),inset 0 0 22px rgba(0,212,255,.04)}
+  50%{box-shadow:0 0 38px rgba(0,212,255,.32),inset 0 0 22px rgba(0,212,255,.08)}
 }
 
 /* ── HORIZONTAL RING (CSS 3D perspective) ── */
@@ -126,19 +141,35 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
 /* ── METRIC BAR ── */
 .metric-bar{
-  display:flex;gap:24px;margin-top:1rem;
-  background:rgba(0,20,40,.85);border:1px solid rgba(0,212,255,.25);
-  border-radius:4px;padding:10px 24px;backdrop-filter:blur(8px);
+  display:flex;gap:0;margin-top:1.1rem;
+  background:rgba(0,12,28,.75);
+  border:1px solid rgba(0,212,255,.18);
+  border-radius:10px;
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  box-shadow:0 8px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.05);
+  overflow:hidden;
 }
-.metric{display:flex;flex-direction:column;align-items:center;gap:2px}
-.metric-label{font-size:8px;letter-spacing:2px;text-transform:uppercase;color:rgba(0,212,255,.6);font-weight:600;font-family:'Orbitron',sans-serif}
-.metric-value{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;color:var(--blue);text-shadow:0 0 10px var(--blue)}
+.metric{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 22px}
+.metric-label{font-size:7.5px;letter-spacing:2.5px;text-transform:uppercase;color:rgba(0,212,255,.55);font-weight:600;font-family:'Orbitron',sans-serif}
+.metric-value{font-family:'Orbitron',sans-serif;font-size:17px;font-weight:700;color:var(--blue);text-shadow:0 0 12px var(--blue)}
 .metric-value.gold{color:var(--gold);text-shadow:0 0 10px var(--gold)}
-.metric-sep{width:1px;background:rgba(0,212,255,.2);align-self:stretch}
+.metric-sep{width:1px;background:rgba(0,212,255,.15);align-self:stretch;margin:8px 0}
 
 /* ── USERNAME + BIO UNDER AVATAR ── */
-.identity-name{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-top:.8rem;color:#fff;text-align:center}
-.identity-tier{font-size:.72rem;letter-spacing:.08em;color:var(--blue);font-family:'Orbitron',sans-serif;margin-top:.2rem;text-align:center;text-transform:uppercase}
+.identity-name{
+  font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:800;margin-top:.9rem;
+  color:#fff;text-align:center;letter-spacing:-.01em;
+  text-shadow:0 2px 20px rgba(0,212,255,.15);
+}
+.identity-tier{
+  font-size:.65rem;letter-spacing:.14em;
+  background:linear-gradient(90deg,var(--blue),#C8B4FF);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  font-family:'Orbitron',sans-serif;margin-top:.28rem;text-align:center;text-transform:uppercase;
+  font-weight:700;
+}
 
 /* ── LINKTREE SECTION ── */
 .linktree-section{
@@ -470,17 +501,21 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
 
           <div class="identity-name" id="cmd-display-name">—</div>
           <div class="identity-tier" id="cmd-tier-label">—</div>
-          <div id="cmd-bio" style="font-size:.75rem;color:rgba(200,230,255,.5);margin-top:.3rem;text-align:center;max-width:320px;line-height:1.5"></div>
+          <div id="cmd-bio" style="font-size:.74rem;color:rgba(180,210,255,.45);margin-top:.35rem;text-align:center;max-width:340px;line-height:1.6;font-style:italic"></div>
 
-          <!-- CSS 3D orbital ring -->
-          <div id="orbit-scene" style="width:580px;height:200px;position:relative;margin:.4rem auto 0;flex-shrink:0">
-            <div id="orbit-ring" style="position:absolute;inset:0"></div>
+          <!-- CSS 3D orbital ring + data beams canvas -->
+          <div style="position:relative;width:100%;max-width:580px;margin:.5rem auto 0">
+            <div style="font-family:'Orbitron',sans-serif;font-size:.58rem;letter-spacing:.18em;color:rgba(0,212,255,.35);text-align:center;margin-bottom:.25rem;text-transform:uppercase">◆ Social Orbit ◆</div>
+            <div id="orbit-scene" style="width:100%;height:180px;position:relative;flex-shrink:0">
+              <canvas id="data-beams-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0"></canvas>
+              <div id="orbit-ring" style="position:absolute;inset:0;z-index:1"></div>
+            </div>
           </div>
 
           <!-- Metric bar -->
           <div class="metric-bar">
             <div class="metric">
-              <span class="metric-label">🪙 Influence Tokens</span>
+              <span class="metric-label">🪙 Tokens</span>
               <span class="metric-value gold" id="cmd-pts">—</span>
             </div>
             <div class="metric-sep"></div>
@@ -492,6 +527,11 @@ html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text
             <div class="metric">
               <span class="metric-label">City</span>
               <span class="metric-value" id="cmd-city-val" style="font-size:13px">—</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">Platforms</span>
+              <span class="metric-value" id="cmd-link-count" style="font-size:15px;color:#C8B4FF;text-shadow:0 0 10px #C8B4FF">—</span>
             </div>
           </div>
         </div>
@@ -729,6 +769,9 @@ function doLogout() {
     populateIdentity();
     initRingCanvas();
     await loadLinks();
+    renderLinks();
+    populateIdentity(); // refresh link count in metric bar
+    initRingCanvas();   // rebuild ring with loaded links
     await loadSponsors();
     await loadContacts();
 
@@ -766,6 +809,11 @@ function populateIdentity() {
   document.getElementById('cmd-pts').textContent = (currentUser.influence_score || 0).toLocaleString();
   document.getElementById('cmd-tier-val').textContent = currentUser.tier || 'Scout';
   document.getElementById('cmd-city-val').textContent = currentUser.city || '—';
+  const linkCountEl = document.getElementById('cmd-link-count');
+  if (linkCountEl) {
+    const activeLinks = (userLinks || []).filter(l => l.url && l.url.trim()).length;
+    linkCountEl.textContent = activeLinks + ' / ' + RING_PLATS.length;
+  }
   const pubUrlEl = document.getElementById('public-url');
   if (pubUrlEl) {
     const uname = currentUser.username || '';
@@ -897,16 +945,17 @@ function initRingCanvas() {
   const ring  = document.getElementById('orbit-ring');
   if (!scene || !ring) return;
   if (ring_rafId) { cancelAnimationFrame(ring_rafId); ring_rafId = null; }
+  if (beamRafId) { cancelAnimationFrame(beamRafId); beamRafId = null; }
 
   // Clear old cards
   ring.innerHTML = '';
   ring_cards = [];
   ring_initialized = true;
 
-  const W = scene.offsetWidth || 580;
-  const H = scene.offsetHeight || 200;
-  const cx = W / 2, cy = H / 2 + 10;
-  const RX = W * 0.43, RY = H * 0.28;
+  const W = scene.offsetWidth || 560;
+  const H = scene.offsetHeight || 180;
+  const cx = W / 2, cy = H / 2 + 8;
+  const RX = W * 0.38, RY = H * 0.24;
 
   RING_PLATS.forEach((pl, i) => {
     const link = userLinks.find(l => l.platform === pl.id && l.url) || null;
@@ -916,7 +965,7 @@ function initRingCanvas() {
     const wrap = document.createElement('div');
     wrap.style.cssText = `
       position:absolute;
-      width:44px;height:44px;
+      width:32px;height:32px;
       cursor:${link ? 'pointer' : 'default'};
       transform-style:preserve-3d;
       transition:filter .2s;
@@ -925,15 +974,15 @@ function initRingCanvas() {
     // The 3D card itself
     const card = document.createElement('div');
     card.style.cssText = `
-      width:44px;height:44px;
-      border-radius:10px;
+      width:32px;height:32px;
+      border-radius:8px;
       background:${pl.bg};
       display:flex;align-items:center;justify-content:center;
       transform-style:preserve-3d;
       transform:perspective(400px) rotateX(22deg) rotateY(-18deg);
       box-shadow:
-        3px 3px 0 rgba(0,0,0,.5),
-        6px 6px 0 rgba(0,0,0,.3),
+        2px 2px 0 rgba(0,0,0,.5),
+        4px 4px 0 rgba(0,0,0,.3),
         0 0 0 1px rgba(255,255,255,.08),
         inset 0 1px 0 rgba(255,255,255,.15);
       position:relative;
@@ -942,7 +991,7 @@ function initRingCanvas() {
 
     // Logo SVG inside
     const logo = document.createElement('div');
-    logo.style.cssText = 'width:24px;height:24px;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;';
+    logo.style.cssText = 'width:18px;height:18px;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;';
     logo.innerHTML = pl.svg;
 
     // Top-left gloss
@@ -950,14 +999,14 @@ function initRingCanvas() {
     gloss.style.cssText = `
       position:absolute;top:0;left:0;right:0;height:45%;
       background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);
-      border-radius:10px 10px 0 0;
+      border-radius:8px 8px 0 0;
       pointer-events:none;z-index:3;
     `;
 
     // Right+bottom edge shadow (fake side depth)
     const edge = document.createElement('div');
     edge.style.cssText = `
-      position:absolute;inset:0;border-radius:10px;
+      position:absolute;inset:0;border-radius:8px;
       background:linear-gradient(135deg,transparent 60%,rgba(0,0,0,.35) 100%);
       pointer-events:none;z-index:3;
     `;
@@ -999,25 +1048,137 @@ function initRingCanvas() {
     ring_cards.push({ wrap, card, pl, link, baseAngle });
   });
 
-  // Draw orbit track behind cards using a canvas overlay
-  const track = document.createElement('canvas');
-  track.width = W; track.height = H;
-  track.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:0';
-  const tctx = track.getContext('2d');
-  // Subtle platinum orbit track
-  tctx.save();
-  tctx.strokeStyle = 'rgba(200,210,255,0.10)';
-  tctx.lineWidth = 1.5;
-  tctx.beginPath();
-  tctx.ellipse(cx, cy, RX, RY, 0, 0, Math.PI * 2);
-  tctx.stroke();
-  tctx.strokeStyle = 'rgba(255,255,255,0.04)';
-  tctx.lineWidth = 4;
-  tctx.stroke();
-  tctx.restore();
-  ring.insertBefore(track, ring.firstChild);
+  // Subtle platinum orbit track on the dedicated beams canvas
+  const beamsCanvas = document.getElementById('data-beams-canvas');
+  if (beamsCanvas) {
+    beamsCanvas.width = W;
+    beamsCanvas.height = H;
+  }
 
   animateRing();
+  // Kick off beam animation with a snapshot of ring_cards
+  beamAnim = ring_anim; // sync phase
+  animateBeams(ring_cards, W, H, cx, cy, RX, RY);
+}
+
+// ── DATA BEAM COLORS per platform (AssetUI-style colored rays) ──
+const BEAM_COLORS = [
+  '#FFD700','#FF3CAC','#00d4ff','#00F5C4','#C8B4FF',
+  '#ff6b35','#4ecdc4','#a8edea','#fed6e3','#b8860b',
+  '#e040fb','#00bcd4','#FF5722','#69C9D0'
+];
+
+let beamAnim = 0;
+let beamRafId = null;
+
+function animateBeams(ring_cards_snapshot, _W, _H, _cx, _cy, _RX, _RY) {
+  const canvas = document.getElementById('data-beams-canvas');
+  if (!canvas) { beamRafId = null; return; }
+  const ctx = canvas.getContext('2d');
+
+  // Use live scene dimensions each frame so % width works
+  const scene = document.getElementById('orbit-scene');
+  const W = scene ? scene.offsetWidth : (_W || 560);
+  const H = scene ? scene.offsetHeight : (_H || 180);
+  const cx = W / 2, cy = H / 2 + 8;
+  const RX = W * 0.38, RY = H * 0.24;
+
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  ctx.clearRect(0, 0, W, H);
+
+  beamAnim += 0.007;
+
+  // Draw orbit ellipse (very subtle)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200,210,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, RX, RY, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Draw beam from center to each planet's CURRENT position
+  ring_cards_snapshot.forEach((c, i) => {
+    const a = c.baseAngle + beamAnim;
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    const px = cx + RX * cosA;
+    const py = cy + RY * sinA;
+    const depth = (1 - sinA) / 2; // 0=back,1=front
+    if (depth < 0.1) return; // skip very back cards
+
+    const color = BEAM_COLORS[i % BEAM_COLORS.length];
+    const alpha = 0.12 + depth * 0.38;
+
+    // Animated pulse along beam
+    const pulseT = ((beamAnim * 0.6 + i * 0.7) % 1);
+    const pulsePx = cx + (px - cx) * pulseT;
+    const pulsePy = cy + (py - cy) * pulseT;
+
+    // Beam line
+    const grad = ctx.createLinearGradient(cx, cy, px, py);
+    grad.addColorStop(0, color + '00');
+    grad.addColorStop(0.2, color + Math.round(alpha * 255).toString(16).padStart(2,'0'));
+    grad.addColorStop(0.85, color + Math.round(alpha * 200).toString(16).padStart(2,'0'));
+    grad.addColorStop(1, color + '00');
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1 + depth;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+
+    // Pulse dot travelling along beam
+    ctx.globalAlpha = 0.7 * depth * (1 - Math.abs(pulseT - 0.5) * 2);
+    const pg = ctx.createRadialGradient(pulsePx, pulsePy, 0, pulsePx, pulsePy, 4);
+    pg.addColorStop(0, color + 'ff');
+    pg.addColorStop(1, color + '00');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(pulsePx, pulsePy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Endpoint star node at planet position
+    if (depth > 0.3) {
+      const nodeAlpha = 0.4 + depth * 0.5;
+      ctx.globalAlpha = nodeAlpha;
+      // Outer glow
+      const ng = ctx.createRadialGradient(px, py, 0, px, py, 7 + depth * 4);
+      ng.addColorStop(0, color + 'cc');
+      ng.addColorStop(0.4, color + '44');
+      ng.addColorStop(1, color + '00');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.arc(px, py, 7 + depth * 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Bright center dot
+      ctx.globalAlpha = nodeAlpha * 0.9;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px, py, 1.5 + depth * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  });
+
+  // Center node (logo origin point)
+  const cng = ctx.createRadialGradient(cx, cy, 0, cx, cy, 12);
+  cng.addColorStop(0, 'rgba(255,255,255,0.35)');
+  cng.addColorStop(0.4, 'rgba(0,212,255,0.15)');
+  cng.addColorStop(1, 'rgba(0,212,255,0)');
+  ctx.fillStyle = cng;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  beamRafId = requestAnimationFrame(() => animateBeams(ring_cards_snapshot, 0, 0, 0, 0, 0, 0));
 }
 
 function animateRing() {
@@ -1026,18 +1187,18 @@ function animateRing() {
 
   ring_anim += 0.007;
 
-  const W = scene.offsetWidth || 580;
-  const H = scene.offsetHeight || 200;
-  const cx = W / 2, cy = H / 2 + 10;
-  const RX = W * 0.43, RY = H * 0.28;
+  const W = scene.offsetWidth || 560;
+  const H = scene.offsetHeight || 180;
+  const cx = W / 2, cy = H / 2 + 8;
+  const RX = W * 0.38, RY = H * 0.24;
 
   // Sort cards by z-depth so front ones are on top
   const computed = ring_cards.map(c => {
     const a = c.baseAngle + ring_anim;
     const sinA = Math.sin(a);
     const cosA = Math.cos(a);
-    const sx = cx + RX * cosA - 22;  // -22 to center the 44px card
-    const sy = cy + RY * sinA - 22;
+    const sx = cx + RX * cosA - 16;  // -16 to center the 32px card
+    const sy = cy + RY * sinA - 16;
     const depth = (1 - sinA) / 2;    // 0=back, 1=front
     return { ...c, sx, sy, sinA, depth };
   });
@@ -1446,7 +1607,7 @@ function renderLinks(focusPlatform) {
     return `<div class="lt-item" id="lt-item-${i}">
       <div class="lt-platform-ico">${pl.icon}</div>
       <div class="lt-inputs">
-        <select class="lt-input lt-label" onchange="userLinks[${i}].platform=this.value;if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;}setTimeout(initRingCanvas,60)">
+        <select class="lt-input lt-label" onchange="userLinks[${i}].platform=this.value;if(ring_rafId){cancelAnimationFrame(ring_rafId);ring_rafId=null;}if(beamRafId){cancelAnimationFrame(beamRafId);beamRafId=null;}setTimeout(initRingCanvas,60)">
           ${PLATFORMS.map(p => `<option value="${p.id}" ${p.id===l.platform?'selected':''}>${p.label}</option>`).join('')}
           <option value="website" ${l.platform==='website'?'selected':''}>🌐 Website</option>
           <option value="other" ${l.platform==='other'?'selected':''}>🔗 Other</option>
@@ -1474,7 +1635,9 @@ function addLink(platform) {
 function removeLink(i) {
   userLinks.splice(i, 1);
   renderLinks();
-  if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
+  if(ring_rafId){cancelAnimationFrame(ring_rafId);ring_rafId=null;}
+  if(beamRafId){cancelAnimationFrame(beamRafId);beamRafId=null;}
+  setTimeout(initRingCanvas,60);
   if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
 }
 
@@ -1500,7 +1663,9 @@ async function saveLinks() {
     setTimeout(() => status.textContent = '', 2500);
   }
   renderLinks();
-  if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
+  if(ring_rafId){cancelAnimationFrame(ring_rafId);ring_rafId=null;}
+  if(beamRafId){cancelAnimationFrame(beamRafId);beamRafId=null;}
+  setTimeout(initRingCanvas,60);
   if (globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80);
 }
 
