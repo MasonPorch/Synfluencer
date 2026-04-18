@@ -3879,37 +3879,31 @@ function initSolarSystem() {
      ANGEL / BIBLICALLY ACCURATE LOGO above avatar
      Loads from embedded data URL, transparent PNG
      ═══════════════════════════════════════════════ */
-  // Animated GIF texture — img MUST be in DOM for browser to animate GIF frames
-  var angelCanvas = document.createElement('canvas');
-  angelCanvas.width  = 736;
-  angelCanvas.height = 484;
-  var angelCtx = angelCanvas.getContext('2d');
-  var angelImg = document.createElement('img');
-  angelImg.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.01;pointer-events:none;';
-  angelImg.src = '/logo.gif';
-  document.body.appendChild(angelImg);
-  var angelTex = new THREE.CanvasTexture(angelCanvas);
-  angelTex.needsUpdate = true;
-  window._angelImg = angelImg;
-  window._angelCanvas = angelCanvas;
-  window._angelCtx = angelCtx;
-  window._angelTex = angelTex;
+  // HTML overlay logo — pure <img> element tracked over the 3D center
+  // This is the only reliable way to animate a GIF above a Three.js scene
+  var existingLogoOverlay = document.getElementById('solar-logo-overlay');
+  if (existingLogoOverlay) existingLogoOverlay.remove();
+  var logoOverlay = document.createElement('img');
+  logoOverlay.id = 'solar-logo-overlay';
+  logoOverlay.src = '/logo.gif';
+  logoOverlay.style.cssText = [
+    'position:absolute',
+    'pointer-events:none',
+    'z-index:10',
+    'width:120px',
+    'height:auto',
+    'transform:translate(-50%,-50%)',
+    'filter:drop-shadow(0 0 18px rgba(255,60,172,0.9)) drop-shadow(0 0 36px rgba(200,100,255,0.5))',
+    'display:block',
+    'left:50%',
+    'top:30%',
+  ].join(';');
+  container.style.position = 'relative';
+  container.appendChild(logoOverlay);
+  window._solarLogoOverlay = logoOverlay;
+  window._solarLogoPlane = null;
 
-  var angelMat = new THREE.MeshBasicMaterial({
-    map: window._angelTex,
-    transparent: true,
-    opacity: 1.0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.NormalBlending,
-  });
-  // Square plane — the cross/angel image is roughly square
-  var logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(64, 42), angelMat);
-  logoPlane.userData = { isLogo: true };
-  solarScene.add(logoPlane);
-  window._solarLogoPlane = logoPlane;
-
-  // Pulsing glow ring behind the angel
+  // Pulsing glow ring behind the angel (3D, stays at center)
   var angelGlow  = mkGlow('#ff3cac', 85);
   var angelGlow2 = mkGlow('#C8B4FF', 55);
   solarScene.add(angelGlow);
@@ -4021,16 +4015,19 @@ function initSolarSystem() {
     /* ── LOGO POSITION (computed first — lines target it) ── */
     var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
     var logoY = sunHoloY + 58;
-    // Update animated GIF texture every frame
-    if (window._angelImg && window._angelImg.complete && window._angelCtx) {
-      window._angelCtx.clearRect(0, 0, window._angelCanvas.width, window._angelCanvas.height);
-      window._angelCtx.drawImage(window._angelImg, 0, 0, window._angelCanvas.width, window._angelCanvas.height);
-      window._angelTex.needsUpdate = true;
-    }
-    if (window._solarLogoPlane) {
-      window._solarLogoPlane.position.set(0, logoY, 0);
-      window._solarLogoPlane.quaternion.copy(solarCamera.quaternion);
-      window._solarLogoPlane.material.opacity = 1.0;
+    // Position HTML overlay logo above the avatar center using world-to-screen projection
+    if (window._solarLogoOverlay) {
+      var logoWorld = new THREE.Vector3(0, logoY, 0);
+      logoWorld.project(solarCamera);
+      var rect = solarRenderer.domElement.getBoundingClientRect();
+      var sx = (logoWorld.x * 0.5 + 0.5) * rect.width;
+      var sy = (-logoWorld.y * 0.5 + 0.5) * rect.height;
+      window._solarLogoOverlay.style.left = sx + 'px';
+      window._solarLogoOverlay.style.top  = sy + 'px';
+      // Pulse the glow filter
+      var glowAmt = Math.round(15 + Math.sin(solarT * 1.5) * 8);
+      window._solarLogoOverlay.style.filter =
+        'drop-shadow(0 0 ' + glowAmt + 'px rgba(255,60,172,0.95)) drop-shadow(0 0 ' + (glowAmt*2) + 'px rgba(200,100,255,0.5))';
     }
     // Angel glow pulses behind the logo
     if (window._angelGlow)  { window._angelGlow.position.set(0, logoY, -1);  window._angelGlow.material.opacity  = 0.5 + Math.sin(solarT*1.3)*0.15; }
