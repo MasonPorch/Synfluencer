@@ -3753,7 +3753,7 @@ function initSolarSystem() {
 
     // Orbit pivot
     var pivot = new THREE.Object3D();
-    pivot.rotation.y = i * 0.572 + Math.random() * 0.35;
+    pivot.rotation.y = (i / 11.0) * Math.PI * 2; // evenly distributed
     solarScene.add(pivot);
     solarPivots.push(pivot);
 
@@ -3879,16 +3879,24 @@ function initSolarSystem() {
      ANGEL / BIBLICALLY ACCURATE LOGO above avatar
      Loads from embedded data URL, transparent PNG
      ═══════════════════════════════════════════════ */
-  var angelImg = new Image();
-  var angelTex = new THREE.Texture();
-  angelImg.onload = function() {
-    angelTex.image = angelImg;
-    angelTex.needsUpdate = true;
-  };
+  // Animated GIF texture — img MUST be in DOM for browser to animate GIF frames
+  var angelCanvas = document.createElement('canvas');
+  angelCanvas.width  = 736;
+  angelCanvas.height = 484;
+  var angelCtx = angelCanvas.getContext('2d');
+  var angelImg = document.createElement('img');
+  angelImg.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.01;pointer-events:none;';
   angelImg.src = '/logo.gif';
+  document.body.appendChild(angelImg);
+  var angelTex = new THREE.CanvasTexture(angelCanvas);
+  angelTex.needsUpdate = true;
+  window._angelImg = angelImg;
+  window._angelCanvas = angelCanvas;
+  window._angelCtx = angelCtx;
+  window._angelTex = angelTex;
 
   var angelMat = new THREE.MeshBasicMaterial({
-    map: angelTex,
+    map: window._angelTex,
     transparent: true,
     opacity: 1.0,
     side: THREE.DoubleSide,
@@ -3972,11 +3980,8 @@ function initSolarSystem() {
 
     /* Orbit + rotate planets */
     solarData.forEach(function(ud) {
-      // Orbit
-      // Gentle slow orbit — visible movement but not fast
-      // Base rotation ignores T-based physics — just spin visibly fast
-      // Inner planets slightly faster than outer ones
-      var baseRot = 0.55 - (ud.orb / 700.0); // 0.55 at inner, ~0.13 at outermost
+      // Orbit — ALL planets same speed for visual consistency
+      var baseRot = 0.28; // identical for every planet
       ud.pivot.rotation.y += baseRot * dt;
       // Axis rotation
       var axSpd = dt * 0.32 * (ud.orb < 120 ? 2.8 : ud.orb < 230 ? 1.6 : 0.9);
@@ -4016,6 +4021,12 @@ function initSolarSystem() {
     /* ── LOGO POSITION (computed first — lines target it) ── */
     var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
     var logoY = sunHoloY + 58;
+    // Update animated GIF texture every frame
+    if (window._angelImg && window._angelImg.complete && window._angelCtx) {
+      window._angelCtx.clearRect(0, 0, window._angelCanvas.width, window._angelCanvas.height);
+      window._angelCtx.drawImage(window._angelImg, 0, 0, window._angelCanvas.width, window._angelCanvas.height);
+      window._angelTex.needsUpdate = true;
+    }
     if (window._solarLogoPlane) {
       window._solarLogoPlane.position.set(0, logoY, 0);
       window._solarLogoPlane.quaternion.copy(solarCamera.quaternion);
@@ -4071,6 +4082,26 @@ function initSolarSystem() {
         dl.pkt2.scale.setScalar(Math.max(0.15, sc2));
         dl.pkt2.material.opacity  = br2;
         dl.pktG2.material.opacity = br2 * 0.7;
+        // 3rd packet
+        dl.phase3 = (dl.phase3 + dl.speed * dt) % 2.0;
+        var t3 = dl.phase3 < 1.0 ? dl.phase3 : 2.0 - dl.phase3;
+        dl.pkt3.position.set(wp.x+(tx-wp.x)*t3, wp.y+(ty-wp.y)*t3, wp.z+(tz-wp.z)*t3);
+        dl.pktG3.position.set(wp.x+(tx-wp.x)*t3, wp.y+(ty-wp.y)*t3, wp.z+(tz-wp.z)*t3);
+        var br3 = 0.6 + t3*0.4;
+        var sc3 = 0.8 + Math.sin(solarT*10+dl.phase3*9)*0.3 + t3*0.8;
+        dl.pkt3.scale.setScalar(Math.max(0.15, sc3));
+        dl.pkt3.material.opacity  = br3;
+        dl.pktG3.material.opacity = br3 * 0.65;
+        // 4th packet
+        dl.phase4 = (dl.phase4 + dl.speed * dt) % 2.0;
+        var t4 = dl.phase4 < 1.0 ? dl.phase4 : 2.0 - dl.phase4;
+        dl.pkt4.position.set(wp.x+(tx-wp.x)*t4, wp.y+(ty-wp.y)*t4, wp.z+(tz-wp.z)*t4);
+        dl.pktG4.position.set(wp.x+(tx-wp.x)*t4, wp.y+(ty-wp.y)*t4, wp.z+(tz-wp.z)*t4);
+        var br4 = 0.6 + t4*0.4;
+        var sc4 = 0.7 + Math.sin(solarT*10+dl.phase4*9)*0.3 + t4*0.7;
+        dl.pkt4.scale.setScalar(Math.max(0.15, sc4));
+        dl.pkt4.material.opacity  = br4;
+        dl.pktG4.material.opacity = br4 * 0.6;
       });
     }
 
@@ -4158,6 +4189,20 @@ function initSolarSystem() {
         blending:THREE.AdditiveBlending, depthWrite:false}));
     solarScene.add(pkt2);
     var pktG2 = mkGlow(hx, 16);  solarScene.add(pktG2);
+    // 3rd packet
+    var pkt3 = new THREE.Mesh(
+      new THREE.SphereGeometry(2.0, 8, 8),
+      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
+        blending:THREE.AdditiveBlending, depthWrite:false}));
+    solarScene.add(pkt3);
+    var pktG3 = mkGlow(hx, 18);  solarScene.add(pktG3);
+    // 4th packet
+    var pkt4 = new THREE.Mesh(
+      new THREE.SphereGeometry(1.5, 8, 8),
+      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
+        blending:THREE.AdditiveBlending, depthWrite:false}));
+    solarScene.add(pkt4);
+    var pktG4 = mkGlow(hx, 14);  solarScene.add(pktG4);
 
     // Traveling packet
     var pkt = new THREE.Mesh(
@@ -4170,10 +4215,12 @@ function initSolarSystem() {
     dataLines.push({
       line:null, geo:null, lineG:null, geoG:null,
       endStar:endStar, endStar2:endStar2, segs:segs,
-      pkt:pkt, pktG:pktG, pkt2:pkt2, pktG2:pktG2, ud:ud,
+      pkt:pkt, pktG:pktG, pkt2:pkt2, pktG2:pktG2, pkt3:pkt3, pktG3:pktG3, pkt4:pkt4, pktG4:pktG4, ud:ud,
       phase:(i/solarData.length)*2.0,
-      phase2:((i/solarData.length)*2.0+1.0)%2.0,
-      speed:0.45+(i%5)*0.07
+      phase2:((i/solarData.length)*2.0+0.5)%2.0,
+      phase3:((i/solarData.length)*2.0+1.0)%2.0,
+      phase4:((i/solarData.length)*2.0+1.5)%2.0,
+      speed:0.52
     });
   });
 
