@@ -3833,10 +3833,10 @@ function initSolarSystem() {
     // Orbit circle — brighter for linked planets so they pop
     var oPts = [];
     for (var a=0; a<=130; a++) oPts.push(new THREE.Vector3(Math.cos(a/130*Math.PI*2)*plat.orb, 0, Math.sin(a/130*Math.PI*2)*plat.orb));
-    var orbitCol = url ? parseInt((DATA_COLORS[solarData.length % DATA_COLORS.length]||'#1e3055').slice(1),16) : 0x0e1a2a;
+    var orbitHex = parseInt(plat.gc.slice(1),16);
     solarScene.add(new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(oPts),
-      new THREE.LineBasicMaterial({color: url ? orbitCol : 0x0d1830, transparent:true, opacity: url?0.55:0.12})
+      new THREE.LineBasicMaterial({color: url ? orbitHex : 0x0d1830, transparent:true, opacity: url?0.45:0.10})
     ));
 
     /* ── Hologram above planet ── */
@@ -4027,55 +4027,52 @@ function initSolarSystem() {
 
     /* ── ANIMATE DATA LINES (planet → logo) ── */
     if (typeof dataLines !== 'undefined' && dataLines.length) {
-      var N_BS = 8; // must match build
       dataLines.forEach(function(dl) {
-        // Planet world position
         var wp = new THREE.Vector3();
         if (!dl.ud.grp || !dl.ud.grp.children[0]) return;
         dl.ud.grp.children[0].getWorldPosition(wp);
-
-        // Target = logo position
         var tx = 0, ty = logoY, tz = 0;
 
-        // ── Position beam sprites evenly along planet→logo ──
-        var beamAlpha = 0.55 + Math.abs(Math.sin(solarT * 1.4 + dl.ud.orb * 0.02)) * 0.35;
-        for (var b = 0; b < N_BS; b++) {
-          var frac = b / (N_BS - 1); // 0 = planet end, 1 = logo end
-          var bx = wp.x + (tx - wp.x) * frac;
-          var by = wp.y + (ty - wp.y) * frac;
-          var bz = wp.z + (tz - wp.z) * frac;
-          dl.beamSprites[b].position.set(bx, by, bz);
-          dl.beamGlows[b].position.set(bx, by, bz);
-          // Sprites at ends are brighter
-          var endBoost = (frac < 0.08 || frac > 0.92) ? 1.4 : 1.0;
-          dl.beamSprites[b].material.opacity = beamAlpha * endBoost * Math.min(1, 1.1);
-          dl.beamGlows[b].material.opacity   = beamAlpha * 0.45 * endBoost;
+        // Update the two beam lines
+        var pos = dl.geo.attributes.position.array;
+        pos[0]=wp.x; pos[1]=wp.y; pos[2]=wp.z;
+        pos[3]=tx;   pos[4]=ty;   pos[5]=tz;
+        dl.geo.attributes.position.needsUpdate = true;
+        var posG = dl.geoG.attributes.position.array;
+        posG[0]=wp.x; posG[1]=wp.y; posG[2]=wp.z;
+        posG[3]=tx;   posG[4]=ty;   posG[5]=tz;
+        dl.geoG.attributes.position.needsUpdate = true;
+
+        // Flicker
+        var flicker = 0.5 + Math.abs(Math.sin(solarT*2.0 + dl.ud.orb*0.025)) * 0.45;
+        dl.line.material.opacity  = flicker * 0.9;
+        dl.lineG.material.opacity = flicker * 0.4;
+
+        // Endpoint star at planet
+        var ep = 0.65 + Math.sin(solarT*2.8 + dl.ud.orb*0.04) * 0.3;
+        dl.endStar.position.set(wp.x, wp.y, wp.z);
+        dl.endStar2.position.set(wp.x, wp.y, wp.z);
+        dl.endStar.material.opacity  = ep * 0.7;
+        dl.endStar2.material.opacity = ep;
+
+        // Segment glow sprites along beam
+        for (var s = 0; s < 5; s++) {
+          var f = (s + 1) / 6;
+          dl.segs[s].position.set(
+            wp.x+(tx-wp.x)*f, wp.y+(ty-wp.y)*f, wp.z+(tz-wp.z)*f);
+          dl.segs[s].material.opacity = flicker * 0.5;
         }
 
-        // ── Endpoint star node at planet ──
-        var endPulse = 0.7 + Math.sin(solarT * 2.8 + dl.ud.orb * 0.04) * 0.25;
-        dl.endNode.position.set(wp.x, wp.y, wp.z);
-        dl.endNode2.position.set(wp.x, wp.y, wp.z);
-        dl.endNode.material.opacity  = endPulse * 0.8;
-        dl.endNode2.material.opacity = endPulse * 1.0;
-
-        // ── Advance packet phase ──
+        // Traveling packet
         dl.phase = (dl.phase + dl.speed * dt) % 2.0;
         var t = dl.phase < 1.0 ? dl.phase : 2.0 - dl.phase;
-
-        // Packet lerps from planet (t=0) → logo (t=1)
-        var px = wp.x + (tx - wp.x) * t;
-        var py = wp.y + (ty - wp.y) * t;
-        var pz = wp.z + (tz - wp.z) * t;
-        dl.packetMesh.position.set(px, py, pz);
-        dl.packetGlow.position.set(px, py, pz);
-
-        // Pulse: brighten as packet approaches logo, scale pulses
-        var brightness = 0.6 + t * 0.4;
-        var scl = 0.8 + Math.sin(solarT * 10 + dl.phase * 9) * 0.3 + t * 0.8;
-        dl.packetMesh.scale.setScalar(Math.max(0.15, scl));
-        dl.packetMesh.material.opacity = brightness;
-        dl.packetGlow.material.opacity  = brightness * 0.75;
+        dl.pkt.position.set(wp.x+(tx-wp.x)*t, wp.y+(ty-wp.y)*t, wp.z+(tz-wp.z)*t);
+        dl.pktG.position.set(wp.x+(tx-wp.x)*t, wp.y+(ty-wp.y)*t, wp.z+(tz-wp.z)*t);
+        var br = 0.6 + t*0.4;
+        var sc = 0.8 + Math.sin(solarT*10+dl.phase*9)*0.3 + t*0.8;
+        dl.pkt.scale.setScalar(Math.max(0.15, sc));
+        dl.pkt.material.opacity  = br;
+        dl.pktG.material.opacity = br * 0.75;
       });
     }
 
@@ -4133,67 +4130,64 @@ function initSolarSystem() {
   // Push all userData to solarData array for easy iteration
   solarMeshes.forEach(function(m) { solarData.push(m.userData); });
 
-  /* ═══════════════════════════════════════════════════
-     BUILD DATA LINES — now solarData is fully populated
-     Each planet gets: a Line to logo + animated packet
-     Packets are large glow sprites so they're VISIBLE
-     ═══════════════════════════════════════════════════ */
-  var N_BEAM_SPRITES = 8; // sprites per beam for thick glow-beam look
+  /* ═══════════════════════════════════════════════
+     BUILD DATA LINES — beam lines + glow sprites
+  ═══════════════════════════════════════════════ */
+  var DLC = ['#00d4c8','#e8206c','#dddddd','#ff2020','#00aff0',
+             '#0077b5','#fffc00','#e60023','#9147ff','#ff4500','#ffd700'];
 
   solarData.forEach(function(ud, i) {
-    var hexCol = DATA_COLORS[i % DATA_COLORS.length];
-    var col = new THREE.Color(hexCol);
+    var hx  = DLC[i % DLC.length];
+    var col = new THREE.Color(hx);
 
-    // ── Beam: N_BEAM_SPRITES glow sprites spaced along the line ──
-    // This is much more visible than THREE.Line (linewidth doesn't work in WebGL)
-    var beamSprites = [];
-    var beamGlows   = [];
-    for (var b = 0; b < N_BEAM_SPRITES; b++) {
-      // Core bright sprite (small, sharp)
-      var sp = mkGlow(hexCol, 7 + (b === 0 || b === N_BEAM_SPRITES-1 ? 5 : 0));
-      sp.material.opacity = 0.0;
-      solarScene.add(sp);
-      beamSprites.push(sp);
+    // Primary beam line
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    var line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+      color:col, transparent:true, opacity:0.9, linewidth:1 }));
+    line.frustumCulled = false;
+    solarScene.add(line);
 
-      // Outer soft glow (larger, dimmer)
-      var sg = mkGlow(hexCol, 20 + (b === 0 || b === N_BEAM_SPRITES-1 ? 10 : 0));
-      sg.material.opacity = 0.0;
-      solarScene.add(sg);
-      beamGlows.push(sg);
+    // Secondary additive glow line
+    var geoG = new THREE.BufferGeometry();
+    geoG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    var lineG = new THREE.Line(geoG, new THREE.LineBasicMaterial({
+      color:col, transparent:true, opacity:0.35,
+      blending:THREE.AdditiveBlending, depthWrite:false }));
+    lineG.frustumCulled = false;
+    solarScene.add(lineG);
+
+    // Endpoint star at planet
+    var endStar  = mkGlow(hx, 30);  endStar.material.opacity  = 0;  solarScene.add(endStar);
+    var endStar2 = mkGlow(hx, 16);  endStar2.material.opacity = 0;  solarScene.add(endStar2);
+
+    // 5 segment sprites along the beam
+    var segs = [];
+    for (var s = 0; s < 5; s++) {
+      var sg = mkGlow(hx, 12);  sg.material.opacity = 0;
+      solarScene.add(sg);  segs.push(sg);
     }
 
-    // Endpoint node at planet (bright star node)
-    var endNode  = mkGlow(hexCol, 22);
-    var endNode2 = mkGlow(hexCol, 12);
-    endNode.material.opacity  = 0.0;
-    endNode2.material.opacity = 0.0;
-    solarScene.add(endNode);
-    solarScene.add(endNode2);
-
-    // Packet: bright sphere + glow sprite travelling along beam
-    var packetMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 10, 10),
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0,
-        blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    solarScene.add(packetMesh);
-
-    var packetGlow = mkGlow(hexCol, 18);
-    solarScene.add(packetGlow);
+    // Traveling packet
+    var pkt = new THREE.Mesh(
+      new THREE.SphereGeometry(2.2, 8, 8),
+      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
+        blending:THREE.AdditiveBlending, depthWrite:false}));
+    solarScene.add(pkt);
+    var pktG = mkGlow(hx, 20);  solarScene.add(pktG);
 
     dataLines.push({
-      beamSprites: beamSprites, beamGlows: beamGlows,
-      endNode: endNode, endNode2: endNode2,
-      packetMesh: packetMesh, packetGlow: packetGlow,
-      ud: ud,
-      phase: (i / solarData.length) * 2.0,
-      speed: 0.35 + (i % 5) * 0.09,
-      hexCol: hexCol,
+      line:line, geo:geo, lineG:lineG, geoG:geoG,
+      endStar:endStar, endStar2:endStar2, segs:segs,
+      pkt:pkt, pktG:pktG, ud:ud,
+      phase:(i/solarData.length)*2.0,
+      speed:0.35+(i%5)*0.09
     });
   });
 
   animate();
 }
+
 
 /* ─────────────────────────────────────────────────────
    BOOT
