@@ -741,6 +741,7 @@
 #solar-tier-name { transition:color .4s; }
 #solar-tier-bar  { transition:width .9s cubic-bezier(.16,1,.3,1),background .4s; }
 
+.mc-av-wrap:hover #pfp-hover-overlay { opacity: 1 !important; }
 </style>
 <script>
 /* Mobile viewport height fix.
@@ -2089,9 +2090,6 @@ input:focus, textarea:focus, select:focus {
 
 </div><!-- /portal-app -->
 
-<style>
-.mc-av-wrap:hover #pfp-hover-overlay { opacity: 1 !important; }
-</style>
 <script>
 async function handlePfpUpload(input) {
   const file = input.files[0];
@@ -3619,10 +3617,6 @@ function toggleCmdDropdown(forceOpen) {
 <div class="ring-tooltip" id="ring-tooltip"></div>
 
 
-<script>
-
-
-</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
 <script>
