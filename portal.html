@@ -2826,7 +2826,7 @@ function startIdentityCanvas() {
         if (!paused) {
           const pos = keplerPos(p, simDay);
           p.mesh.position.copy(pos);
-          p.mesh.rotation.y += 0.008 / (p.period / 365);
+          p.mesh.rotation.y += 0.0008 + (p.period / 365) * 0.000003; // outer planets slightly faster
 
           // Trail
           p.mesh.getWorldPosition(wp);
