@@ -970,7 +970,8 @@ nav{z-index:500}
 .landing-stats,.landing-features,.landing-tiers,.landing-cta{position:relative;z-index:1;background:linear-gradient(180deg,rgba(7,7,15,.85) 0%,rgba(10,10,10,.92) 100%)}
 footer{position:relative;z-index:1;background:rgba(7,7,15,.95)}
 app-shell{background:transparent!important;position:relative;z-index:1}
-.panel.visible{pointer-events:all;z-index:1;display:flex}
+.panel{background:rgba(8,8,16,.78)!important}
+.panel.visible{background:rgba(8,8,16,.78)!important;display:flex;pointer-events:all;z-index:1}
 .card,.post-card,.feat-card,.tier-node{background:rgba(22,22,22,.88)!important}
 #panel-scorecard,#panel-events,#panel-sponsors,#panel-crm{background:rgba(8,8,16,.80)!important}
 
