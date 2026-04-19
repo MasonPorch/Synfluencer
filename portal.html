@@ -172,7 +172,7 @@
 
 /* ── PANELS ── */
 .cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden;background:rgb(6,3,18)!important;z-index:5}
+.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
 #cmd-panel-identity{flex:1;min-height:0;position:relative;overflow:hidden}
 
 /* ── HERO (identity + orbital) ── */
@@ -650,7 +650,7 @@
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
   }
-  .panel.visible { display: flex !important; pointer-events: all !important; background: rgb(6,3,18) !important; z-index: 5 !important; }
+  .panel.visible { display: flex !important; pointer-events: all !important; }
 
   /* Hub: single column */
   .panel-two-col { display: block !important; }
@@ -1016,9 +1016,6 @@ html, body {
 /* ── COMMAND CENTER PANELS ── */
 .cmd-panel, #cmd-panel-identity, #cmd-panel-links, #cmd-panel-scorecard, 
 #cmd-panel-sponsors, #cmd-panel-crm {
-  background: rgba(3, 2, 12, 0.95) !important;
-}
-#cmd-panel-identity {
   background: transparent !important;
 }
 
@@ -1230,86 +1227,15 @@ input:focus, textarea:focus, select:focus {
 }
 </style>
 
-
-<style id="panel-bg-fix">
-/* Force solid backgrounds so content isn't invisible behind star canvas */
-#panel-command.visible { background: rgb(6,3,18) !important; z-index: 5 !important; }
-#panel-scorecard.visible, #panel-events.visible, 
-#panel-crm.visible, #panel-sponsors.visible,
-#panel-messages.visible { background: rgba(3,2,12,0.97) !important; }
-#cmd-panel-links, #cmd-panel-scorecard, #cmd-panel-sponsors, #cmd-panel-crm {
-  background: rgba(3,2,12,0.97) !important;
-  position: relative;
-  z-index: 2;
-}
-/* Identity panel stays transparent so canvas shows */
-#cmd-panel-identity {
-  background: transparent !important;
-}
-
-/* FINAL OVERRIDE: ensure all panels have solid bg */
-#panel-command.visible {
-  background: transparent !important;
-  z-index: 5 !important;
-  display: flex !important;
-  pointer-events: all !important;
-}
-
-/* cmd-panels inside command center */
-.cmd-panel.active {
-  background: rgb(6, 3, 18) !important;
-  z-index: 5 !important;
-  display: flex !important;
-}
-
-/* Ensure star canvas is ALWAYS behind everything */
-#synf-stars-canvas {
-  z-index: -1 !important;
-}
-
-/* Ensure app shell is always above canvas */
-.app-shell {
-  position: relative !important;
-  z-index: 1 !important;
-}
-.panel-area {
-  position: relative !important;
-  z-index: 1 !important;
-}
-#portal-app {
-  position: relative !important;
-  z-index: 1 !important;
-}
+<style>
+/* Command center panel visibility fix */
+.cmd-panel.active{display:flex!important;flex:1;min-height:0;position:relative;overflow:hidden;background:rgba(6,3,18,.97)!important}
+#panel-command.visible .cmd-main{display:flex!important;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 </style>
-
-<script>
-// FORCE panel backgrounds - overrides all CSS specificity issues
-document.addEventListener('DOMContentLoaded', function() {
-  function forcePanelBg() {
-    var ids = ['cmd-panel-links','cmd-panel-scorecard','cmd-panel-sponsors','cmd-panel-crm'];
-    ids.forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) {
-        el.style.setProperty('background', 'rgb(6,3,18)', 'important');
-        el.style.setProperty('min-height', '200px', 'important');
-      }
-    });
-    var pc = document.getElementById('panel-command');
-    if (pc) pc.style.removeProperty('background');
-  }
-  forcePanelBg();
-  // Also run when panels become visible
-  var orig = window.cmdNav;
-  window.cmdNav = function(btn, panel) {
-    if (typeof orig === 'function') orig(btn, panel);
-    forcePanelBg();
-  };
-});
-</script>
 </head>
 <body>
 
-<canvas id="synf-stars-canvas" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block"></canvas>
+<canvas id="synf-stars-canvas" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block"></canvas>
 <script>
 (function(){
   var c=document.getElementById('synf-stars-canvas');
@@ -1381,11 +1307,11 @@ document.addEventListener('DOMContentLoaded', function() {
           <span id="sb-cmd-arrow" style="font-size:.65rem;transition:transform .2s">▶</span>
         </button>
         <div id="sb-cmd-dropdown" style="display:none;flex-direction:column;background:rgba(0,0,0,.2)">
-          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'identity')},80)})(this)">🪐 Identity</button>
-          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'links')},80)})(this)">🔗 My Links</button>
-          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'scorecard')},80)})(this)">⭐ Scorecard</button>
-          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'sponsors')},80)})(this)">🤝 Sponsors</button>
-          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'crm')},80)})(this)">📱 Platform CRM</button>
+          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="var p='identity';setTimeout(function(){cmdNav(null,p)},80)">🪐 Identity</button>
+          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="var p='links';setTimeout(function(){cmdNav(null,p)},80)">🔗 My Links</button>
+          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="var p='scorecard';setTimeout(function(){cmdNav(null,p)},80)">⭐ Scorecard</button>
+          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="var p='sponsors';setTimeout(function(){cmdNav(null,p)},80)">🤝 Sponsors</button>
+          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="var p='crm';setTimeout(function(){cmdNav(null,p)},80)">📱 Platform CRM</button>
         </div>
       </div>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
@@ -2009,7 +1935,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ LINKS PANEL ══ -->
       <div id="cmd-panel-links" class="cmd-panel">
-        <div class="cmd-panel-header" style="">
+        <div class="cmd-panel-header">
           <div>
             <div class="cmd-panel-title">My Links</div>
             <div class="cmd-panel-sub">Connect your platforms — they orbit your solar system</div>
@@ -2048,7 +1974,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ SCORECARD PANEL ══ -->
       <div id="cmd-panel-scorecard" class="cmd-panel">
-        <div class="cmd-panel-header" style="">
+        <div class="cmd-panel-header">
           <div>
             <div class="cmd-panel-title">Scorecard</div>
             <div class="cmd-panel-sub">Your influence, fully quantified</div>
@@ -2062,7 +1988,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ SPONSORS PANEL ══ -->
       <div id="cmd-panel-sponsors" class="cmd-panel">
-        <div class="cmd-panel-header" style="">style="flex-direction:column;align-items:flex-start;gap:.6rem">
+        <div class="cmd-panel-header" style="flex-direction:column;align-items:flex-start;gap:.6rem">
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div>
               <div class="cmd-panel-title">Sponsors</div>
@@ -2315,12 +2241,11 @@ function cmdNav(btn, panel) {
   if (el) {
     el.classList.add('active');
     el.style.display = 'flex';
-    el.style.setProperty('background', 'rgb(6,3,18)', 'important');
-    el.style.setProperty('z-index', '5', 'important');
     el.style.flex = '1';
     el.style.minHeight = '0';
     el.style.position = 'relative';
     el.style.overflow = 'hidden';
+    el.style.background = 'rgba(6,3,18,.97)';
   }
 
   if (panel === 'identity') {
@@ -2340,12 +2265,6 @@ function cmdNav(btn, panel) {
 ═══════════════════════════════════════════════════════════ */
 function populateIdentity() {
   if (!currentUser) return;
-  // Ensure identity panel has active class
-  document.querySelectorAll('.cmd-panel').forEach(p => {
-    if (p.id !== 'cmd-panel-identity') p.classList.remove('active');
-  });
-  const identPanel = document.getElementById('cmd-panel-identity');
-  if (identPanel) identPanel.classList.add('active');
   const dn = currentUser.display_name || currentUser.username || '?';
   const score = currentUser.influence_score || 0;
   const tier  = currentUser.tier || 'Scout';
