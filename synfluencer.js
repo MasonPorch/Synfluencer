@@ -13,7 +13,8 @@ if (sfCanvas) { resizeSfBg(); window.addEventListener('resize', resizeSfBg); }
 
 // Realistic stars with varied sizes and colors — exact AssetUI code
 var SFSTARS = [];
-for (var i = 0; i < 1800; i++) {
+var SFSTAR_COUNT = window.innerWidth < 768 ? 400 : 1800;
+for (var i = 0; i < SFSTAR_COUNT; i++) {
   var mag = Math.random();
   SFSTARS.push({
     x: Math.random() * window.innerWidth,

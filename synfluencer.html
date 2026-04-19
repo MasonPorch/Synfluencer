@@ -90,7 +90,7 @@ body{
 
 /* ══ HERO ══ */
 .landing-hero{
-  position:relative;min-height:100vh;
+  position:relative;min-height:calc(var(--vh,1vh)*100);
   display:flex;align-items:center;justify-content:center;
   padding:calc(var(--nav-h) + 4rem) 2.5rem 6rem;
   overflow:hidden;
@@ -1148,6 +1148,7 @@ input[type="submit"], input[type="button"] {
 }
 #cursor-dot, #cursor-ring { display:none !important; }
 </style>
+<link rel="stylesheet" href="/synfluencer-mobile.css">
 <script>
 /* Mobile viewport height fix.
    CSS vh units include the browser address bar on mobile,
@@ -1791,5 +1792,6 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
+<script src="/synfluencer-mobile.js" defer></script>
 </body>
 </html>

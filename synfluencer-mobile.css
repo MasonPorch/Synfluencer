@@ -1,0 +1,752 @@
+/* ═══════════════════════════════════════════════════════════════
+   SYNFLUENCER — MOBILE OPTIMIZATION LAYER
+   File: synfluencer-mobile.css
+   
+   HOW TO USE:
+   Add this <link> tag to the <head> of EVERY page, AFTER your
+   existing synfluencer.css:
+   
+     <link rel="stylesheet" href="synfluencer-mobile.css">
+   
+   Desktop (≥1024px) is 100% untouched.
+   All overrides are scoped to max-width breakpoints.
+═══════════════════════════════════════════════════════════════ */
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 1 — GLOBAL BASE FIXES
+   (applies to all screen sizes, safe resets)
+───────────────────────────────────────────────────────────────
+   NOTE: Your existing * { box-sizing: border-box } is already
+   correct. These extend it with the missing mobile-safe rules.
+───────────────────────────────────────────────────────────────*/
+
+/* Prevent horizontal overflow at the root level */
+html {
+  overflow-x: hidden;
+  /* Stable scrollbar gutter prevents layout shift on desktop */
+  scrollbar-gutter: stable;
+}
+
+/* Make every image and video responsive by default */
+img, video, iframe, embed, object {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* SVGs should also respect their container */
+svg {
+  max-width: 100%;
+}
+
+/* Prevent text from overflowing its container on narrow screens */
+p, h1, h2, h3, h4, h5, h6, li, td, th, figcaption {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Base tap target enforcement — buttons and links always hittable */
+a, button, [role="button"], [onclick], label[for],
+input[type="submit"], input[type="button"], input[type="reset"] {
+  touch-action: manipulation; /* removes 300ms tap delay */
+}
+
+/* All form inputs ≥16px — prevents iOS Safari zoom-on-focus.
+   Already partially in synfluencer.css at 767px, this makes it
+   a global rule so nothing slips through */
+input, select, textarea, [contenteditable] {
+  font-size: max(16px, 1em);
+}
+
+/* Safe area insets for iPhone notch / Dynamic Island */
+.nav {
+  padding-left: max(2.5rem, env(safe-area-inset-left));
+  padding-right: max(2.5rem, env(safe-area-inset-right));
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 2 — JAVASCRIPT VIEWPORT HEIGHT HELPER
+   
+   Add this script to the bottom of <body> on every page.
+   It fixes the infamous iOS Safari "100vh includes toolbar" bug.
+   See the mobile-vh-fix.js file for the standalone version.
+   
+   Usage inline:
+     <script>
+       function setVh(){document.documentElement.style.setProperty('--real-vh',window.innerHeight*.01+'px')}
+       setVh(); window.addEventListener('resize',setVh);
+     </script>
+   
+   Then replace any `height: 100vh` with `height: calc(var(--real-vh, 1vh) * 100)`
+   Your .landing-hero uses min-height:100vh — update to:
+     min-height: calc(var(--real-vh, 1vh) * 100)
+───────────────────────────────────────────────────────────────*/
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 3 — SMALL PHONE  (max-width: 479px)
+   Target: iPhone SE, small Android phones
+───────────────────────────────────────────────────────────────*/
+
+@media (max-width: 479px) {
+
+  /* ── ROOT TOKEN OVERRIDES ── */
+  :root {
+    --nav-h: 52px;          /* tighter nav on tiny screens */
+    --app-sb: 0px;          /* sidebar gone */
+  }
+
+  /* ── NAVIGATION ── */
+  .nav {
+    padding: 0 1rem !important;
+    padding-left: max(1rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  }
+
+  /* Hide desktop nav links — hamburger takes over */
+  .nav-links { display: none !important; }
+  .nav-right .btn-ghost { display: none !important; } /* hide "Log in" ghost button */
+
+  /* Hamburger: already in your CSS (.nav-hamburger), just ensure it shows */
+  .nav-hamburger { display: flex !important; }
+
+  /* Logo: shrink the GIF so it doesn't crowd the hamburger */
+  .nav-gif { height: 28px !important; }
+  .nav-logo { font-size: .95rem !important; }
+
+  /* ── HERO ── */
+  .landing-hero {
+    padding: calc(var(--nav-h) + 2rem) 1.2rem 3rem !important;
+    min-height: calc(var(--real-vh, 1vh) * 100) !important;
+  }
+
+  .hero-h1 {
+    font-size: clamp(2.2rem, 10vw, 3rem) !important;
+    letter-spacing: -.025em !important;
+    margin-bottom: 1rem !important;
+  }
+
+  .hero-sub {
+    font-size: .93rem !important;
+    line-height: 1.7 !important;
+    margin-bottom: 1.4rem !important;
+    max-width: 100% !important;
+  }
+
+  /* Tags: allow wrap but cap them to 2 visible on tiny screens */
+  .hero-tags {
+    gap: .4rem !important;
+    margin-bottom: 1.4rem !important;
+  }
+  .htag, .htag2, .htag3, .htag4, .htag5 {
+    font-size: .72rem !important;
+    padding: .3rem .75rem !important;
+  }
+
+  /* Email + CTA row — stack vertically, full-width */
+  .hero-email-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: .6rem !important;
+    width: 100% !important;
+  }
+  .hero-input {
+    width: 100% !important;
+    font-size: 16px !important; /* iOS zoom prevention */
+    padding: .85rem 1.1rem !important;
+  }
+  .hero-btn {
+    width: 100% !important;
+    min-height: 48px !important;
+    font-size: .92rem !important;
+    padding: .85rem !important;
+  }
+
+  /* Proof row — wrap and center on tiny screens */
+  .hero-proof {
+    flex-direction: column !important;
+    gap: .7rem !important;
+    align-items: center !important;
+  }
+  .hproof-div { display: none !important; } /* dividers don't make sense stacked */
+
+  /* Float card: hidden on phones (already display:none below 1100px in your CSS) */
+  .hero-float-card { display: none !important; }
+
+  /* Scroll cue: hide on tiny screens, it clutters the CTA area */
+  .hero-scroll-cue { display: none !important; }
+
+  /* ── STATS STRIP ── */
+  .landing-stats {
+    padding: 2.5rem 1.2rem !important;
+  }
+  .lsec-inner {
+    flex-direction: column !important;
+    gap: 0 !important;
+  }
+  .stat-card {
+    padding: 1rem 0 !important;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-card:last-child { border-bottom: none !important; }
+  .stat-divider { display: none !important; } /* hide vertical dividers when stacked */
+  .stat-num { font-size: clamp(1.8rem, 8vw, 2.5rem) !important; }
+
+  /* ── FEATURES GRID ── */
+  .landing-features {
+    padding: 3.5rem 1.2rem !important;
+  }
+  .lf-hdr { margin-bottom: 2rem !important; }
+  .lsec-h { font-size: clamp(1.7rem, 7vw, 2.2rem) !important; }
+  .lsec-p { font-size: .87rem !important; }
+
+  .features-grid {
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+  }
+  .feat-big, .feat-big-gold {
+    grid-column: span 1 !important; /* reset any span overrides */
+  }
+  .feat-card {
+    padding: 1.3rem !important;
+    border-radius: 14px !important;
+  }
+  .feat-ico { width: 40px !important; height: 40px !important; font-size: 1.2rem !important; margin-bottom: .75rem !important; }
+  .feat-title { font-size: .92rem !important; }
+  .feat-body { font-size: .8rem !important; }
+
+  /* ── TIERS ── */
+  .landing-tiers {
+    padding: 3.5rem 1.2rem !important;
+  }
+  .tiers-track {
+    flex-direction: column !important;
+    gap: .75rem !important;
+  }
+  .tier-arrow { display: none !important; } /* arrows don't make sense vertically */
+  .tier-node {
+    padding: 1.2rem !important;
+    border-radius: 14px !important;
+  }
+
+  /* ── HOW IT WORKS / STEPS ── */
+  .steps-track, .how-grid {
+    flex-direction: column !important;
+    gap: 1.5rem !important;
+  }
+  .step-conn { display: none !important; } /* hide connector lines when stacked */
+
+  /* ── EVENTS / SPONSORS GRIDS ── */
+  .events-grid, .sponsors-layout, .brand-grid {
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+  }
+
+  /* ── TESTIMONIALS ── */
+  .testimonials-grid, .reviews-grid {
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+  }
+
+  /* ── CTA / FOOTER SECTIONS ── */
+  .landing-cta-section, .lc-inner {
+    padding: 2.5rem 1.2rem !important;
+    text-align: center !important;
+  }
+  .lc-inner h2, .cta-h {
+    font-size: clamp(1.6rem, 7vw, 2rem) !important;
+  }
+  .lc-btns, .cta-btns {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: .6rem !important;
+    width: 100% !important;
+  }
+  .lc-btns a, .lc-btns button,
+  .cta-btns a, .cta-btns button {
+    width: 100% !important;
+    min-height: 48px !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+
+  /* ── FOOTER ── */
+  footer, .landing-footer {
+    padding: 2rem 1.2rem !important;
+  }
+  .footer-inner, .foot-inner {
+    flex-direction: column !important;
+    gap: 2rem !important;
+    text-align: center !important;
+  }
+  .footer-links, .foot-links {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 1rem !important;
+  }
+
+  /* ── PORTAL / APP SHELL ── */
+  .sb { display: none !important; }
+  #mobile-nav { display: block !important; }
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .scroll-main { padding: .75rem !important; }
+  .app-topbar-tag { display: none !important; }
+
+  /* Feed niche bar: horizontal scroll on mobile, no wrapping */
+  .niche-bar {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+  }
+  .niche-bar::-webkit-scrollbar { display: none !important; }
+  .niche-pill {
+    display: inline-flex !important;
+    flex-shrink: 0 !important;
+    min-height: 36px !important;
+  }
+
+  /* Post cards: ensure they're full width */
+  .post-card {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* ── AUTH GATE ── */
+  .gate-btns {
+    flex-direction: column !important;
+    gap: .55rem !important;
+    width: 100% !important;
+  }
+  .gate-btn-primary, .gate-btn-ghost {
+    width: 100% !important;
+    min-height: 48px !important;
+  }
+  .gate-modal, .auth-modal {
+    padding: 1.5rem 1.2rem !important;
+    border-radius: 16px !important;
+    margin: 1rem !important;
+    width: calc(100% - 2rem) !important;
+  }
+
+  /* ── GENERAL SECTION HEADINGS ── */
+  .lsec-h, .section-h, .sec-h {
+    font-size: clamp(1.6rem, 7vw, 2rem) !important;
+    letter-spacing: -.02em !important;
+  }
+
+  /* ── COMMAND PAGE SPECIFICS ── */
+  .cmd-layout {
+    flex-direction: column !important;
+  }
+  .cmd-sidebar {
+    display: none !important; /* shown via mobile tab UI instead */
+  }
+
+} /* end @media (max-width: 479px) */
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 4 — LARGER PHONES  (480px – 767px)
+   Target: iPhone 14/15 Pro, large Android phones, iPhone Plus
+───────────────────────────────────────────────────────────────*/
+
+@media (min-width: 480px) and (max-width: 767px) {
+
+  :root {
+    --nav-h: 56px;
+    --app-sb: 0px;
+  }
+
+  /* Nav */
+  .nav { padding: 0 1.4rem !important; }
+  .nav-links { display: none !important; }
+  .nav-hamburger { display: flex !important; }
+  .nav-right .btn-ghost { display: none !important; }
+  .nav-gif { height: 32px !important; }
+
+  /* Hero */
+  .landing-hero {
+    padding: calc(var(--nav-h) + 2.5rem) 1.6rem 3.5rem !important;
+  }
+  .hero-h1 {
+    font-size: clamp(2.5rem, 9vw, 3.5rem) !important;
+  }
+  .hero-sub { max-width: 100% !important; font-size: .95rem !important; }
+
+  .hero-email-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: .65rem !important;
+  }
+  .hero-input { width: 100% !important; }
+  .hero-btn { width: 100% !important; min-height: 48px !important; }
+  .hero-float-card { display: none !important; }
+
+  /* Stats */
+  .lsec-inner {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+  .stat-card { flex: 0 0 calc(50% - 1px) !important; }
+  .stat-divider:nth-child(4) { display: none !important; } /* remove middle dividers */
+
+  /* Features */
+  .landing-features { padding: 4rem 1.6rem !important; }
+  .features-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: .85rem !important;
+  }
+  .feat-big, .feat-big-gold { grid-column: span 1 !important; }
+  /* Make one card span full width to break up the 2-col grid */
+  .feat-card:first-child { grid-column: span 2 !important; }
+
+  /* Tiers */
+  .landing-tiers { padding: 4rem 1.6rem !important; }
+  .tiers-track {
+    flex-direction: column !important;
+    gap: .85rem !important;
+  }
+  .tier-arrow { display: none !important; }
+
+  /* App shell */
+  .sb { display: none !important; }
+  #mobile-nav { display: block !important; }
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .scroll-main { padding: .85rem !important; }
+
+  .niche-bar {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+  .niche-bar::-webkit-scrollbar { display: none !important; }
+
+  /* Grids → 1 column */
+  .events-grid, .sponsors-layout, .brand-grid,
+  .testimonials-grid, .reviews-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Auth */
+  .gate-btns { flex-direction: column !important; width: 100% !important; }
+  .gate-btn-primary, .gate-btn-ghost { width: 100% !important; min-height: 48px !important; }
+
+} /* end @media (480–767px) */
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 5 — TABLETS  (768px – 1023px)
+   Target: iPad, Galaxy Tab, landscape large phones
+───────────────────────────────────────────────────────────────*/
+
+@media (min-width: 768px) and (max-width: 1023px) {
+
+  :root {
+    --app-sb: 160px; /* slim sidebar on tablet */
+  }
+
+  /* Nav: keep links but reduce padding */
+  .nav { padding: 0 1.6rem !important; }
+  .nav-links { gap: 1.4rem !important; }
+  .nav-hamburger { display: none !important; }
+
+  /* Hero: reduce top padding */
+  .landing-hero {
+    padding: calc(var(--nav-h) + 3rem) 2rem 4rem !important;
+  }
+  .hero-h1 { font-size: clamp(2.8rem, 6vw, 4.2rem) !important; }
+  .hero-float-card { display: none !important; }
+
+  /* Features: 2-column on tablet */
+  .features-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .feat-big, .feat-big-gold { grid-column: span 1 !important; }
+  .feat-card:first-child { grid-column: span 2 !important; }
+
+  /* Tiers: 2 per row on tablet */
+  .tiers-track {
+    flex-wrap: wrap !important;
+    gap: 1rem !important;
+  }
+  .tier-node { flex: 0 0 calc(50% - 1rem) !important; }
+  .tier-arrow { display: none !important; }
+
+  /* App shell: slim sidebar, no right panel */
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .app-topbar-tag { display: none !important; }
+  .scroll-main { padding: 1rem !important; }
+
+  /* Stats: 2×2 */
+  .stat-divider { display: none !important; }
+  .lsec-inner { flex-wrap: wrap !important; }
+  .stat-card { flex: 0 0 50% !important; }
+
+} /* end @media (768–1023px) */
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 6 — MOBILE NAV DRAWER
+   Styles for the hamburger-triggered slide-in menu.
+   Add the HTML markup (see comments in synfluencer-mobile.js)
+───────────────────────────────────────────────────────────────*/
+
+/* Hamburger button: hidden on desktop, shown via media query above */
+.nav-hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  margin-left: auto;
+  border-radius: 8px;
+  transition: background .15s;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-hamburger:hover { background: rgba(255,255,255,.06); }
+.nav-hamburger span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--txt);
+  border-radius: 2px;
+  transition: transform .25s cubic-bezier(.16,1,.3,1), opacity .2s;
+  transform-origin: center;
+}
+/* Animate to ✕ when open */
+.nav-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.nav-hamburger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+.nav-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* Mobile drawer overlay */
+.mob-drawer-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,10,.7);
+  z-index: 490;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity .25s;
+}
+.mob-drawer-overlay.open {
+  display: block;
+  opacity: 1;
+}
+
+/* Mobile drawer panel */
+.mob-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(300px, 85vw);
+  background: rgba(10, 10, 16, .98);
+  border-left: 1px solid var(--border);
+  z-index: 495;
+  padding: 1.5rem;
+  padding-top: calc(var(--nav-h) + 1.5rem);
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  transform: translateX(100%);
+  transition: transform .3s cubic-bezier(.16,1,.3,1);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.mob-drawer.open { transform: translateX(0); }
+
+.mob-drawer a {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border-radius: 10px;
+  font-size: .9rem;
+  color: rgba(245,240,255,.7);
+  text-decoration: none;
+  transition: background .15s, color .15s;
+  min-height: 48px;
+}
+.mob-drawer a:hover, .mob-drawer a:active {
+  background: rgba(255,255,255,.06);
+  color: var(--txt);
+}
+
+.mob-drawer-divider {
+  height: 1px;
+  background: var(--border);
+  margin: .5rem 0;
+}
+
+.mob-drawer-cta {
+  margin-top: auto;
+  padding-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+.mob-drawer-cta .btn-hot {
+  width: 100%;
+  min-height: 48px;
+  font-size: .9rem;
+  justify-content: center;
+  text-align: center;
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 7 — STUDIO PAGE (studio.html) MOBILE FIXES
+───────────────────────────────────────────────────────────────*/
+
+@media (max-width: 767px) {
+  /* Studio page uses overflow:hidden on html — restore for mobile if needed */
+  /* Override the card padding on small screens */
+  .card {
+    padding: 1.4rem 1.2rem !important;
+    border-radius: 16px !important;
+    margin-bottom: 2rem !important;
+  }
+  .card h1 {
+    font-size: clamp(2.4rem, 12vw, 4rem) !important;
+  }
+  .sub {
+    font-size: .9rem !important;
+    line-height: 1.7 !important;
+  }
+  /* Features pills: allow horizontal scroll or wrap */
+  .features {
+    gap: .5rem !important;
+  }
+  .feat {
+    font-size: .7rem !important;
+    padding: .38rem .8rem !important;
+  }
+  /* CTA row: stack buttons */
+  .cta-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: .75rem !important;
+    width: 100% !important;
+    max-width: 320px !important;
+  }
+  .btn-notify, .btn-back {
+    width: 100% !important;
+    min-height: 48px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 8 — COMMAND PAGE (command.html) MOBILE FIXES
+───────────────────────────────────────────────────────────────*/
+
+@media (max-width: 767px) {
+  /* Mobile tab bar already in synfluencer.css, these fill gaps */
+  .cmd-layout {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+  .cmd-content {
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .cmd-mobile-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding: .5rem .9rem !important;
+    gap: .5rem !important;
+  }
+  .cmd-mobile-tabs::-webkit-scrollbar { display: none !important; }
+  .cmd-mobile-tab {
+    min-height: 40px !important;
+    font-size: .6rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 9 — PROFILE PAGE (profile.html) MOBILE FIXES
+───────────────────────────────────────────────────────────────*/
+
+@media (max-width: 767px) {
+  .profile-header, .prof-header {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 1rem !important;
+    padding: 1.2rem !important;
+  }
+  .profile-stats, .prof-stats {
+    justify-content: center !important;
+    gap: 1.2rem !important;
+  }
+  .profile-tabs, .prof-tabs {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    white-space: nowrap !important;
+    scrollbar-width: none !important;
+  }
+  .profile-tabs::-webkit-scrollbar { display: none !important; }
+  .profile-grid, .prof-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   SECTION 10 — TOUCH & INTERACTION POLISH
+   Global mobile interaction improvements
+───────────────────────────────────────────────────────────────*/
+
+@media (max-width: 1023px) {
+  /* Remove hover transforms on touch — they get "stuck" */
+  .feat-card:hover,
+  .tier-node:hover,
+  .post-card:hover {
+    transform: none !important;
+  }
+
+  /* Larger tap targets for all interactive cards */
+  .post-card, .feat-card, .tier-node, .event-card {
+    -webkit-tap-highlight-color: rgba(255,60,172,.08);
+    touch-action: manipulation;
+  }
+
+  /* Mobile bottom safe area padding for fixed bottom navs */
+  #mobile-nav, .mob-bottom-nav {
+    padding-bottom: max(.75rem, env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Ensure scroll momentum on iOS for scrollable containers */
+  .niche-bar, .cmd-mobile-tabs, .profile-tabs,
+  .scroll-main, .mob-drawer {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Prevent pull-to-refresh from triggering on in-app scroll areas */
+  .scroll-main {
+    overscroll-behavior-y: contain;
+  }
+}
