@@ -912,8 +912,33 @@ html, body {
   opacity: 1 !important;
 }
 
-/* ── PANEL AREA ── */
+/* ── LAYOUT HEIGHT FIX — ensures panels have real dimensions ── */
+#portal-app {
+  height: 100vh !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.app-root {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  min-height: 0 !important;
+}
+.app-shell {
+  flex: 1 !important;
+  display: grid !important;
+  grid-template-columns: var(--app-sb, 190px) 1fr !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  min-height: 0 !important;
+}
 .panel-area {
+  flex: 1 !important;
+  position: relative !important;
+  overflow: hidden !important;
+  height: 100% !important;
   background: transparent !important;
 }
 
