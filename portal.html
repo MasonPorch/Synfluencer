@@ -1388,11 +1388,11 @@ document.addEventListener('DOMContentLoaded', function() {
           <span id="sb-cmd-arrow" style="font-size:.65rem;transition:transform .2s">▶</span>
         </button>
         <div id="sb-cmd-dropdown" style="display:none;flex-direction:column;background:rgba(0,0,0,.2)">
-          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem">🪐 Identity</button>
-          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem">🔗 My Links</button>
-          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem">⭐ Scorecard</button>
-          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem">🤝 Sponsors</button>
-          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem">📱 Platform CRM</button>
+          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'identity')},80)">🪐 Identity</button>
+          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'links')},80)">🔗 My Links</button>
+          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'scorecard')},80)">⭐ Scorecard</button>
+          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'sponsors')},80)">🤝 Sponsors</button>
+          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'crm')},80)">📱 Platform CRM</button>
         </div>
       </div>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
@@ -2016,7 +2016,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ LINKS PANEL ══ -->
       <div id="cmd-panel-links" class="cmd-panel">
-        <div class="cmd-panel-header">
+        <div class="cmd-panel-header" style="">
           <div>
             <div class="cmd-panel-title">My Links</div>
             <div class="cmd-panel-sub">Connect your platforms — they orbit your solar system</div>
@@ -2055,7 +2055,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ SCORECARD PANEL ══ -->
       <div id="cmd-panel-scorecard" class="cmd-panel">
-        <div class="cmd-panel-header">
+        <div class="cmd-panel-header" style="">
           <div>
             <div class="cmd-panel-title">Scorecard</div>
             <div class="cmd-panel-sub">Your influence, fully quantified</div>
@@ -2069,7 +2069,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       <!-- ══ SPONSORS PANEL ══ -->
       <div id="cmd-panel-sponsors" class="cmd-panel">
-        <div class="cmd-panel-header" style="flex-direction:column;align-items:flex-start;gap:.6rem">
+        <div class="cmd-panel-header" style="">style="flex-direction:column;align-items:flex-start;gap:.6rem">
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div>
               <div class="cmd-panel-title">Sponsors</div>
@@ -2314,9 +2314,21 @@ function cmdNav(btn, panel) {
   document.querySelectorAll('[id^="cmd-subnav-"]').forEach(b => b.classList.remove('active'));
   const subBtn = document.getElementById('cmd-subnav-' + panel);
   if (subBtn) subBtn.classList.add('active');
-  document.querySelectorAll('.cmd-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.cmd-panel').forEach(p => {
+    p.classList.remove('active');
+    p.style.display = 'none';
+  });
   const el = document.getElementById('cmd-panel-' + panel);
-  if (el) el.classList.add('active');
+  if (el) {
+    el.classList.add('active');
+    el.style.display = 'flex';
+    el.style.setProperty('background', 'rgb(6,3,18)', 'important');
+    el.style.setProperty('z-index', '5', 'important');
+    el.style.flex = '1';
+    el.style.minHeight = '0';
+    el.style.position = 'relative';
+    el.style.overflow = 'hidden';
+  }
 
   if (panel === 'identity') {
     setTimeout(() => { populateIdentity(); startIdentityCanvas(); }, 80);
@@ -2335,6 +2347,12 @@ function cmdNav(btn, panel) {
 ═══════════════════════════════════════════════════════════ */
 function populateIdentity() {
   if (!currentUser) return;
+  // Ensure identity panel has active class
+  document.querySelectorAll('.cmd-panel').forEach(p => {
+    if (p.id !== 'cmd-panel-identity') p.classList.remove('active');
+  });
+  const identPanel = document.getElementById('cmd-panel-identity');
+  if (identPanel) identPanel.classList.add('active');
   const dn = currentUser.display_name || currentUser.username || '?';
   const score = currentUser.influence_score || 0;
   const tier  = currentUser.tier || 'Scout';
