@@ -4382,6 +4382,29 @@ function initMobileNav() {
 }
 
 function mobileNav(panel) {
+  // On mobile, clear any stale inline pixel widths before navigating
+  if (window.innerWidth < 1024) {
+    var pc = document.getElementById('panel-command');
+    if (pc) {
+      var fullW = window.innerWidth;
+      var fullH = window.innerHeight - 104;
+      pc.style.removeProperty('width');
+      pc.style.removeProperty('height');
+      // Re-set to full viewport width
+      pc.style.setProperty('width', fullW + 'px', 'important');
+      pc.style.setProperty('height', fullH + 'px', 'important');
+      var inner = pc.firstElementChild;
+      if (inner) {
+        inner.style.setProperty('width', fullW + 'px', 'important');
+        inner.style.setProperty('height', fullH + 'px', 'important');
+      }
+      var cm = pc.querySelector('.cmd-main');
+      if (cm) {
+        cm.style.setProperty('width', fullW + 'px', 'important');
+        cm.style.setProperty('height', fullH + 'px', 'important');
+      }
+    }
+  }
   // Map mobile shortcuts to actual panels
   var cmdPanels = { scorecard:'scorecard', sponsors:'sponsors', crm:'crm' };
   if (cmdPanels[panel]) {
@@ -4595,10 +4618,23 @@ function showCmdPanel(panelId) {
     if (typeof synNav === 'function') synNav('command');
     
     // Step 2: get panel-area real pixel dimensions
+    // On mobile the sidebar is hidden by CSS, so panel-area should be full viewport width.
+    // Use requestAnimationFrame to ensure layout has settled before measuring.
     var pa = document.querySelector('.panel-area');
     if (!pa) { console.error('panel-area not found'); return; }
-    var pw = pa.getBoundingClientRect().width || pa.offsetWidth;
-    var ph = pa.getBoundingClientRect().height || pa.offsetHeight;
+    var isMobile = window.innerWidth < 1024;
+    var pw, ph;
+    if (isMobile) {
+      // On mobile always use full viewport — CSS hides the sidebar,
+      // but getBoundingClientRect may still report old layout values
+      pw = window.innerWidth;
+      ph = window.innerHeight - 104;
+    } else {
+      pw = pa.getBoundingClientRect().width || pa.offsetWidth;
+      ph = pa.getBoundingClientRect().height || pa.offsetHeight;
+      if (pw < 100) pw = window.innerWidth;
+      if (ph < 100) ph = window.innerHeight - 104;
+    }
     
     // Step 3: force panel-command to exact pixel size
     var pc = document.getElementById('panel-command');
@@ -4660,6 +4696,37 @@ function showCmdPanel(panelId) {
     if (panelId === 'identity') {
       if (typeof populateIdentity    === 'function') populateIdentity();
       if (typeof startIdentityCanvas === 'function') setTimeout(startIdentityCanvas, 150);
+    }
+    // Mobile: re-run after layout settles to get correct dimensions
+    if (window.innerWidth < 1024) {
+      setTimeout(function() {
+        var pa2 = document.querySelector('.panel-area');
+        var pw2 = pa2 ? pa2.getBoundingClientRect().width : window.innerWidth;
+        if (pw2 < window.innerWidth * 0.85) pw2 = window.innerWidth;
+        var ph2 = pa2 ? pa2.getBoundingClientRect().height : (window.innerHeight - 104);
+        var pc2 = document.getElementById('panel-command');
+        var el2 = document.getElementById('cmd-panel-' + panelId);
+        [pc2, el2].forEach(function(e) {
+          if (e) {
+            e.style.setProperty('width', pw2 + 'px', 'important');
+            e.style.setProperty('height', ph2 + 'px', 'important');
+          }
+        });
+        var inner2 = pc2 && pc2.firstElementChild;
+        if (inner2) {
+          inner2.style.setProperty('width', pw2 + 'px', 'important');
+          inner2.style.setProperty('height', ph2 + 'px', 'important');
+        }
+        var cm2 = pc2 && pc2.querySelector('.cmd-main');
+        if (cm2) {
+          cm2.style.setProperty('width', pw2 + 'px', 'important');
+          cm2.style.setProperty('height', ph2 + 'px', 'important');
+        }
+        // Re-trigger solar system with correct dimensions
+        if (panelId === 'identity' && typeof startIdentityCanvas === 'function') {
+          startIdentityCanvas();
+        }
+      }, 80);
     }
   } catch(e) {
     console.error('showCmdPanel error:', e);
