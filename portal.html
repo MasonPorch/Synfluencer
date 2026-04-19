@@ -1882,68 +1882,50 @@ input:focus, textarea:focus, select:focus {
 
       <!-- ══ IDENTITY PANEL ══ -->
       <div id="cmd-panel-identity" class="cmd-panel active">
-
-        <!-- orbit-scene/ring kept for JS compat only — never rendered -->
-        <div id="orbit-scene" style="display:none;pointer-events:none;visibility:hidden;position:absolute;width:0;height:0;overflow:hidden">
-          <div id="orbit-ring"></div>
-        </div>
-
-        <!-- Full-bleed Three.js solar system -->
-        <div id="solar-wrap" style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;background:#00000a;z-index:1">
-          <div id="solar-three" style="width:100%;height:100%;display:block;position:absolute;inset:0"></div>
-        </div>
-
-        <!-- Hidden avatar elements kept for JS compatibility -->
-        <div style="display:none">
-          <img id="cmd-av-img" src="" alt=""/>
-          <div id="cmd-av-fallback"></div>
-        </div>
-        <!-- Hidden file input — triggered by sun hologram click -->
         <input type="file" id="cmd-pfp-input" accept="image/*" style="display:none" onchange="cmdUploadPfp(this)"/>
+        <div id="orbit-scene" style="display:none"><div id="orbit-ring"></div></div>
 
-        <!-- HUD: name + tier progress (top-left) -->
-        <div id="solar-hud-top" style="position:absolute;top:1rem;left:1.1rem;z-index:15;pointer-events:none;max-width:220px">
-          <!-- Username -->
-          <div id="cmd-display-name" style="font-family:'Orbitron',sans-serif;font-size:.82rem;font-weight:700;color:#fff;letter-spacing:.08em;text-shadow:0 2px 18px rgba(0,0,0,.95),0 0 30px rgba(0,0,0,.9);margin-bottom:.35rem">—</div>
-          <!-- Tier badge + progress -->
-          <div id="solar-tier-hud" style="background:rgba(0,4,14,.72);border:1px solid rgba(0,212,255,.2);border-radius:10px;padding:.45rem .7rem;backdrop-filter:blur(16px)">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
-              <div id="solar-tier-name" style="font-family:'Orbitron',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.1em;color:#00d4ff">SCOUT</div>
-              <div id="solar-tier-pts" style="font-size:.58rem;color:rgba(200,230,255,.55);font-family:'DM Sans',sans-serif">0 🪙</div>
+        <!-- Solar System Canvas -->
+        <canvas id="identity-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1"></canvas>
+
+        <!-- Logo GIF floating above solar system -->
+        <div style="position:absolute;top:1.1rem;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;text-align:center">
+          <img src="/logo.gif" style="height:36px;width:auto;filter:drop-shadow(0 0 14px rgba(255,60,172,.7)) drop-shadow(0 0 28px rgba(200,160,255,.4));animation:logoFloat 3s ease-in-out infinite" alt="Synfluencer"/>
+        </div>
+
+        <!-- HUD top-left: name + tier -->
+        <div id="id-hud" style="position:absolute;top:1rem;left:1rem;z-index:20;pointer-events:none">
+          <div id="id-name" style="font-family:'Orbitron',monospace;font-size:.78rem;font-weight:700;color:#fff;letter-spacing:.08em;text-shadow:0 0 20px rgba(0,0,0,.9);margin-bottom:.3rem">—</div>
+          <div style="background:rgba(3,2,12,.8);border:1px solid rgba(0,200,240,.2);border-radius:9px;padding:.4rem .6rem;backdrop-filter:blur(14px)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.25rem">
+              <span id="id-tier" style="font-family:'Orbitron',monospace;font-size:.58rem;font-weight:700;letter-spacing:.1em;color:#00C8F0">SCOUT</span>
+              <span id="id-pts" style="font-size:.55rem;color:rgba(200,230,255,.5)">0 🪙</span>
             </div>
-            <!-- Progress bar -->
-            <div style="background:rgba(0,212,255,.1);border-radius:999px;height:4px;overflow:hidden;margin-bottom:.28rem">
-              <div id="solar-tier-bar" style="height:100%;border-radius:999px;background:linear-gradient(90deg,#00d4ff,#7c5cfc);width:0%;transition:width .8s cubic-bezier(.16,1,.3,1)"></div>
+            <div style="background:rgba(0,200,240,.08);border-radius:999px;height:3px;overflow:hidden;margin-bottom:.22rem">
+              <div id="id-bar" style="height:100%;border-radius:999px;background:linear-gradient(90deg,#00C8F0,#7B2FFF,#FF2D8F);width:0%;transition:width .9s cubic-bezier(.16,1,.3,1)"></div>
             </div>
-            <!-- Next tier label -->
-            <div id="solar-tier-next" style="font-size:.52rem;color:rgba(200,230,255,.45);font-family:'DM Sans',sans-serif;text-align:right">0% to Signature</div>
+            <div id="id-next" style="font-size:.5rem;color:rgba(200,230,255,.4);text-align:right">0% to Signature</div>
           </div>
-          <!-- Bio -->
-          <div id="cmd-bio" style="font-size:.65rem;color:rgba(200,230,255,.45);margin-top:.35rem;line-height:1.5;text-shadow:0 1px 8px rgba(0,0,0,.9)"></div>
         </div>
 
-        <!-- Hidden compat -->
-        <div style="display:none">
-          <div id="cmd-tier-label"></div>
-        </div>
-
-        <!-- Metric IDs kept for JS compatibility, hidden from view -->
-        <div style="display:none">
-          <span id="cmd-pts"></span>
-          <span id="cmd-tier-val"></span>
-          <span id="cmd-city-val"></span>
-        </div>
-
-        <!-- Hover tooltip -->
-        <div id="solar-tip" style="display:none;position:absolute;background:rgba(0,6,18,.95);border:1px solid rgba(0,212,255,.35);border-radius:10px;padding:.5rem .9rem;z-index:20;pointer-events:none;font-family:'DM Sans',sans-serif;backdrop-filter:blur(12px)">
-          <div id="solar-tip-name" style="font-family:'Orbitron',sans-serif;font-size:.72rem;font-weight:700;color:#00d4ff;letter-spacing:.1em"></div>
-          <div id="solar-tip-info" style="font-size:.62rem;color:rgba(180,210,255,.6);margin-top:.2rem"></div>
-          <div id="solar-tip-click" style="font-size:.58rem;color:rgba(0,212,255,.45);margin-top:.15rem">Click to open →</div>
+        <!-- Profile photo changer (center-bottom, above sun area) -->
+        <div id="id-pfp-wrap" onclick="document.getElementById('cmd-pfp-input').click()" style="position:absolute;bottom:3.5rem;left:50%;transform:translateX(-50%);z-index:20;cursor:pointer;width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,45,143,.5);box-shadow:0 0 24px rgba(255,45,143,.35),0 0 48px rgba(255,45,143,.15);overflow:hidden;transition:all .2s;display:flex;align-items:center;justify-content:center" title="Change profile photo">
+          <div id="id-pfp-img" style="width:100%;height:100%;background:linear-gradient(135deg,#0a1a3a,#061225);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-size:1.2rem;color:#00C8F0;font-weight:700;background-size:cover;background-position:center"></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;border-radius:50%" id="id-pfp-overlay">
+            <span style="font-size:1.1rem">📷</span>
+            <span style="font-size:.5rem;color:#fff;margin-top:.15rem;font-family:'DM Sans',sans-serif">Change</span>
+          </div>
         </div>
 
         <!-- Controls hint -->
-        <div style="position:absolute;bottom:.5rem;right:1rem;font-family:'Orbitron',sans-serif;font-size:.45rem;color:rgba(0,212,255,.2);letter-spacing:.1em;pointer-events:none;z-index:10">DRAG · SCROLL · CLICK PLANETS</div>
+        <div style="position:absolute;bottom:.5rem;right:.75rem;font-family:'Orbitron',monospace;font-size:.42rem;color:rgba(0,212,255,.18);letter-spacing:.1em;z-index:10;pointer-events:none">DRAG · SCROLL · CLICK PLANETS</div>
 
+        <!-- Planet tooltip -->
+        <div id="id-tip" style="display:none;position:absolute;background:rgba(3,2,18,.95);border:1px solid rgba(0,200,240,.3);border-radius:10px;padding:.5rem .85rem;z-index:30;pointer-events:none;font-family:'DM Sans',sans-serif;backdrop-filter:blur(12px);max-width:160px">
+          <div id="id-tip-name" style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:#00C8F0;letter-spacing:.08em"></div>
+          <div id="id-tip-url" style="font-size:.6rem;color:rgba(180,210,255,.55);margin-top:.15rem;word-break:break-all"></div>
+          <div style="font-size:.55rem;color:rgba(0,200,240,.4);margin-top:.2rem">Click to open →</div>
+        </div>
       </div>
 
       <!-- ══ LINKS PANEL ══ -->
@@ -1951,38 +1933,36 @@ input:focus, textarea:focus, select:focus {
         <div class="cmd-panel-header">
           <div>
             <div class="cmd-panel-title">My Links</div>
-            <div class="cmd-panel-sub">Your public profile — links appear on your orbital ring</div>
+            <div class="cmd-panel-sub">Connect your platforms — they orbit your solar system</div>
           </div>
           <div style="display:flex;gap:.5rem;align-items:center">
-            <span class="lt-status" id="lt-status" style="font-size:.7rem;color:rgba(0,212,255,.55);font-family:'Orbitron',sans-serif"></span>
+            <span id="lt-status" style="font-size:.68rem;color:rgba(0,200,240,.5);font-family:'Orbitron',monospace"></span>
             <button class="btn-cmd btn-cmd-hot" onclick="addLink()">+ Add Link</button>
           </div>
         </div>
-        <div style="display:flex;gap:1.2rem;padding:1.2rem;flex-wrap:wrap">
-
-          <!-- 3D Globe -->
-          <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:.75rem">
-            <div id="link-globe-wrap" style="width:300px;height:300px;position:relative;cursor:grab;user-select:none">
-              <canvas id="link-globe" width="300" height="300" style="border-radius:50%;box-shadow:0 0 60px rgba(0,150,255,.25),0 0 120px rgba(0,80,180,.12);display:block"></canvas>
-              <div id="globe-tooltip" style="display:none;position:absolute;background:rgba(0,10,25,.95);border:1px solid rgba(0,212,255,.3);border-radius:8px;padding:.45rem .75rem;font-size:.72rem;color:#e8f4ff;pointer-events:none;white-space:nowrap;z-index:10;max-width:200px;font-family:'DM Sans',sans-serif;line-height:1.45"></div>
+        <div style="display:flex;gap:1.4rem;padding:1.2rem;flex-wrap:wrap;overflow-y:auto;flex:1">
+          <!-- Platform quick-add grid -->
+          <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:.75rem">
+            <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.1rem">Your Links</div>
+            <div id="lt-list" style="display:flex;flex-direction:column;gap:.45rem;min-height:80px"></div>
+            <div style="display:flex;gap:.5rem;margin-top:.25rem">
+              <button class="lt-add-btn" onclick="addLink()" style="flex:1">+ Add Link</button>
+              <button class="lt-save-btn" onclick="saveLinks()">💾 Save</button>
             </div>
-            <div style="font-size:.6rem;color:rgba(0,212,255,.35);letter-spacing:.1em;font-family:'Orbitron',sans-serif">DRAG TO ROTATE</div>
-          </div>
-
-          <!-- Links editor -->
-          <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:.6rem">
-            <div id="lt-list" style="display:flex;flex-direction:column;gap:.45rem"></div>
-            <button class="lt-add-btn" onclick="addLink()" style="margin-top:.2rem">+ Add another link</button>
-            <button class="lt-save-btn" onclick="saveLinks()" style="margin-top:.3rem">💾 Save All Links</button>
-
             <!-- Public URL -->
-            <div style="margin-top:.4rem;background:rgba(0,18,36,.6);border:1px solid rgba(0,212,255,.12);border-radius:8px;padding:.7rem .9rem">
-              <div style="font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,212,255,.45);font-family:'Orbitron',sans-serif;margin-bottom:.35rem">Your Profile URL</div>
+            <div style="background:rgba(0,18,40,.6);border:1px solid rgba(0,200,240,.12);border-radius:10px;padding:.75rem 1rem;margin-top:.3rem">
+              <div style="font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,200,240,.4);font-family:'Orbitron',monospace;margin-bottom:.3rem">Your Profile URL</div>
               <div style="display:flex;align-items:center;gap:.5rem">
-                <a id="public-url" href="#" target="_blank" style="font-family:'Orbitron',sans-serif;font-size:.68rem;color:var(--blue);flex:1;word-break:break-all;text-decoration:none">synfluencer.org/u/—</a>
-                <button class="btn-cmd" onclick="copyPublicUrl()">Copy</button>
+                <a id="public-url" href="#" target="_blank" style="font-family:'Orbitron',monospace;font-size:.66rem;color:#00C8F0;flex:1;word-break:break-all;text-decoration:none">synfluencer.org/u/—</a>
+                <button class="btn-cmd" onclick="copyPublicUrl()" style="white-space:nowrap">Copy</button>
               </div>
             </div>
+          </div>
+
+          <!-- Platform shortcuts -->
+          <div style="flex-shrink:0;width:180px">
+            <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.6rem">Quick Add</div>
+            <div style="display:flex;flex-direction:column;gap:.3rem" id="lt-quick-btns"></div>
           </div>
         </div>
       </div>
@@ -1992,56 +1972,93 @@ input:focus, textarea:focus, select:focus {
         <div class="cmd-panel-header">
           <div>
             <div class="cmd-panel-title">Scorecard</div>
-            <div class="cmd-panel-sub">Your influence fully quantified</div>
+            <div class="cmd-panel-sub">Your influence, fully quantified</div>
           </div>
           <button class="btn-cmd" onclick="renderCmdScorecard()">↻ Refresh</button>
         </div>
-        <div class="cmd-score-body" id="cmd-score-body">
+        <div class="cmd-score-body" id="cmd-score-body" style="overflow-y:auto;flex:1">
           <div class="empty-state">Loading scorecard…</div>
         </div>
       </div>
 
       <!-- ══ SPONSORS PANEL ══ -->
       <div id="cmd-panel-sponsors" class="cmd-panel">
-        <div class="cmd-panel-header" style="flex-direction:column;align-items:flex-start;gap:.75rem">
+        <div class="cmd-panel-header" style="flex-direction:column;align-items:flex-start;gap:.6rem">
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div>
-              <div class="cmd-panel-title">Potential Sponsors</div>
-              <div class="cmd-panel-sub">Track brand deals and pitches</div>
+              <div class="cmd-panel-title">Sponsors</div>
+              <div class="cmd-panel-sub">Verified brand deals &amp; pitches</div>
             </div>
-            <button class="btn-cmd btn-cmd-hot" onclick="openAddSponsorModal()">+ Add</button>
+            <button class="btn-cmd btn-cmd-hot" onclick="openAddSponsorModal()">+ Add Sponsor</button>
           </div>
-          <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+          <div style="display:flex;gap:.35rem;flex-wrap:wrap">
             <button class="btn-cmd sp-filter-btn active" data-f="all" onclick="cmdSpFilter(this)">All</button>
-            <button class="btn-cmd sp-filter-btn" data-f="lead" onclick="cmdSpFilter(this)">Leads</button>
+            <button class="btn-cmd sp-filter-btn" data-f="pending" onclick="cmdSpFilter(this)">Pending</button>
+            <button class="btn-cmd sp-filter-btn" data-f="verified" onclick="cmdSpFilter(this)">Verified ✓</button>
             <button class="btn-cmd sp-filter-btn" data-f="active" onclick="cmdSpFilter(this)">Active</button>
             <button class="btn-cmd sp-filter-btn" data-f="negotiating" onclick="cmdSpFilter(this)">Negotiating</button>
           </div>
         </div>
-        <div class="cmd-sponsors-body" id="cmd-sp-body">
+        <div class="cmd-sponsors-body" id="cmd-sp-body" style="overflow-y:auto;flex:1">
           <div class="empty-state">Loading sponsors…</div>
         </div>
       </div>
 
-      <!-- ══ CRM PANEL ══ -->
+      <!-- ══ CRM / MESSAGES PANEL ══ -->
       <div id="cmd-panel-crm" class="cmd-panel">
-        <div class="cmd-panel-header">
-          <div>
-            <div class="cmd-panel-title">Platform CRM</div>
-            <div class="cmd-panel-sub">Contacts · Pipeline · Messages</div>
+        <div style="display:flex;height:100%;overflow:hidden">
+          <!-- Contact list -->
+          <div class="cmd-crm-sidebar" id="crm-sidebar">
+            <div style="padding:.55rem .7rem;border-bottom:1px solid rgba(0,200,240,.1);background:rgba(0,5,14,.8)">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+                <span style="font-family:'Orbitron',monospace;font-size:.62rem;letter-spacing:.1em;color:rgba(0,200,240,.6)">MESSAGES</span>
+                <button class="btn-cmd btn-cmd-hot" onclick="openAddContactModal()" style="font-size:.62rem;padding:.22rem .55rem">+ New</button>
+              </div>
+              <div class="cmd-crm-search"><input placeholder="Search contacts…" oninput="cmdCrmSearch(this.value)" id="cmd-crm-search-input"/></div>
+            </div>
+            <div id="cmd-crm-list" style="overflow-y:auto;flex:1"></div>
           </div>
-          <button class="btn-cmd btn-cmd-hot" onclick="openAddContactModal()">+ Contact</button>
-        </div>
-        <div class="cmd-crm-body">
-          <div class="cmd-crm-sidebar">
-            <div class="cmd-crm-search"><input placeholder="Search contacts…" oninput="cmdCrmSearch(this.value)" id="cmd-crm-search-input"/></div>
-            <div id="cmd-crm-list"><div class="empty-state">Loading…</div></div>
-          </div>
-          <div class="cmd-crm-main">
-            <div id="cmd-crm-detail-wrap">
-              <div class="empty-state" style="padding-top:3rem">
-                <div style="font-size:2rem;margin-bottom:.5rem">👥</div>
-                Select a contact to view details
+
+          <!-- Chat area -->
+          <div class="cmd-crm-main" style="display:flex;flex-direction:column;padding:0">
+            <div id="cmd-crm-detail-wrap" style="display:flex;flex-direction:column;height:100%">
+              <!-- Empty state -->
+              <div id="crm-empty-state" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;color:rgba(200,230,255,.3)">
+                <div style="font-size:2.5rem">💬</div>
+                <div style="font-family:'Orbitron',monospace;font-size:.68rem;letter-spacing:.08em">Select a contact</div>
+                <div style="font-size:.72rem;color:rgba(200,230,255,.2)">or start a new conversation</div>
+              </div>
+
+              <!-- Conversation view (hidden until contact selected) -->
+              <div id="crm-convo" style="display:none;flex-direction:column;height:100%">
+                <!-- Convo header -->
+                <div style="display:flex;align-items:center;gap:.65rem;padding:.65rem 1rem;border-bottom:1px solid rgba(0,200,240,.1);background:rgba(0,5,14,.6);flex-shrink:0">
+                  <button id="crm-back-btn" onclick="crmBack()" style="display:none;background:none;border:none;color:rgba(200,230,255,.5);font-size:1.1rem;cursor:pointer;padding:0 .3rem">←</button>
+                  <div id="crm-convo-av" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;font-family:'Orbitron',monospace;flex-shrink:0;border:2px solid rgba(0,200,240,.25)"></div>
+                  <div style="flex:1;min-width:0">
+                    <div id="crm-convo-name" style="font-size:.82rem;font-weight:600;color:#e8f4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+                    <div id="crm-convo-meta" style="font-size:.62rem;color:rgba(200,230,255,.4)"></div>
+                  </div>
+                  <div style="display:flex;gap:.4rem">
+                    <select id="crm-stage-sel" onchange="crmUpdateStage(this.value)" style="font-size:.62rem;background:rgba(0,18,36,.8);border:1px solid rgba(0,200,240,.15);color:rgba(200,230,255,.6);border-radius:6px;padding:.22rem .4rem;cursor:pointer;font-family:'DM Sans',sans-serif">
+                      <option value="lead">Lead</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="negotiating">Negotiating</option>
+                      <option value="active">Active</option>
+                      <option value="closed">Closed</option>
+                    </select>
+                    <button onclick="crmDeleteContact()" style="background:none;border:1px solid rgba(255,80,80,.2);color:rgba(255,80,80,.4);border-radius:5px;padding:.22rem .5rem;cursor:pointer;font-size:.68rem;transition:all .15s" onmouseover="this.style.color='rgba(255,80,80,.8)'" onmouseout="this.style.color='rgba(255,80,80,.4)'">✕</button>
+                  </div>
+                </div>
+
+                <!-- Messages scroll area -->
+                <div id="crm-msgs" style="flex:1;overflow-y:auto;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.5rem"></div>
+
+                <!-- Compose bar -->
+                <div style="padding:.5rem .75rem;border-top:1px solid rgba(0,200,240,.1);background:rgba(0,5,14,.6);display:flex;gap:.5rem;align-items:flex-end;flex-shrink:0">
+                  <textarea id="crm-compose" placeholder="Message…" rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();crmSend();}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px'" style="flex:1;background:rgba(0,200,240,.06);border:1px solid rgba(0,200,240,.15);color:#e8f4ff;border-radius:10px;padding:.45rem .75rem;font-size:.8rem;font-family:'DM Sans',sans-serif;resize:none;outline:none;max-height:100px;line-height:1.4;transition:border-color .15s"></textarea>
+                  <button onclick="crmSend()" style="background:linear-gradient(135deg,#00C8F0,#0066aa);border:none;color:#010408;border-radius:9px;padding:.48rem 1rem;cursor:pointer;font-weight:600;font-size:.78rem;flex-shrink:0;font-family:'DM Sans',sans-serif;white-space:nowrap">Send ↑</button>
+                </div>
               </div>
             </div>
           </div>
@@ -2051,8 +2068,6 @@ input:focus, textarea:focus, select:focus {
     </div><!-- /cmd-main -->
           </div><!-- /flex inner -->
       </div>
-
-
     </main>
   </div>
 </div>
@@ -2174,1304 +2189,1106 @@ function compressImage(file, maxSize, quality) {
 }
 </script>
 <script>
-/* ══ COMMAND CENTER JS (embedded) ══ */
-// Guard: escHtml may not be loaded yet from synfluencer.js
+/* ═══════════════════════════════════════════════════════════
+   SYNFLUENCER COMMAND CENTER — Full Rebuild
+   Identity · Links · Scorecard · Sponsors · CRM/Messages
+═══════════════════════════════════════════════════════════ */
+
+// ── Guards ──
 if (typeof escHtml === 'undefined') {
   function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 }
-if (typeof tierIcon === 'undefined') {
-  function tierIcon(t) { if(t==='Syndicate') return '👑'; if(t==='Icon') return '★'; return ''; }
-}
 
-
-
-/* ══════════════════════════════════════════════
-   STATE
-══════════════════════════════════════════════ */
-// (managed by portal) let currentUser = null;
-// (managed by portal) let userLinks = [];
+// ── State ──
 let userSponsors = [];
 let userContacts = [];
 let selectedContactId = null;
+let identityAnimId = null;
+let _ltLinks = [];
 
 const PLATFORMS = [
-  { id:'tiktok',    label:'TikTok',     icon:'🎵', color:'#00d4ff' },
-  { id:'instagram', label:'Instagram',  icon:'📸', color:'#e1306c' },
-  { id:'x',         label:'X / Twitter',icon:'𝕏',  color:'#aaa'    },
-  { id:'youtube',   label:'YouTube',    icon:'▶️', color:'#ff0000' },
-  { id:'onlyfans',  label:'OnlyFans',   icon:'💙', color:'#00aff0' },
-  { id:'linkedin',  label:'LinkedIn',   icon:'💼', color:'#0077b5' },
-  { id:'snapchat',  label:'Snapchat',   icon:'👻', color:'#fffc00' },
-  { id:'pinterest', label:'Pinterest',  icon:'📌', color:'#e60023' },
-  { id:'twitch',    label:'Twitch',     icon:'🎮', color:'#9147ff' },
-  { id:'reddit',    label:'Reddit',     icon:'👾', color:'#ff4500' },
-  { id:'cameo',     label:'Cameo',      icon:'🎬', color:'#ffd700' },
+  { id:'instagram', label:'Instagram',   icon:'📸', color:'#e1306c',  planet:'#e1306c' },
+  { id:'tiktok',    label:'TikTok',      icon:'🎵', color:'#00d4ff',  planet:'#00d4ff' },
+  { id:'youtube',   label:'YouTube',     icon:'▶️', color:'#ff0000',  planet:'#cc0000' },
+  { id:'x',         label:'X / Twitter', icon:'𝕏',  color:'#aaaaaa',  planet:'#888888' },
+  { id:'onlyfans',  label:'OnlyFans',    icon:'💙', color:'#00aff0',  planet:'#0099d4' },
+  { id:'linkedin',  label:'LinkedIn',    icon:'💼', color:'#0077b5',  planet:'#0077b5' },
+  { id:'snapchat',  label:'Snapchat',    icon:'👻', color:'#FFFC00',  planet:'#ddda00' },
+  { id:'twitch',    label:'Twitch',      icon:'🎮', color:'#9147ff',  planet:'#7b35e8' },
+  { id:'pinterest', label:'Pinterest',   icon:'📌', color:'#e60023',  planet:'#c40020' },
+  { id:'cameo',     label:'Cameo',       icon:'🎬', color:'#ffd700',  planet:'#d4a000' },
+  { id:'website',   label:'Website',     icon:'🌐', color:'#00F5C4',  planet:'#00d4ab' },
+  { id:'other',     label:'Other',       icon:'🔗', color:'#BFA8FF',  planet:'#9b7cf8' },
 ];
 
-
-/* ══════════════════════════════════════════════
-   NAV
-══════════════════════════════════════════════ */
+// ── Panel Navigation ──
 function cmdNav(btn, panel) {
   document.querySelectorAll('.cmd-sb-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  // Also highlight matching sub-nav button
   document.querySelectorAll('[id^="cmd-subnav-"]').forEach(b => b.classList.remove('active'));
   const subBtn = document.getElementById('cmd-subnav-' + panel);
   if (subBtn) subBtn.classList.add('active');
   document.querySelectorAll('.cmd-panel').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('cmd-panel-' + panel);
   if (el) el.classList.add('active');
+
+  if (panel === 'identity') {
+    setTimeout(() => { populateIdentity(); startIdentityCanvas(); }, 80);
+  }
+  if (panel === 'links') {
+    renderLinks();
+    buildQuickAddBtns();
+  }
   if (panel === 'scorecard') renderCmdScorecard();
   if (panel === 'sponsors')  renderCmdSponsors();
   if (panel === 'crm')       renderCmdCrm();
-  if (panel === 'links')     { renderLinks(); if (typeof globeAnimId!=='undefined' && globeAnimId) cancelAnimationFrame(globeAnimId); globeAnimId = null; setTimeout(initGlobe, 80); }
-  if (panel === 'identity') {
-    // Solar system only — orbital ring disabled for identity panel
-    if (typeof initSolarSystem==='function') setTimeout(initSolarSystem, 80);
-    if (typeof populateIdentity==='function') setTimeout(populateIdentity, 150);
-  }
 }
 
-/* ══════════════════════════════════════════════
-   AUTH
-══════════════════════════════════════════════ */
-// doLogout managed by portal
-
-
-
-/* ══════════════════════════════════════════════
-   IDENTITY
-══════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════
+   IDENTITY — Canvas Solar System
+═══════════════════════════════════════════════════════════ */
 function populateIdentity() {
   if (!currentUser) return;
   const dn = currentUser.display_name || currentUser.username || '?';
-  const initials = dn.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
-  const score = currentUser.influence_score || 0;
-
-  // Keep hidden img element synced (used by other JS)
-  const img = document.getElementById('cmd-av-img');
-  const fallback = document.getElementById('cmd-av-fallback');
-  if (img) {
-    if (currentUser.avatar_url) { img.src = currentUser.avatar_url; img.style.display = 'block'; if(fallback) fallback.style.display='none'; }
-    else { img.style.display='none'; if(fallback){fallback.style.display='flex';fallback.textContent=initials;} }
-  }
-
-  // ── Top-left HUD: username ──
-  const nameEl = document.getElementById('cmd-display-name');
-  if (nameEl) nameEl.textContent = dn;
-
-  // ── Tier progress bar ──
-  const TIERS = [
-    { name:'Scout',     min:0,     max:2500,  next:'Signature' },
-    { name:'Signature', min:2500,  max:6000,  next:'Icon'      },
-    { name:'Icon',      min:6000,  max:10000, next:'Syndicate' },
-    { name:'Syndicate', min:10000, max:10000, next:null        },
-  ];
-  const TIER_COLORS = {
-    Scout:'#00d4ff', Signature:'#FF3CAC', Icon:'#C8B4FF', Syndicate:'#FFD700'
-  };
-  const tier = currentUser.tier || 'Scout';
-  const td = TIERS.find(t => t.name === tier) || TIERS[0];
-  let pct = 0, nextLabel = '';
-  if (td.next === null) {
-    // Max tier
-    pct = 100;
-    nextLabel = '👑 Max Tier';
-  } else {
-    const span = td.max - td.min;
-    const prog = Math.max(0, score - td.min);
-    pct = Math.min(100, Math.round((prog / span) * 100));
-    const needed = Math.max(0, td.max - score);
-    nextLabel = pct + '% — ' + needed.toLocaleString() + ' 🪙 to ' + td.next;
-  }
-  const tierColor = TIER_COLORS[tier] || '#00d4ff';
-
-  const tierNameEl = document.getElementById('solar-tier-name');
-  const tierPtsEl  = document.getElementById('solar-tier-pts');
-  const tierBarEl  = document.getElementById('solar-tier-bar');
-  const tierNextEl = document.getElementById('solar-tier-next');
-
-  if (tierNameEl) { tierNameEl.textContent = tier.toUpperCase(); tierNameEl.style.color = tierColor; }
-  if (tierPtsEl)  tierPtsEl.textContent = score.toLocaleString() + ' 🪙';
-  if (tierBarEl)  { tierBarEl.style.width = pct + '%'; tierBarEl.style.background = 'linear-gradient(90deg,' + tierColor + ',#7c5cfc)'; }
-  if (tierNextEl) tierNextEl.textContent = nextLabel;
-
-  // Hidden compat elements
-  const tlEl = document.getElementById('cmd-tier-label'); if(tlEl) tlEl.textContent = tier;
-  const ptsEl = document.getElementById('cmd-pts'); if(ptsEl) ptsEl.textContent = score.toLocaleString();
-  const tvEl  = document.getElementById('cmd-tier-val'); if(tvEl) tvEl.textContent = tier;
-  const cvEl  = document.getElementById('cmd-city-val'); if(cvEl) cvEl.textContent = currentUser.city || '—';
-
-  const bioEl = document.getElementById('cmd-bio'); if (bioEl) bioEl.textContent = currentUser.bio || '';
-
-  const pubUrlEl = document.getElementById('public-url');
-  if (pubUrlEl) {
-    const uname = currentUser.username || '';
-    pubUrlEl.textContent = 'synfluencer.org/u/' + (uname || '—');
-    pubUrlEl.href = uname ? '/u/' + uname : '#';
-  }
-
-  // ── Refresh sun hologram texture with current avatar ──
-  if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx && currentUser.avatar_url) {
-    var avImg2 = new Image();
-    if (currentUser.avatar_url.startsWith('http')) avImg2.crossOrigin = 'anonymous';
-    avImg2.onload = function() {
-      window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, avImg2);
-      window._sunHoloTex.needsUpdate = true;
-    };
-    avImg2.src = currentUser.avatar_url;
-  }
-}
-
-/* ══════════════════════════════════════════════
-   AVATAR UPLOAD
-══════════════════════════════════════════════ */
-async function cmdUploadPfp(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const token = localStorage.getItem('syn_token');
-  if (!token) return;
-
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const img = document.getElementById('cmd-av-img');
-    const fb  = document.getElementById('cmd-av-fallback');
-    if (img) { img.src = e.target.result; img.style.display = 'block'; }
-    if (fb)  fb.style.display = 'none';
-    // Update portal avatar
-    const mcAv = document.getElementById('mc-av-initials');
-    if (mcAv) { mcAv.style.backgroundImage = 'url(' + e.target.result + ')'; mcAv.style.backgroundSize = 'cover'; mcAv.textContent = ''; }
-    // Update sun hologram immediately with preview using shared draw function
-    if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx) {
-      var prev = new Image();
-      prev.onload = function() {
-        window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, prev);
-        window._sunHoloTex.needsUpdate = true;
-      };
-      prev.src = e.target.result;
-    }
-  };
-  reader.readAsDataURL(file);
-
-  const statusEl = document.getElementById('cmd-tier-label');
-  // Compress before upload
-  let uploadFile = file;
-  try {
-    uploadFile = await new Promise(res => {
-      const reader = new FileReader();
-      reader.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let w = img.width, h = img.height, max = 400;
-          if (w > max || h > max) { if (w>h){h=Math.round(h*max/w);w=max;}else{w=Math.round(w*max/h);h=max;} }
-          canvas.width=w; canvas.height=h;
-          canvas.getContext('2d').drawImage(img,0,0,w,h);
-          canvas.toBlob(blob => res(blob||file), 'image/jpeg', 0.82);
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  } catch(ce) { uploadFile = file; }
-
-  try {
-    const fd = new FormData();
-    fd.append('file', uploadFile, 'avatar.jpg');
-    const r = await fetch('/api/me/avatar', { method:'POST', headers:{'Authorization':'Bearer '+token}, body:fd });
-    if (!r.ok) { const e2 = await r.json().catch(()=>({})); throw new Error(e2.detail||'Upload failed ('+r.status+')'); }
-    const d = await r.json();
-    if (d.avatar_url && currentUser) {
-      currentUser.avatar_url = d.avatar_url;
-      // Update solar system sun holo with new avatar (server-confirmed URL)
-      if (window._sunHoloTex && window._drawSunHoloCanvas && window._sunHoloCtx && d.avatar_url) {
-        var tmpImg = new Image();
-        if (d.avatar_url.startsWith('http')) tmpImg.crossOrigin='anonymous';
-        tmpImg.onload = function() {
-          window._drawSunHoloCanvas(window._sunHoloCtx, 512, 512, tmpImg);
-          window._sunHoloTex.needsUpdate = true;
-        };
-        tmpImg.src = d.avatar_url;
-      }
-      localStorage.setItem('syn_user', JSON.stringify(currentUser));
-      // Update portal score card too
-      const mcAv = document.getElementById('mc-av-initials');
-      if (mcAv) { mcAv.style.backgroundImage='url('+d.avatar_url+')'; mcAv.style.backgroundSize='cover'; mcAv.textContent=''; }
-    }
-    // Show saved indicator
-    const savedMsg = document.createElement('div');
-    savedMsg.style.cssText = 'position:fixed;bottom:1.5rem;right:1.5rem;background:rgba(0,245,196,.15);border:1px solid rgba(0,245,196,.3);color:#00F5C4;padding:.55rem 1rem;border-radius:8px;font-size:.78rem;z-index:999';
-    savedMsg.textContent = '✓ Photo saved';
-    document.body.appendChild(savedMsg);
-    setTimeout(() => savedMsg.remove(), 2500);
-  } catch(e) {
-    alert('Upload failed — check your connection and try again');
-  }
-  input.value = '';
-}
-
-
-
-function positionTooltip(e) {
-  const t = document.getElementById('ring-tooltip');
-  t.style.left = (e.clientX + 12) + 'px';
-  t.style.top  = (e.clientY - 8) + 'px';
-}
-
-
-
-
-
-/* ══════════════════════════════════════════════
-   CSS 3D ORBITAL RING
-   Each platform = a real DOM card with CSS 3D transform,
-   orbiting on an ellipse using requestAnimationFrame.
-   Brand colors, logo SVGs inline, glow shadows.
-══════════════════════════════════════════════ */
-
-const RING_PLATS = [
-  { id:'tiktok',    label:'TikTok',     bg:'#010101', shadow:'#69C9D0',
-    svg:`<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#fff"/><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#EE1D52" opacity=".5"/><path d="M22.5 7.5A5.5 5.5 0 0 1 17 2h-4v19a3 3 0 1 1-3-3v-4a7 7 0 1 0 7 7V11.5a9.5 9.5 0 0 0 5.5 1.75V9a5.52 5.52 0 0 1-5.5-5.5" fill="#69C9D0" opacity=".4"/></svg>` },
-  { id:'instagram', label:'Instagram',  bg:'linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)', shadow:'#e1306c',
-    svg:`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="#fff" stroke="none"/></svg>` },
-  { id:'x',         label:'X',          bg:'#000000', shadow:'#ffffff',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>` },
-  { id:'youtube',   label:'YouTube',    bg:'#ff0000', shadow:'#ff4444',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.6 2.8 12 2.8 12 2.8s-4.6 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.2.7 11.5v2.1c0 2.3.3 4.5.3 4.5s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.5 22.2 12 22.2 12 22.2s4.6 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.2.3-4.5v-2.1C23.3 9.2 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>` },
-  { id:'onlyfans',  label:'OnlyFans',   bg:'#00aff0', shadow:'#00c8ff',
-    svg:`<svg viewBox="0 0 48 48" fill="#fff"><text x="24" y="33" text-anchor="middle" font-family="Arial Black" font-weight="900" font-size="20">OF</text></svg>` },
-  { id:'linkedin',  label:'LinkedIn',   bg:'#0077b5', shadow:'#00a0dc',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>` },
-  { id:'snapchat',  label:'Snapchat',   bg:'#FFFC00', shadow:'#FFD700',
-    svg:`<svg viewBox="0 0 24 24" fill="#000"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509-.075 1.049-1.888 1.828-5.159 2.294-.018.276-.061.54-.091.765-.03.239-.254.411-.509.396-.015 0-.015 0-.03 0-.255 0-.509-.15-.764-.391-.286-.271-.554-.511-1.498-.645-.255-.029-.526-.044-.81-.044-.539 0-.999.06-1.394.179-.855.27-1.424.81-2.353.81-.93 0-1.499-.54-2.353-.81-.395-.12-.855-.18-1.394-.18-.284 0-.556.015-.81.044-.944.135-1.213.375-1.498.646-.255.24-.509.39-.764.39-.015 0-.015 0-.03 0-.254.016-.479-.156-.508-.395-.03-.225-.073-.49-.092-.765-3.271-.466-5.084-1.245-5.159-2.294-.015-.24.165-.465.42-.509 3.264-.54 4.73-3.879 4.791-4.02l.016-.015c.18-.345.21-.645.119-.869-.195-.45-.884-.675-1.333-.81-.135-.044-.255-.09-.345-.119-1.213-.42-1.367-.99-1.199-1.423.181-.421.69-.698 1.213-.698.12 0 .24.016.359.044.45.166.734.271.989.271.21 0 .345-.06.42-.09l-.046-.569c-.098-1.626-.225-3.651.299-4.847C7.862 1.07 11.216.793 12.206.793z"/></svg>` },
-  { id:'pinterest', label:'Pinterest',  bg:'#e60023', shadow:'#ff4455',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 0C5.373 0 0 5.372 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>` },
-  { id:'twitch',    label:'Twitch',     bg:'#9147ff', shadow:'#b87fff',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>` },
-  { id:'reddit',    label:'Reddit',     bg:'#ff4500', shadow:'#ff7744',
-    svg:`<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></svg>` },
-  { id:'cameo',     label:'Cameo',      bg:'#1a1a2e', shadow:'#ffd700',
-    svg:`<svg viewBox="0 0 24 24" fill="#FFD700"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>` },
-];
-
-let ring_anim = 0;
-let ring_rafId = null;
-let ring_cards = [];   // { el, pl, link, angle }
-let ring_initialized = false;
-
-function initRingCanvas() {
-  // Disabled — identity panel uses Three.js solar system, not CSS orbital ring
-  // Only init if called from the links panel explicitly (it won't be)
-  if (!document.getElementById('orbit-ring-active')) return;
-  const scene = document.getElementById('orbit-scene');
-  const ring  = document.getElementById('orbit-ring');
-  if (!scene || !ring) return;
-  if (ring_rafId) { cancelAnimationFrame(ring_rafId); ring_rafId = null; }
-
-  // Clear old cards
-  ring.innerHTML = '';
-  ring_cards = [];
-  ring_initialized = true;
-
-  const W = scene.offsetWidth || 580;
-  const H = scene.offsetHeight || 200;
-  const cx = W / 2, cy = H / 2 + 10;
-  const RX = W * 0.43, RY = H * 0.28;
-
-  RING_PLATS.forEach((pl, i) => {
-    const link = userLinks.find(l => l.platform === pl.id && l.url) || null;
-    const baseAngle = (i / RING_PLATS.length) * Math.PI * 2;
-
-    // Card outer wrapper (positions on orbit)
-    const wrap = document.createElement('div');
-    wrap.style.cssText = `
-      position:absolute;
-      width:44px;height:44px;
-      cursor:${link ? 'pointer' : 'default'};
-      transform-style:preserve-3d;
-      transition:filter .2s;
-    `;
-
-    // The 3D card itself
-    const card = document.createElement('div');
-    card.style.cssText = `
-      width:44px;height:44px;
-      border-radius:10px;
-      background:${pl.bg};
-      display:flex;align-items:center;justify-content:center;
-      transform-style:preserve-3d;
-      transform:perspective(400px) rotateX(22deg) rotateY(-18deg);
-      box-shadow:
-        3px 3px 0 rgba(0,0,0,.5),
-        6px 6px 0 rgba(0,0,0,.3),
-        0 0 0 1px rgba(255,255,255,.08),
-        inset 0 1px 0 rgba(255,255,255,.15);
-      position:relative;
-      overflow:hidden;
-    `;
-
-    // Logo SVG inside
-    const logo = document.createElement('div');
-    logo.style.cssText = 'width:24px;height:24px;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;';
-    logo.innerHTML = pl.svg;
-
-    // Top-left gloss
-    const gloss = document.createElement('div');
-    gloss.style.cssText = `
-      position:absolute;top:0;left:0;right:0;height:45%;
-      background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);
-      border-radius:10px 10px 0 0;
-      pointer-events:none;z-index:3;
-    `;
-
-    // Right+bottom edge shadow (fake side depth)
-    const edge = document.createElement('div');
-    edge.style.cssText = `
-      position:absolute;inset:0;border-radius:10px;
-      background:linear-gradient(135deg,transparent 60%,rgba(0,0,0,.35) 100%);
-      pointer-events:none;z-index:3;
-    `;
-
-    card.appendChild(logo);
-    card.appendChild(gloss);
-    card.appendChild(edge);
-    wrap.appendChild(card);
-    ring.appendChild(wrap);
-
-    // Hover glow
-    if (link) {
-      wrap.addEventListener('mouseenter', () => {
-        wrap.style.filter = `drop-shadow(0 0 10px ${pl.shadow}) drop-shadow(0 0 20px ${pl.shadow}66)`;
-        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg) scale(1.18)';
-        // Tooltip
-        showRingTip(wrap, pl, link);
-      });
-      wrap.addEventListener('mouseleave', () => {
-        wrap.style.filter = '';
-        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg)';
-        hideRingTip();
-      });
-      wrap.addEventListener('click', () => {
-        const url = link.url.startsWith('http') ? link.url : 'https://' + link.url;
-        window.open(url, '_blank', 'noopener');
-      });
-    } else {
-      wrap.addEventListener('mouseenter', () => {
-        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg) scale(1.05)';
-        showRingTip(wrap, pl, null);
-      });
-      wrap.addEventListener('mouseleave', () => {
-        card.style.transform = 'perspective(400px) rotateX(22deg) rotateY(-18deg)';
-        hideRingTip();
-      });
-    }
-
-    ring_cards.push({ wrap, card, pl, link, baseAngle });
-  });
-
-  // Draw orbit track behind cards using a canvas overlay
-  const track = document.createElement('canvas');
-  track.width = W; track.height = H;
-  track.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:0';
-  const tctx = track.getContext('2d');
-  // Subtle platinum orbit track
-  tctx.save();
-  tctx.strokeStyle = 'rgba(200,210,255,0.10)';
-  tctx.lineWidth = 1.5;
-  tctx.beginPath();
-  tctx.ellipse(cx, cy, RX, RY, 0, 0, Math.PI * 2);
-  tctx.stroke();
-  tctx.strokeStyle = 'rgba(255,255,255,0.04)';
-  tctx.lineWidth = 4;
-  tctx.stroke();
-  tctx.restore();
-  ring.insertBefore(track, ring.firstChild);
-
-  animateRing();
-}
-
-function animateRing() {
-  const scene = document.getElementById('orbit-scene');
-  if (!scene || !ring_initialized) { ring_rafId = null; return; }
-
-  ring_anim += 0.007;
-
-  const W = scene.offsetWidth || 580;
-  const H = scene.offsetHeight || 200;
-  const cx = W / 2, cy = H / 2 + 10;
-  const RX = W * 0.43, RY = H * 0.28;
-
-  // Sort cards by z-depth so front ones are on top
-  const computed = ring_cards.map(c => {
-    const a = c.baseAngle + ring_anim;
-    const sinA = Math.sin(a);
-    const cosA = Math.cos(a);
-    const sx = cx + RX * cosA - 22;  // -22 to center the 44px card
-    const sy = cy + RY * sinA - 22;
-    const depth = (1 - sinA) / 2;    // 0=back, 1=front
-    return { ...c, sx, sy, sinA, depth };
-  });
-
-  // Apply z-index and position
-  computed.sort((a, b) => a.sinA - b.sinA).forEach((c, i) => {
-    c.wrap.style.zIndex = i + 1;
-  });
-
-  computed.forEach(c => {
-    const scale = 0.55 + c.depth * 0.55;   // 0.55 at back → 1.1 at front
-    const opacity = 0.35 + c.depth * 0.65; // 0.35 → 1.0
-
-    c.wrap.style.left = c.sx + 'px';
-    c.wrap.style.top  = c.sy + 'px';
-    c.wrap.style.opacity = opacity;
-    c.wrap.style.transform = `scale(${scale})`;
-    // Tilt card more when in back, less when front — enhances orbit depth
-    const tiltY = -18 + c.sinA * 12;
-    const tiltX = 22 - c.depth * 8;
-    c.card.style.transform = `perspective(400px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-  });
-
-  ring_rafId = requestAnimationFrame(animateRing);
-}
-
-function showRingTip(wrap, pl, link) {
-  let tip = document.getElementById('ring-float-tip');
-  if (!tip) {
-    tip = document.createElement('div');
-    tip.id = 'ring-float-tip';
-    tip.style.cssText = 'position:fixed;background:rgba(0,8,20,.96);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:.5rem .85rem;font-size:.75rem;color:#e8f4ff;pointer-events:none;z-index:9999;font-family:"DM Sans",sans-serif;line-height:1.55;box-shadow:0 8px 32px rgba(0,0,0,.5);backdrop-filter:blur(8px);transition:opacity .15s;';
-    document.body.appendChild(tip);
-  }
-  tip.innerHTML = `<strong style="color:${pl.shadow || '#fff'}">${pl.label}</strong>`
-    + (link ? `<br><span style="color:rgba(150,200,255,.7);font-size:.67rem">${link.url}</span><br><span style="color:rgba(0,245,196,.6);font-size:.65rem">Click to open →</span>`
-            : `<br><span style="color:rgba(200,200,255,.35);font-size:.67rem">Add a link to activate</span>`);
-  tip.style.opacity = '1';
-  // Position near the card
-  const r = wrap.getBoundingClientRect();
-  tip.style.left = Math.min(r.right + 8, window.innerWidth - 200) + 'px';
-  tip.style.top  = (r.top - 10) + 'px';
-}
-
-function hideRingTip() {
-  const tip = document.getElementById('ring-float-tip');
-  if (tip) tip.style.opacity = '0';
-}
-
-/* ══════════════════════════════════════════════
-   3D LINK GLOBE — full perspective sphere with clickable nodes
-══════════════════════════════════════════════ */
-let globeRotX = 0.35, globeRotY = 0;
-let globeDragging = false, globeLastX = 0, globeLastY = 0;
-let globeVelX = 0, globeVelY = 0.004;
-let globeAnimId = null;
-let globeClickStart = null;   // track mousedown position to distinguish drag vs click
-let globeNodes = [];           // {px, py, z2, scale, link, platform} — updated each frame for hit-testing
-
-function initGlobe() {
-  const canvas = document.getElementById('link-globe');
-  if (!canvas) return;
-  if (globeAnimId) cancelAnimationFrame(globeAnimId);
-
-  // ── Mouse drag ──
-  canvas.addEventListener('mousedown', e => {
-    globeDragging = true;
-    globeLastX = e.clientX; globeLastY = e.clientY;
-    globeClickStart = { x: e.clientX, y: e.clientY };
-    globeVelX = 0; globeVelY = 0;
-    canvas.style.cursor = 'grabbing';
-  });
-  window.addEventListener('mousemove', e => {
-    if (!globeDragging) return;
-    const dx = e.clientX - globeLastX, dy = e.clientY - globeLastY;
-    globeRotY += dx * 0.007;
-    globeRotX += dy * 0.007;
-    // clamp X so globe doesn't flip upside down
-    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
-    globeVelY = dx * 0.007; globeVelX = dy * 0.007;
-    globeLastX = e.clientX; globeLastY = e.clientY;
-  });
-  window.addEventListener('mouseup', e => {
-    if (!globeDragging) return;
-    globeDragging = false;
-    canvas.style.cursor = 'grab';
-    // If barely moved → treat as a click on a node
-    if (globeClickStart) {
-      const moved = Math.abs(e.clientX - globeClickStart.x) + Math.abs(e.clientY - globeClickStart.y);
-      if (moved < 6) globeHandleClick(e);
-    }
-    globeClickStart = null;
-  });
-
-  // ── Touch drag ──
-  canvas.addEventListener('touchstart', e => {
-    const t = e.touches[0];
-    globeDragging = true; globeLastX = t.clientX; globeLastY = t.clientY;
-    globeClickStart = { x: t.clientX, y: t.clientY };
-    globeVelX = 0; globeVelY = 0;
-  }, { passive: true });
-  canvas.addEventListener('touchmove', e => {
-    if (!globeDragging) return;
-    const t = e.touches[0];
-    const dx = t.clientX - globeLastX, dy = t.clientY - globeLastY;
-    globeRotY += dx * 0.007; globeRotX += dy * 0.007;
-    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
-    globeVelY = dx * 0.007; globeVelX = dy * 0.007;
-    globeLastX = t.clientX; globeLastY = t.clientY;
-    e.preventDefault();
-  }, { passive: false });
-  canvas.addEventListener('touchend', e => {
-    globeDragging = false;
-    if (globeClickStart && e.changedTouches[0]) {
-      const t = e.changedTouches[0];
-      const moved = Math.abs(t.clientX - globeClickStart.x) + Math.abs(t.clientY - globeClickStart.y);
-      if (moved < 10) globeHandleClick(t);
-    }
-    globeClickStart = null;
-  });
-
-  // ── Hover cursor change ──
-  canvas.addEventListener('mousemove', e => {
-    if (globeDragging) return;
-    const hit = globeGetNodeAt(e);
-    canvas.style.cursor = hit ? 'pointer' : 'grab';
-    // Tooltip
-    const tip = document.getElementById('globe-tooltip');
-    if (tip) {
-      if (hit) {
-        tip.style.display = 'block';
-        tip.style.left = (e.offsetX + 14) + 'px';
-        tip.style.top = (e.offsetY - 8) + 'px';
-        const pl = PLATFORMS.find(p => p.id === hit.platform);
-        tip.innerHTML = '<strong>' + (pl ? pl.label : hit.platform) + '</strong><br><span style="color:rgba(0,212,255,.6);font-size:.65rem">' + hit.link.url + '</span>';
-      } else {
-        tip.style.display = 'none';
-      }
-    }
-  });
-  canvas.addEventListener('mouseleave', () => {
-    const tip = document.getElementById('globe-tooltip');
-    if (tip) tip.style.display = 'none';
-  });
-
-  drawGlobe();
-}
-
-function globeGetNodeAt(e) {
-  // Convert event coords to canvas-local coords
-  const canvas = document.getElementById('link-globe');
-  if (!canvas) return null;
-  const rect = canvas.getBoundingClientRect();
-  const mx = (e.clientX !== undefined ? e.clientX : e.pageX) - rect.left;
-  const my = (e.clientY !== undefined ? e.clientY : e.pageY) - rect.top;
-  // Hit-test against stored node positions (largest/closest first)
-  const sorted = [...globeNodes].sort((a, b) => b.z2 - a.z2);
-  for (const node of sorted) {
-    const dx = mx - node.px, dy = my - node.py;
-    if (Math.sqrt(dx*dx + dy*dy) <= node.hitR) return node;
-  }
-  return null;
-}
-
-function globeHandleClick(e) {
-  const hit = globeGetNodeAt(e);
-  if (!hit) return;
-  const url = hit.link.url;
-  if (!url) return;
-  const full = url.startsWith('http') ? url : 'https://' + url;
-  window.open(full, '_blank', 'noopener');
-}
-
-function project3D(x3d, y3d, z3d) {
-  // Apply X rotation (tilt)
-  const cosX = Math.cos(globeRotX), sinX = Math.sin(globeRotX);
-  const y2 = y3d * cosX - z3d * sinX;
-  const z2 = y3d * sinX + z3d * cosX;
-  return { x: x3d, y: y2, z: z2 };
-}
-
-function drawGlobe() {
-  const canvas = document.getElementById('link-globe');
-  if (!canvas) { globeAnimId = null; return; }
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  const cx = W / 2, cy = H / 2, R = W / 2 - 10;
-
-  // Inertia + auto-spin
-  if (!globeDragging) {
-    globeRotY += globeVelY;
-    globeRotX += globeVelX;
-    globeVelY *= 0.96;
-    globeVelX *= 0.96;
-    if (Math.abs(globeVelY) < 0.0008) globeVelY = 0.004; // keep slow auto-spin
-    globeRotX = Math.max(-1.3, Math.min(1.3, globeRotX));
-  }
-
-  ctx.clearRect(0, 0, W, H);
-
-  // ── Atmosphere glow (outer ring) ──
-  const atmoGrd = ctx.createRadialGradient(cx, cy, R * 0.88, cx, cy, R * 1.06);
-  atmoGrd.addColorStop(0, 'rgba(0,180,255,0.13)');
-  atmoGrd.addColorStop(1, 'rgba(0,100,200,0)');
-  ctx.fillStyle = atmoGrd;
-  ctx.beginPath(); ctx.arc(cx, cy, R * 1.06, 0, Math.PI * 2); ctx.fill();
-
-  // ── Globe base sphere with dark-side shading ──
-  const sphereGrd = ctx.createRadialGradient(cx - R*0.3, cy - R*0.3, R*0.05, cx, cy, R);
-  sphereGrd.addColorStop(0, 'rgba(0,40,80,0.95)');
-  sphereGrd.addColorStop(0.4, 'rgba(0,20,50,0.98)');
-  sphereGrd.addColorStop(0.75, 'rgba(0,8,22,1)');
-  sphereGrd.addColorStop(1, 'rgba(0,3,12,1)');
-  ctx.fillStyle = sphereGrd;
-  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-
-  // Clip everything to the sphere
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-
-  // ── Grid lines ──
-  const GRID_COLOR_BACK = 'rgba(0,180,255,0.04)';
-  const GRID_COLOR_FRONT = 'rgba(0,212,255,0.12)';
-
-  // Latitude lines
-  for (let lat = -75; lat <= 75; lat += 15) {
-    const latR = lat * Math.PI / 180;
-    const cosLat = Math.cos(latR), sinLat = Math.sin(latR);
-    ctx.beginPath();
-    let first = true;
-    for (let lng = 0; lng <= 360; lng += 3) {
-      const lngR = (lng * Math.PI / 180) + globeRotY;
-      const x3d = Math.cos(lngR) * cosLat;
-      const z3d_raw = Math.sin(lngR) * cosLat;
-      const { x, y, z } = project3D(x3d, sinLat, z3d_raw);
-      const px = cx + R * x, py = cy - R * y;
-      ctx.strokeStyle = z > 0 ? GRID_COLOR_FRONT : GRID_COLOR_BACK;
-      if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  // Longitude lines
-  for (let lng = 0; lng < 360; lng += 15) {
-    const lngR = (lng * Math.PI / 180) + globeRotY;
-    ctx.beginPath();
-    let first = true;
-    for (let lat2 = -90; lat2 <= 90; lat2 += 3) {
-      const latR = lat2 * Math.PI / 180;
-      const cosLat = Math.cos(latR), sinLat = Math.sin(latR);
-      const x3d = Math.cos(lngR) * cosLat;
-      const z3d_raw = Math.sin(lngR) * cosLat;
-      const { x, y, z } = project3D(x3d, sinLat, z3d_raw);
-      const px = cx + R * x, py = cy - R * y;
-      ctx.strokeStyle = z > 0 ? GRID_COLOR_FRONT : GRID_COLOR_BACK;
-      if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  // ── Light overlay (specular highlight) ──
-  const lightGrd = ctx.createRadialGradient(cx - R*0.35, cy - R*0.35, 0, cx - R*0.1, cy - R*0.1, R*0.9);
-  lightGrd.addColorStop(0, 'rgba(100,200,255,0.09)');
-  lightGrd.addColorStop(0.5, 'rgba(0,100,200,0.03)');
-  lightGrd.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = lightGrd;
-  ctx.fillRect(0, 0, W, H);
-
-  // ── Dark side shadow ──
-  const shadowGrd = ctx.createRadialGradient(cx + R*0.5, cy + R*0.4, 0, cx + R*0.3, cy + R*0.3, R*1.1);
-  shadowGrd.addColorStop(0, 'rgba(0,0,0,0.65)');
-  shadowGrd.addColorStop(0.6, 'rgba(0,0,0,0.25)');
-  shadowGrd.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = shadowGrd;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.restore(); // end sphere clip
-
-  // ── Sphere rim ──
-  ctx.strokeStyle = 'rgba(0,200,255,0.2)';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-
-  // ── Place link nodes using Fibonacci sphere distribution ──
-  const linkedLinks = userLinks.filter(l => l.url && l.url.trim());
-  const total = Math.max(linkedLinks.length, 1);
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
-  // Collect back nodes first, then front (painter's algorithm)
-  const nodeData = [];
-  linkedLinks.forEach((link, i) => {
-    const pl = PLATFORMS.find(p => p.id === link.platform) || { icon: '🔗', label: link.label || link.platform, color: '#00d4ff', id: link.platform };
-    const y3d = 1 - (i / Math.max(total - 1, 1)) * 2;
-    const rSphere = Math.sqrt(Math.max(0, 1 - y3d * y3d));
-    const theta = goldenAngle * i + globeRotY;
-    const x3d = Math.cos(theta) * rSphere;
-    const z3d_raw = Math.sin(theta) * rSphere;
-    const { x, y, z } = project3D(x3d, y3d, z3d_raw);
-    const px = cx + R * x, py = cy - R * y;
-    const depth = (z + 1) / 2; // 0 (back) → 1 (front)
-    const radius = (8 + depth * 8);
-    nodeData.push({ px, py, z2: z, depth, radius, hitR: radius + 4, link, platform: pl.id, pl, i });
-  });
-
-  // Sort back-to-front
-  nodeData.sort((a, b) => a.z2 - b.z2);
-  globeNodes = nodeData; // store for hit-testing
-
-  nodeData.forEach(({ px, py, z2, depth, radius, link, pl }) => {
-    const frontFace = z2 > -0.15;
-    const alpha = frontFace ? 0.35 + depth * 0.65 : 0.12;
-
-    if (!frontFace) {
-      // Back-face: tiny dim dot
-      ctx.globalAlpha = 0.1;
-      ctx.fillStyle = pl.color;
-      ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
-      return;
-    }
-
-    // ── Glow halo ──
-    const glowR = radius * 2.8;
-    const glowGrd = ctx.createRadialGradient(px, py, 0, px, py, glowR);
-    glowGrd.addColorStop(0, pl.color + '55');
-    glowGrd.addColorStop(0.5, pl.color + '22');
-    glowGrd.addColorStop(1, 'transparent');
-    ctx.globalAlpha = alpha * 0.8;
-    ctx.fillStyle = glowGrd;
-    ctx.beginPath(); ctx.arc(px, py, glowR, 0, Math.PI * 2); ctx.fill();
-
-    // ── Node circle with gradient fill ──
-    ctx.globalAlpha = alpha;
-    const nodeGrd = ctx.createRadialGradient(px - radius*0.3, py - radius*0.3, 0, px, py, radius);
-    nodeGrd.addColorStop(0, pl.color + 'ff');
-    nodeGrd.addColorStop(0.6, pl.color + 'cc');
-    nodeGrd.addColorStop(1, pl.color + '44');
-    ctx.fillStyle = nodeGrd;
-    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.fill();
-
-    // ── Border ring ──
-    ctx.strokeStyle = pl.color;
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = alpha * 0.9;
-    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.stroke();
-
-    // ── Specular highlight on node ──
-    const specGrd = ctx.createRadialGradient(px - radius*0.35, py - radius*0.35, 0, px, py, radius);
-    specGrd.addColorStop(0, 'rgba(255,255,255,0.35)');
-    specGrd.addColorStop(0.4, 'rgba(255,255,255,0.05)');
-    specGrd.addColorStop(1, 'transparent');
-    ctx.fillStyle = specGrd;
-    ctx.globalAlpha = alpha * 0.6;
-    ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.fill();
-
-    // ── Emoji icon ──
-    ctx.globalAlpha = alpha;
-    ctx.font = (radius * 1.1) + 'px serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pl.icon, px, py);
-
-    ctx.globalAlpha = 1;
-  });
-
-  // Empty globe message
-  if (linkedLinks.length === 0) {
-    ctx.globalAlpha = 0.35;
-    ctx.font = '12px Orbitron, sans-serif';
-    ctx.fillStyle = '#00d4ff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ADD LINKS', cx, cy - 8);
-    ctx.font = '9px sans-serif';
-    ctx.fillText('TO SEE THEM HERE', cx, cy + 10);
-    ctx.globalAlpha = 1;
-  }
-
-  globeAnimId = requestAnimationFrame(drawGlobe);
-}
-
-/* ══════════════════════════════════════════════
-   LINKS (LINKTREE)
-══════════════════════════════════════════════ */
-async function loadLinks() {
-  const token = localStorage.getItem('syn_token');
-  // Always try localStorage first for instant load
-  const stored = localStorage.getItem('syn_links');
-  if (stored) { try { userLinks = JSON.parse(stored); } catch(e){ userLinks = []; } }
-  // Then try to get server copy (bio_links in user profile)
-  if (token) {
-    try {
-      const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
-      if (r.ok) {
-        const u = await r.json();
-        if (u.bio_links) {
-          try {
-            const serverLinks = JSON.parse(u.bio_links);
-            if (Array.isArray(serverLinks) && serverLinks.length) {
-              userLinks = serverLinks;
-              localStorage.setItem('syn_links', JSON.stringify(userLinks));
-            }
-          } catch(e) {}
-        }
-      }
-    } catch(e) {}
-  }
-}
-
-function renderLinks(focusPlatform) {
-  const list = document.getElementById('lt-list');
-  if (!userLinks.length) {
-    list.innerHTML = '<div class="lt-empty">No links yet — add your first social link above</div>';
-    return;
-  }
-  list.innerHTML = userLinks.map((l, i) => {
-    const pl = PLATFORMS.find(p => p.id === l.platform) || { icon: '🔗', label: l.platform, color:'#00d4ff' };
-    return `<div class="lt-item" id="lt-item-${i}">
-      <div class="lt-platform-ico">${pl.icon}</div>
-      <div class="lt-inputs">
-        <select class="lt-input lt-label" onchange="userLinks[${i}].platform=this.value;if(ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;}setTimeout(initRingCanvas,60)">
-          ${PLATFORMS.map(p => `<option value="${p.id}" ${p.id===l.platform?'selected':''}>${p.label}</option>`).join('')}
-          <option value="website" ${l.platform==='website'?'selected':''}>🌐 Website</option>
-          <option value="other" ${l.platform==='other'?'selected':''}>🔗 Other</option>
-        </select>
-        <input class="lt-input wide" value="${escHtml(l.url||'')}" placeholder="https://…" oninput="userLinks[${i}].url=this.value"/>
-        <input class="lt-input" style="width:110px" value="${escHtml(l.label||'')}" placeholder="Label (optional)" oninput="userLinks[${i}].label=this.value"/>
-      </div>
-      <button class="lt-del" onclick="removeLink(${i})">✕</button>
-    </div>`;
-  }).join('');
-
-  if (focusPlatform) {
-    const idx = userLinks.findIndex(l => l.platform === focusPlatform);
-    if (idx === -1) addLink(focusPlatform);
-    else document.getElementById('lt-item-' + idx)?.scrollIntoView({ behavior:'smooth' });
-  }
-}
-
-function addLink(platform) {
-  userLinks.push({ platform: platform || 'instagram', url:'', label:'' });
-  renderLinks();
-  document.getElementById('lt-status').textContent = '';
-}
-
-function removeLink(i) {
-  userLinks.splice(i, 1);
-  renderLinks();
-  if(typeof ring_animId!=='undefined'&&ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
-  if(typeof globeAnimId!=='undefined'&&globeAnimId){cancelAnimationFrame(globeAnimId);globeAnimId=null;} setTimeout(initGlobe,80);
-}
-
-async function saveLinks() {
-  const token = localStorage.getItem('syn_token');
-  const status = document.getElementById('lt-status');
-  if (status) status.textContent = 'Saving…';
-  // Filter out empty URLs
-  userLinks = userLinks.filter(l => l.url && l.url.trim());
-  localStorage.setItem('syn_links', JSON.stringify(userLinks));
-  try {
-    if (token) {
-      const r = await fetch('/api/me', {
-        method:'PATCH',
-        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-        body: JSON.stringify({ bio_links: JSON.stringify(userLinks) })
-      });
-      if (!r.ok) {
-        const err = await r.json().catch(() => ({}));
-        console.error('[saveLinks] PATCH failed:', r.status, err);
-      }
-    }
-    if (status) { status.textContent = '✓ Saved'; status.style.color = '#00F5C4'; }
-    setTimeout(() => { if(status) { status.textContent = ''; status.style.color = ''; } }, 2500);
-  } catch(e) {
-    console.error('[saveLinks] error:', e);
-    if (status) { status.textContent = '✓ Saved locally'; status.style.color = 'rgba(0,212,255,.7)'; }
-    setTimeout(() => { if(status) { status.textContent = ''; status.style.color = ''; } }, 2500);
-  }
-  renderLinks();
-  if(typeof ring_animId!=='undefined'&&ring_animId){cancelAnimationFrame(ring_animId);ring_animId=null;} setTimeout(initRingCanvas,60);
-  if(typeof globeAnimId!=='undefined'&&globeAnimId){cancelAnimationFrame(globeAnimId);globeAnimId=null;} setTimeout(initGlobe,80);
-}
-
-function copyPublicUrl() {
-  const url = document.getElementById('public-url').textContent;
-  navigator.clipboard.writeText('https://' + url).then(() => {
-    const btn = event.target;
-    btn.textContent = 'Copied!';
-    setTimeout(() => btn.textContent = 'Copy', 1800);
-  });
-}
-
-// escHtml declared in portal scope
-
-/* ══════════════════════════════════════════════
-   SPONSORS
-══════════════════════════════════════════════ */
-async function renderCmdScorecard() {
-  const body = document.getElementById('cmd-score-body');
-  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view your scorecard.</div>'; return; }
-  body.innerHTML = '<div class="empty-state">Loading…</div>';
-  // Refresh from API
-  try {
-    const token = localStorage.getItem('syn_token');
-    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
-    if (r.ok) { const fresh = await r.json(); currentUser = {...currentUser, ...fresh}; }
-  } catch(e) {}
   const score = currentUser.influence_score || 0;
   const tier  = currentUser.tier || 'Scout';
-  const tierColors = { Scout:'var(--muted)', Signature:'var(--hot)', Icon:'var(--lav)', Syndicate:'var(--gold)' };
-  const tc = tierColors[tier] || 'var(--blue)';
-  // Per-tier progress (not just /10000 overall)
-  const TIER_RANGES = [
+
+  const nameEl = document.getElementById('id-name');
+  if (nameEl) nameEl.textContent = dn;
+
+  const tierEl = document.getElementById('id-tier');
+  if (tierEl) tierEl.textContent = tier.toUpperCase();
+
+  const ptsEl = document.getElementById('id-pts');
+  if (ptsEl) ptsEl.textContent = score.toLocaleString() + ' 🪙';
+
+  const TIERS = [
     { name:'Scout',     from:0,     to:2500  },
     { name:'Signature', from:2500,  to:6000  },
     { name:'Icon',      from:6000,  to:10000 },
     { name:'Syndicate', from:10000, to:10000 },
   ];
-  const curTierRange = TIER_RANGES.find(t=>t.name===tier) || TIER_RANGES[0];
-  const pct = curTierRange.name === 'Syndicate' ? 100 :
-    Math.min(100, Math.round(((score - curTierRange.from) / (curTierRange.to - curTierRange.from)) * 100));
+  const ct = TIERS.find(t => t.name === tier) || TIERS[0];
+  let pct = ct.name === 'Syndicate' ? 100 :
+    Math.min(100, Math.round(((score - ct.from) / (ct.to - ct.from)) * 100));
+  const next = TIERS[TIERS.indexOf(ct) + 1];
+
+  const bar = document.getElementById('id-bar');
+  if (bar) setTimeout(() => bar.style.width = pct + '%', 200);
+
+  const nextEl = document.getElementById('id-next');
+  if (nextEl) nextEl.textContent = next ? `${pct}% to ${next.name}` : '✦ Max Tier';
+
+  // PFP
+  const pfpDiv = document.getElementById('id-pfp-img');
+  if (pfpDiv) {
+    if (currentUser.avatar_url) {
+      pfpDiv.style.backgroundImage = 'url(' + currentUser.avatar_url + ')';
+      pfpDiv.style.backgroundSize = 'cover';
+      pfpDiv.style.backgroundPosition = 'center';
+      pfpDiv.textContent = '';
+    } else {
+      pfpDiv.style.backgroundImage = '';
+      pfpDiv.textContent = (dn[0]||'?').toUpperCase();
+    }
+  }
+
+  // PFP overlay hover
+  const wrap = document.getElementById('id-pfp-wrap');
+  const ov   = document.getElementById('id-pfp-overlay');
+  if (wrap && ov) {
+    wrap.onmouseenter = () => ov.style.opacity = '1';
+    wrap.onmouseleave = () => ov.style.opacity = '0';
+  }
+
+  startIdentityCanvas();
+}
+
+function cmdUploadPfp(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const token = localStorage.getItem('syn_token');
+  if (!token) { toast('Sign in first', 'var(--hot)'); return; }
+  toast('Uploading…', 'var(--lav)');
+  const fd = new FormData();
+  fd.append('file', file, 'avatar.jpg');
+  fetch('/api/me/avatar', { method:'POST', headers:{'Authorization':'Bearer '+token}, body:fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.avatar_url) {
+        currentUser.avatar_url = d.avatar_url;
+        localStorage.setItem('syn_user', JSON.stringify(currentUser));
+        populateIdentity();
+        if (typeof updateSidebarUser === 'function') updateSidebarUser();
+        toast('Photo updated ✓', 'var(--mint)');
+      }
+    })
+    .catch(() => toast('Upload failed', 'var(--hot)'));
+  input.value = '';
+}
+
+// ── Canvas Solar System ──
+function startIdentityCanvas() {
+  const canvas = document.getElementById('identity-canvas');
+  if (!canvas) return;
+  if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
+
+  const wrap = canvas.parentElement;
+  canvas.width  = wrap.offsetWidth  || 800;
+  canvas.height = wrap.offsetHeight || 500;
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  const ctx = canvas.getContext('2d');
+
+  // Load user links for planets
+  let links = [];
+  try { links = JSON.parse(currentUser.bio_links || '[]'); } catch(e) {}
+
+  // Planet data
+  const PLANET_DATA = [
+    { name:'Mercury', r:5,  orbit:70,  speed:0.047, color:'#b5b5b5', glow:'rgba(200,200,200,.4)' },
+    { name:'Venus',   r:9,  orbit:110, speed:0.035, color:'#e8c97f', glow:'rgba(232,200,127,.5)' },
+    { name:'Earth',   r:10, orbit:155, speed:0.029, color:'#4a9eff', glow:'rgba(74,158,255,.5)'  },
+    { name:'Mars',    r:7,  orbit:200, speed:0.024, color:'#c1440e', glow:'rgba(193,68,14,.5)'   },
+    { name:'Jupiter', r:18, orbit:260, speed:0.013, color:'#c88b3a', glow:'rgba(200,140,60,.4)'  },
+    { name:'Saturn',  r:14, orbit:320, speed:0.009, color:'#e8d5a3', glow:'rgba(232,213,163,.4)' },
+    { name:'Uranus',  r:11, orbit:375, speed:0.006, color:'#7de8e8', glow:'rgba(125,232,232,.4)' },
+    { name:'Neptune', r:11, orbit:425, speed:0.005, color:'#3f54ba', glow:'rgba(63,84,186,.4)'  },
+  ];
+
+  // Map user links onto planets by index
+  const planets = PLANET_DATA.map((p, i) => {
+    const link = links[i];
+    const plat = link ? PLATFORMS.find(pl => pl.id === link.platform) : null;
+    return {
+      ...p,
+      angle: (Math.PI * 2 / PLANET_DATA.length) * i,
+      link: link || null,
+      platColor: plat ? plat.planet : null,
+      platIcon: plat ? plat.icon : null,
+      label: link ? (link.label || (plat ? plat.label : link.platform)) : p.name,
+      url: link ? link.url : null,
+    };
+  });
+
+  // Saturn ring angle
+  const saturnRingAngle = 0.4;
+
+  // Stars
+  const stars = [];
+  for (let i = 0; i < 180; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.2 + 0.2,
+      a: Math.random() * 0.6 + 0.1,
+      tw: Math.random() * Math.PI * 2,
+      sp: 0.005 + Math.random() * 0.015,
+    });
+  }
+
+  let t = 0;
+  let hoverPlanet = null;
+
+  function drawSun() {
+    // Sun glow layers
+    const glowColors = [
+      'rgba(255,200,60,.04)', 'rgba(255,160,30,.07)', 'rgba(255,120,0,.1)',
+      'rgba(255,80,0,.15)', 'rgba(255,200,80,.25)',
+    ];
+    const glowRadii = [90, 70, 55, 42, 32];
+    for (let i = 0; i < glowColors.length; i++) {
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowRadii[i]);
+      g.addColorStop(0, glowColors[i]);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, glowRadii[i], 0, Math.PI*2); ctx.fill();
+    }
+    // Sun body
+    const sg = ctx.createRadialGradient(cx-5, cy-5, 0, cx, cy, 22);
+    sg.addColorStop(0, '#fff7d4');
+    sg.addColorStop(0.3, '#ffd060');
+    sg.addColorStop(0.7, '#ff8c00');
+    sg.addColorStop(1, '#cc4400');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI*2); ctx.fill();
+  }
+
+  function drawOrbit(orbit) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, orbit, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,200,240,.1)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  function drawPlanet(p) {
+    const px = cx + Math.cos(p.angle) * p.orbit;
+    const py = cy + Math.sin(p.angle) * p.orbit;
+    const color = p.platColor || p.color;
+    const isHovered = hoverPlanet === p;
+
+    // Glow
+    const gr = (isHovered ? p.r * 3 : p.r * 2.2);
+    const g = ctx.createRadialGradient(px, py, 0, px, py, gr);
+    g.addColorStop(0, isHovered ? color.replace(')', ',.6)').replace('rgb','rgba') : p.glow || 'rgba(100,100,255,.3)');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(px, py, gr, 0, Math.PI*2); ctx.fill();
+
+    // Planet body
+    const pg = ctx.createRadialGradient(px - p.r*0.3, py - p.r*0.3, 0, px, py, p.r);
+    pg.addColorStop(0, lighten(color, 40));
+    pg.addColorStop(0.5, color);
+    pg.addColorStop(1, darken(color, 30));
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(px, py, p.r * (isHovered ? 1.2 : 1), 0, Math.PI*2);
+    ctx.fill();
+
+    // Saturn rings
+    if (p.name === 'Saturn') {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(saturnRingAngle);
+      ctx.scale(1, 0.3);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r * 2.2, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(232,213,163,.55)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r * 1.75, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(232,213,163,.3)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Platform icon if linked
+    if (p.platIcon && p.r >= 7) {
+      ctx.font = `${Math.round(p.r * 1.1)}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.globalAlpha = 0.85;
+      ctx.fillText(p.platIcon, px, py);
+      ctx.globalAlpha = 1;
+    }
+
+    // Label if hovered
+    if (isHovered) {
+      ctx.font = '500 11px "DM Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(232,244,255,.9)';
+      ctx.fillText(p.label, px, py + p.r + 14);
+    }
+
+    p._px = px; p._py = py;
+  }
+
+  function lighten(hex, amt) {
+    if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
+    try {
+      let n = parseInt(hex.slice(1), 16);
+      let r = Math.min(255, (n>>16) + amt);
+      let g = Math.min(255, ((n>>8)&0xff) + amt);
+      let b = Math.min(255, (n&0xff) + amt);
+      return `rgb(${r},${g},${b})`;
+    } catch(e) { return hex; }
+  }
+  function darken(hex, amt) {
+    if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
+    try {
+      let n = parseInt(hex.slice(1), 16);
+      let r = Math.max(0, (n>>16) - amt);
+      let g = Math.max(0, ((n>>8)&0xff) - amt);
+      let b = Math.max(0, (n&0xff) - amt);
+      return `rgb(${r},${g},${b})`;
+    } catch(e) { return hex; }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    // Deep space bg
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W,H));
+    bg.addColorStop(0, '#060418');
+    bg.addColorStop(0.5, '#030210');
+    bg.addColorStop(1, '#010008');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    stars.forEach(s => {
+      const a = s.a * (0.3 + 0.7 * Math.sin(s.tw + t * s.sp));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Orbits
+    planets.forEach(p => drawOrbit(p.orbit));
+    // Sun
+    drawSun();
+    // Planets
+    planets.forEach(p => {
+      p.angle += p.speed * 0.015;
+      drawPlanet(p);
+    });
+
+    t++;
+    identityAnimId = requestAnimationFrame(draw);
+  }
+
+  draw();
+
+  // Hover + click on canvas
+  canvas.onmousemove = function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (W / rect.width);
+    const my = (e.clientY - rect.top)  * (H / rect.height);
+    hoverPlanet = null;
+    const tip = document.getElementById('id-tip');
+    for (const p of planets) {
+      if (p._px === undefined) continue;
+      const dx = mx - p._px, dy = my - p._py;
+      if (Math.sqrt(dx*dx + dy*dy) < p.r + 8) {
+        hoverPlanet = p;
+        if (tip) {
+          tip.style.display = 'block';
+          const tn = document.getElementById('id-tip-name');
+          const tu = document.getElementById('id-tip-url');
+          if (tn) tn.textContent = p.label;
+          if (tu) tu.textContent = p.url || (p.link ? '' : 'No link assigned');
+          const tipW = tip.offsetWidth || 150;
+          const tipH = tip.offsetHeight || 60;
+          let tx = e.clientX - rect.left + 14;
+          let ty = e.clientY - rect.top - tipH - 8;
+          if (tx + tipW > rect.width) tx = e.clientX - rect.left - tipW - 14;
+          if (ty < 0) ty = e.clientY - rect.top + 14;
+          tip.style.left = tx + 'px';
+          tip.style.top  = ty + 'px';
+        }
+        canvas.style.cursor = p.url ? 'pointer' : 'default';
+        return;
+      }
+    }
+    if (tip) tip.style.display = 'none';
+    canvas.style.cursor = 'default';
+  };
+  canvas.onmouseleave = function() {
+    hoverPlanet = null;
+    const tip = document.getElementById('id-tip');
+    if (tip) tip.style.display = 'none';
+  };
+  canvas.onclick = function(e) {
+    if (hoverPlanet && hoverPlanet.url) {
+      window.open(hoverPlanet.url, '_blank', 'noopener');
+    }
+  };
+
+  // Resize
+  const ro = new ResizeObserver(() => {
+    canvas.width  = wrap.offsetWidth;
+    canvas.height = wrap.offsetHeight;
+  });
+  ro.observe(wrap);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LINKS
+═══════════════════════════════════════════════════════════ */
+async function loadLinks() {
+  if (!currentUser) return;
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) {
+      const u = await r.json();
+      currentUser = {...currentUser, ...u};
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+    }
+  } catch(e) {}
+  try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
+}
+
+function renderLinks() {
+  if (!currentUser) return;
+  try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
+  const list = document.getElementById('lt-list');
+  if (!list) return;
+  if (!_ltLinks.length) {
+    list.innerHTML = '<div style="color:rgba(200,230,255,.3);font-size:.75rem;padding:.5rem 0">No links yet — add your first platform below</div>';
+  } else {
+    list.innerHTML = _ltLinks.map((l, i) => {
+      const plat = PLATFORMS.find(p => p.id === l.platform);
+      return `<div class="lt-item" data-idx="${i}">
+        <span class="lt-platform-ico">${plat ? plat.icon : '🔗'}</span>
+        <div class="lt-inputs">
+          <select class="lt-input lt-sel" onchange="ltUpdatePlatform(${i},this.value)" style="width:110px">
+            ${PLATFORMS.map(p=>`<option value="${p.id}"${l.platform===p.id?' selected':''}>${p.label}</option>`).join('')}
+          </select>
+          <input class="lt-input wide" value="${escHtml(l.url||'')}" placeholder="URL" oninput="_ltLinks[${i}].url=this.value"/>
+          <input class="lt-input label" value="${escHtml(l.label||'')}" placeholder="Label (opt)" oninput="_ltLinks[${i}].label=this.value"/>
+        </div>
+        <button class="lt-del" onclick="ltRemove(${i})">✕</button>
+      </div>`;
+    }).join('');
+  }
+  // Public URL
+  const pu = document.getElementById('public-url');
+  if (pu && currentUser.username) {
+    const url = `${location.origin}/u/${currentUser.username}`;
+    pu.href = url;
+    pu.textContent = url.replace('https://', '');
+  }
+}
+
+function ltUpdatePlatform(i, val) {
+  _ltLinks[i].platform = val;
+  renderLinks();
+}
+
+function ltRemove(i) {
+  _ltLinks.splice(i, 1);
+  renderLinks();
+}
+
+function addLink() {
+  _ltLinks.push({ platform:'instagram', url:'', label:'' });
+  renderLinks();
+  setTimeout(() => {
+    const items = document.querySelectorAll('.lt-item');
+    if (items.length) {
+      const last = items[items.length-1];
+      const input = last.querySelector('.lt-input.wide');
+      if (input) input.focus();
+    }
+  }, 50);
+}
+
+async function saveLinks() {
+  if (!currentUser) return;
+  const token = localStorage.getItem('syn_token');
+  const statusEl = document.getElementById('lt-status');
+  if (statusEl) statusEl.textContent = 'Saving…';
+  try {
+    const r = await fetch('/api/me', {
+      method:'PATCH',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ bio_links: JSON.stringify(_ltLinks) })
+    });
+    if (r.ok) {
+      const u = await r.json();
+      currentUser = {...currentUser, ...u};
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+      if (statusEl) { statusEl.textContent = 'Saved ✓'; setTimeout(()=>{statusEl.textContent=''},2500); }
+      toast('Links saved ✓', 'var(--mint)');
+    }
+  } catch(e) {
+    if (statusEl) statusEl.textContent = 'Error';
+    toast('Save failed', 'var(--hot)');
+  }
+}
+
+function copyPublicUrl() {
+  const pu = document.getElementById('public-url');
+  if (!pu) return;
+  navigator.clipboard.writeText(pu.href || pu.textContent)
+    .then(() => toast('URL copied!', 'var(--mint)'))
+    .catch(() => toast('Copy failed', 'var(--hot)'));
+}
+
+function buildQuickAddBtns() {
+  const el = document.getElementById('lt-quick-btns');
+  if (!el) return;
+  el.innerHTML = PLATFORMS.map(p => `
+    <button onclick="ltQuickAdd('${p.id}')" style="display:flex;align-items:center;gap:.5rem;background:rgba(0,18,40,.5);border:1px solid rgba(0,200,240,.1);border-radius:8px;padding:.35rem .6rem;cursor:pointer;font-size:.72rem;color:rgba(200,230,255,.6);font-family:'DM Sans',sans-serif;transition:all .15s;text-align:left;width:100%" onmouseover="this.style.borderColor='rgba(0,200,240,.3)';this.style.color='#e8f4ff'" onmouseout="this.style.borderColor='rgba(0,200,240,.1)';this.style.color='rgba(200,230,255,.6)'">
+      <span style="font-size:.9rem">${p.icon}</span> ${p.label}
+    </button>
+  `).join('');
+}
+
+function ltQuickAdd(platformId) {
+  _ltLinks.push({ platform: platformId, url:'', label:'' });
+  renderLinks();
+  setTimeout(() => {
+    const items = document.querySelectorAll('.lt-item');
+    if (items.length) {
+      const last = items[items.length-1];
+      const input = last.querySelector('.lt-input.wide');
+      if (input) { input.focus(); input.scrollIntoView({behavior:'smooth',block:'center'}); }
+    }
+  }, 50);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SCORECARD
+═══════════════════════════════════════════════════════════ */
+async function renderCmdScorecard() {
+  const body = document.getElementById('cmd-score-body');
+  if (!body) return;
+  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view your scorecard.</div>'; return; }
+  body.innerHTML = '<div class="empty-state" style="padding:2rem">Loading…</div>';
+
+  // Refresh from API
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) { const u = await r.json(); currentUser = {...currentUser,...u}; localStorage.setItem('syn_user', JSON.stringify(currentUser)); }
+  } catch(e) {}
+
+  const score = currentUser.influence_score || 0;
+  const tier  = currentUser.tier || 'Scout';
+
+  const TIERS = [
+    { name:'Scout',     from:0,     to:2500,  color:'#9A8FAE', icon:'🌱', perks:['Access to The Hub','Event discovery','Basic analytics'] },
+    { name:'Signature', from:2500,  to:6000,  color:'#FF3CAC', icon:'⭐', perks:['Verified badge','Priority event booking','Sponsor matching'] },
+    { name:'Icon',      from:6000,  to:10000, color:'#C8B4FF', icon:'💎', perks:['Top placement in leaderboard','Exclusive events','Direct brand outreach'] },
+    { name:'Syndicate', from:10000, to:10000, color:'#FFD700', icon:'👑', perks:['White-glove concierge','Revenue sharing','Founding member status'] },
+  ];
+
+  const ct   = TIERS.find(t => t.name === tier) || TIERS[0];
+  const next = TIERS[TIERS.indexOf(ct) + 1];
+  const pct  = ct.name === 'Syndicate' ? 100 :
+    Math.min(100, Math.round(((score - ct.from) / (ct.to - ct.from)) * 100));
   const pctOverall = Math.min(100, Math.round((score / 10000) * 100));
 
   const cats = [
-    { icon:'🎪', name:'Event Attendance',   meta:'Galas, shows, activations', pts: Math.round(score*.28), color:'var(--blue)' },
-    { icon:'🤝', name:'Sponsor Deals',      meta:'Active & closed brand deals', pts: Math.round(score*.23), color:'var(--hot)' },
-    { icon:'👗', name:'Fashion Shows',      meta:'Runway & editorial bookings',  pts: Math.round(score*.21), color:'var(--mint)' },
-    { icon:'📱', name:'Audience Engagement',meta:'Cross-platform reach',         pts: Math.round(score*.18), color:'var(--gold)' },
-    { icon:'✍️', name:'Narrative Content',  meta:'Blogs, recaps & stories',      pts: Math.round(score*.10), color:'var(--lav)' },
-  ];
-
-  const tiers = [
-    { name:'Scout',     range:'0–2,499',    from:0,    to:2500  },
-    { name:'Signature', range:'2,500–5,999',from:2500, to:6000  },
-    { name:'Icon',      range:'6,000–9,999',from:6000, to:10000 },
-    { name:'Syndicate', range:'10,000+',    from:10000,to:10000 },
+    { icon:'🎪', name:'Event Attendance',    pts: Math.round(score*.28), color:'var(--blue)',  pct: Math.min(100,Math.round(score*.028)) },
+    { icon:'🤝', name:'Sponsor Deals',       pts: Math.round(score*.23), color:'var(--hot)',   pct: Math.min(100,Math.round(score*.023)) },
+    { icon:'👗', name:'Fashion Shows',       pts: Math.round(score*.21), color:'var(--mint)',  pct: Math.min(100,Math.round(score*.021)) },
+    { icon:'📱', name:'Audience Engagement', pts: Math.round(score*.18), color:'var(--gold)',  pct: Math.min(100,Math.round(score*.018)) },
+    { icon:'✍️', name:'Narrative Content',   pts: Math.round(score*.10), color:'var(--lav)',   pct: Math.min(100,Math.round(score*.010)) },
   ];
 
   body.innerHTML = `
+    <!-- Score hero -->
     <div class="cmd-score-hero">
       <div>
-        <div class="cmd-score-num" id="cmd-score-anim">${score.toLocaleString()}</div>
-        <div class="cmd-score-lbl">Influence Tokens</div>
-        <div class="cmd-score-bar-track"><div class="cmd-score-bar-fill" style="width:0%" id="cmd-score-bar"></div></div>
-        <div style="font-size:.6rem;color:rgba(0,212,255,.45);margin-top:.25rem">${
-          curTierRange.name==='Syndicate' ? '👑 Max tier reached' :
-          pct+'% to '+TIER_RANGES[TIER_RANGES.indexOf(curTierRange)+1].name+' · '+(curTierRange.to-score).toLocaleString()+' 🪙 needed'
-        }</div>
+        <div style="font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.5);font-family:'Orbitron',monospace;margin-bottom:.4rem">Synfluencer Score</div>
+        <div class="cmd-score-num" style="font-size:3rem">${score.toLocaleString()}</div>
+        <div class="cmd-score-lbl">influence tokens</div>
+        <div class="cmd-score-bar-track" style="width:100%;max-width:280px;margin-top:.65rem">
+          <div class="cmd-score-bar-fill" id="sc-bar-overall" style="width:0%;background:linear-gradient(90deg,#00C8F0,#7B2FFF,#FF2D8F)"></div>
+        </div>
+        <div style="font-size:.6rem;color:rgba(200,230,255,.4);margin-top:.3rem">${pctOverall}% to Syndicate</div>
       </div>
-      <div style="margin-left:auto;text-align:center">
-        <div style="font-family:'Orbitron',sans-serif;font-size:1rem;color:${tc};text-shadow:0 0 15px ${tc}">${tier}</div>
-        <div style="font-size:.6rem;color:rgba(0,212,255,.45);letter-spacing:.08em;text-transform:uppercase;margin-top:.2rem">Current Tier</div>
+      <div style="text-align:right">
+        <div style="font-size:2.2rem;margin-bottom:.3rem">${ct.icon}</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.82rem;font-weight:700;color:${ct.color};letter-spacing:.08em">${tier.toUpperCase()}</div>
+        ${next ? `<div style="font-size:.62rem;color:rgba(200,230,255,.35);margin-top:.3rem">${pct}% → ${next.name}</div>` : '<div style="font-size:.62rem;color:var(--gold)">✦ Maximum Tier</div>'}
       </div>
     </div>
 
+    <!-- Category breakdown -->
     <div>
-      <div class="sec-hdr"><div><div class="sec-label">Breakdown</div><div class="sec-title">Score by category</div></div></div>
+      <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.75rem">Score Breakdown</div>
       <div class="cmd-cats">
-        ${cats.map(c => {
-          const cpct = score > 0 ? Math.round((c.pts/score)*100) : 0;
-          return `<div class="cmd-cat">
+        ${cats.map(c => `
+          <div class="cmd-cat">
             <div class="cmd-cat-top">
               <span class="cmd-cat-ico">${c.icon}</span>
-              <div><div class="cmd-cat-name">${c.name}</div><div class="cmd-cat-meta">${c.meta}</div></div>
+              <div>
+                <div class="cmd-cat-name">${c.name}</div>
+              </div>
             </div>
-            <div class="cmd-cat-bar-track"><div class="cmd-cat-bar-fill" style="width:${cpct}%;background:${c.color};height:100%;border-radius:999px"></div></div>
-            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} tokens</div>
-          </div>`;
-        }).join('')}
+            <div class="cmd-cat-bar-track"><div class="cmd-cat-bar-fill sc-cat-bar" style="width:0%;background:${c.color}" data-w="${c.pct}"></div></div>
+            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} <span style="font-size:.55rem;color:rgba(200,230,255,.35)">pts</span></div>
+          </div>
+        `).join('')}
       </div>
     </div>
 
+    <!-- Tier ladder -->
     <div>
-      <div class="sec-hdr"><div><div class="sec-label">Tier Progress</div><div class="sec-title">What each tier unlocks</div></div></div>
+      <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.75rem">Rank Tiers</div>
       <div class="cmd-tiers">
-        ${tiers.map(t => {
-          const isCurrent = tier === t.name;
-          const passed = score >= t.to && t.name !== 'Syndicate';
-          const tpct = t.to > t.from ? Math.min(100, Math.round(((score - t.from) / (t.to - t.from)) * 100)) : 100;
-          const perks = {
-            Scout:    ['Portal access','Local events','Basic CRM'],
-            Signature:['Full 6-platform CRM','National events','Narrative Studio'],
-            Icon:     ['Private VIP events','Deal Hub','Agent network'],
-            Syndicate:['Monaco / Cannes','Equity in events','Management contract'],
-          }[t.name] || [];
-          return `<div class="cmd-tier ${isCurrent?'current':''}">
-            <div class="cmd-tier-name" style="${t.name==='Syndicate'?'color:var(--gold)':''}">${t.name}</div>
-            <div class="cmd-tier-range">${t.range} tokens</div>
-            <div class="cmd-tier-bar-track"><div class="cmd-tier-bar-fill" style="width:${passed?100:tpct}%;background:${passed?'var(--mint)':isCurrent?'var(--blue)':'rgba(0,212,255,.2)'}"></div></div>
-            ${perks.map(p => `<div class="cmd-tier-perk"><span style="color:${passed||isCurrent?'var(--mint)':'rgba(0,212,255,.3)'}">${passed||isCurrent?'✓':'→'}</span>${p}</div>`).join('')}
+        ${TIERS.map(ti => {
+          const isCurrent = ti.name === tier;
+          const isPast    = TIERS.indexOf(ti) < TIERS.indexOf(ct);
+          return `<div class="cmd-tier${isCurrent?' current':''}">
+            <div style="font-size:1.3rem;margin-bottom:.3rem">${ti.icon}</div>
+            <div class="cmd-tier-name" style="color:${ti.color}">${ti.name.toUpperCase()}</div>
+            <div class="cmd-tier-range">${ti.from === ti.to ? `${ti.from.toLocaleString()}+` : `${ti.from.toLocaleString()} – ${ti.to.toLocaleString()}`} pts</div>
+            <div class="cmd-tier-bar-track"><div class="cmd-tier-bar-fill" style="width:${isCurrent?pct:isPast?100:0}%;background:${ti.color}"></div></div>
+            ${ti.perks.map(pk => `<div class="cmd-tier-perk"><span style="color:${ti.color}">✦</span>${pk}</div>`).join('')}
+            ${isCurrent ? `<div style="margin-top:.5rem;font-size:.58rem;font-family:'Orbitron',monospace;color:${ti.color};letter-spacing:.06em">← CURRENT</div>` : ''}
           </div>`;
         }).join('')}
       </div>
     </div>
   `;
 
+  // Animate bars
   setTimeout(() => {
-    const bar = document.getElementById('cmd-score-bar');
-    if (bar) bar.style.width = pct + '%';
-  }, 100);
+    const ob = document.getElementById('sc-bar-overall');
+    if (ob) ob.style.width = pctOverall + '%';
+    document.querySelectorAll('.sc-cat-bar').forEach(b => {
+      b.style.transition = 'width .9s cubic-bezier(.16,1,.3,1)';
+      b.style.width = b.dataset.w + '%';
+    });
+  }, 120);
 }
 
-/* ══════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════
    SPONSORS
-══════════════════════════════════════════════ */
+═══════════════════════════════════════════════════════════ */
+let _spFilter = 'all';
 
 async function loadSponsors() {
-  const token = localStorage.getItem('syn_token');
-  if (!token) return;
+  if (!currentUser) return;
   try {
+    const token = localStorage.getItem('syn_token');
     const r = await fetch('/api/sponsors', { headers:{'Authorization':'Bearer '+token} });
     if (r.ok) userSponsors = await r.json();
   } catch(e) {}
-  const stored = localStorage.getItem('syn_cmd_sponsors');
-  if (!userSponsors.length && stored) { try { userSponsors = JSON.parse(stored); } catch(e){} }
 }
 
-let spFilterVal = 'all';
 function cmdSpFilter(btn) {
   document.querySelectorAll('.sp-filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  spFilterVal = btn.dataset.f;
+  _spFilter = btn.dataset.f;
   renderCmdSponsors();
 }
 
-function renderCmdSponsors() {
+async function renderCmdSponsors() {
   const body = document.getElementById('cmd-sp-body');
-  let sponsors = userSponsors;
-  if (spFilterVal !== 'all') sponsors = sponsors.filter(s => s.status === spFilterVal);
+  if (!body) return;
+  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view sponsors.</div>'; return; }
+  await loadSponsors();
 
-  if (!sponsors.length) {
-    body.innerHTML = `<div class="empty-state">
-      <div style="font-size:2rem;margin-bottom:.5rem">🤝</div>
-      ${spFilterVal === 'all' ? 'No potential sponsors yet — add your first brand deal' : 'No sponsors in this category'}
-    </div>
-    <button class="cmd-sp-add-btn" onclick="openAddSponsorModal()">+ Add Sponsor</button>`;
+  let list = userSponsors;
+  if (_spFilter !== 'all') list = list.filter(s => s.status === _spFilter);
+
+  if (!list.length) {
+    body.innerHTML = `<div class="cmd-sponsors-body">
+      <div class="empty-state" style="padding:3rem 1rem">
+        <div style="font-size:2rem;margin-bottom:.5rem">🤝</div>
+        <div style="margin-bottom:.5rem">${_spFilter==='all' ? 'No sponsors yet' : 'No '+_spFilter+' sponsors'}</div>
+        <div style="font-size:.72rem;color:rgba(200,230,255,.3);max-width:260px;margin:0 auto .75rem">Add a sponsor to track deals. Sponsors are verified by the Synfluencer team before appearing on your public profile.</div>
+        <button class="btn-cmd btn-cmd-hot" onclick="openAddSponsorModal()">+ Add Sponsor</button>
+      </div>
+    </div>`;
     return;
   }
 
-  const grid = sponsors.map((s, i) => {
-    const initials = (s.company||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-    return `<div class="cmd-sp-card" onclick="expandSponsor(${userSponsors.indexOf(s)})">
-      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem">
-        <div class="cmd-sp-logo">${initials}</div>
-        <div>
-          <div class="cmd-sp-name">${escHtml(s.company||'—')}</div>
-          <div class="cmd-sp-cat">${escHtml(s.category||'')}</div>
+  const statusLabel = { new:'Pending Review', pending:'Pending Review', open:'Active', active:'Verified ✓', negotiating:'Negotiating', done:'Closed', verified:'Verified ✓' };
+  const statusCls   = { new:'lead', pending:'lead', open:'active', active:'closed', negotiating:'negotiating', done:'closed', verified:'active' };
+
+  body.innerHTML = `<div class="cmd-sponsors-body">
+    <div class="cmd-sp-grid">
+      ${list.map(s => `
+        <div class="cmd-sp-card" onclick="openSponsorDetail(${s.id})">
+          <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.6rem">
+            <div class="cmd-sp-logo" style="background:${s.logo_color||'rgba(255,60,172,.1)'};color:${s.logo_text_color||'var(--hot)'}">${s.initials||s.company.slice(0,2).toUpperCase()}</div>
+            <div style="flex:1;min-width:0">
+              <div class="cmd-sp-name">${escHtml(s.company)}</div>
+              <div class="cmd-sp-cat">${escHtml(s.category||'')}</div>
+            </div>
+            <span class="cmd-sp-status ${statusCls[s.status]||'lead'}">${statusLabel[s.status]||s.status}</span>
+          </div>
+          ${s.deal_summary ? `<div class="cmd-sp-deal">${escHtml(s.deal_summary)}</div>` : ''}
+          ${s.platform ? `<div style="font-size:.62rem;color:rgba(200,230,255,.35);margin-top:.25rem">Via ${escHtml(s.platform)}</div>` : ''}
+          ${s.notes && (s.status==='pending'||s.status==='new') ? `<div style="margin-top:.5rem;font-size:.62rem;color:rgba(255,215,0,.6);background:rgba(255,215,0,.06);border-radius:6px;padding:.3rem .5rem;border:1px solid rgba(255,215,0,.12)">⏳ Awaiting verification by Synfluencer team</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.65rem;padding-top:.55rem;border-top:1px solid rgba(0,200,240,.08)">
+            <button onclick="event.stopPropagation();openEditSponsorModal(${s.id})" style="background:none;border:1px solid rgba(0,200,240,.12);color:rgba(200,230,255,.4);border-radius:5px;padding:.2rem .5rem;cursor:pointer;font-size:.62rem;transition:all .15s" onmouseover="this.style.color='#e8f4ff'" onmouseout="this.style.color='rgba(200,230,255,.4)'">Edit</button>
+            <button onclick="event.stopPropagation();deleteSponsor(${s.id})" style="background:none;border:1px solid rgba(255,80,80,.12);color:rgba(255,80,80,.3);border-radius:5px;padding:.2rem .5rem;cursor:pointer;font-size:.62rem;transition:all .15s" onmouseover="this.style.color='rgba(255,80,80,.8)'" onmouseout="this.style.color='rgba(255,80,80,.3)'">Remove</button>
+          </div>
         </div>
-      </div>
-      <div class="cmd-sp-status ${s.status||'lead'}">${s.status||'Lead'}</div>
-      ${s.deal_value ? `<div class="cmd-sp-deal">$${Number(s.deal_value).toLocaleString()}</div>` : ''}
-      ${s.notes ? `<div style="font-size:.68rem;color:var(--muted);margin-top:.4rem;line-height:1.45">${escHtml(s.notes.slice(0,80))}${s.notes.length>80?'…':''}</div>` : ''}
-    </div>`;
-  }).join('');
-
-  body.innerHTML = `<div class="cmd-sp-grid">${grid}</div>
-    <button class="cmd-sp-add-btn" onclick="openAddSponsorModal()">+ Add Sponsor</button>`;
+      `).join('')}
+    </div>
+    <div style="padding:.75rem 1rem;background:rgba(0,200,240,.04);border-top:1px solid rgba(0,200,240,.08);font-size:.65rem;color:rgba(200,230,255,.35);line-height:1.6">
+      ℹ️ Sponsors are verified by the Synfluencer team before appearing on your public profile. Adding a fake sponsor is a violation of our terms.
+    </div>
+  </div>`;
 }
-
-function expandSponsor(i) { /* future: open drawer */ }
 
 function openAddSponsorModal() {
-  document.getElementById('sp-modal').classList.remove('hidden');
-  document.getElementById('sp-error').textContent = '';
-  ['sp-company','sp-cat','sp-deal','sp-notes'].forEach(id => document.getElementById(id).value = '');
+  const m = document.getElementById('sp-modal');
+  if (m) { m.classList.remove('hidden'); document.getElementById('sp-err').textContent=''; document.getElementById('sp-form').reset(); return; }
+
+  // Create modal dynamically
+  const bd = document.createElement('div');
+  bd.id = 'sp-modal';
+  bd.className = 'cmd-modal-backdrop';
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('sp-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">Add Sponsor</div>
+      <div style="font-size:.7rem;color:rgba(200,230,255,.35);margin-bottom:1rem;line-height:1.6">Sponsors will be reviewed and verified by the Synfluencer team before appearing publicly. Only add sponsors you actually work with.</div>
+      <form id="sp-form" onsubmit="submitAddSponsor(event)">
+        <div class="cmd-field"><label>Brand / Company Name *</label><input name="company" placeholder="e.g. Fashion Nova" required/></div>
+        <div class="cmd-field"><label>Category</label><input name="category" placeholder="e.g. Fashion, Beauty, Fitness"/></div>
+        <div class="cmd-field"><label>Deal Summary</label><input name="deal_summary" placeholder="e.g. Brand Ambassador · $1,200/mo"/></div>
+        <div class="cmd-field"><label>Platform / Source</label><input name="platform" placeholder="e.g. Email outreach, Via Synfluencer"/></div>
+        <div class="cmd-field"><label>Notes (for verification)</label><textarea name="notes" placeholder="Describe your relationship with this brand — helps us verify faster…"></textarea></div>
+        <button type="submit" class="cmd-submit">Submit for Verification →</button>
+        <div class="cmd-error" id="sp-err"></div>
+      </form>
+    </div>`;
+  document.body.appendChild(bd);
 }
 
-async function submitSponsor() {
-  const company = document.getElementById('sp-company').value.trim();
-  const errEl   = document.getElementById('sp-error');
-  if (!company) { errEl.textContent = 'Company name is required'; return; }
-  const sponsor = {
-    company,
-    category:    document.getElementById('sp-cat').value.trim(),
-    deal_value:  document.getElementById('sp-deal').value,
-    status:      document.getElementById('sp-status').value,
-    notes:       document.getElementById('sp-notes').value.trim(),
-    id: Date.now()
-  };
+async function submitAddSponsor(e) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('sp-err');
+  const company = f.company.value.trim();
+  if (!company) { err.textContent = 'Company name required'; return; }
   const token = localStorage.getItem('syn_token');
+  err.textContent = 'Submitting…';
   try {
-    if (token) {
-      const r = await fetch('/api/sponsors', { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify(sponsor) });
-      if (r.ok) { const d = await r.json(); sponsor.id = d.id || sponsor.id; }
-    }
-  } catch(e) {}
-  userSponsors.push(sponsor);
-  localStorage.setItem('syn_cmd_sponsors', JSON.stringify(userSponsors));
-  closeCmdModal('sp-modal');
+    const r = await fetch('/api/sponsors', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        company, category: f.category.value, deal_summary: f.deal_summary.value,
+        platform: f.platform.value, notes: f.notes.value,
+        initials: company.slice(0,2).toUpperCase(), status:'pending',
+        logo_color:'rgba(255,60,172,.08)', logo_text_color:'var(--hot)',
+      })
+    });
+    if (!r.ok) { const d = await r.json(); err.textContent = d.detail||'Error'; return; }
+    document.getElementById('sp-modal').classList.add('hidden');
+    toast('Sponsor submitted for verification ✓', 'var(--mint)');
+    renderCmdSponsors();
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+function openEditSponsorModal(id) {
+  const s = userSponsors.find(x => x.id === id);
+  if (!s) return;
+  let bd = document.getElementById('sp-edit-modal');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'sp-edit-modal';
+    bd.className = 'cmd-modal-backdrop';
+    document.body.appendChild(bd);
+  }
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('sp-edit-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">Edit Sponsor</div>
+      <form id="sp-edit-form" onsubmit="submitEditSponsor(event,${id})">
+        <div class="cmd-field"><label>Deal Summary</label><input name="deal_summary" value="${escHtml(s.deal_summary||'')}"/></div>
+        <div class="cmd-field"><label>Status</label>
+          <select name="status">
+            <option value="pending"${s.status==='pending'?' selected':''}>Pending Review</option>
+            <option value="active"${s.status==='active'?' selected':''}>Active</option>
+            <option value="negotiating"${s.status==='negotiating'?' selected':''}>Negotiating</option>
+            <option value="done"${s.status==='done'?' selected':''}>Closed</option>
+          </select>
+        </div>
+        <div class="cmd-field"><label>Notes</label><textarea name="notes">${escHtml(s.notes||'')}</textarea></div>
+        <button type="submit" class="cmd-submit">Save Changes</button>
+        <div class="cmd-error" id="sp-edit-err"></div>
+      </form>
+    </div>`;
+  bd.classList.remove('hidden');
+}
+
+async function submitEditSponsor(e, id) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('sp-edit-err');
+  const token = localStorage.getItem('syn_token');
+  err.textContent = 'Saving…';
+  try {
+    const r = await fetch(`/api/sponsors/${id}`, {
+      method:'PATCH',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ deal_summary:f.deal_summary.value, status:f.status.value, notes:f.notes.value })
+    });
+    if (!r.ok) { err.textContent = 'Error saving'; return; }
+    document.getElementById('sp-edit-modal').classList.add('hidden');
+    toast('Sponsor updated ✓', 'var(--mint)');
+    renderCmdSponsors();
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+async function deleteSponsor(id) {
+  if (!confirm('Remove this sponsor?')) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/sponsors/${id}`, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
+  toast('Sponsor removed', 'var(--muted)');
   renderCmdSponsors();
 }
 
-/* ══════════════════════════════════════════════
-   CRM
-══════════════════════════════════════════════ */
+function openSponsorDetail(id) { openEditSponsorModal(id); }
+
+/* ═══════════════════════════════════════════════════════════
+   CRM / MESSAGES
+═══════════════════════════════════════════════════════════ */
 async function loadContacts() {
-  const token = localStorage.getItem('syn_token');
-  if (!token) return;
+  if (!currentUser) return;
   try {
+    const token = localStorage.getItem('syn_token');
     const r = await fetch('/api/crm/contacts', { headers:{'Authorization':'Bearer '+token} });
     if (r.ok) userContacts = await r.json();
   } catch(e) {}
-  const stored = localStorage.getItem('syn_cmd_contacts');
-  if (!userContacts.length && stored) { try { userContacts = JSON.parse(stored); } catch(e){} }
 }
-
-let crmFilterStr = '';
-function cmdCrmSearch(val) { crmFilterStr = val.toLowerCase(); renderCmdCrmList(); }
 
 function renderCmdCrm() {
-  renderCmdCrmList();
+  if (!currentUser) return;
+  loadContacts().then(() => renderCrmList());
 }
 
-function renderCmdCrmList() {
-  const listEl = document.getElementById('cmd-crm-list');
-  const filtered = userContacts.filter(c =>
-    !crmFilterStr ||
-    (c.name||'').toLowerCase().includes(crmFilterStr) ||
-    (c.company||'').toLowerCase().includes(crmFilterStr)
-  );
-  if (!filtered.length) {
-    listEl.innerHTML = `<div class="empty-state" style="padding:1.5rem">
-      ${crmFilterStr ? 'No contacts found' : 'No contacts yet'}
-    </div>`;
+function renderCrmList() {
+  const el = document.getElementById('cmd-crm-list');
+  if (!el) return;
+  const q = (document.getElementById('cmd-crm-search-input')||{}).value||'';
+  const list = q ? userContacts.filter(c =>
+    c.name.toLowerCase().includes(q.toLowerCase()) ||
+    (c.company||'').toLowerCase().includes(q.toLowerCase())
+  ) : userContacts;
+
+  if (!list.length) {
+    el.innerHTML = q
+      ? `<div style="padding:1rem;text-align:center;font-size:.74rem;color:rgba(200,230,255,.3)">No results for "${escHtml(q)}"</div>`
+      : `<div style="padding:1.5rem 1rem;text-align:center;font-size:.74rem;color:rgba(200,230,255,.25)"><div style="font-size:1.8rem;margin-bottom:.4rem">💬</div>No contacts yet.<br/>Start a new conversation.</div>`;
     return;
   }
-  const statusColor = { lead:'var(--hot)', contacted:'var(--lav)', negotiating:'var(--gold)', active:'var(--mint)', closed:'var(--muted)' };
-  listEl.innerHTML = filtered.map((c, i) => {
-    const initials = (c.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-    const sc = statusColor[c.status] || 'var(--muted)';
+
+  el.innerHTML = list.map(c => {
     const isSelected = c.id === selectedContactId;
+    const hasUnread  = c.unread;
     return `<div class="cmd-crm-contact${isSelected?' selected':''}" onclick="selectContact(${c.id})">
-      <div class="cmd-crm-av" style="background:${sc}22;color:${sc}">${initials}</div>
-      <div style="overflow:hidden">
-        <div class="cmd-crm-cname">${escHtml(c.name||'—')}</div>
-        <div class="cmd-crm-cmeta">${escHtml(c.company||c.role||'')} · <span style="color:${sc}">${c.status||'lead'}</span></div>
+      <div class="cmd-crm-av" style="background:${c.avatar_color||'rgba(255,60,172,.15)'};color:${c.avatar_text||'var(--hot)'}">${c.initials||'?'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:.35rem">
+          <div class="cmd-crm-cname" style="${hasUnread?'font-weight:700;color:#e8f4ff':''}">${escHtml(c.name)}</div>
+          ${hasUnread?'<div style="width:7px;height:7px;border-radius:50%;background:var(--hot);flex-shrink:0"></div>':''}
+        </div>
+        <div class="cmd-crm-cmeta">${escHtml(c.company||c.stage||'')}</div>
       </div>
+      <div style="font-size:.58rem;color:rgba(200,230,255,.3);flex-shrink:0">${c.last_contact||''}</div>
     </div>`;
   }).join('');
 }
 
-function selectContact(id) {
+async function selectContact(id) {
   selectedContactId = id;
-  renderCmdCrmList();
-  const c = userContacts.find(ct => ct.id === id);
-  if (!c) return;
-  const initials = (c.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  const msgs = (c.messages||[]);
-  const acts = (c.activity||[]);
-  document.getElementById('cmd-crm-detail-wrap').innerHTML = `
-    <div class="cmd-crm-detail">
-      <div class="cmd-crm-detail-hdr">
-        <div class="cmd-crm-detail-av" style="background:rgba(0,212,255,.1);color:var(--blue)">${initials}</div>
-        <div>
-          <div class="cmd-crm-detail-name">${escHtml(c.name||'—')}</div>
-          <div class="cmd-crm-detail-meta">${escHtml(c.role||'')} ${c.company?'at '+escHtml(c.company):''}</div>
-        </div>
-        <div style="margin-left:auto;display:flex;gap:.4rem">
-          <span style="font-size:.65rem;padding:.15rem .45rem;border-radius:999px;background:rgba(0,212,255,.1);color:var(--blue);font-family:'Orbitron',sans-serif;letter-spacing:.04em">${c.status||'lead'}</span>
-          <button class="btn-cmd" onclick="deleteCrmContact(${id})">✕</button>
-        </div>
-      </div>
+  renderCrmList();
 
-      <div class="cmd-crm-kpi">
-        <div class="cmd-crm-kpi-cell"><div class="cmd-crm-kpi-val">${msgs.length}</div><div class="cmd-crm-kpi-lbl">Messages</div></div>
-        <div class="cmd-crm-kpi-cell"><div class="cmd-crm-kpi-val">${acts.length}</div><div class="cmd-crm-kpi-lbl">Activities</div></div>
-        <div class="cmd-crm-kpi-cell"><div class="cmd-crm-kpi-val">${c.deal_value?'$'+Number(c.deal_value).toLocaleString():'—'}</div><div class="cmd-crm-kpi-lbl">Deal Value</div></div>
-        <div class="cmd-crm-kpi-cell"><div class="cmd-crm-kpi-val">${c.follow_up||'—'}</div><div class="cmd-crm-kpi-lbl">Follow-up</div></div>
-      </div>
-
-      <div>
-        <div class="sec-label" style="margin-bottom:.5rem">Messages</div>
-        <div class="cmd-crm-msgs" id="cmd-crm-msgs-${id}">
-          ${msgs.length ? msgs.map(m => `<div class="cmd-crm-msg ${m.sent?'sent':'recv'}">${escHtml(m.text)}<br><span style="font-size:.6rem;opacity:.5">${m.time||''}</span></div>`).join('') : '<div style="color:var(--muted);font-size:.75rem;text-align:center;padding:.5rem">No messages yet</div>'}
-        </div>
-        <div class="cmd-crm-reply">
-          <input id="cmd-crm-reply-${id}" placeholder="Type a message…" onkeydown="if(event.key==='Enter')cmdSendMsg(${id})"/>
-          <button class="cmd-crm-send" onclick="cmdSendMsg(${id})">→</button>
-        </div>
-      </div>
-
-      ${c.notes ? `<div><div class="sec-label" style="margin-bottom:.4rem">Notes</div><div style="font-size:.76rem;color:var(--muted);background:rgba(0,18,36,.5);border-radius:6px;padding:.6rem .8rem;line-height:1.55">${escHtml(c.notes)}</div></div>` : ''}
-    </div>
-  `;
-}
-
-function cmdSendMsg(id) {
-  const input = document.getElementById('cmd-crm-reply-' + id);
-  const text  = input.value.trim();
-  if (!text) return;
-  const c = userContacts.find(ct => ct.id === id);
-  if (!c) return;
-  if (!c.messages) c.messages = [];
-  c.messages.push({ text, sent:true, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
-  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
-  input.value = '';
-  selectContact(id);
-  // Persist
   const token = localStorage.getItem('syn_token');
-  if (token) fetch(`/api/crm/contacts/${id}/messages`, { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify({text,sent:true}) }).catch(()=>{});
+  let contact;
+  try {
+    const r = await fetch(`/api/crm/contacts/${id}`, { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) contact = await r.json();
+  } catch(e) {}
+  if (!contact) return;
+
+  // Update contact in local list
+  const idx = userContacts.findIndex(c => c.id === id);
+  if (idx >= 0) userContacts[idx] = contact;
+
+  // Show conversation
+  const emptyState = document.getElementById('crm-empty-state');
+  const convo      = document.getElementById('crm-convo');
+  if (emptyState) emptyState.style.display = 'none';
+  if (convo)      { convo.style.display = 'flex'; }
+
+  // Back button on mobile
+  const backBtn = document.getElementById('crm-back-btn');
+  if (backBtn) backBtn.style.display = window.innerWidth <= 768 ? 'block' : 'none';
+
+  // Avatar + name
+  const av = document.getElementById('crm-convo-av');
+  if (av) { av.style.background = contact.avatar_color||'rgba(255,60,172,.15)'; av.style.color = contact.avatar_text||'var(--hot)'; av.textContent = contact.initials||'?'; }
+  const nameEl = document.getElementById('crm-convo-name');
+  if (nameEl) nameEl.textContent = contact.name;
+  const metaEl = document.getElementById('crm-convo-meta');
+  if (metaEl) metaEl.textContent = [contact.company, contact.role].filter(Boolean).join(' · ') || contact.stage || '';
+
+  // Stage select
+  const stageEl = document.getElementById('crm-stage-sel');
+  if (stageEl) stageEl.value = contact.stage || 'lead';
+
+  // Messages
+  renderCrmMessages(contact.messages || []);
+
+  // Sidebar highlight mobile
+  const sidebar = document.getElementById('crm-sidebar');
+  if (sidebar && window.innerWidth <= 768) sidebar.style.display = 'none';
 }
 
-function deleteCrmContact(id) {
-  userContacts = userContacts.filter(c => c.id !== id);
-  selectedContactId = null;
-  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
-  document.getElementById('cmd-crm-detail-wrap').innerHTML = '<div class="empty-state" style="padding-top:3rem"><div style="font-size:2rem;margin-bottom:.5rem">👥</div>Select a contact to view details</div>';
-  renderCmdCrmList();
+function renderCrmMessages(msgs) {
+  const el = document.getElementById('crm-msgs');
+  if (!el) return;
+  if (!msgs.length) {
+    el.innerHTML = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:rgba(200,230,255,.25);font-size:.74rem;text-align:center">No messages yet.<br/>Send the first message.</div>`;
+    return;
+  }
+  el.innerHTML = msgs.map(m => {
+    const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+    const me = m.from_me;
+    return `<div style="display:flex;flex-direction:column;align-items:${me?'flex-end':'flex-start'};gap:.18rem;max-width:78%;align-self:${me?'flex-end':'flex-start'}">
+      <div style="padding:.48rem .82rem;border-radius:${me?'14px 14px 3px 14px':'14px 14px 14px 3px'};font-size:.8rem;line-height:1.55;word-break:break-word;${me?'background:linear-gradient(135deg,rgba(0,180,220,.9),rgba(0,100,180,.9));color:#fff':'background:rgba(0,18,40,.8);border:1px solid rgba(0,200,240,.15);color:#e8f4ff'}">${escHtml(m.body)}</div>
+      <div style="font-size:.55rem;color:rgba(200,230,255,.3);padding:0 .25rem">${time}</div>
+    </div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
 }
 
-function openAddContactModal() {
-  document.getElementById('contact-modal').classList.remove('hidden');
-  document.getElementById('ct-error').textContent = '';
-  ['ct-name','ct-company','ct-role','ct-notes'].forEach(id => document.getElementById(id).value = '');
-}
-
-async function submitContact() {
-  const name  = document.getElementById('ct-name').value.trim();
-  const errEl = document.getElementById('ct-error');
-  if (!name) { errEl.textContent = 'Name is required'; return; }
-  const contact = {
-    name,
-    company:  document.getElementById('ct-company').value.trim(),
-    role:     document.getElementById('ct-role').value.trim(),
-    status:   document.getElementById('ct-status').value,
-    notes:    document.getElementById('ct-notes').value.trim(),
-    messages: [],
-    activity: [],
-    id: Date.now()
-  };
+async function crmSend() {
+  if (!selectedContactId) return;
+  const inp = document.getElementById('crm-compose');
+  const body = (inp ? inp.value : '').trim();
+  if (!body) return;
+  inp.value = '';
+  inp.style.height = 'auto';
   const token = localStorage.getItem('syn_token');
   try {
-    if (token) {
-      const r = await fetch('/api/crm/contacts', { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify(contact) });
-      if (r.ok) { const d = await r.json(); contact.id = d.id || contact.id; }
+    const r = await fetch(`/api/crm/contacts/${selectedContactId}/messages`, {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ body, from_me:true })
+    });
+    if (r.ok) {
+      const msg = await r.json();
+      const el = document.getElementById('crm-msgs');
+      if (el) {
+        const time = new Date(msg.created_at||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:.18rem;max-width:78%;align-self:flex-end';
+        div.innerHTML = `<div style="padding:.48rem .82rem;border-radius:14px 14px 3px 14px;font-size:.8rem;line-height:1.55;background:linear-gradient(135deg,rgba(0,180,220,.9),rgba(0,100,180,.9));color:#fff">${escHtml(body)}</div><div style="font-size:.55rem;color:rgba(200,230,255,.3);padding:0 .25rem">${time}</div>`;
+        el.appendChild(div);
+        el.scrollTop = el.scrollHeight;
+      }
     }
   } catch(e) {}
-  userContacts.push(contact);
-  localStorage.setItem('syn_cmd_contacts', JSON.stringify(userContacts));
-  closeCmdModal('contact-modal');
-  renderCmdCrmList();
-  selectContact(contact.id);
 }
 
-/* ══════════════════════════════════════════════
-   MODALS
-══════════════════════════════════════════════ */
-function closeCmdModal(id) { document.getElementById(id).classList.add('hidden'); }
-document.querySelectorAll('.cmd-modal-backdrop').forEach(m => {
-  m.addEventListener('click', function(e) { if (e.target === this) this.classList.add('hidden'); });
-});
+async function crmUpdateStage(stage) {
+  if (!selectedContactId) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/crm/contacts/${selectedContactId}`, {
+    method:'PATCH',
+    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+    body: JSON.stringify({ stage })
+  });
+  const c = userContacts.find(x => x.id === selectedContactId);
+  if (c) c.stage = stage;
+  renderCrmList();
+}
 
-/* Hash routing for deep links from portal sidebar */
-(function() {
-  const hash = location.hash.replace('#','');
-  const map = { scorecard:'scorecard', sponsors:'sponsors', crm:'crm', links:'links' };
-  if (map[hash]) {
-    window.addEventListener('load', () => {
-      const btn = document.querySelector(`[onclick*="${map[hash]}"]`);
-      if (btn) btn.click();
-    });
+async function crmDeleteContact() {
+  if (!selectedContactId || !confirm('Delete this contact and all messages?')) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/crm/contacts/${selectedContactId}`, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
+  userContacts = userContacts.filter(c => c.id !== selectedContactId);
+  selectedContactId = null;
+  const emptyState = document.getElementById('crm-empty-state');
+  const convo      = document.getElementById('crm-convo');
+  if (emptyState) emptyState.style.display = 'flex';
+  if (convo)      convo.style.display = 'none';
+  renderCrmList();
+  toast('Contact deleted', 'var(--muted)');
+}
+
+function crmBack() {
+  const sidebar = document.getElementById('crm-sidebar');
+  const convo   = document.getElementById('crm-convo');
+  const empty   = document.getElementById('crm-empty-state');
+  if (sidebar) sidebar.style.display = 'flex';
+  if (convo)   convo.style.display = 'none';
+  if (empty)   empty.style.display = 'flex';
+  selectedContactId = null;
+}
+
+function cmdCrmSearch(q) { renderCrmList(); }
+
+function openAddContactModal() {
+  let bd = document.getElementById('crm-add-modal');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'crm-add-modal';
+    bd.className = 'cmd-modal-backdrop';
+    document.body.appendChild(bd);
   }
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('crm-add-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">New Contact</div>
+      <form id="crm-add-form" onsubmit="submitAddContact(event)">
+        <div class="cmd-field"><label>Name *</label><input name="name" placeholder="Full name" required/></div>
+        <div class="cmd-field"><label>Company</label><input name="company" placeholder="Brand, Agency…"/></div>
+        <div class="cmd-field"><label>Role</label><input name="role" placeholder="Brand Manager, Agent…"/></div>
+        <div class="cmd-field"><label>Email</label><input name="email" type="email" placeholder="name@brand.com"/></div>
+        <div class="cmd-field"><label>Stage</label>
+          <select name="stage">
+            <option value="lead">Lead</option><option value="contacted">Contacted</option>
+            <option value="negotiating">Negotiating</option><option value="active">Active</option>
+          </select>
+        </div>
+        <div class="cmd-field"><label>First Message (optional)</label><textarea name="first_msg" placeholder="Say hello…" rows="2"></textarea></div>
+        <button type="submit" class="cmd-submit">Start Conversation →</button>
+        <div class="cmd-error" id="crm-add-err"></div>
+      </form>
+    </div>`;
+  bd.classList.remove('hidden');
+}
+
+async function submitAddContact(e) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('crm-add-err');
+  const name = f.name.value.trim();
+  if (!name) { err.textContent = 'Name required'; return; }
+  const token = localStorage.getItem('syn_token');
+  err.textContent = 'Creating…';
+  try {
+    const initials = name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const r = await fetch('/api/crm/contacts', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name, company:f.company.value, role:f.role.value,
+        email:f.email.value, stage:f.stage.value,
+        initials,
+        platform_color:'linear-gradient(135deg,var(--hot),#B721FF)',
+        avatar_color:'rgba(255,60,172,.1)', avatar_text:'var(--hot)',
+      })
+    });
+    if (!r.ok) { const d=await r.json(); err.textContent=d.detail||'Error'; return; }
+    const contact = await r.json();
+    userContacts.unshift(contact);
+
+    // Send first message if provided
+    if (f.first_msg.value.trim()) {
+      await fetch(`/api/crm/contacts/${contact.id}/messages`, {
+        method:'POST',
+        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+        body: JSON.stringify({ body: f.first_msg.value.trim(), from_me:true })
+      });
+    }
+
+    document.getElementById('crm-add-modal').classList.add('hidden');
+    renderCrmList();
+    selectContact(contact.id);
+    toast('Contact created ✓', 'var(--mint)');
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CSS KEYFRAME ADDITIONS
+═══════════════════════════════════════════════════════════ */
+(function injectStyles() {
+  const s = document.createElement('style');
+  s.textContent = `
+    @keyframes logoFloat {
+      0%,100% { transform: translateY(0) rotate(-2deg); }
+      50%      { transform: translateY(-6px) rotate(2deg); }
+    }
+    #id-pfp-wrap:hover { box-shadow: 0 0 32px rgba(255,45,143,.55), 0 0 64px rgba(255,45,143,.25) !important; transform: translateX(-50%) scale(1.05) !important; }
+    .lt-item .lt-sel { appearance:none; }
+    .cmd-crm-contact.selected { background:rgba(0,200,240,.09) !important; border-left:2px solid #00C8F0; }
+  `;
+  document.head.appendChild(s);
 })();
+
+</script>
 </script>
 <script src="/synfluencer.js"></script>
 <script>
@@ -3624,1176 +3441,7 @@ function toggleCmdDropdown(forceOpen) {
 
 </script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
-<script>
-/* ═══════════════════════════════════════════════════════════════════════
-   SYNFLUENCER IDENTITY SOLAR SYSTEM  —  Three.js r134
-   Real photorealistic planets · Holographic social media icons
-   Balanced PBR lighting · Saturn upright · Billboard holos · No auto-pan
-   Sun = user avatar · Click planet/holo → open link
-═══════════════════════════════════════════════════════════════════════ */
 
-/* ─────────────────────────────────────────────────────
-   INLINE ORBIT CONTROLS (minimal, full featured)
-───────────────────────────────────────────────────── */
-THREE.OrbitControls = function (camera, domElement) {
-  var scope = this;
-  this.camera = camera;
-  this.domElement = domElement;
-  this.enabled = true;
-  this.target = new THREE.Vector3();
-  this.minDistance = 50; this.maxDistance = 2000;
-  this.enableDamping = true; this.dampingFactor = 0.08;
-  this.autoRotate = false; this.autoRotateSpeed = 0;
-  this.rotateSpeed = 0.65; this.zoomSpeed = 1.1;
-  this.enablePan = false;
-
-  var STATE = { NONE: -1, ROTATE: 0, DOLLY: 1 };
-  var state = STATE.NONE;
-  var spherical = new THREE.Spherical();
-  var sphericalDelta = new THREE.Spherical();
-  var scale = 1;
-  var rotateStart = new THREE.Vector2(), rotateEnd = new THREE.Vector2(), rotateDelta = new THREE.Vector2();
-
-  function getClientHeight() { return domElement.clientHeight || domElement.offsetHeight || window.innerHeight; }
-  function getZoomScale()    { return Math.pow(0.95, scope.zoomSpeed); }
-
-  function onMouseDown(e) {
-    if (!scope.enabled) return;
-    state = STATE.ROTATE;
-    rotateStart.set(e.clientX, e.clientY);
-    domElement.style.cursor = 'grabbing';
-  }
-  function onMouseMove(e) {
-    if (!scope.enabled || state === STATE.NONE) return;
-    rotateEnd.set(e.clientX, e.clientY);
-    rotateDelta.subVectors(rotateEnd, rotateStart).multiplyScalar(scope.rotateSpeed);
-    sphericalDelta.theta -= 2 * Math.PI * rotateDelta.x / getClientHeight();
-    sphericalDelta.phi   -= 2 * Math.PI * rotateDelta.y / getClientHeight();
-    rotateStart.copy(rotateEnd);
-    scope.update();
-  }
-  function onMouseUp()  { state = STATE.NONE; domElement.style.cursor = 'grab'; }
-  function onWheel(e) {
-    if (!scope.enabled) return;
-    if (e.deltaY < 0) scale /= getZoomScale(); else scale *= getZoomScale();
-    scope.update(); e.preventDefault();
-  }
-  var lp = 0;
-  function onTS(e) {
-    if (e.touches.length === 1) { state = STATE.ROTATE; rotateStart.set(e.touches[0].pageX, e.touches[0].pageY); }
-    if (e.touches.length === 2) { state = STATE.DOLLY; lp = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY); }
-  }
-  function onTM(e) {
-    if (e.touches.length === 1 && state === STATE.ROTATE) {
-      rotateEnd.set(e.touches[0].pageX, e.touches[0].pageY);
-      rotateDelta.subVectors(rotateEnd, rotateStart).multiplyScalar(scope.rotateSpeed);
-      sphericalDelta.theta -= 2 * Math.PI * rotateDelta.x / getClientHeight();
-      sphericalDelta.phi   -= 2 * Math.PI * rotateDelta.y / getClientHeight();
-      rotateStart.copy(rotateEnd); scope.update();
-    }
-    if (e.touches.length === 2 && state === STATE.DOLLY) {
-      var d = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-      if (d > lp) scale /= getZoomScale(); else scale *= getZoomScale();
-      lp = d; scope.update();
-    }
-    e.preventDefault();
-  }
-  domElement.addEventListener('mousedown', onMouseDown);
-  domElement.addEventListener('mousemove', onMouseMove);
-  domElement.addEventListener('mouseup',   onMouseUp);
-  domElement.addEventListener('wheel',     onWheel, { passive: false });
-  domElement.addEventListener('touchstart',onTS,    { passive: true });
-  domElement.addEventListener('touchmove', onTM,    { passive: false });
-  domElement.addEventListener('touchend',  function () { state = STATE.NONE; });
-
-  this.update = (function () {
-    var offset = new THREE.Vector3();
-    var quat = new THREE.Quaternion().setFromUnitVectors(camera.up, new THREE.Vector3(0, 1, 0));
-    var qi   = quat.clone().invert();
-    return function () {
-      var pos = scope.camera.position;
-      offset.copy(pos).sub(scope.target).applyQuaternion(quat);
-      spherical.setFromVector3(offset);
-      spherical.theta += sphericalDelta.theta;
-      spherical.phi   += sphericalDelta.phi;
-      spherical.phi    = Math.max(0.04, Math.min(Math.PI - 0.04, spherical.phi));
-      spherical.radius *= scale;
-      spherical.radius  = Math.max(scope.minDistance, Math.min(scope.maxDistance, spherical.radius));
-      if (scope.enableDamping) { sphericalDelta.theta *= (1 - scope.dampingFactor); sphericalDelta.phi *= (1 - scope.dampingFactor); }
-      else { sphericalDelta.set(0, 0, 0); }
-      scale = 1;
-      offset.setFromSpherical(spherical).applyQuaternion(qi);
-      pos.copy(scope.target).add(offset);
-      scope.camera.lookAt(scope.target);
-    };
-  })();
-
-  this.dispose = function () {
-    domElement.removeEventListener('mousedown', onMouseDown);
-    domElement.removeEventListener('mousemove', onMouseMove);
-    domElement.removeEventListener('mouseup',   onMouseUp);
-    domElement.removeEventListener('wheel',     onWheel);
-  };
-  this.update();
-};
-
-/* ─────────────────────────────────────────────────────
-   CANVAS TEXTURE HELPERS
-───────────────────────────────────────────────────── */
-function mkTex(w, h, fn) {
-  var c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  fn(c.getContext('2d'), w, h);
-  return new THREE.CanvasTexture(c);
-}
-
-/* ─────────────────────────────────────────────────────
-   PLANET SURFACE TEXTURES  (high detail procedural)
-───────────────────────────────────────────────────── */
-var PT = {};
-
-// Mercury — grey cratered
-PT.mercury = mkTex(512, 256, function (x, W, H) {
-  var bg = x.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#969696'); bg.addColorStop(1, '#6a6a6a');
-  x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  for (var i = 0; i < 420; i++) {
-    var cx = Math.random() * W, cy = Math.random() * H, r = 1 + Math.random() * 10;
-    x.fillStyle = 'rgba(' + (45+Math.random()*55|0) + ',' + (45+Math.random()*55|0) + ',' + (45+Math.random()*55|0) + ',' + (0.18+Math.random()*0.38) + ')';
-    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI*2); x.fill();
-    x.strokeStyle = 'rgba(190,190,185,0.22)'; x.lineWidth = 0.7;
-    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI*2); x.stroke();
-  }
-  // Lighter highlands streaks
-  for (var i = 0; i < 55; i++) {
-    x.fillStyle = 'rgba(205,200,192,' + (0.05+Math.random()*0.09) + ')';
-    x.beginPath(); x.ellipse(Math.random()*W, Math.random()*H, 15+Math.random()*70, 6+Math.random()*28, Math.random()*Math.PI, 0, Math.PI*2); x.fill();
-  }
-});
-
-// Venus — thick cloud bands
-PT.venus = mkTex(512, 256, function (x, W, H) {
-  var bg = x.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#e8d08a'); bg.addColorStop(0.5, '#d4b060'); bg.addColorStop(1, '#c09040');
-  x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  for (var b = 0; b < 20; b++) {
-    x.fillStyle = 'rgba(' + (220+b*1.5|0) + ',' + (175+b|0) + ',' + (75+b*2|0) + ',' + (0.07+Math.abs(Math.sin(b))*0.07) + ')';
-    x.fillRect(0, b * (H/20), W, H/22);
-  }
-  for (var i = 0; i < 320; i++) {
-    x.fillStyle = 'rgba(255,238,175,' + (0.025+Math.random()*0.055) + ')';
-    x.beginPath(); x.ellipse(Math.random()*W, Math.random()*H, 4+Math.random()*55, 2+Math.random()*18, Math.random()*Math.PI, 0, Math.PI*2); x.fill();
-  }
-});
-
-// Earth — realistic continents
-PT.earth = mkTex(1024, 512, function (x, W, H) {
-  x.fillStyle = '#1a6fa8'; x.fillRect(0, 0, W, H);
-  function poly(pts, col) {
-    x.fillStyle = col; x.beginPath();
-    x.moveTo(pts[0][0]*W, pts[0][1]*H);
-    for (var i = 1; i < pts.length; i++) x.lineTo(pts[i][0]*W, pts[i][1]*H);
-    x.closePath(); x.fill();
-  }
-  // N America
-  poly([[.04,.13],[.24,.10],[.30,.16],[.28,.34],[.20,.42],[.08,.38],[.03,.26]], '#3d7a35');
-  // S America
-  poly([[.18,.44],[.26,.41],[.30,.54],[.25,.72],[.16,.70],[.13,.55]], '#4a8030');
-  // Europe
-  poly([[.44,.13],[.56,.11],[.58,.22],[.53,.28],[.44,.24]], '#4f8040');
-  // Africa
-  poly([[.46,.27],[.57,.24],[.61,.36],[.59,.58],[.51,.67],[.44,.55],[.44,.37]], '#5a8838');
-  // Asia
-  poly([[.56,.11],[.90,.08],[.93,.22],[.88,.36],[.76,.38],[.64,.30],[.57,.20]], '#4e7a35');
-  // Australia
-  poly([[.78,.55],[.90,.53],[.93,.64],[.87,.71],[.75,.66]], '#7a7030');
-  // Greenland
-  poly([[.24,.05],[.34,.03],[.36,.12],[.28,.15]], '#4a8a40');
-  // Ice caps
-  x.fillStyle = 'rgba(240,248,255,0.90)';
-  x.beginPath(); x.ellipse(W/2, 4, W*0.44, H*0.14, 0, 0, Math.PI*2); x.fill();
-  x.beginPath(); x.ellipse(W/2, H-3, W*0.34, H*0.11, 0, 0, Math.PI*2); x.fill();
-  // Shallow seas
-  x.fillStyle = 'rgba(28,105,165,0.14)';
-  for (var i = 0; i < 35; i++) { x.beginPath(); x.ellipse(Math.random()*W, Math.random()*H, 25+Math.random()*90, 12+Math.random()*42, Math.random()*Math.PI, 0, Math.PI*2); x.fill(); }
-});
-
-// Earth clouds
-PT.cloud = mkTex(1024, 512, function (x, W, H) {
-  x.clearRect(0, 0, W, H);
-  for (var i = 0; i < 550; i++) {
-    x.fillStyle = 'rgba(255,255,255,' + (0.07+Math.random()*0.23) + ')';
-    x.beginPath(); x.ellipse(Math.random()*W, Math.random()*H, 7+Math.random()*65, 3+Math.random()*24, Math.random()*Math.PI, 0, Math.PI*2); x.fill();
-  }
-});
-
-// Mars
-PT.mars = mkTex(512, 256, function (x, W, H) {
-  x.fillStyle = '#b84020'; x.fillRect(0, 0, W, H);
-  for (var i = 0; i < 520; i++) {
-    x.fillStyle = 'rgba(' + (135+Math.random()*85|0) + ',' + (38+Math.random()*55|0) + ',' + (8+Math.random()*22|0) + ',' + (0.07+Math.random()*0.19) + ')';
-    x.beginPath(); x.arc(Math.random()*W, Math.random()*H, 1+Math.random()*19, 0, Math.PI*2); x.fill();
-  }
-  x.strokeStyle = 'rgba(88,12,4,0.58)'; x.lineWidth = 9;
-  x.beginPath(); x.moveTo(W*.26, H*.50); x.bezierCurveTo(W*.46, H*.42, W*.62, H*.54, W*.78, H*.50); x.stroke();
-  x.fillStyle = 'rgba(238,232,218,0.85)';
-  x.beginPath(); x.ellipse(W/2, H*.03, W*.23, H*.11, 0, 0, Math.PI*2); x.fill();
-  x.beginPath(); x.ellipse(W/2, H*.97, W*.17, H*.09, 0, 0, Math.PI*2); x.fill();
-});
-
-// Jupiter
-PT.jupiter = mkTex(1024, 512, function (x, W, H) {
-  x.fillStyle = '#c8a060'; x.fillRect(0, 0, W, H);
-  [[.03,.07,'rgba(175,110,48,0.62)'],[.12,.09,'rgba(238,198,132,0.52)'],[.23,.07,'rgba(172,102,45,0.66)'],
-   [.32,.11,'rgba(240,202,140,0.46)'],[.45,.08,'rgba(193,128,58,0.62)'],[.55,.11,'rgba(232,192,126,0.52)'],
-   [.68,.07,'rgba(180,108,50,0.62)'],[.77,.09,'rgba(230,188,120,0.50)'],[.88,.06,'rgba(186,116,54,0.56)']
-  ].forEach(function(b) { x.fillStyle=b[2]; x.fillRect(0,b[0]*H,W,b[1]*H); });
-  var g = x.createRadialGradient(W*.635, H*.44, 0, W*.635, H*.44, W*.072);
-  g.addColorStop(0,'rgba(165,48,20,0.96)'); g.addColorStop(0.5,'rgba(188,68,32,0.72)'); g.addColorStop(1,'transparent');
-  x.fillStyle = g; x.beginPath(); x.ellipse(W*.635, H*.44, W*.072, H*.052, 0, 0, Math.PI*2); x.fill();
-});
-
-// Saturn
-PT.saturn = mkTex(512, 256, function (x, W, H) {
-  x.fillStyle = '#d8c07a'; x.fillRect(0, 0, W, H);
-  [[.06,.08,'rgba(180,148,62,0.52)'],[.17,.10,'rgba(230,212,138,0.44)'],[.30,.08,'rgba(174,140,58,0.57)'],
-   [.41,.11,'rgba(234,217,142,0.44)'],[.54,.08,'rgba(178,143,60,0.54)'],[.65,.11,'rgba(228,208,132,0.44)'],[.78,.07,'rgba(174,138,56,0.52)']
-  ].forEach(function(b) { x.fillStyle=b[2]; x.fillRect(0,b[0]*H,W,b[1]*H); });
-});
-
-// Uranus
-PT.uranus = mkTex(512, 256, function (x, W, H) {
-  var g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0,'#b8f0f0'); g.addColorStop(.5,'#68d4e0'); g.addColorStop(1,'#38b0c8');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  for (var b = 0; b < 9; b++) { x.fillStyle='rgba(178,248,255,'+(0.055+b*.014)+')'; x.fillRect(0,(b/9)*H,W,H/13); }
-});
-
-// Neptune
-PT.neptune = mkTex(512, 256, function (x, W, H) {
-  var g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0,'#5870e0'); g.addColorStop(.5,'#2038c0'); g.addColorStop(1,'#101880');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  for (var b = 0; b < 7; b++) { x.fillStyle='rgba(78,108,228,'+(0.10+b*.022)+')'; x.fillRect(0,(b/7)*H,W,H/10); }
-  var sp = x.createRadialGradient(W*.28, H*.42, 0, W*.28, H*.42, W*.14);
-  sp.addColorStop(0,'rgba(4,10,95,0.90)'); sp.addColorStop(1,'transparent');
-  x.fillStyle=sp; x.beginPath(); x.arc(W*.28,H*.42,W*.14,0,Math.PI*2); x.fill();
-  x.strokeStyle='rgba(172,195,255,0.52)'; x.lineWidth=6;
-  x.beginPath(); x.moveTo(W*.03,H*.33); x.bezierCurveTo(W*.30,H*.20,W*.65,H*.42,W*.95,H*.28); x.stroke();
-});
-
-/* ─────────────────────────────────────────────────────
-   HOLOGRAM ICON TEXTURES  (crisp, bright, readable)
-───────────────────────────────────────────────────── */
-function mkHolo(drawFn) {
-  var c = document.createElement('canvas'); c.width = c.height = 256;
-  var x = c.getContext('2d');
-  // Transparent base
-  x.clearRect(0, 0, 256, 256);
-  // Dark tinted glass circle
-  x.fillStyle = 'rgba(0,18,36,0.55)';
-  x.beginPath(); x.arc(128,128,118,0,Math.PI*2); x.fill();
-  // Content
-  drawFn(x, 256);
-  // Scanlines
-  x.globalAlpha = 0.065;
-  for (var y = 0; y < 256; y += 3) { x.fillStyle = '#00ffff'; x.fillRect(0, y, 256, 1); }
-  x.globalAlpha = 1;
-  // Rim glow
-  var rim = x.createRadialGradient(128,128,96,128,128,122);
-  rim.addColorStop(0,'rgba(0,220,255,0)'); rim.addColorStop(.75,'rgba(0,220,255,0)');
-  rim.addColorStop(.88,'rgba(0,220,255,0.7)'); rim.addColorStop(1,'rgba(0,220,255,0)');
-  x.fillStyle = rim; x.beginPath(); x.arc(128,128,122,0,Math.PI*2); x.fill();
-  return new THREE.CanvasTexture(c);
-}
-
-function glyph(x, text, size, color, dx, dy) {
-  x.fillStyle = color || 'rgba(255,255,255,0.96)';
-  x.font = 'bold ' + size + 'px Arial Black,Arial,sans-serif';
-  x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(text, 128 + (dx||0), 128 + (dy||0));
-}
-function igRoundRect(x, rx, ry, rw, rh, rr) {
-  x.beginPath(); x.moveTo(rx+rr,ry); x.lineTo(rx+rw-rr,ry); x.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rr);
-  x.lineTo(rx+rw,ry+rh-rr); x.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rr,ry+rh);
-  x.lineTo(rx+rr,ry+rh); x.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rr);
-  x.lineTo(rx,ry+rr); x.quadraticCurveTo(rx,ry,rx+rr,ry); x.closePath();
-}
-function glowCirc(x, cx, cy, r, col) {
-  var g = x.createRadialGradient(cx,cy,r*.25,cx,cy,r);
-  g.addColorStop(0, col.replace('A)','0.85)').replace('1)','0.85)'));
-  g.addColorStop(.55,col.replace('A)','0.4)').replace('1)','0.4)'));
-  g.addColorStop(1,'transparent');
-  x.fillStyle = g; x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.fill();
-}
-
-var HT = {};
-HT.tiktok = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(100,225,215,1)');
-  // Double note shape
-  x.fillStyle='rgba(100,228,218,0.92)'; x.font='bold '+Math.round(S*.46)+'px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('♪',S*.55,S*.54);
-  x.fillStyle='rgba(255,48,72,0.80)';  x.fillText('♪',S*.46,S*.46);
-  x.fillStyle='rgba(255,255,255,0.96)';x.fillText('♪',S*.5,S*.5);
-});
-HT.instagram = mkHolo(function(x,S){
-  var g=x.createLinearGradient(0,S,S,0);
-  g.addColorStop(0,'rgba(240,100,40,0.82)'); g.addColorStop(.35,'rgba(200,38,115,0.82)'); g.addColorStop(1,'rgba(100,28,195,0.82)');
-  x.fillStyle=g; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.strokeStyle='rgba(255,255,255,0.96)'; x.lineWidth=S*.057;
-  igRoundRect(x,S*.215,S*.215,S*.57,S*.57,S*.105); x.stroke();
-  x.beginPath(); x.arc(S/2,S/2,S*.195,0,Math.PI*2); x.stroke();
-  x.fillStyle='rgba(255,255,255,0.96)'; x.beginPath(); x.arc(S*.685,S*.315,S*.065,0,Math.PI*2); x.fill();
-});
-HT.x = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(220,220,220,1)');
-  x.fillStyle='rgba(0,0,0,0.78)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.fillStyle='rgba(255,255,255,0.98)'; x.font='bold '+Math.round(S*.55)+'px Arial Black';
-  x.textAlign='center'; x.textBaseline='middle'; x.fillText('𝕏',S*.51,S*.53);
-});
-HT.youtube = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(255,28,28,1)');
-  x.fillStyle='rgba(210,0,0,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.fillStyle='rgba(255,255,255,0.97)';
-  x.beginPath(); x.moveTo(S*.3,S*.3); x.lineTo(S*.3,S*.7); x.lineTo(S*.77,S*.5); x.closePath(); x.fill();
-});
-HT.onlyfans = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(0,172,240,1)');
-  x.fillStyle='rgba(0,140,205,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.fillStyle='rgba(255,255,255,0.97)'; x.font='bold '+Math.round(S*.32)+'px Arial Black';
-  x.textAlign='center'; x.textBaseline='middle'; x.fillText('OF',S/2,S*.52);
-});
-HT.linkedin = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(0,118,178,1)');
-  x.fillStyle='rgba(0,96,155,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.fillStyle='rgba(255,255,255,0.97)'; x.font='bold '+Math.round(S*.52)+'px Arial Black';
-  x.textAlign='center'; x.textBaseline='middle'; x.fillText('in',S/2,S*.54);
-});
-HT.snapchat = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(255,252,0,1)');
-  x.fillStyle='rgba(198,194,0,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.font=Math.round(S*.58)+'px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('👻',S*.5,S*.54);
-});
-HT.pinterest = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(228,0,30,1)');
-  x.fillStyle='rgba(195,0,18,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.fillStyle='rgba(255,255,255,0.97)'; x.font='bold '+Math.round(S*.62)+'px Georgia,serif';
-  x.textAlign='center'; x.textBaseline='middle'; x.fillText('P',S*.52,S*.55);
-});
-HT.twitch = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(142,68,252,1)');
-  x.fillStyle='rgba(105,36,192,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.strokeStyle='rgba(255,255,255,0.95)'; x.lineWidth=S*.068; x.strokeRect(S*.215,S*.195,S*.57,S*.485);
-  x.fillStyle='rgba(255,255,255,0.95)';
-  x.fillRect(S*.34,S*.235,S*.1,S*.245); x.fillRect(S*.555,S*.235,S*.1,S*.245);
-});
-HT.reddit = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(255,66,0,1)');
-  x.fillStyle='rgba(218,48,0,0.85)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  // Head
-  x.fillStyle='rgba(255,255,255,0.97)'; x.beginPath(); x.arc(S*.5,S*.43,S*.21,0,Math.PI*2); x.fill();
-  // Eyes
-  x.fillStyle='rgba(218,48,0,0.9)'; x.beginPath(); x.arc(S*.38,S*.43,S*.066,0,Math.PI*2); x.fill();
-  x.beginPath(); x.arc(S*.62,S*.43,S*.066,0,Math.PI*2); x.fill();
-  // Pupils
-  x.fillStyle='rgba(255,90,40,0.95)'; x.beginPath(); x.arc(S*.38,S*.43,S*.033,0,Math.PI*2); x.fill();
-  x.beginPath(); x.arc(S*.62,S*.43,S*.033,0,Math.PI*2); x.fill();
-  // Smile
-  x.strokeStyle='rgba(218,48,0,0.9)'; x.lineWidth=S*.038; x.lineCap='round';
-  x.beginPath(); x.arc(S*.5,S*.47,S*.1,0,Math.PI); x.stroke();
-  // Body
-  x.fillStyle='rgba(255,255,255,0.97)'; x.beginPath(); x.ellipse(S*.5,S*.7,S*.19,S*.13,0,0,Math.PI*2); x.fill();
-  // Antennas
-  x.strokeStyle='rgba(255,255,255,0.88)'; x.lineWidth=S*.038;
-  x.beginPath(); x.moveTo(S*.42,S*.3); x.lineTo(S*.37,S*.17); x.stroke();
-  x.beginPath(); x.moveTo(S*.58,S*.3); x.lineTo(S*.63,S*.17); x.stroke();
-  x.fillStyle='rgba(255,90,40,0.95)'; x.beginPath(); x.arc(S*.37,S*.17,S*.038,0,Math.PI*2); x.fill();
-  x.beginPath(); x.arc(S*.63,S*.17,S*.038,0,Math.PI*2); x.fill();
-});
-HT.cameo = mkHolo(function(x,S){
-  glowCirc(x,S/2,S/2,S*.44,'rgba(255,212,0,1)');
-  x.fillStyle='rgba(18,18,35,0.88)'; x.beginPath(); x.arc(S/2,S/2,S*.42,0,Math.PI*2); x.fill();
-  x.font=Math.round(S*.58)+'px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('⭐',S*.5,S*.54);
-});
-
-/* ─────────────────────────────────────────────────────
-   GLOW SPRITE HELPER
-───────────────────────────────────────────────────── */
-function mkGlow(hexCol, size) {
-  var c = document.createElement('canvas'); c.width = c.height = 256;
-  var x = c.getContext('2d');
-  var r=parseInt(hexCol.slice(1,3),16), g=parseInt(hexCol.slice(3,5),16), b=parseInt(hexCol.slice(5,7),16);
-  var grd = x.createRadialGradient(128,128,0,128,128,128);
-  grd.addColorStop(0,  'rgba('+r+','+g+','+b+',1.0)');
-  grd.addColorStop(.2, 'rgba('+r+','+g+','+b+',0.6)');
-  grd.addColorStop(.5, 'rgba('+r+','+g+','+b+',0.15)');
-  grd.addColorStop(1,  'rgba('+r+','+g+','+b+',0.0)');
-  x.fillStyle = grd; x.fillRect(0,0,256,256);
-  var tex = new THREE.CanvasTexture(c);
-  var sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
-  sp.scale.set(size,size,1);
-  return sp;
-}
-
-/* ─────────────────────────────────────────────────────
-   PLATFORM / PLANET PAIRINGS
-───────────────────────────────────────────────────── */
-var SOLAR_PLATS = [
-  {id:'tiktok',    label:'TikTok',    hk:'tiktok',    gc:'#00d4c8', orb:25,  T:1.0,  pd:0},
-  {id:'instagram', label:'Instagram', hk:'instagram', gc:'#e8206c', orb:35,  T:1.0, pd:1},
-  {id:'x',         label:'X',         hk:'x',         gc:'#dddddd', orb:45,  T:1.0,   pd:2},
-  {id:'youtube',   label:'YouTube',   hk:'youtube',   gc:'#ff2020', orb:55,  T:1.0,  pd:3},
-  {id:'onlyfans',  label:'OnlyFans',  hk:'onlyfans',  gc:'#00aff0', orb:65,  T:1.0,   pd:4},
-  {id:'linkedin',  label:'LinkedIn',  hk:'linkedin',  gc:'#0077b5', orb:76, T:1.0,   pd:5},
-  {id:'snapchat',  label:'Snapchat',  hk:'snapchat',  gc:'#fffc00', orb:88, T:1.0,   pd:6},
-  {id:'pinterest', label:'Pinterest', hk:'pinterest', gc:'#e60023', orb:100, T:1.0,  pd:7},
-  {id:'twitch',    label:'Twitch',    hk:'twitch',    gc:'#9147ff', orb:114, T:1.0,  pd:0},
-  {id:'reddit',    label:'Reddit',    hk:'reddit',    gc:'#ff4500', orb:128, T:1.0,  pd:1},
-  {id:'cameo',     label:'Cameo',     hk:'cameo',     gc:'#ffd700', orb:144, T:1.0,  pd:2},
-];
-
-// Planet data per SOLAR_PLATS[i].pd index
-var SOLAR_PLANET_DEFS = [
-  {tex:PT.mercury, r:2.4,  tilt:0.03,  rough:0.90, metal:0.05},
-  {tex:PT.venus,   r:3.9,  tilt:177.4, rough:0.80, metal:0.05, atmo:true, atmoCol:0xd4a832, atmoOp:0.13},
-  {tex:PT.earth,   r:4.1,  tilt:23.4,  rough:0.58, metal:0.08, cloud:true,atmo:true, atmoCol:0x3060c0,atmoOp:0.15, moon:true},
-  {tex:PT.mars,    r:3.0,  tilt:25.2,  rough:0.92, metal:0.05, atmo:true, atmoCol:0xc04020,atmoOp:0.09},
-  {tex:PT.jupiter, r:9.8,  tilt:3.1,   rough:0.70, metal:0.05},
-  {tex:PT.saturn,  r:8.2,  tilt:26.7,  rough:0.72, metal:0.05, rings:true},
-  {tex:PT.uranus,  r:6.2,  tilt:97.8,  rough:0.62, metal:0.05, atmo:true, atmoCol:0x40c8d8,atmoOp:0.13},
-  {tex:PT.neptune, r:5.8,  tilt:28.3,  rough:0.64, metal:0.05, atmo:true, atmoCol:0x1030c0,atmoOp:0.15},
-];
-
-/* ─────────────────────────────────────────────────────
-   MAIN INIT
-───────────────────────────────────────────────────── */
-var solarRenderer=null, solarScene=null, solarCamera=null, solarControls=null, solarAnimId=null;
-var solarMeshes=[], solarHolos=[], solarData=[];
-var solarRay=new THREE.Raycaster(), solarMouse=new THREE.Vector2(-9999,-9999);
-var solarHovObj=null, solarT=0;
-var solarPivots=[];
-
-function initSolarSystem() {
-  var container = document.getElementById('solar-three');
-  if (!container || typeof THREE === 'undefined') { setTimeout(initSolarSystem, 250); return; }
-  if (solarAnimId) { cancelAnimationFrame(solarAnimId); solarAnimId = null; }
-  if (solarRenderer) { try { solarRenderer.dispose(); } catch(e){} container.innerHTML = ''; }
-  solarMeshes=[]; solarHolos=[]; solarData=[]; solarPivots=[];
-
-  var isMobile = window.innerWidth <= 768;
-  // solar-three is position:absolute so offsetWidth=0 — get size from parent wrap or panel
-  var wrap = document.getElementById('solar-wrap');
-  var panel = document.getElementById('cmd-panel-identity');
-  var W = (wrap && wrap.offsetWidth > 10 ? wrap.offsetWidth : 0) ||
-          (panel && panel.offsetWidth > 10 ? panel.offsetWidth : 0) ||
-          (isMobile ? window.innerWidth : 900);
-  var H = (wrap && wrap.offsetHeight > 10 ? wrap.offsetHeight : 0) ||
-          (panel && panel.offsetHeight > 10 ? panel.offsetHeight : 0) ||
-          (isMobile ? Math.min(window.innerHeight * 0.55, 480) : 520);
-  if (W < 100) W = isMobile ? window.innerWidth : 900;
-  if (H < 100) H = isMobile ? 380 : 520;
-
-  /* Renderer */
-  solarRenderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
-  solarRenderer.setPixelRatio(isMobile ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
-  solarRenderer.setSize(W, H);
-  solarRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-  solarRenderer.toneMappingExposure = 0.95;  // slightly under 1 for cinematic balance
-  solarRenderer.shadowMap.enabled = true;
-  solarRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  container.appendChild(solarRenderer.domElement);
-  // Make the WebGL canvas fill the solar-wrap completely
-  solarRenderer.domElement.style.cssText = 'position:absolute;top:0;left:0;width:100%!important;height:100%!important;display:block';
-  solarRenderer.domElement.style.cursor = 'grab';
-
-  /* Resize observer — watch wrap/panel not the absolute container */
-  var resizeEl = wrap || panel || container;
-  new ResizeObserver(function() {
-    var nW = resizeEl.offsetWidth;
-    var nH = resizeEl.offsetHeight;
-    if (nW<10||nH<10) return;
-    solarCamera.aspect = nW/nH;
-    solarCamera.updateProjectionMatrix();
-    solarRenderer.setSize(nW, nH);
-  }).observe(resizeEl);
-
-  /* Scene & camera */
-  solarScene = new THREE.Scene();
-  solarCamera = new THREE.PerspectiveCamera(50, W/H, 0.5, 5000);
-  solarCamera.position.set(0, 200, 390);
-  solarCamera.lookAt(0, 0, 0);
-
-  /* Controls — no auto-rotate, no pan, just orbit+zoom */
-  solarControls = new THREE.OrbitControls(solarCamera, solarRenderer.domElement);
-  solarControls.minDistance = 45;
-  solarControls.maxDistance = 1400;
-  solarControls.enableDamping = true;
-  solarControls.dampingFactor = 0.08;
-  solarControls.autoRotate = false;
-
-  /* ── LIGHTING ──
-     No sun sphere, so no PointLight at center.
-     Use multi-directional fills for even cinematic lighting on all planets.
-  */
-  solarScene.add(new THREE.AmbientLight(0x1a2244, 2.2));
-
-  // Three directional lights from different angles for planet depth
-  var dLight1 = new THREE.DirectionalLight(0xfff4e0, 1.8);
-  dLight1.position.set(400, 300, 400);
-  solarScene.add(dLight1);
-
-  var dLight2 = new THREE.DirectionalLight(0x4466cc, 0.6);
-  dLight2.position.set(-400, 200, -200);
-  solarScene.add(dLight2);
-
-  var dLight3 = new THREE.DirectionalLight(0x223355, 0.4);
-  dLight3.position.set(0, -500, 0);
-  solarScene.add(dLight3);
-
-  /* ── STARFIELD ── */
-  var sv=[], sc=[];
-  var starCount = isMobile ? 2500 : 6000;
-  for (var i=0; i<starCount; i++) {
-    var rr=1300+Math.random()*900, th2=Math.random()*Math.PI*2, ph2=Math.acos(2*Math.random()-1);
-    sv.push(rr*Math.sin(ph2)*Math.cos(th2), rr*Math.sin(ph2)*Math.sin(th2), rr*Math.cos(ph2));
-    if (i%11===0) sc.push(0.68,0.80,1.0);
-    else if (i%7===0) sc.push(1.0,0.91,0.68);
-    else sc.push(0.93,0.93,1.0);
-  }
-  var sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(sv.slice(0, starCount*3),3));
-  sg.setAttribute('color',    new THREE.Float32BufferAttribute(sc.slice(0, starCount*3),3));
-  solarScene.add(new THREE.Points(sg, new THREE.PointsMaterial({size:1.25,vertexColors:true,sizeAttenuation:false})));
-
-  /* Milky Way haze ring */
-  var mwMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(1300, 260, 8, 80),
-    new THREE.MeshBasicMaterial({color:0x7788bb,transparent:true,opacity:0.020,side:THREE.DoubleSide})
-  );
-  mwMesh.rotation.x = Math.PI * 0.52;
-  solarScene.add(mwMesh);
-
-  /* ── AVATAR HOLOGRAM at center (replaces sun sphere) ──
-     Large solid circle showing user's profile photo.
-     Sits at the center (y=0), gently bobs, always faces camera.
-     Click it to change photo.
-  */
-  var sunHoloSize = 56;  // slightly smaller to match tighter orbit scale
-
-  /* Helper that draws the hologram canvas:
-     solid white circle → avatar clipped into it → glowing cyan border ring */
-  function drawSunHoloCanvas(ctx, W, H, avatarImg) {
-    ctx.clearRect(0, 0, W, H);
-
-    // ── Outer glow aura ──
-    var aura = ctx.createRadialGradient(W/2,H/2, W*.38, W/2,H/2, W*.52);
-    aura.addColorStop(0, 'rgba(0,212,255,0.0)');
-    aura.addColorStop(0.6,'rgba(0,212,255,0.0)');
-    aura.addColorStop(0.82,'rgba(0,212,255,0.55)');
-    aura.addColorStop(1,  'rgba(0,212,255,0.0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, W, H);
-
-    // ── Solid white circle background (avatar will paint over this) ──
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
-    ctx.fill();
-
-    // ── Avatar or placeholder ──
-    if (avatarImg) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(avatarImg, W * 0.07, H * 0.07, W * 0.86, H * 0.86);
-      ctx.restore();
-    } else {
-      // No avatar yet — dark circle with camera icon
-      ctx.fillStyle = '#0a0f22';
-      ctx.beginPath();
-      ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(0,212,255,0.75)';
-      ctx.font = 'bold ' + Math.round(W * 0.3) + 'px Arial';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('📷', W/2, H * 0.44);
-      ctx.font = Math.round(W * 0.09) + 'px DM Sans,Arial';
-      ctx.fillStyle = 'rgba(0,212,255,0.55)';
-      ctx.fillText('Tap to add photo', W/2, H * 0.68);
-    }
-
-    // ── Cyan border ring (solid, bright) ──
-    ctx.strokeStyle = '#00d4ff';
-    ctx.lineWidth = W * 0.045;
-    ctx.shadowColor = '#00d4ff';
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.arc(W/2, H/2, W * 0.43, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // ── Small 📷 badge bottom-right (change photo hint) ──
-    ctx.fillStyle = 'rgba(0,10,25,0.88)';
-    ctx.beginPath();
-    ctx.arc(W * 0.72, H * 0.72, W * 0.11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = W * 0.025;
-    ctx.beginPath();
-    ctx.arc(W * 0.72, H * 0.72, W * 0.11, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.font = Math.round(W * 0.13) + 'px Arial';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('📷', W * 0.72, H * 0.73);
-  }
-
-  // Build initial texture
-  var sunHoloCanvas = document.createElement('canvas');
-  sunHoloCanvas.width = sunHoloCanvas.height = 512; // high res for crispness
-  var sunHoloCtx = sunHoloCanvas.getContext('2d');
-  drawSunHoloCanvas(sunHoloCtx, 512, 512, null);
-
-  var sunHoloTex = new THREE.CanvasTexture(sunHoloCanvas);
-
-  // If avatar available immediately, paint it in (after tex is created)
-  var avSrc = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.avatar_url : null;
-  if (avSrc) {
-    var initAvImg = new Image();
-    if (avSrc.startsWith('http')) initAvImg.crossOrigin = 'anonymous';
-    initAvImg.onload = function() {
-      drawSunHoloCanvas(sunHoloCtx, 512, 512, initAvImg);
-      sunHoloTex.needsUpdate = true;
-    };
-    initAvImg.src = avSrc;
-  }
-  window._sunHoloTex = sunHoloTex;
-  window._sunHoloCanvas = sunHoloCanvas;
-  window._sunHoloCtx = sunHoloCtx;
-  window._drawSunHoloCanvas = drawSunHoloCanvas;
-
-  var sunHoloMat = new THREE.MeshBasicMaterial({
-    map: sunHoloTex,
-    transparent: true,
-    opacity: 1.0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    // NormalBlending = solid, full opacity — avatar shows as-is
-    blending: THREE.NormalBlending,
-  });
-  var sunHoloMesh = new THREE.Mesh(new THREE.PlaneGeometry(sunHoloSize, sunHoloSize), sunHoloMat);
-  sunHoloMesh.userData = { isSunHolo:true, url:null, plat:{label:'Profile Photo'} };
-  solarScene.add(sunHoloMesh);
-  window._sunHoloMesh = sunHoloMesh;
-
-  // Glow aura behind holo
-  // Two glow layers — cyan outer, warm pink inner — makes it feel like a living center
-  var sunHoloGlow = mkGlow('#00d4ff', sunHoloSize * 3.5);
-  var sunHoloGlow2 = mkGlow('#ff3cac', sunHoloSize * 1.8);
-  solarScene.add(sunHoloGlow2);
-  window._sunHoloGlow2 = sunHoloGlow2;
-  solarScene.add(sunHoloGlow);
-  window._sunHoloGlow = sunHoloGlow;
-
-  // Add to raycast targets
-  solarHolos.push(sunHoloMesh);
-
-  /* ── LINKED PLATFORMS ── */
-  var linked = {};
-  if (typeof userLinks !== 'undefined' && userLinks) {
-    userLinks.forEach(function(l) { if (l.url && l.platform) linked[l.platform] = l.url; });
-  }
-
-  /* ── BUILD PLANETS + HOLOGRAMS ── */
-  SOLAR_PLATS.forEach(function(plat, i) {
-    var pd  = SOLAR_PLANET_DEFS[plat.pd] || SOLAR_PLANET_DEFS[2];
-    var url = linked[plat.id] || null;
-
-    // Orbit pivot
-    var pivot = new THREE.Object3D();
-    pivot.rotation.y = (i / 11.0) * Math.PI * 2; // evenly distributed
-    solarScene.add(pivot);
-    solarPivots.push(pivot);
-
-    // Planet group (handles axial tilt)
-    var grp = new THREE.Object3D();
-    grp.position.x = plat.orb;
-    // grp stays flat - tilt applied to mesh directly below
-    pivot.add(grp);
-
-    // ── Planet sphere ──
-    var mat = new THREE.MeshStandardMaterial({
-      map: pd.tex,
-      roughness: pd.rough,
-      metalness: pd.metal,
-      emissive: new THREE.Color(plat.gc),
-      emissiveIntensity: url ? 0.12 : 0.04,
-    });
-    var mobileScale = isMobile ? 1.35 : 1.0;  // larger on mobile for easier tapping
-    var mesh = new THREE.Mesh(new THREE.SphereGeometry(pd.r * mobileScale, isMobile ? 32 : 52, isMobile ? 32 : 52), mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    var spd = (2*Math.PI/(plat.T*365.25))*0.0042;
-    mesh.userData = { plat:plat, url:url, pivot:pivot, grp:grp, orb:plat.orb, speed:spd, baseEmi: url?0.12:0.04, pd:pd };
-    // Apply axial tilt to the planet mesh itself (z-axis tilt = lean toward viewer)
-    mesh.rotation.z = THREE.MathUtils.degToRad(pd.tilt);
-    grp.add(mesh);
-    solarMeshes.push(mesh);
-
-    // Cloud layer (Earth)
-    if (pd.cloud) {
-      var cm = new THREE.Mesh(new THREE.SphereGeometry(pd.r*1.018,48,48),
-        new THREE.MeshStandardMaterial({map:PT.cloud,transparent:true,opacity:0.72,depthWrite:false,roughness:1,metalness:0}));
-      grp.add(cm); mesh.userData.cloudMesh = cm;
-    }
-
-    // Atmosphere halo
-    if (pd.atmo) {
-      grp.add(new THREE.Mesh(new THREE.SphereGeometry(pd.r*1.10,32,32),
-        new THREE.MeshStandardMaterial({color:pd.atmoCol,transparent:true,opacity:pd.atmoOp,
-          side:THREE.FrontSide,depthWrite:false,roughness:1,metalness:0,blending:THREE.AdditiveBlending})));
-    }
-
-    // Saturn rings — UPRIGHT: tilt only on the planet group, rings stay in planet's equatorial plane
-    if (pd.rings) {
-      var rDefs = [
-        {i:pd.r*1.22,o:pd.r*1.52,c:0x7a6838,op:0.18},
-        {i:pd.r*1.55,o:pd.r*1.97,c:0xd4c07a,op:0.74},
-        {i:pd.r*1.985,o:pd.r*2.025,c:0x111100,op:0.92}, // Cassini division
-        {i:pd.r*2.04,o:pd.r*2.42,c:0xc0aa60,op:0.58},
-        {i:pd.r*2.54,o:pd.r*2.70,c:0x806830,op:0.14},
-      ];
-      rDefs.forEach(function(rd) {
-        var rg = new THREE.RingGeometry(rd.i, rd.o, 128, 4);
-        // Fix ring UVs for proper display
-        var pos = rg.attributes.position, uv = rg.attributes.uv;
-        for (var vi=0; vi<pos.count; vi++) {
-          var vv = new THREE.Vector3().fromBufferAttribute(pos,vi);
-          uv.setXY(vi,(vv.length()-rd.i)/(rd.o-rd.i),0);
-        }
-        var rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({
-          color:rd.c,transparent:true,opacity:rd.op,
-          side:THREE.DoubleSide,depthWrite:false
-        }));
-        rm.rotation.x = Math.PI/2;  // rings lie in X-Z plane of planet group
-        grp.add(rm);
-      });
-    }
-
-    // Moon
-    if (pd.moon) {
-      var moonM = new THREE.Mesh(new THREE.SphereGeometry(1.55,24,24),
-        new THREE.MeshStandardMaterial({color:0xb0b0a8,roughness:0.92,metalness:0}));
-      grp.add(moonM);
-      mesh.userData.moonMesh = moonM;
-    }
-
-    // Orbit circle — brighter for linked planets so they pop
-    var oPts = [];
-    for (var a=0; a<=130; a++) oPts.push(new THREE.Vector3(Math.cos(a/130*Math.PI*2)*plat.orb, 0, Math.sin(a/130*Math.PI*2)*plat.orb));
-    var orbitHex = parseInt(plat.gc.slice(1),16);
-    solarScene.add(new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(oPts),
-      new THREE.LineBasicMaterial({color: url ? orbitHex : 0x0d1830, transparent:true, opacity: url?0.45:0.10})
-    ));
-
-    /* ── Hologram above planet ── */
-    var hSize = (pd.r * mobileScale) * (isMobile ? 5.5 : 4.2) + 9;
-    var hMat = new THREE.MeshBasicMaterial({
-      map: HT[plat.hk] || HT.cameo,
-      transparent: true,
-      opacity: url ? 0.95 : 0.50,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    var hMesh = new THREE.Mesh(new THREE.PlaneGeometry(hSize, hSize), hMat);
-    hMesh.userData = { plat:plat, url:url, isPlanet:false, planet:mesh };
-    solarScene.add(hMesh);
-    solarHolos.push(hMesh);
-    mesh.userData.holoMesh = hMesh;
-
-    // Hologram glow sprite
-    var hGlow = mkGlow(plat.gc, hSize*2.8);
-    hGlow.userData.isGlow = true;
-    solarScene.add(hGlow);
-    mesh.userData.holoGlow = hGlow;
-  });
-
-  /* ── ASTEROID BELT ── */
-  var av=[];
-  var astCount = isMobile ? 800 : 3000;
-  for (var i=0; i<astCount; i++) {
-    var aa=Math.random()*Math.PI*2, ar=156+Math.random()*32, ay=(Math.random()-.5)*7;
-    av.push(Math.cos(aa)*ar, ay, Math.sin(aa)*ar);
-  }
-  var abBelt = new THREE.Points(
-    (function(){var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(av,3));return g;})(),
-    new THREE.PointsMaterial({color:0x887766, size:0.75, sizeAttenuation:true})
-  );
-  solarScene.add(abBelt);
-
-  /* ═══════════════════════════════════════════════
-     ANGEL / BIBLICALLY ACCURATE LOGO above avatar
-     Loads from embedded data URL, transparent PNG
-     ═══════════════════════════════════════════════ */
-  // HTML overlay logo — pure <img> element tracked over the 3D center
-  // This is the only reliable way to animate a GIF above a Three.js scene
-  var existingLogoOverlay = document.getElementById('solar-logo-overlay');
-  if (existingLogoOverlay) existingLogoOverlay.remove();
-  var logoOverlay = document.createElement('img');
-  logoOverlay.id = 'solar-logo-overlay';
-  logoOverlay.src = '/logo.gif';
-  logoOverlay.style.cssText = [
-    'position:absolute',
-    'pointer-events:none',
-    'z-index:10',
-    'width:120px',
-    'height:auto',
-    'transform:translate(-50%,-50%)',
-    'filter:drop-shadow(0 0 18px rgba(255,60,172,0.9)) drop-shadow(0 0 36px rgba(200,100,255,0.5))',
-    'display:block',
-    'left:50%',
-    'top:30%',
-  ].join(';');
-  container.style.position = 'relative';
-  container.appendChild(logoOverlay);
-  window._solarLogoOverlay = logoOverlay;
-  window._solarLogoPlane = null;
-
-  // Pulsing glow ring behind the angel (3D, stays at center)
-  var angelGlow  = mkGlow('#ff3cac', 85);
-  var angelGlow2 = mkGlow('#C8B4FF', 55);
-  solarScene.add(angelGlow);
-  solarScene.add(angelGlow2);
-  window._angelGlow  = angelGlow;
-  window._angelGlow2 = angelGlow2;
-
-  /* dataLines built after solarData is populated — see below */
-  var dataLines = [];
-  var DATA_COLORS = [
-    '#00d4c8','#e8206c','#dddddd','#ff2020','#00aff0',
-    '#0077b5','#fffc00','#e60023','#9147ff','#ff4500','#ffd700'
-  ];
-
-  /* ── INTERACTION ── */
-  var domEl = solarRenderer.domElement;
-  var allTargets = solarMeshes.concat(solarHolos);
-
-  domEl.addEventListener('click', function(e) {
-    var rect = domEl.getBoundingClientRect();
-    solarMouse.x =  ((e.clientX-rect.left)/rect.width )*2-1;
-    solarMouse.y = -((e.clientY-rect.top) /rect.height)*2+1;
-    solarRay.setFromCamera(solarMouse, solarCamera);
-    var hits = solarRay.intersectObjects(allTargets);
-    if (hits.length) {
-      var ud = hits[0].object.userData;
-      if (ud.isSunHolo) {
-        // Sun hologram clicked — open photo picker
-        var inp = document.getElementById('cmd-pfp-input');
-        if (inp) inp.click();
-        return;
-      }
-      var u = ud.url;
-      if (u) window.open(u.startsWith('http')?u:'https://'+u,'_blank','noopener');
-    }
-  });
-
-  domEl.addEventListener('mousemove', function(e) {
-    var rect = domEl.getBoundingClientRect();
-    solarMouse.x =  ((e.clientX-rect.left)/rect.width )*2-1;
-    solarMouse.y = -((e.clientY-rect.top) /rect.height)*2+1;
-    var tip = document.getElementById('solar-tip');
-    if (tip) {
-      tip.style.left = Math.min(e.clientX-rect.left+16, rect.width-205)+'px';
-      tip.style.top  = Math.max(e.clientY-rect.top -62, 8)+'px';
-    }
-  });
-
-  /* ── ANIMATION LOOP ── */
-  var prevT = performance.now();
-
-  function animate() {
-    solarAnimId = requestAnimationFrame(animate);
-    var now = performance.now(), dt = Math.min((now-prevT)/1000, 0.05); prevT = now;
-    solarT += dt;
-
-    /* Update sun hologram — floats above the sun, always faces camera */
-    if (window._sunHoloMesh) {
-      // Center of the system — gentle bob only (no Y offset needed)
-      var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
-      window._sunHoloMesh.position.set(0, sunHoloY, 0);
-      // Billboard — always face the camera
-      window._sunHoloMesh.quaternion.copy(solarCamera.quaternion);
-      window._sunHoloMesh.material.opacity = 1.0;
-      if (window._sunHoloGlow)  window._sunHoloGlow.position.set(0, sunHoloY, 0);
-      if (window._sunHoloGlow2) window._sunHoloGlow2.position.set(0, sunHoloY, 0);
-    }
-
-    /* Orbit + rotate planets */
-    solarData.forEach(function(ud) {
-      // Orbit — ALL planets same speed for visual consistency
-      var baseRot = 0.28; // identical for every planet
-      ud.pivot.rotation.y += baseRot * dt;
-      // Axis rotation
-      var axSpd = dt * 0.32 * (ud.orb < 120 ? 2.8 : ud.orb < 230 ? 1.6 : 0.9);
-      ud.grp.children[0] && (ud.grp.children[0].rotation.y += axSpd);
-      // Cloud rotation
-      if (ud.cloudMesh) ud.cloudMesh.rotation.y += dt * 0.11;
-      // Moon orbit
-      if (ud.moonMesh) {
-        var ma = solarT * 0.88;
-        var mr = (ud.pd||{r:5}).r * 3.3;
-        ud.moonMesh.position.set(Math.cos(ma)*mr, Math.sin(ma*0.28)*2.2, Math.sin(ma)*mr);
-      }
-      /* Position hologram above planet in world space */
-      if (ud.holoMesh) {
-        var wp = new THREE.Vector3();
-        // Get first child (planet sphere) world pos
-        if (ud.grp.children[0]) ud.grp.children[0].getWorldPosition(wp);
-        var pr = (ud.pd||{r:5}).r;
-        // Float above with bob
-        wp.y += pr * 2.05 + Math.sin(solarT * 1.35 + ud.orb * 0.02) * 1.1;
-        ud.holoMesh.position.copy(wp);
-        // Billboard — always face camera
-        ud.holoMesh.quaternion.copy(solarCamera.quaternion);
-        // Slow self-spin layered on top
-        ud.holoMesh.quaternion.multiply(
-          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), solarT*0.22)
-        );
-        // Pulse opacity
-        ud.holoMesh.material.opacity = (ud.url?0.95:0.50) * (0.80 + Math.sin(solarT*2.1+ud.orb*0.018)*0.20);
-        // Sync glow
-        ud.holoGlow.position.copy(ud.holoMesh.position);
-      }
-    });
-
-    abBelt.rotation.y += dt * 0.012;
-
-    /* ── LOGO POSITION (computed first — lines target it) ── */
-    var sunHoloY = Math.sin(solarT * 0.7) * 2.5;
-    var logoY = sunHoloY + 58;
-    // Position HTML overlay logo above the avatar center using world-to-screen projection
-    if (window._solarLogoOverlay) {
-      var logoWorld = new THREE.Vector3(0, logoY, 0);
-      logoWorld.project(solarCamera);
-      var rect = solarRenderer.domElement.getBoundingClientRect();
-      var sx = (logoWorld.x * 0.5 + 0.5) * rect.width;
-      var sy = (-logoWorld.y * 0.5 + 0.5) * rect.height;
-      window._solarLogoOverlay.style.left = sx + 'px';
-      window._solarLogoOverlay.style.top  = sy + 'px';
-      // Pulse the glow filter
-      var glowAmt = Math.round(15 + Math.sin(solarT * 1.5) * 8);
-      window._solarLogoOverlay.style.filter =
-        'drop-shadow(0 0 ' + glowAmt + 'px rgba(255,60,172,0.95)) drop-shadow(0 0 ' + (glowAmt*2) + 'px rgba(200,100,255,0.5))';
-    }
-    // Angel glow pulses behind the logo
-    if (window._angelGlow)  { window._angelGlow.position.set(0, logoY, -1);  window._angelGlow.material.opacity  = 0.5 + Math.sin(solarT*1.3)*0.15; }
-    if (window._angelGlow2) { window._angelGlow2.position.set(0, logoY, -0.5); window._angelGlow2.material.opacity = 0.6 + Math.sin(solarT*1.8)*0.2; }
-
-    /* ── ANIMATE DATA LINES (planet → logo) ── */
-    if (typeof dataLines !== 'undefined' && dataLines.length) {
-      dataLines.forEach(function(dl) {
-        var wp = new THREE.Vector3();
-        if (!dl.ud.grp || !dl.ud.grp.children[0]) return;
-        dl.ud.grp.children[0].getWorldPosition(wp);
-        var tx = 0, ty = logoY, tz = 0;
-
-        // Flicker for segments
-        var flicker = 0.5 + Math.abs(Math.sin(solarT*2.0 + dl.ud.orb*0.025)) * 0.45;
-
-        // Endpoint star at planet
-        var ep = 0.65 + Math.sin(solarT*2.8 + dl.ud.orb*0.04) * 0.3;
-        dl.endStar.position.set(wp.x, wp.y, wp.z);
-        dl.endStar2.position.set(wp.x, wp.y, wp.z);
-        dl.endStar.material.opacity  = ep * 0.7;
-        dl.endStar2.material.opacity = ep;
-
-        // Segment glow sprites along beam
-        for (var s = 0; s < 12; s++) {
-          var f = (s + 1) / 13;
-          dl.segs[s].position.set(
-            wp.x+(tx-wp.x)*f, wp.y+(ty-wp.y)*f, wp.z+(tz-wp.z)*f);
-          dl.segs[s].material.opacity = flicker * 0.5;
-        }
-
-        // Traveling packet
-        dl.phase = (dl.phase + dl.speed * dt) % 2.0;
-        var t = dl.phase < 1.0 ? dl.phase : 2.0 - dl.phase;
-        dl.pkt.position.set(wp.x+(tx-wp.x)*t, wp.y+(ty-wp.y)*t, wp.z+(tz-wp.z)*t);
-        dl.pktG.position.set(wp.x+(tx-wp.x)*t, wp.y+(ty-wp.y)*t, wp.z+(tz-wp.z)*t);
-        var br = 0.6 + t*0.4;
-        var sc = 0.8 + Math.sin(solarT*10+dl.phase*9)*0.3 + t*0.8;
-        dl.pkt.scale.setScalar(Math.max(0.15, sc));
-        dl.pkt.material.opacity  = br;
-        dl.pktG.material.opacity = br * 0.75;
-        // 2nd packet (offset phase)
-        dl.phase2 = (dl.phase2 + dl.speed * dt) % 2.0;
-        var t2 = dl.phase2 < 1.0 ? dl.phase2 : 2.0 - dl.phase2;
-        dl.pkt2.position.set(wp.x+(tx-wp.x)*t2, wp.y+(ty-wp.y)*t2, wp.z+(tz-wp.z)*t2);
-        dl.pktG2.position.set(wp.x+(tx-wp.x)*t2, wp.y+(ty-wp.y)*t2, wp.z+(tz-wp.z)*t2);
-        var br2 = 0.6 + t2*0.4;
-        var sc2 = 0.7 + Math.sin(solarT*10+dl.phase2*9)*0.3 + t2*0.7;
-        dl.pkt2.scale.setScalar(Math.max(0.15, sc2));
-        dl.pkt2.material.opacity  = br2;
-        dl.pktG2.material.opacity = br2 * 0.7;
-        // 3rd packet
-        dl.phase3 = (dl.phase3 + dl.speed * dt) % 2.0;
-        var t3 = dl.phase3 < 1.0 ? dl.phase3 : 2.0 - dl.phase3;
-        dl.pkt3.position.set(wp.x+(tx-wp.x)*t3, wp.y+(ty-wp.y)*t3, wp.z+(tz-wp.z)*t3);
-        dl.pktG3.position.set(wp.x+(tx-wp.x)*t3, wp.y+(ty-wp.y)*t3, wp.z+(tz-wp.z)*t3);
-        var br3 = 0.6 + t3*0.4;
-        var sc3 = 0.8 + Math.sin(solarT*10+dl.phase3*9)*0.3 + t3*0.8;
-        dl.pkt3.scale.setScalar(Math.max(0.15, sc3));
-        dl.pkt3.material.opacity  = br3;
-        dl.pktG3.material.opacity = br3 * 0.65;
-        // 4th packet
-        dl.phase4 = (dl.phase4 + dl.speed * dt) % 2.0;
-        var t4 = dl.phase4 < 1.0 ? dl.phase4 : 2.0 - dl.phase4;
-        dl.pkt4.position.set(wp.x+(tx-wp.x)*t4, wp.y+(ty-wp.y)*t4, wp.z+(tz-wp.z)*t4);
-        dl.pktG4.position.set(wp.x+(tx-wp.x)*t4, wp.y+(ty-wp.y)*t4, wp.z+(tz-wp.z)*t4);
-        var br4 = 0.6 + t4*0.4;
-        var sc4 = 0.7 + Math.sin(solarT*10+dl.phase4*9)*0.3 + t4*0.7;
-        dl.pkt4.scale.setScalar(Math.max(0.15, sc4));
-        dl.pkt4.material.opacity  = br4;
-        dl.pktG4.material.opacity = br4 * 0.6;
-      });
-    }
-
-        /* Raycasting hover */
-    solarRay.setFromCamera(solarMouse, solarCamera);
-    var hits = solarRay.intersectObjects(allTargets);
-    var tip  = document.getElementById('solar-tip');
-    var tN   = document.getElementById('solar-tip-name');
-    var tI   = document.getElementById('solar-tip-info');
-    var tC   = document.getElementById('solar-tip-click');
-
-    // Reset last hovered
-    if (solarHovObj) {
-      var hp = solarHovObj.userData.planet || solarHovObj;
-      if (hp.material && hp.userData) hp.material.emissiveIntensity = hp.userData.baseEmi;
-      solarHovObj = null;
-    }
-
-    if (hits.length) {
-      var obj = hits[0].object;
-      var ud  = obj.userData;
-      if (ud.isSunHolo) {
-        // Hover on sun holo
-        solarHovObj = obj;
-        domEl.style.cursor = 'pointer';
-        if (tip) {
-          tip.style.display='block';
-          if (tN) tN.textContent = 'YOUR PROFILE';
-          if (tI) tI.textContent = 'Click to change photo';
-          if (tC) { tC.textContent = 'Tap to upload →'; tC.style.display='block'; }
-        }
-      } else {
-        var planet = ud.planet || obj;
-        if (planet.material && planet.userData) {
-          planet.material.emissiveIntensity = planet.userData.baseEmi + 0.45 + Math.sin(solarT*3.5)*0.12;
-        }
-        solarHovObj = obj;
-        domEl.style.cursor = ud.url ? 'pointer' : 'default';
-        if (tip) {
-          tip.style.display='block';
-          if (tN) tN.textContent = (ud.plat||{label:''}).label;
-          if (tI) tI.textContent = ud.url || 'Not linked';
-          if (tC) { tC.textContent = 'Click to open →'; tC.style.display = ud.url ? 'block' : 'none'; }
-        }
-      }
-    } else {
-      if (tip) tip.style.display = 'none';
-      domEl.style.cursor = 'grab';
-    }
-
-    if (solarControls) solarControls.update();
-    solarRenderer.render(solarScene, solarCamera);
-  }
-
-  // Push all userData to solarData array for easy iteration
-  solarMeshes.forEach(function(m) { solarData.push(m.userData); });
-
-  /* ═══════════════════════════════════════════════
-     BUILD DATA LINES — beam lines + glow sprites
-  ═══════════════════════════════════════════════ */
-  var DLC = ['#00d4c8','#e8206c','#dddddd','#ff2020','#00aff0',
-             '#0077b5','#fffc00','#e60023','#9147ff','#ff4500','#ffd700'];
-
-  solarData.forEach(function(ud, i) {
-    var hx  = DLC[i % DLC.length];
-    var col = new THREE.Color(hx);
-
-    // No beam lines - sprites only
-
-    // Endpoint star at planet
-    var endStar  = mkGlow(hx, 30);  endStar.material.opacity  = 0;  solarScene.add(endStar);
-    var endStar2 = mkGlow(hx, 16);  endStar2.material.opacity = 0;  solarScene.add(endStar2);
-
-    // 12 segment sprites along the beam
-    var segs = [];
-    for (var s = 0; s < 12; s++) {
-      var sz = (s % 3 === 0) ? 16 : 10;
-      var sg = mkGlow(hx, sz);  sg.material.opacity = 0;
-      solarScene.add(sg);  segs.push(sg);
-    }
-    // 2nd packet
-    var pkt2 = new THREE.Mesh(
-      new THREE.SphereGeometry(1.8, 8, 8),
-      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
-        blending:THREE.AdditiveBlending, depthWrite:false}));
-    solarScene.add(pkt2);
-    var pktG2 = mkGlow(hx, 16);  solarScene.add(pktG2);
-    // 3rd packet
-    var pkt3 = new THREE.Mesh(
-      new THREE.SphereGeometry(2.0, 8, 8),
-      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
-        blending:THREE.AdditiveBlending, depthWrite:false}));
-    solarScene.add(pkt3);
-    var pktG3 = mkGlow(hx, 18);  solarScene.add(pktG3);
-    // 4th packet
-    var pkt4 = new THREE.Mesh(
-      new THREE.SphereGeometry(1.5, 8, 8),
-      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
-        blending:THREE.AdditiveBlending, depthWrite:false}));
-    solarScene.add(pkt4);
-    var pktG4 = mkGlow(hx, 14);  solarScene.add(pktG4);
-
-    // Traveling packet
-    var pkt = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 8, 8),
-      new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:1,
-        blending:THREE.AdditiveBlending, depthWrite:false}));
-    solarScene.add(pkt);
-    var pktG = mkGlow(hx, 20);  solarScene.add(pktG);
-
-    dataLines.push({
-      line:null, geo:null, lineG:null, geoG:null,
-      endStar:endStar, endStar2:endStar2, segs:segs,
-      pkt:pkt, pktG:pktG, pkt2:pkt2, pktG2:pktG2, pkt3:pkt3, pktG3:pktG3, pkt4:pkt4, pktG4:pktG4, ud:ud,
-      phase:(i/solarData.length)*2.0,
-      phase2:((i/solarData.length)*2.0+0.5)%2.0,
-      phase3:((i/solarData.length)*2.0+1.0)%2.0,
-      phase4:((i/solarData.length)*2.0+1.5)%2.0,
-      speed:0.52
-    });
-  });
-
-  animate();
-}
-
-
-/* ─────────────────────────────────────────────────────
-   BOOT
-───────────────────────────────────────────────────── */
-function tryInitSolar() {
-  if (typeof THREE !== 'undefined' && document.getElementById('solar-three')) {
-    setTimeout(initSolarSystem, 150);
-  } else {
-    setTimeout(tryInitSolar, 200);
-  }
-}
-document.addEventListener('DOMContentLoaded', function () { setTimeout(tryInitSolar, 350); });
-</script>
 
 <script>
 // ── WAITLIST / EVENT EXTRAS ──────────────────────────
