@@ -1260,6 +1260,7 @@ input:focus, textarea:focus, select:focus {
 #panel-command.visible .cmd-main{display:flex!important;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 </style>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
 </head>
 <body>
 
@@ -2403,28 +2404,47 @@ function startIdentityCanvas() {
   const canvas = document.getElementById('identity-canvas');
   if (!canvas) return;
   if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
-  if (window._solarRenderer) { try { window._solarRenderer.dispose(); } catch(e){} window._solarRenderer = null; }
+  // Properly destroy old renderer to free WebGL context
+  if (window._solarRenderer) {
+    try {
+      window._solarRenderer.setAnimationLoop(null);
+      window._solarRenderer.forceContextLoss();
+      window._solarRenderer.dispose();
+      const oldCanvas = window._solarRenderer.domElement;
+      if (oldCanvas && oldCanvas.parentNode) oldCanvas.parentNode.removeChild(oldCanvas);
+    } catch(e) {}
+    window._solarRenderer = null;
+  }
 
   const wrap = canvas.parentElement;
   canvas.style.display = 'none';
 
   let container = document.getElementById('solar-3d-container');
-  if (container) container.innerHTML = '';
-  else {
+  if (!container) {
     container = document.createElement('div');
     container.id = 'solar-3d-container';
     container.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#000308;overflow:hidden';
     wrap.appendChild(container);
+  } else {
+    // Remove only the renderer canvas, keep HUD elements
+    const oldRendererCanvas = container.querySelector('canvas');
+    if (oldRendererCanvas) oldRendererCanvas.remove();
+    // Clear labels/UI that get re-created
+    const oldHud = container.querySelector('[data-solar-hud]');
+    if (oldHud) oldHud.remove();
+    const oldCtrl = container.querySelector('[data-solar-ctrl]');
+    if (oldCtrl) oldCtrl.remove();
+    const oldTip = container.querySelector('[data-solar-tip]');
+    if (oldTip) oldTip.remove();
   }
 
   function init3D() {
     if (typeof THREE === 'undefined') {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js';
-      s.onload = build;
-      s.onerror = () => { container.innerHTML = '<div style="color:#FF3CAC;padding:2rem;font-family:Orbitron,monospace">Failed to load Three.js</div>'; };
-      document.head.appendChild(s);
-    } else build();
+      // Three.js not yet loaded - wait for it
+      setTimeout(init3D, 100);
+      return;
+    }
+    build();
   }
 
   function build() {
@@ -2727,6 +2747,7 @@ function startIdentityCanvas() {
 
     // -- HUD overlay
     const hud = document.createElement('div');
+    hud.dataset.solarHud = '1';
     hud.style.cssText = 'position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding-top:1.1rem;gap:.3rem';
     const pfpUrl = currentUser && currentUser.avatar_url ? currentUser.avatar_url : '';
     const dn = currentUser ? (currentUser.display_name || currentUser.username || 'MasonPorch') : 'MasonPorch';
@@ -2739,6 +2760,7 @@ function startIdentityCanvas() {
 
     // -- CONTROLS HUD
     const ctrlHud = document.createElement('div');
+    ctrlHud.dataset.solarCtrl = '1';
     ctrlHud.style.cssText = 'position:absolute;bottom:.7rem;right:.7rem;z-index:20;background:rgba(0,5,18,.82);border:1px solid rgba(0,180,255,.2);border-radius:10px;padding:.55rem .8rem;display:flex;gap:.5rem;align-items:center;pointer-events:all';
     ctrlHud.innerHTML = `
       <button id="sl-pause" style="background:rgba(0,180,255,.12);border:1px solid rgba(0,180,255,.3);color:rgba(0,200,255,.85);border-radius:5px;padding:.18rem .55rem;cursor:pointer;font-family:Orbitron,monospace;font-size:.6rem;letter-spacing:.05em">&#9654;</button>
@@ -2750,6 +2772,7 @@ function startIdentityCanvas() {
 
     // -- TOOLTIP
     const tip = document.createElement('div');
+    tip.dataset.solarTip = '1';
     tip.style.cssText = 'position:absolute;display:none;background:rgba(0,5,20,.92);border:1px solid rgba(0,220,255,.4);border-radius:10px;padding:.55rem .85rem;font-family:"DM Sans",sans-serif;font-size:.78rem;color:#e8f4ff;pointer-events:none;z-index:30;backdrop-filter:blur(8px);box-shadow:0 0 20px rgba(0,220,255,.2)';
     container.appendChild(tip);
 
