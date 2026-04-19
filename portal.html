@@ -2405,7 +2405,9 @@ function startIdentityCanvas() {
 
   // If called before layout, retry after a frame
   const _testRect = canvas.getBoundingClientRect();
+  console.log('[Solar] canvas rect:', _testRect.width, 'x', _testRect.height, '| parent:', canvas.parentElement.offsetWidth, 'x', canvas.parentElement.offsetHeight);
   if (_testRect.width < 10 || _testRect.height < 10) {
+    console.log('[Solar] dimensions too small, retrying...');
     setTimeout(startIdentityCanvas, 80);
     return;
   }
@@ -2441,8 +2443,6 @@ function startIdentityCanvas() {
 
   // ── Planet data (real relative values)
   const SUN_R = 28;
-  const AU = 130; // pixels per AU at zoom=1
-
   const PLANETS = [
     {
       name: 'Mercury', au: 0.387, ecc: 0.206, period: 87.97, r: 3.8, angle: 0.8,
@@ -2974,6 +2974,16 @@ function startIdentityCanvas() {
   function draw() {
     if (!paused) simDay += simSpeed / 60;
     frameT++;
+
+    // Debug: first frame draw a red rect to confirm canvas is working
+    if (frameT === 1) {
+      console.log('[Solar] draw() running! CW='+CW+' CH='+CH+' AU='+AU.toFixed(2));
+      ctx.fillStyle = 'red';
+      ctx.fillRect(10, 10, 200, 40);
+      ctx.fillStyle = 'white';
+      ctx.font = '14px monospace';
+      ctx.fillText('CW=' + CW + ' CH=' + CH + ' AU=' + AU.toFixed(1), 15, 35);
+    }
 
     drawBackground(frameT);
 
