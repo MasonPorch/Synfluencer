@@ -169,6 +169,7 @@ body::after{
   background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
 }
 </style>
+<link rel="stylesheet" href="/synfluencer-mobile.css">
 </head>
 <body>
 
@@ -208,9 +209,10 @@ body::after{
 </div>
 
 <script>
-// Generate stars
+// Generate stars — reduced count on mobile for performance
 const stars = document.getElementById('stars');
-for (let i = 0; i < 180; i++) {
+const starCount = window.innerWidth < 768 ? 60 : 180;
+for (let i = 0; i < starCount; i++) {
   const s = document.createElement('div');
   s.className = 'star';
   const size = Math.random() * 2 + 0.5;
@@ -225,5 +227,6 @@ for (let i = 0; i < 180; i++) {
   stars.appendChild(s);
 }
 </script>
+<script src="/synfluencer-mobile.js" defer></script>
 </body>
 </html>
