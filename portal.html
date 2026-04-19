@@ -2404,575 +2404,509 @@ function startIdentityCanvas() {
   const canvas = document.getElementById('identity-canvas');
   if (!canvas) return;
 
-  // Kill animation loop
   if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
-
-  // Destroy old WebGL context properly
   if (window._solarRenderer) {
-    try {
-      window._solarRenderer.setAnimationLoop(null);
-      window._solarRenderer.forceContextLoss();
-      window._solarRenderer.dispose();
-    } catch(e) {}
+    try { window._solarRenderer.setAnimationLoop(null); window._solarRenderer.forceContextLoss(); window._solarRenderer.dispose(); } catch(e) {}
     window._solarRenderer = null;
   }
 
   const wrap = canvas.parentElement;
   canvas.style.display = 'none';
 
-  // Clean container
-  let container = document.getElementById('solar-3d-container');
-  if (container) { container.innerHTML = ''; }
+  let ctr = document.getElementById('solar-3d-container');
+  if (ctr) { ctr.innerHTML = ''; }
   else {
-    container = document.createElement('div');
-    container.id = 'solar-3d-container';
-    container.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#000308;overflow:hidden';
-    wrap.appendChild(container);
+    ctr = document.createElement('div');
+    ctr.id = 'solar-3d-container';
+    ctr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#000205;overflow:hidden';
+    wrap.appendChild(ctr);
   }
 
-  // Wait for Three.js if not loaded
   if (typeof THREE === 'undefined') { setTimeout(startIdentityCanvas, 100); return; }
 
   const W = wrap.offsetWidth || 900, H = wrap.offsetHeight || 520;
 
-  // ============================================================
+  // ===================================================================
   // RENDERER
-  // ============================================================
+  // ===================================================================
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(W, H);
-  renderer.setClearColor(0x000308, 1);
+  renderer.setClearColor(0x000205, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab';
-  container.appendChild(renderer.domElement);
+  ctr.appendChild(renderer.domElement);
   window._solarRenderer = renderer;
 
-  // ============================================================
-  // SCENE & CAMERA
-  // ============================================================
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 80000);
-  camera.position.set(0, 320, 550);
+  const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 90000);
+  camera.position.set(0, 300, 520);
   camera.lookAt(0, 0, 0);
 
-  // ============================================================
-  // ORBIT CONTROLS (inline, pan-only mode)
-  // ============================================================
-  const ctrl = (function makeCtrl(cam, dom) {
-    const target = new THREE.Vector3(0, 0, 0);
-    const sph = new THREE.Spherical(), sphD = new THREE.Spherical();
-    let scale = 1;
-    const panOffset = new THREE.Vector3();
-    let isDragging = false;
-    let lastX = 0, lastY = 0;
-    const MIN_DIST = 40, MAX_DIST = 5000;
+  // ===================================================================
+  // INLINE ORBIT CONTROLS - ROTATE ONLY, SUN LOCKED CENTER
+  // ===================================================================
+  const orbitCtrl = (function(cam, dom) {
+    const target = new THREE.Vector3(0,0,0);
+    const sph = new THREE.Spherical().setFromVector3(new THREE.Vector3().copy(cam.position).sub(target));
+    const sphDelta = new THREE.Spherical();
+    let scale = 1, isDragging = false, lastX = 0, lastY = 0;
+    const MIN_DIST = 60, MAX_DIST = 4000;
+    const EPS = 0.000001;
 
     function update() {
-      const offset = new THREE.Vector3().copy(cam.position).sub(target);
-      const q = new THREE.Quaternion().setFromUnitVectors(cam.up, new THREE.Vector3(0,1,0));
-      offset.applyQuaternion(q);
-      sph.setFromVector3(offset);
-      // Damping
-      sph.theta += sphD.theta * 0.08;
-      sph.phi += sphD.phi * 0.08;
-      sphD.theta *= 0.92; sphD.phi *= 0.92;
-      sph.phi = Math.max(0.05, Math.min(Math.PI * 0.48, sph.phi));
-      sph.radius = Math.max(MIN_DIST, Math.min(MAX_DIST, sph.radius * scale));
+      sph.theta += sphDelta.theta * 0.055;
+      sph.phi   += sphDelta.phi   * 0.055;
+      sphDelta.theta *= 0.90; sphDelta.phi *= 0.90;
+      sph.phi = Math.max(EPS, Math.min(Math.PI * 0.46, sph.phi));
+      sph.radius = Math.max(MIN_DIST, Math.min(MAX_DIST, sph.radius * (1 + (scale-1)*0.1)));
       scale = 1 + (scale - 1) * 0.88;
-      target.add(panOffset); panOffset.multiplyScalar(0);
-      offset.setFromSpherical(sph).applyQuaternion(q.invert());
-      cam.position.copy(target).add(offset);
+      const off = new THREE.Vector3().setFromSpherical(sph);
+      cam.position.copy(target).add(off);
       cam.lookAt(target);
     }
 
-    // Pan only (no orbit) - left drag = pan
-    dom.addEventListener('mousedown', e => {
-      isDragging = true; lastX = e.clientX; lastY = e.clientY;
-      dom.style.cursor = 'grabbing';
-    });
+    dom.addEventListener('mousedown', e => { if(e.button===0){isDragging=true; lastX=e.clientX; lastY=e.clientY; dom.style.cursor='grabbing';} });
     window.addEventListener('mousemove', e => {
       if (!isDragging) return;
-      const dx = e.clientX - lastX, dy = e.clientY - lastY;
-      lastX = e.clientX; lastY = e.clientY;
-      const dist = cam.position.distanceTo(target);
-      const f = dist / dom.clientHeight * 1.2;
-      const right = new THREE.Vector3().crossVectors(
-        cam.getWorldDirection(new THREE.Vector3()), cam.up).normalize();
-      panOffset.addScaledVector(right, -dx * f);
-      panOffset.addScaledVector(cam.up, dy * f);
+      const dx = e.clientX-lastX, dy = e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+      sphDelta.theta -= 2*Math.PI*dx/dom.clientWidth  * 0.5;
+      sphDelta.phi   -= 2*Math.PI*dy/dom.clientHeight * 0.5;
     });
-    window.addEventListener('mouseup', () => { isDragging = false; dom.style.cursor = 'grab'; });
-    dom.addEventListener('wheel', e => {
-      e.preventDefault();
-      scale *= e.deltaY > 0 ? 1.08 : 0.92;
-    }, { passive: false });
+    window.addEventListener('mouseup', () => { isDragging=false; dom.style.cursor='grab'; });
+    dom.addEventListener('wheel', e => { e.preventDefault(); scale *= e.deltaY>0 ? 1.09 : 0.91; }, {passive:false});
     dom.addEventListener('contextmenu', e => e.preventDefault());
-
     return { update, target };
   })(camera, renderer.domElement);
 
-  // ============================================================
-  // LIGHTING
-  // ============================================================
-  // Sun light - strong but not overpowering
-  const sunLight = new THREE.PointLight(0xfff5e0, 3.5, 0, 1.6);
-  sunLight.position.set(0, 0, 0);
-  sunLight.castShadow = false; // perf
-  scene.add(sunLight);
-  // Soft fill from opposite side to prevent pure-black shadows
-  scene.add(new THREE.AmbientLight(0x0d0d2a, 0.7));
-  const fillLight = new THREE.DirectionalLight(0x1a2a44, 0.4);
-  fillLight.position.set(-400, 100, -400); scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0x0a1a33, 0.25);
-  rimLight.position.set(200, -100, 300); scene.add(rimLight);
+  // ===================================================================
+  // LIGHTING - cinematic, balanced
+  // ===================================================================
+  const sunPointLight = new THREE.PointLight(0xfff0d0, 3.8, 0, 1.5);
+  sunPointLight.position.set(0,0,0);
+  scene.add(sunPointLight);
+  scene.add(new THREE.AmbientLight(0x080818, 0.6));
+  const fillA = new THREE.DirectionalLight(0x1a2a4a, 0.35);
+  fillA.position.set(-600, 200, -400); scene.add(fillA);
+  const fillB = new THREE.DirectionalLight(0x0a1428, 0.2);
+  fillB.position.set(400, -150, 500); scene.add(fillB);
 
-  // ============================================================
-  // STARFIELD + MILKY WAY
-  // ============================================================
-  (function() {
-    const sv = []; for (let i = 0; i < 9000; i++) {
-      const r = 14000 + Math.random()*8000, t = Math.random()*Math.PI*2, p = Math.acos(2*Math.random()-1);
-      sv.push(r*Math.sin(p)*Math.cos(t), r*Math.sin(p)*Math.sin(t), r*Math.cos(p));
+  // ===================================================================
+  // STARS + MILKY WAY
+  // ===================================================================
+  (function buildStars() {
+    const v=[], v2=[], v3=[];
+    for(let i=0;i<11000;i++){
+      const r=15000+Math.random()*9000,t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1);
+      v.push(r*Math.sin(p)*Math.cos(t),r*Math.sin(p)*Math.sin(t),r*Math.cos(p));
     }
-    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3));
-    scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color:0xffffff, size:1.8, sizeAttenuation:false, transparent:true, opacity:0.8 })));
-    // Blue/warm star tints
-    const sv2 = []; for (let i = 0; i < 1500; i++) {
-      const r = 13000+Math.random()*6000, t = Math.random()*Math.PI*2, p = Math.acos(2*Math.random()-1);
-      sv2.push(r*Math.sin(p)*Math.cos(t), r*Math.sin(p)*Math.sin(t), r*Math.cos(p));
+    for(let i=0;i<1800;i++){
+      const r=13000+Math.random()*5000,t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1);
+      v2.push(r*Math.sin(p)*Math.cos(t),r*Math.sin(p)*Math.sin(t),r*Math.cos(p));
     }
-    const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(sv2, 3));
-    scene.add(new THREE.Points(sg2, new THREE.PointsMaterial({ color:0x99bbff, size:2.2, sizeAttenuation:false, transparent:true, opacity:0.4 })));
-    // Milky way band
-    const mv = []; for (let i = 0; i < 4000; i++) {
-      const t2 = Math.random()*Math.PI*2, spread = (Math.random()-0.5)*0.28;
-      mv.push(15000*Math.cos(t2), 15000*Math.sin(spread)*500, 15000*Math.sin(t2));
+    for(let i=0;i<5000;i++){
+      const t=Math.random()*Math.PI*2, sp=(Math.random()-0.5)*0.22;
+      const r=16000; v3.push(r*Math.cos(t),r*Math.sin(sp)*450,r*Math.sin(t));
     }
-    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(mv, 3));
-    scene.add(new THREE.Points(mg, new THREE.PointsMaterial({ color:0x8866cc, size:1.4, sizeAttenuation:false, transparent:true, opacity:0.18 })));
+    const sg=g=>{ const b=new THREE.BufferGeometry(); b.setAttribute('position',new THREE.Float32BufferAttribute(g,3)); return b; };
+    scene.add(new THREE.Points(sg(v),  new THREE.PointsMaterial({color:0xffffff,size:1.9,sizeAttenuation:false,transparent:true,opacity:0.82})));
+    scene.add(new THREE.Points(sg(v2), new THREE.PointsMaterial({color:0xaabbff,size:2.3,sizeAttenuation:false,transparent:true,opacity:0.38})));
+    scene.add(new THREE.Points(sg(v3), new THREE.PointsMaterial({color:0x9977cc,size:1.5,sizeAttenuation:false,transparent:true,opacity:0.16})));
   })();
 
-  // ============================================================
-  // SUN
-  // ============================================================
-  const SUN_R = 24;
+  // ===================================================================
+  // SUN - ultra premium
+  // ===================================================================
+  const SUN_R = 26;
 
   function makeSunTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d');
-    const g = x.createRadialGradient(256,256,0,256,256,256);
-    g.addColorStop(0,'#fff9e0'); g.addColorStop(0.15,'#ffe566'); g.addColorStop(0.4,'#ffa800');
-    g.addColorStop(0.7,'#e05500'); g.addColorStop(1,'#7a1a00');
-    x.fillStyle = g; x.fillRect(0,0,512,512);
-    // Granulation
-    for (let i = 0; i < 280; i++) {
-      const gx = Math.random()*512, gy = Math.random()*512, gr = 4+Math.random()*20;
-      const ng = x.createRadialGradient(gx,gy,0,gx,gy,gr);
-      ng.addColorStop(0,`rgba(255,240,120,${0.06+Math.random()*0.1})`); ng.addColorStop(1,'transparent');
-      x.fillStyle = ng; x.beginPath(); x.arc(gx,gy,gr,0,Math.PI*2); x.fill();
+    const c=document.createElement('canvas'); c.width=c.height=1024;
+    const x=c.getContext('2d');
+    const g=x.createRadialGradient(512,512,0,512,512,512);
+    g.addColorStop(0,   '#fffde0');
+    g.addColorStop(0.08,'#fff5a0');
+    g.addColorStop(0.22,'#ffd84a');
+    g.addColorStop(0.45,'#ff9900');
+    g.addColorStop(0.7, '#e04a00');
+    g.addColorStop(0.88,'#8a1800');
+    g.addColorStop(1,   '#3a0800');
+    x.fillStyle=g; x.fillRect(0,0,1024,1024);
+    // Granulation cells
+    for(let i=0;i<500;i++){
+      const gx=Math.random()*1024,gy=Math.random()*1024,gr=3+Math.random()*22;
+      const ng=x.createRadialGradient(gx,gy,0,gx,gy,gr);
+      ng.addColorStop(0,`rgba(255,245,140,${0.05+Math.random()*0.12})`); ng.addColorStop(1,'transparent');
+      x.fillStyle=ng; x.beginPath(); x.arc(gx,gy,gr,0,Math.PI*2); x.fill();
     }
-    // Solar flare streaks
-    for (let i = 0; i < 8; i++) {
-      const angle = (i/8)*Math.PI*2 + Math.random()*0.3;
-      const len = 40+Math.random()*60;
-      x.save(); x.translate(256,256); x.rotate(angle);
-      const fg = x.createLinearGradient(200,0,256+len,0);
-      fg.addColorStop(0,'rgba(255,200,50,0)'); fg.addColorStop(0.3,'rgba(255,200,50,0.25)');
-      fg.addColorStop(0.6,'rgba(255,180,30,0.15)'); fg.addColorStop(1,'rgba(255,200,50,0)');
-      x.fillStyle = fg; x.fillRect(200,-3,len+56,6); x.restore();
+    // Solar flares
+    for(let i=0;i<12;i++){
+      const a=(i/12)*Math.PI*2+Math.random()*0.2, len=60+Math.random()*120;
+      x.save(); x.translate(512,512); x.rotate(a);
+      const fg=x.createLinearGradient(380,0,512+len,0);
+      fg.addColorStop(0,'rgba(255,200,50,0)'); fg.addColorStop(0.35,'rgba(255,195,60,0.28)'); fg.addColorStop(0.65,'rgba(255,170,30,0.15)'); fg.addColorStop(1,'rgba(255,200,50,0)');
+      x.fillStyle=fg; x.fillRect(380,-4,len+132,8); x.restore();
+    }
+    // Profile circle
+    if(currentUser&&currentUser.avatar_url){
+      const img=new Image(); img.crossOrigin='anonymous';
+      img.onload=()=>{
+        x.save(); x.beginPath(); x.arc(512,512,160,0,Math.PI*2); x.clip();
+        x.drawImage(img,352,352,320,320); x.restore();
+        sunMesh.material.map.needsUpdate=true; sunMesh.material.emissiveMap.needsUpdate=true;
+      };
+      img.src=currentUser.avatar_url;
     }
     return new THREE.CanvasTexture(c);
   }
 
-  const sunTex = makeSunTex();
-  const sunMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(SUN_R, 64, 64),
-    new THREE.MeshStandardMaterial({ map:sunTex, emissiveMap:sunTex, emissive:new THREE.Color(1,0.55,0.05), emissiveIntensity:1.6, roughness:1, metalness:0 })
+  const sunTex=makeSunTex();
+  const sunMesh=new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_R,64,64),
+    new THREE.MeshStandardMaterial({map:sunTex,emissiveMap:sunTex,emissive:new THREE.Color(1,0.52,0.04),emissiveIntensity:1.8,roughness:1,metalness:0})
   );
   scene.add(sunMesh);
 
-  // Corona glow sprites
-  [[2.2,0.38],[3.5,0.18],[5.5,0.08],[9.0,0.04]].forEach(([s,o]) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color:0xff9900, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false }));
-    sp.scale.set(SUN_R*s*2, SUN_R*s*2, 1); scene.add(sp);
+  // Corona sprites - layered
+  [[1.55,0.55,0xff9900],[2.2,0.28,0xff7700],[3.5,0.14,0xff5500],[6.0,0.06,0xff3300],[11,0.025,0xff2200]].forEach(([s,o,col])=>{
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({color:col,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));
+    sp.scale.set(SUN_R*s*2,SUN_R*s*2,1); scene.add(sp);
   });
-  // White inner hotspot
-  const hotspot = new THREE.Sprite(new THREE.SpriteMaterial({ color:0xffffff, transparent:true, opacity:0.22, blending:THREE.AdditiveBlending, depthWrite:false }));
-  hotspot.scale.set(SUN_R*1.5*2, SUN_R*1.5*2, 1); scene.add(hotspot);
+  const hotspot=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffffff,transparent:true,opacity:0.28,blending:THREE.AdditiveBlending,depthWrite:false}));
+  hotspot.scale.set(SUN_R*1.35*2,SUN_R*1.35*2,1); scene.add(hotspot);
 
-  // ============================================================
+  // ===================================================================
   // PROFILE HOLOGRAM ABOVE SUN
-  // ============================================================
-  // *** CHANGE THIS URL to swap the profile picture hologram ***
-  const PROFILE_HOLOGRAM_URL = ''; // Leave empty to use phoenix emoji, or set to image URL
+  // ===================================================================
+  // *** SWAP THIS URL to change the hologram image ***
+  const HOLOGRAM_IMAGE_URL = (currentUser&&currentUser.avatar_url)||'';
 
-  function makeProfileHoloTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d');
+  function makeProfileHoloCanvas() {
+    const c=document.createElement('canvas'); c.width=c.height=512;
+    const x=c.getContext('2d');
     x.clearRect(0,0,512,512);
-    // Outer glow ring
-    const og = x.createRadialGradient(256,256,150,256,256,256);
-    og.addColorStop(0,'rgba(0,220,255,0)'); og.addColorStop(0.7,'rgba(0,220,255,0.08)');
-    og.addColorStop(0.88,'rgba(0,220,255,0.45)'); og.addColorStop(0.95,'rgba(120,240,255,0.7)');
+    // Glow ring
+    const og=x.createRadialGradient(256,256,145,256,256,256);
+    og.addColorStop(0,'rgba(0,220,255,0)'); og.addColorStop(0.68,'rgba(0,220,255,0.06)');
+    og.addColorStop(0.84,'rgba(0,220,255,0.42)'); og.addColorStop(0.93,'rgba(160,255,255,0.72)');
     og.addColorStop(1,'rgba(0,220,255,0)');
-    x.fillStyle = og; x.fillRect(0,0,512,512);
-    // Inner dark circle
-    const ig = x.createRadialGradient(256,256,0,256,256,145);
-    ig.addColorStop(0,'rgba(0,10,30,0.88)'); ig.addColorStop(0.8,'rgba(0,8,25,0.82)'); ig.addColorStop(1,'rgba(0,15,40,0.6)');
-    x.fillStyle = ig; x.beginPath(); x.arc(256,256,145,0,Math.PI*2); x.fill();
+    x.fillStyle=og; x.fillRect(0,0,512,512);
+    // Dark bg inside
+    const ig=x.createRadialGradient(256,256,0,256,256,140);
+    ig.addColorStop(0,'rgba(0,8,28,0.90)'); ig.addColorStop(1,'rgba(0,10,35,0.72)');
+    x.fillStyle=ig; x.beginPath(); x.arc(256,256,142,0,Math.PI*2); x.fill();
     // Scanlines
-    for (let i = 0; i < 512; i += 5) { x.fillStyle = 'rgba(0,220,255,0.03)'; x.fillRect(0,i,512,2); }
-    // Neon border circles
-    x.strokeStyle = 'rgba(0,220,255,0.9)'; x.lineWidth = 3.5;
-    x.beginPath(); x.arc(256,256,148,0,Math.PI*2); x.stroke();
-    x.strokeStyle = 'rgba(0,200,255,0.35)'; x.lineWidth = 1.5;
-    x.beginPath(); x.arc(256,256,162,0,Math.PI*2); x.stroke();
-    // Tick marks around ring
-    for (let i = 0; i < 24; i++) {
-      const a = (i/24)*Math.PI*2;
-      const r1 = 150, r2 = i%6===0 ? 168 : 158;
-      x.strokeStyle = `rgba(0,220,255,${i%6===0?0.9:0.45})`; x.lineWidth = i%6===0?2.5:1.2;
+    for(let i=0;i<512;i+=4){x.fillStyle='rgba(0,220,255,0.028)';x.fillRect(0,i,512,2);}
+    // Neon border
+    x.strokeStyle='rgba(0,220,255,0.92)'; x.lineWidth=3.8;
+    x.beginPath(); x.arc(256,256,145,0,Math.PI*2); x.stroke();
+    x.strokeStyle='rgba(0,200,255,0.32)'; x.lineWidth=1.5;
+    x.beginPath(); x.arc(256,256,160,0,Math.PI*2); x.stroke();
+    // Tick marks
+    for(let i=0;i<36;i++){
+      const a=(i/36)*Math.PI*2, r1=148, r2=i%9===0?170:i%3===0?162:156;
+      x.strokeStyle=`rgba(0,220,255,${i%9===0?0.95:i%3===0?0.55:0.28})`; x.lineWidth=i%9===0?2.8:1.1;
       x.beginPath(); x.moveTo(256+r1*Math.cos(a),256+r1*Math.sin(a)); x.lineTo(256+r2*Math.cos(a),256+r2*Math.sin(a)); x.stroke();
     }
-    // Load PFP or draw phoenix
-    const pfpUrl = (PROFILE_HOLOGRAM_URL || (currentUser && currentUser.avatar_url)) || '';
-    if (pfpUrl) {
-      const img = new Image(); img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        x.save(); x.beginPath(); x.arc(256,256,138,0,Math.PI*2); x.clip();
-        x.drawImage(img,118,118,276,276); x.restore();
-        // Re-apply scanlines over image
-        for (let i=0;i<512;i+=5){x.fillStyle='rgba(0,220,255,0.025)';x.fillRect(0,i,512,2);}
-        profileHoloMesh.material.map.needsUpdate = true;
+    // Image or phoenix
+    if(HOLOGRAM_IMAGE_URL){
+      const img=new Image(); img.crossOrigin='anonymous';
+      img.onload=()=>{
+        x.save(); x.beginPath(); x.arc(256,256,135,0,Math.PI*2); x.clip();
+        x.drawImage(img,121,121,270,270); x.restore();
+        for(let si=0;si<512;si+=4){x.fillStyle='rgba(0,220,255,0.022)';x.fillRect(0,si,512,2);}
+        profileHoloMat.map.needsUpdate=true;
       };
-      img.src = pfpUrl;
+      img.src=HOLOGRAM_IMAGE_URL;
     } else {
-      // Phoenix emoji placeholder
-      x.font = '140px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.shadowColor = '#ff3cac'; x.shadowBlur = 30;
-      x.fillStyle = 'rgba(255,80,180,0.95)';
-      x.fillText('\uD83E\uDD85', 256, 256);
+      x.font='148px serif'; x.textAlign='center'; x.textBaseline='middle';
+      x.shadowColor='#ff3cac'; x.shadowBlur=35;
+      x.fillStyle='rgba(255,70,172,0.95)';
+      x.fillText('\uD83E\uDD85',256,256);
     }
-    // "SYNFLUENCER" text arc
-    x.save(); x.translate(256,256); x.font = 'bold 18px "Orbitron","DM Sans",sans-serif';
-    x.fillStyle = 'rgba(0,220,255,0.8)'; x.textAlign = 'center'; x.letterSpacing = '4px';
-    x.shadowColor = '#00d4ff'; x.shadowBlur = 8;
-    for (let ci=0; ci<'SYNFLUENCER'.length; ci++) {
-      const a = -Math.PI/2 - 0.55 + ci*0.11;
-      x.save(); x.rotate(a+0.045*5); x.translate(0,-128); x.fillText('SYNFLUENCER'[ci],0,0); x.restore();
+    // "SYNFLUENCER" arc
+    x.font='bold 16px "Orbitron",monospace'; x.fillStyle='rgba(0,220,255,0.78)';
+    x.shadowColor='#00d4ff'; x.shadowBlur=7;
+    const label='SYNFLUENCER';
+    for(let ci=0;ci<label.length;ci++){
+      const a=-Math.PI/2-0.52+ci*0.1;
+      x.save(); x.translate(256,256); x.rotate(a+0.044*label.length/2);
+      x.translate(0,-128); x.fillText(label[ci],0,0); x.restore();
     }
-    x.restore();
-    return new THREE.CanvasTexture(c);
+    return c;
   }
 
-  const profileHoloTex = makeProfileHoloTex();
-  const profileHoloMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(SUN_R*4.5, SUN_R*4.5),
-    new THREE.MeshBasicMaterial({ map:profileHoloTex, transparent:true, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false })
-  );
-  profileHoloMesh.position.set(0, SUN_R*2.8, 0);
-  scene.add(profileHoloMesh);
+  const profileHoloCanvas=makeProfileHoloCanvas();
+  const profileHoloMat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(profileHoloCanvas),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0.92});
+  const profileHoloSprite=new THREE.Sprite(profileHoloMat);
+  profileHoloSprite.scale.set(SUN_R*5.5,SUN_R*5.5,1);
+  profileHoloSprite.position.set(0,SUN_R*3.0,0);
+  scene.add(profileHoloSprite);
 
-  // ============================================================
-  // PLANETS & SOCIAL HOLOGRAMS
-  // ============================================================
-  const AU = 28;
+  // ===================================================================
+  // PLANET + SOCIAL DATA
+  // ===================================================================
+  const AU=32; // slightly expanded for breathing room
 
-  // PROFILE_LINKS: swap these URLs for the actual user's profiles
-  const PLANETS_DATA = [
-    { name:'Instagram', color:0xE1306C, emCol:0x6B0025, au:0.39, ecc:0.10, period:180,  r:5.2,  tilt:3,   icon:'\uD83D\uDCF8', link:'https://instagram.com',  bg:'#833ab4,#fd1d1d,#fcb045' },
-    { name:'TikTok',    color:0x010101, emCol:0x001a1a, au:0.72, ecc:0.07, period:350,  r:7.0,  tilt:177, icon:'\uD83C\uDFB5', link:'https://tiktok.com',     bg:'#010101,#ff0050,#69C9D0' },
-    { name:'YouTube',   color:0xFF0000, emCol:0x660000, au:1.00, ecc:0.02, period:550,  r:7.4,  tilt:23,  icon:'\u25B6\uFE0F',  link:'https://youtube.com',   bg:'#ff0000,#282828' },
-    { name:'X',         color:0x14171A, emCol:0x333333, au:1.52, ecc:0.09, period:900,  r:5.5,  tilt:25,  icon:'\u2716',        link:'https://x.com',         bg:'#14171A,#657786' },
-    { name:'Reddit',    color:0xFF4500, emCol:0x7a2000, au:2.80, ecc:0.05, period:2400, r:13.5, tilt:3,   icon:'\uD83D\uDC7E', link:'https://reddit.com',     bg:'#ff4500,#ff6534', rings:true },
-    { name:'Discord',   color:0x5865F2, emCol:0x1a2280, au:4.20, ecc:0.04, period:4200, r:11.0, tilt:27,  icon:'\uD83C\uDFAE', link:'https://discord.com',    bg:'#5865F2,#404eed', rings:true },
-    { name:'LinkedIn',  color:0x0077B5, emCol:0x003355, au:5.80, ecc:0.05, period:6800, r:9.0,  tilt:98,  icon:'\uD83D\uDCBC', link:'https://linkedin.com',   bg:'#0077B5,#005580' },
-    { name:'Pinterest', color:0xE60023, emCol:0x770010, au:7.20, ecc:0.04, period:9500, r:8.0,  tilt:28,  icon:'\uD83D\uDCCC', link:'https://pinterest.com',  bg:'#E60023,#ad081b' },
-    { name:'Snapchat',  color:0xFFFC00, emCol:0x888800, au:9.00, ecc:0.03, period:12000,r:7.5,  tilt:0,   icon:'\uD83D\uDC7B', link:'https://snapchat.com',   bg:'#FFFC00,#f5f500' },
+  const PLANETS=[
+    {name:'Instagram',  icon:'\uD83D\uDCF8', link:'https://instagram.com',  color:0xC13584, em:0x4a0020, au:0.48, ecc:0.10, period:240,   r:5.8,  tilt:3,   bg:['#833ab4','#fd1d1d','#fcb045'], rings:false},
+    {name:'TikTok',     icon:'\uD83C\uDFB5', link:'https://tiktok.com',     color:0x010101, em:0x002020, au:0.82, ecc:0.07, period:480,   r:7.2,  tilt:177, bg:['#010101','#ff0050','#69C9D0'], rings:false},
+    {name:'YouTube',    icon:'\u25B6',        link:'https://youtube.com',    color:0xFF0000, em:0x550000, au:1.15, ecc:0.02, period:700,   r:7.8,  tilt:23,  bg:['#ff0000','#111111'],           rings:false},
+    {name:'X',          icon:'\u2716',        link:'https://x.com',          color:0x222222, em:0x111111, au:1.72, ecc:0.09, period:1100,  r:5.8,  tilt:25,  bg:['#14171A','#657786'],           rings:false},
+    {name:'Reddit',     icon:'\uD83D\uDC7E',  link:'https://reddit.com',     color:0xFF4500, em:0x661500, au:3.0,  ecc:0.05, period:2800,  r:14.5, tilt:3,   bg:['#ff4500','#cc2200'],           rings:true, ringColor:'#FF4500'},
+    {name:'Discord',    icon:'\uD83C\uDFAE',  link:'https://discord.com',    color:0x5865F2, em:0x121a88, au:4.6,  ecc:0.04, period:5000,  r:12.0, tilt:27,  bg:['#5865F2','#404EED'],           rings:true, ringColor:'#7986f5'},
+    {name:'LinkedIn',   icon:'\uD83D\uDCBC',  link:'https://linkedin.com',   color:0x0077B5, em:0x002244, au:6.2,  ecc:0.05, period:7800,  r:9.5,  tilt:98,  bg:['#0077B5','#005580'],           rings:false},
+    {name:'Pinterest',  icon:'\uD83D\uDCCC',  link:'https://pinterest.com',  color:0xE60023, em:0x550008, au:7.8,  ecc:0.04, period:11000, r:8.5,  tilt:28,  bg:['#E60023','#ad081b'],           rings:false},
+    {name:'Snapchat',   icon:'\uD83D\uDC7B',  link:'https://snapchat.com',   color:0xFFFC00, em:0x555500, au:9.8,  ecc:0.03, period:14500, r:8.0,  tilt:0,   bg:['#FFFC00','#e8e800'],           rings:false},
   ];
 
+  function hex2rgb(hex){ try{const n=parseInt(hex.replace('#',''),16);return[n>>16,(n>>8)&255,n&255];}catch(e){return[128,128,128];} }
+  function lighterHex(hex,a){const[r,g,b]=hex2rgb(hex);return`rgb(${Math.min(255,r+a)},${Math.min(255,g+a)},${Math.min(255,b+a)})`;}
+
   function makePlanetTex(pd) {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d');
-    // Multi-stop gradient from bg colors
-    const stops = pd.bg.split(',');
-    const g = x.createRadialGradient(170,140,20,256,256,256);
-    g.addColorStop(0, lightenColor(stops[0].trim(), 50));
-    g.addColorStop(0.4, stops[0].trim());
-    g.addColorStop(0.75, stops[stops.length>1?1:0].trim());
-    g.addColorStop(1, '#000');
-    x.fillStyle = g; x.fillRect(0,0,512,512);
-    // Surface bands
-    for (let i = 0; i < 8; i++) {
-      x.fillStyle = `rgba(0,0,0,${0.04+i*0.015})`;
-      x.fillRect(0, i*(512/8), 512, (512/8)*0.6);
+    const c=document.createElement('canvas'); c.width=c.height=512;
+    const x=c.getContext('2d');
+    const [c0,c1,c2]=pd.bg;
+    const g=x.createRadialGradient(165,135,15,256,256,256);
+    g.addColorStop(0,lighterHex(c0,65)); g.addColorStop(0.35,c0);
+    g.addColorStop(0.7,c1||(c0)); g.addColorStop(1,'#060606');
+    x.fillStyle=g; x.fillRect(0,0,512,512);
+    // Bands
+    for(let i=0;i<10;i++){
+      x.fillStyle=`rgba(0,0,0,${0.03+i*0.012})`; x.fillRect(0,i*(512/10),512,512/10*0.55);
     }
-    // Specular highlight
-    const sp = x.createRadialGradient(160,120,5,170,130,160);
-    sp.addColorStop(0,'rgba(255,255,255,0.22)'); sp.addColorStop(1,'transparent');
-    x.fillStyle = sp; x.fillRect(0,0,512,512);
-    // Platform icon centered
-    x.font = '180px serif'; x.textAlign='center'; x.textBaseline='middle';
-    x.shadowColor = stops[0].trim(); x.shadowBlur = 25;
-    x.fillStyle = 'rgba(255,255,255,0.88)';
-    x.fillText(pd.icon, 256, 256);
+    // Specular
+    const sp=x.createRadialGradient(155,118,5,165,128,155);
+    sp.addColorStop(0,'rgba(255,255,255,0.24)'); sp.addColorStop(1,'transparent');
+    x.fillStyle=sp; x.fillRect(0,0,512,512);
+    // Icon
+    x.font='185px serif'; x.textAlign='center'; x.textBaseline='middle';
+    x.shadowColor=c0; x.shadowBlur=28;
+    x.fillStyle='rgba(255,255,255,0.90)';
+    x.fillText(pd.icon,256,256);
     return new THREE.CanvasTexture(c);
   }
 
   function makeHoloTex(pd) {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d');
+    const c=document.createElement('canvas'); c.width=c.height=512;
+    const x=c.getContext('2d');
     x.clearRect(0,0,512,512);
-    // Outer glow
-    const og = x.createRadialGradient(256,256,100,256,256,256);
-    og.addColorStop(0,'rgba(0,220,255,0)'); og.addColorStop(0.65,'rgba(0,220,255,0.05)');
-    og.addColorStop(0.85,'rgba(0,220,255,0.4)'); og.addColorStop(0.95,'rgba(180,255,255,0.65)');
+    const og=x.createRadialGradient(256,256,95,256,256,256);
+    og.addColorStop(0,'rgba(0,220,255,0)'); og.addColorStop(0.62,'rgba(0,220,255,0.06)');
+    og.addColorStop(0.82,'rgba(0,220,255,0.42)'); og.addColorStop(0.93,'rgba(180,255,255,0.68)');
     og.addColorStop(1,'rgba(0,220,255,0)');
-    x.fillStyle = og; x.fillRect(0,0,512,512);
-    // Dark inner fill
-    const ig = x.createRadialGradient(256,256,0,256,256,100);
-    ig.addColorStop(0,'rgba(0,8,25,0.85)'); ig.addColorStop(1,'rgba(0,12,35,0.7)');
-    x.fillStyle = ig; x.beginPath(); x.arc(256,256,108,0,Math.PI*2); x.fill();
-    // Scanlines
-    for (let i=0;i<512;i+=4){ x.fillStyle='rgba(0,220,255,0.025)'; x.fillRect(0,i,512,2); }
-    // Border
-    x.strokeStyle='rgba(0,220,255,0.9)'; x.lineWidth=3;
+    x.fillStyle=og; x.fillRect(0,0,512,512);
+    const ig=x.createRadialGradient(256,256,0,256,256,102);
+    ig.addColorStop(0,'rgba(0,7,24,0.88)'); ig.addColorStop(1,'rgba(0,10,32,0.70)');
+    x.fillStyle=ig; x.beginPath(); x.arc(256,256,108,0,Math.PI*2); x.fill();
+    for(let i=0;i<512;i+=4){x.fillStyle='rgba(0,220,255,0.025)';x.fillRect(0,i,512,2);}
+    x.strokeStyle='rgba(0,220,255,0.92)'; x.lineWidth=3.5;
     x.beginPath(); x.arc(256,256,110,0,Math.PI*2); x.stroke();
-    x.strokeStyle='rgba(0,200,255,0.3)'; x.lineWidth=1.5;
-    x.beginPath(); x.arc(256,256,122,0,Math.PI*2); x.stroke();
-    // Big icon
-    x.font = '110px serif'; x.textAlign='center'; x.textBaseline='middle';
-    x.shadowColor='#00ffff'; x.shadowBlur=22;
+    x.strokeStyle='rgba(0,200,255,0.30)'; x.lineWidth=1.4;
+    x.beginPath(); x.arc(256,256,124,0,Math.PI*2); x.stroke();
+    for(let i=0;i<30;i++){
+      const a=(i/30)*Math.PI*2,r1=112,r2=i%10===0?132:i%5===0?124:118;
+      x.strokeStyle=`rgba(0,220,255,${i%10===0?0.9:i%5===0?0.5:0.25})`; x.lineWidth=i%10===0?2.5:1;
+      x.beginPath(); x.moveTo(256+r1*Math.cos(a),256+r1*Math.sin(a)); x.lineTo(256+r2*Math.cos(a),256+r2*Math.sin(a)); x.stroke();
+    }
+    x.font='118px serif'; x.textAlign='center'; x.textBaseline='middle';
+    x.shadowColor='#00ffff'; x.shadowBlur=25;
     x.fillStyle='rgba(255,255,255,0.95)';
-    x.fillText(pd.icon, 256, 230);
-    // Platform name
-    x.font = 'bold 28px "Orbitron","DM Sans",monospace';
-    x.fillStyle='rgba(0,220,255,0.95)';
-    x.shadowColor='#00d4ff'; x.shadowBlur=12;
-    x.fillText(pd.name.toUpperCase(), 256, 340);
-    // Particle dots
-    for (let i=0;i<20;i++){
-      const px=Math.random()*512, py=Math.random()*512;
-      x.fillStyle=`rgba(0,220,255,${0.15+Math.random()*0.3})`;
-      x.beginPath(); x.arc(px,py,1+Math.random()*2,0,Math.PI*2); x.fill();
+    x.fillText(pd.icon,256,228);
+    x.font='bold 30px "Orbitron","DM Sans",monospace';
+    x.fillStyle='rgba(0,220,255,0.94)';
+    x.shadowColor='#00d4ff'; x.shadowBlur=14;
+    x.fillText(pd.name.toUpperCase(),256,345);
+    // sparkle dots
+    for(let i=0;i<25;i++){
+      x.fillStyle=`rgba(0,220,255,${0.12+Math.random()*0.35})`;
+      x.beginPath(); x.arc(Math.random()*512,Math.random()*512,0.8+Math.random()*2.2,0,Math.PI*2); x.fill();
     }
     return new THREE.CanvasTexture(c);
   }
 
-  function lightenColor(hex, amt) {
-    try {
-      if (!hex.startsWith('#')) return hex;
-      const n = parseInt(hex.slice(1),16);
-      return `rgb(${Math.min(255,(n>>16)+amt)},${Math.min(255,((n>>8)&255)+amt)},${Math.min(255,(n&255)+amt)})`;
-    } catch(e) { return hex; }
-  }
-
-  // Build orbit line for a planet
-  function makeOrbitLine(pd) {
-    const pts = [];
-    for (let j=0;j<=128;j++){
-      const a=j/128*Math.PI*2, dist=pd.au*AU, b=dist*Math.sqrt(1-pd.ecc*pd.ecc), fc=dist*pd.ecc;
-      pts.push(new THREE.Vector3(dist*Math.cos(a)-fc, 0, b*Math.sin(a)));
+  // Rings helper - premium Cassini-style
+  function addRings(mesh, pd) {
+    const rIn=pd.r*1.42, rOut=pd.r*2.65;
+    const rg=new THREE.RingGeometry(rIn,rOut,96);
+    // Fix UV for radial gradient
+    const pos=rg.attributes.position, uv=rg.attributes.uv;
+    for(let k=0;k<pos.count;k++){
+      const vx=pos.getX(k),vz=pos.getZ(k);
+      uv.setXY(k,(Math.sqrt(vx*vx+vz*vz)-rIn)/(rOut-rIn),0.5);
     }
-    return new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: new THREE.Color(pd.color), transparent:true, opacity:0.15 })
-    );
+    const rc=document.createElement('canvas'); rc.width=512; rc.height=8;
+    const rx=rc.getContext('2d');
+    const col=pd.ringColor||'#aaaaaa';
+    const rgrad=rx.createLinearGradient(0,0,512,0);
+    rgrad.addColorStop(0,   'rgba(0,0,0,0)');
+    rgrad.addColorStop(0.06,col+'cc');
+    rgrad.addColorStop(0.28,col+'ff');
+    rgrad.addColorStop(0.38,col+'aa');
+    rgrad.addColorStop(0.43,'rgba(10,10,10,0.08)');  // Cassini Division
+    rgrad.addColorStop(0.48,col+'dd');
+    rgrad.addColorStop(0.62,col+'ff');
+    rgrad.addColorStop(0.78,col+'aa');
+    rgrad.addColorStop(0.9, col+'55');
+    rgrad.addColorStop(1,   'rgba(0,0,0,0)');
+    rx.fillStyle=rgrad; rx.fillRect(0,0,512,8);
+    // Sparkle pass
+    for(let i=0;i<200;i++){
+      const px=Math.random()*512, alpha=Math.random()*0.35;
+      rx.fillStyle=`rgba(255,255,255,${alpha})`; rx.fillRect(px,Math.random()*8,1,1);
+    }
+    const ring=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(rc),side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+    ring.rotation.x=Math.PI/2;
+    mesh.add(ring);
   }
 
-  const planets = [];
-  const orbitLines = [];
+  // ===================================================================
+  // BUILD PLANETS
+  // ===================================================================
+  const planets=[], orbitLines=[];
 
-  PLANETS_DATA.forEach((pd, i) => {
-    // Planet mesh
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(pd.r, 48, 48),
-      new THREE.MeshStandardMaterial({
-        map: makePlanetTex(pd),
-        roughness: 0.7, metalness: 0.08,
-        emissive: new THREE.Color(pd.emCol), emissiveIntensity: 0.12
-      })
+  PLANETS.forEach((pd,i)=>{
+    const mesh=new THREE.Mesh(
+      new THREE.SphereGeometry(pd.r,52,52),
+      new THREE.MeshStandardMaterial({map:makePlanetTex(pd),roughness:0.68,metalness:0.07,emissive:new THREE.Color(pd.em),emissiveIntensity:0.13})
     );
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.rotation.z = THREE.MathUtils.degToRad(pd.tilt || 0);
+    mesh.castShadow=true; mesh.receiveShadow=true;
+    mesh.rotation.z=THREE.MathUtils.degToRad(pd.tilt||0);
 
     // Atmosphere
-    const atmMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(pd.r*1.15, 32, 32),
-      new THREE.MeshBasicMaterial({ color:new THREE.Color(pd.color), transparent:true, opacity:0.07, side:THREE.BackSide, blending:THREE.AdditiveBlending, depthWrite:false })
-    );
-    mesh.add(atmMesh);
+    mesh.add(new THREE.Mesh(
+      new THREE.SphereGeometry(pd.r*1.13,32,32),
+      new THREE.MeshBasicMaterial({color:new THREE.Color(pd.color),transparent:true,opacity:0.065,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false})
+    ));
 
-    // Rings for Reddit & Discord (Saturn-style)
-    if (pd.rings) {
-      const rg = new THREE.RingGeometry(pd.r*1.45, pd.r*2.55, 80);
-      // Fix UVs
-      const pos = rg.attributes.position, uv = rg.attributes.uv;
-      for (let k=0;k<pos.count;k++){
-        const vx=pos.getX(k), vz=pos.getZ(k);
-        const d=Math.sqrt(vx*vx+vz*vz);
-        uv.setXY(k,(d-pd.r*1.45)/(pd.r*1.1),0.5);
-      }
-      const rc=document.createElement('canvas'); rc.width=256; rc.height=8;
-      const rx=rc.getContext('2d');
-      const col='#'+pd.color.toString(16).padStart(6,'0');
-      const rg2=rx.createLinearGradient(0,0,256,0);
-      rg2.addColorStop(0,'rgba(0,0,0,0)'); rg2.addColorStop(0.08,col+'cc');
-      rg2.addColorStop(0.42,col+'ff'); rg2.addColorStop(0.5,'rgba(20,20,20,0.1)');
-      rg2.addColorStop(0.58,col+'ee'); rg2.addColorStop(0.92,col+'88');
-      rg2.addColorStop(1,'rgba(0,0,0,0)');
-      rx.fillStyle=rg2; rx.fillRect(0,0,256,8);
-      const ring=new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(rc), side:THREE.DoubleSide, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
-      ring.rotation.x = Math.PI/2;
-      mesh.add(ring);
-    }
+    if(pd.rings) addRings(mesh, pd);
 
-    // Hologram sprite above planet
-    const holoSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map:makeHoloTex(pd), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.92 })
-    );
-    const hs = pd.r * 5.5;
-    holoSprite.scale.set(hs, hs, 1);
-    holoSprite.position.set(0, pd.r*3.0, 0);
-    mesh.add(holoSprite);
+    // Hologram
+    const hs=pd.r*6.2;
+    const holoSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:makeHoloTex(pd),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.95}));
+    holoSpr.scale.set(hs,hs,1);
+    holoSpr.position.set(0,pd.r*3.2,0);
+    mesh.add(holoSpr);
 
     // Orbit pivot
-    const pivot = new THREE.Object3D();
-    pivot.add(mesh);
-    scene.add(pivot);
+    const pivot=new THREE.Object3D(); pivot.add(mesh); scene.add(pivot);
+    const initAngle=(i/PLANETS.length)*Math.PI*2;
+    mesh.position.set(pd.au*AU*Math.cos(initAngle),0,pd.au*AU*Math.sin(initAngle));
 
-    // Initial angle spread
-    const initAngle = (i/PLANETS_DATA.length)*Math.PI*2;
-    const dist = pd.au*AU;
-    mesh.position.set(dist*Math.cos(initAngle), 0, dist*Math.sin(initAngle));
+    // Orbit line
+    const oPts=[];
+    for(let j=0;j<=128;j++){
+      const a=j/128*Math.PI*2,d=pd.au*AU,b=d*Math.sqrt(1-pd.ecc*pd.ecc),fc=d*pd.ecc;
+      oPts.push(new THREE.Vector3(d*Math.cos(a)-fc,0,b*Math.sin(a)));
+    }
+    const ol=new THREE.Line(new THREE.BufferGeometry().setFromPoints(oPts),new THREE.LineBasicMaterial({color:new THREE.Color(pd.color),transparent:true,opacity:0.14}));
+    scene.add(ol); orbitLines.push(ol);
 
     // Trail
-    const trailPts = Array(120).fill(null).map(()=>new THREE.Vector3());
-    const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPts);
-    const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color:new THREE.Color(pd.color), transparent:true, opacity:0.3 }));
-    scene.add(trailLine);
+    const tp=Array(120).fill(null).map(()=>new THREE.Vector3());
+    const tg=new THREE.BufferGeometry().setFromPoints(tp);
+    const tl=new THREE.Line(tg,new THREE.LineBasicMaterial({color:new THREE.Color(pd.color),transparent:true,opacity:0.28}));
+    scene.add(tl);
 
-    // Orbit path line
-    const ol = makeOrbitLine(pd);
-    scene.add(ol);
-    orbitLines.push(ol);
-
-    planets.push({ ...pd, mesh, pivot, holoSprite, trailLine, trailPts, trailIdx:0, initAngle });
+    planets.push({...pd,mesh,pivot,holoSpr,trailLine:tl,trailPts:tp,trailIdx:0,initAngle});
   });
 
-  // ============================================================
+  // ===================================================================
   // ASTEROID BELT
-  // ============================================================
-  const astV = [];
-  for (let i=0;i<2800;i++){
-    const a=(2.1+Math.random()*0.85)*AU, ang=Math.random()*Math.PI*2, y=(Math.random()-0.5)*6;
+  // ===================================================================
+  const astV=[];
+  for(let i=0;i<3200;i++){
+    const a=(2.3+Math.random()*0.9)*AU, ang=Math.random()*Math.PI*2, y=(Math.random()-.5)*7;
     astV.push(a*Math.cos(ang),y,a*Math.sin(ang));
   }
   const astGeo=new THREE.BufferGeometry(); astGeo.setAttribute('position',new THREE.Float32BufferAttribute(astV,3));
-  const asteroidBelt=new THREE.Points(astGeo, new THREE.PointsMaterial({ color:0xaa9977, size:1.1, transparent:true, opacity:0.55, blending:THREE.AdditiveBlending }));
-  scene.add(asteroidBelt);
+  const astBelt=new THREE.Points(astGeo,new THREE.PointsMaterial({color:0xbbaa88,size:1.15,transparent:true,opacity:0.58,blending:THREE.AdditiveBlending}));
+  scene.add(astBelt);
 
-  // Solar wind particles
-  const swV=[]; for(let i=0;i<600;i++){const a=Math.random()*Math.PI*2,r=22+Math.random()*35,y=(Math.random()-.5)*25;swV.push(r*Math.cos(a),y,r*Math.sin(a));}
+  // Solar wind
+  const swV=[]; for(let i=0;i<700;i++){const a=Math.random()*Math.PI*2,r=24+Math.random()*40,y=(Math.random()-.5)*28;swV.push(r*Math.cos(a),y,r*Math.sin(a));}
   const swGeo=new THREE.BufferGeometry(); swGeo.setAttribute('position',new THREE.Float32BufferAttribute(swV,3));
-  const solarWind=new THREE.Points(swGeo,new THREE.PointsMaterial({color:0xffbb44,size:1.3,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending}));
+  const solarWind=new THREE.Points(swGeo,new THREE.PointsMaterial({color:0xffcc55,size:1.3,transparent:true,opacity:0.32,blending:THREE.AdditiveBlending}));
   scene.add(solarWind);
 
-  // ============================================================
-  // HUD OVERLAY
-  // ============================================================
+  // ===================================================================
+  // HUD
+  // ===================================================================
   const hud=document.createElement('div');
-  hud.style.cssText='position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding-top:1rem;gap:.28rem';
+  hud.style.cssText='position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding-top:.9rem;gap:.25rem';
   const dn=currentUser?(currentUser.display_name||currentUser.username||'MasonPorch'):'MasonPorch';
   const tier=currentUser?(currentUser.tier||'Scout'):'Scout';
   const score=currentUser?(currentUser.influence_score||0):0;
   hud.innerHTML=`
-    <div style="font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:.05em;background:linear-gradient(90deg,#FF2D8F,#C8A0FF,#00C8F0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(255,45,143,.45))">${dn}</div>
-    <div style="font-family:'Orbitron',monospace;font-size:.58rem;letter-spacing:.18em;color:#00C8F0;background:rgba(0,200,240,.1);border:1px solid rgba(0,200,240,.28);border-radius:20px;padding:.18rem .7rem;box-shadow:0 0 10px rgba(0,200,240,.2)">${tier.toUpperCase()} TIER &nbsp;&#183;&nbsp; ${score.toLocaleString()} PTS</div>
+    <div style="font-family:'Syne',sans-serif;font-size:1.55rem;font-weight:800;letter-spacing:.05em;background:linear-gradient(90deg,#FF2D8F 0%,#C8A0FF 50%,#00C8F0 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px rgba(255,45,143,.4))">${dn}</div>
+    <div style="font-family:'Orbitron',monospace;font-size:.56rem;letter-spacing:.18em;color:#00C8F0;background:rgba(0,200,240,.09);border:1px solid rgba(0,200,240,.26);border-radius:20px;padding:.16rem .68rem;box-shadow:0 0 10px rgba(0,200,240,.18)">${tier.toUpperCase()} TIER &nbsp;&bull;&nbsp; ${score.toLocaleString()} PTS</div>
   `;
-  container.appendChild(hud);
+  ctr.appendChild(hud);
 
-  // Controls panel
   const ctrlDiv=document.createElement('div');
-  ctrlDiv.style.cssText='position:absolute;bottom:.65rem;right:.65rem;z-index:20;background:rgba(0,4,18,.85);border:1px solid rgba(0,180,255,.22);border-radius:10px;padding:.5rem .75rem;display:flex;flex-direction:column;gap:.35rem;min-width:170px';
+  ctrlDiv.style.cssText='position:absolute;bottom:.6rem;right:.6rem;z-index:20;background:rgba(0,3,16,.88);border:1px solid rgba(0,180,255,.2);border-radius:11px;padding:.48rem .72rem;display:flex;flex-direction:column;gap:.32rem;min-width:168px';
   ctrlDiv.innerHTML=`
-    <div style="display:flex;gap:.4rem;align-items:center">
-      <button id="sol-pause" style="flex:1;background:rgba(0,180,255,.12);border:1px solid rgba(0,180,255,.3);color:rgba(0,220,255,.9);border-radius:5px;padding:.2rem 0;cursor:pointer;font-family:Orbitron,monospace;font-size:.58rem;letter-spacing:.05em">&#9654; PLAY</button>
-      <span id="sol-date" style="font-family:Orbitron,monospace;font-size:.5rem;color:rgba(0,180,255,.5)">Y0 D0</span>
+    <div style="display:flex;gap:.38rem;align-items:center">
+      <button id="sl-pause" style="flex:1;background:rgba(0,180,255,.1);border:1px solid rgba(0,180,255,.28);color:rgba(0,220,255,.88);border-radius:5px;padding:.18rem 0;cursor:pointer;font-family:Orbitron,monospace;font-size:.55rem;letter-spacing:.04em">&#9654; PLAY</button>
+      <span id="sl-date" style="font-family:Orbitron,monospace;font-size:.48rem;color:rgba(0,180,255,.48)">Y0 D0</span>
     </div>
-    <div style="display:flex;align-items:center;gap:.4rem">
-      <span style="font-family:Orbitron,monospace;font-size:.5rem;color:rgba(0,180,255,.45);white-space:nowrap">SPEED</span>
-      <input id="sol-speed" type="range" min="1" max="5" value="3" style="flex:1;cursor:pointer;accent-color:#00c8f0">
+    <div style="display:flex;align-items:center;gap:.38rem">
+      <span style="font-family:Orbitron,monospace;font-size:.47rem;color:rgba(0,180,255,.42);white-space:nowrap">SPEED</span>
+      <input id="sl-speed" type="range" min="1" max="5" value="3" style="flex:1;cursor:pointer;accent-color:#00c8f0">
     </div>
-    <div style="display:flex;gap:.35rem;flex-wrap:wrap">
-      <button id="tog-orbits"  class="sol-tog on"  style="font-family:Orbitron,monospace;font-size:.48rem;letter-spacing:.04em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.8);border-radius:4px;padding:.18rem .38rem;cursor:pointer">ORBITS</button>
-      <button id="tog-trails"  class="sol-tog on"  style="font-family:Orbitron,monospace;font-size:.48rem;letter-spacing:.04em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.8);border-radius:4px;padding:.18rem .38rem;cursor:pointer">TRAILS</button>
-      <button id="tog-holos"   class="sol-tog on"  style="font-family:Orbitron,monospace;font-size:.48rem;letter-spacing:.04em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.8);border-radius:4px;padding:.18rem .38rem;cursor:pointer">HOLOS</button>
-      <button id="tog-asteroids" class="sol-tog on" style="font-family:Orbitron,monospace;font-size:.48rem;letter-spacing:.04em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.8);border-radius:4px;padding:.18rem .38rem;cursor:pointer">BELT</button>
+    <div style="display:flex;gap:.3rem;flex-wrap:wrap">
+      <button id="tog-orbits"    style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">ORBITS</button>
+      <button id="tog-trails"    style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">TRAILS</button>
+      <button id="tog-holos"     style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">HOLOS</button>
+      <button id="tog-belt"      style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">BELT</button>
     </div>
   `;
-  container.appendChild(ctrlDiv);
+  ctr.appendChild(ctrlDiv);
 
-  // Tooltip
   const tip=document.createElement('div');
-  tip.style.cssText='position:absolute;display:none;background:rgba(0,4,22,.92);border:1px solid rgba(0,220,255,.45);border-radius:9px;padding:.5rem .8rem;font-family:"DM Sans",sans-serif;font-size:.78rem;color:#e8f4ff;pointer-events:none;z-index:30;backdrop-filter:blur(10px);box-shadow:0 0 18px rgba(0,220,255,.2);white-space:nowrap';
-  container.appendChild(tip);
+  tip.style.cssText='position:absolute;display:none;background:rgba(0,3,20,.93);border:1px solid rgba(0,220,255,.42);border-radius:9px;padding:.48rem .78rem;font-family:"DM Sans",sans-serif;font-size:.77rem;color:#e8f4ff;pointer-events:none;z-index:30;backdrop-filter:blur(12px);box-shadow:0 0 18px rgba(0,220,255,.18);white-space:nowrap';
+  ctr.appendChild(tip);
 
-  // Control state
+  // Controls wiring
   let paused=false, simDay=0;
-  const speedMap=[25,120,500,2000,8000];
-  let showOrbits=true, showTrails=true, showHolos=true, showAsteroids=true;
-
-  document.getElementById('sol-pause').addEventListener('click',function(){paused=!paused;this.innerHTML=paused?'&#9654; PLAY':'&#10074;&#10074; PAUSE';});
-  function togBtn(id,setter,key){
-    const b=document.getElementById(id);
-    if(!b)return;
+  const speedMap=[20,100,400,1500,5000];
+  let showOrbits=true,showTrails=true,showHolos=true,showBelt=true;
+  document.getElementById('sl-pause').addEventListener('click',function(){paused=!paused;this.innerHTML=paused?'&#9654; PLAY':'&#10074;&#10074; PAUSE';});
+  function tog(id,getter,setter,objs){
+    const b=document.getElementById(id); if(!b)return;
     b.addEventListener('click',function(){
-      const v=!this.classList.contains('on');
-      setter(v);
-      if(v){this.classList.add('on');this.style.background='rgba(0,200,240,.1)';this.style.color='rgba(0,220,255,.8)';}
-      else{this.classList.remove('on');this.style.background='rgba(0,200,240,.03)';this.style.color='rgba(0,180,255,.35)';}
+      const v=!getter(); setter(v);
+      objs.forEach(o=>o.visible=v);
+      this.style.opacity=v?'1':'0.38';
     });
   }
-  togBtn('tog-orbits',v=>{showOrbits=v;orbitLines.forEach(l=>l.visible=v);},'orbits');
-  togBtn('tog-trails',v=>{showTrails=v;planets.forEach(p=>p.trailLine.visible=v);},'trails');
-  togBtn('tog-holos',v=>{showHolos=v;planets.forEach(p=>{if(p.holoSprite)p.holoSprite.visible=v;});profileHoloMesh.visible=v;},'holos');
-  togBtn('tog-asteroids',v=>{showAsteroids=v;asteroidBelt.visible=v;},'asteroids');
+  tog('tog-orbits',()=>showOrbits,v=>{showOrbits=v;},orbitLines);
+  tog('tog-trails', ()=>showTrails,v=>{showTrails=v;},planets.map(p=>p.trailLine));
+  tog('tog-holos',  ()=>showHolos, v=>{showHolos=v;}, planets.map(p=>p.holoSpr).concat([profileHoloSprite]));
+  tog('tog-belt',   ()=>showBelt,  v=>{showBelt=v;},  [astBelt]);
 
-  // ============================================================
-  // RAYCASTING
-  // ============================================================
-  const raycaster=new THREE.Raycaster();
+  // ===================================================================
+  // RAYCASTER
+  // ===================================================================
+  const ray=new THREE.Raycaster();
   const mouse=new THREE.Vector2(-9999,-9999);
-  let hoveredPlanet=null;
-  const domRect=()=>renderer.domElement.getBoundingClientRect();
-
-  renderer.domElement.addEventListener('mousemove',e=>{
-    const r=domRect();
-    mouse.x=((e.clientX-r.left)/r.width)*2-1;
-    mouse.y=-((e.clientY-r.top)/r.height)*2+1;
-  });
-  renderer.domElement.addEventListener('mouseleave',()=>{ mouse.set(-9999,-9999); tip.style.display='none'; hoveredPlanet=null; });
-
+  let hovP=null;
+  const DR=()=>renderer.domElement.getBoundingClientRect();
+  renderer.domElement.addEventListener('mousemove',e=>{const r=DR();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;});
+  renderer.domElement.addEventListener('mouseleave',()=>{mouse.set(-9999,-9999);tip.style.display='none';hovP=null;});
   renderer.domElement.addEventListener('click',e=>{
-    const r=domRect();
-    const cm=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
-    raycaster.setFromCamera(cm,camera);
-    const meshes=planets.map(p=>p.mesh);
-    const hits=raycaster.intersectObjects(meshes,true);
-    if(hits.length){
-      const p=planets.find(pl=>pl.mesh===hits[0].object||pl.mesh.children.some(c=>c===hits[0].object));
-      if(p&&p.link) window.open(p.link,'_blank','noopener');
-    }
+    const r=DR(),cm=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(cm,camera);
+    const hits=ray.intersectObjects(planets.map(p=>p.mesh),true);
+    if(hits.length){const p=planets.find(pl=>pl.mesh===hits[0].object||pl.mesh.children.some(c=>c===hits[0].object));if(p&&p.link)window.open(p.link,'_blank','noopener');}
   });
 
-  // ============================================================
-  // KEPLER ORBIT
-  // ============================================================
-  function keplerPos(pd,day){
+  // ===================================================================
+  // KEPLER
+  // ===================================================================
+  function kepPos(pd,day){
     const M=(2*Math.PI*day/pd.period)+pd.initAngle;
     let E=M; for(let k=0;k<6;k++) E=M+pd.ecc*Math.sin(E);
     const nu=2*Math.atan2(Math.sqrt(1+pd.ecc)*Math.sin(E/2),Math.sqrt(1-pd.ecc)*Math.cos(E/2));
@@ -2980,107 +2914,82 @@ function startIdentityCanvas() {
     return new THREE.Vector3(r*Math.cos(nu),0,r*Math.sin(nu));
   }
 
-  // ============================================================
-  // ANIMATION LOOP
-  // ============================================================
+  // ===================================================================
+  // ANIMATION
+  // ===================================================================
   const wp=new THREE.Vector3();
   let frame=0;
 
   function animate(){
     identityAnimId=requestAnimationFrame(animate);
     frame++;
-    const spd=speedMap[(parseInt(document.getElementById('sol-speed')?.value||3))-1]||500;
+    const spd=speedMap[(parseInt(document.getElementById('sl-speed')?.value||3))-1]||400;
     if(!paused) simDay+=spd/60;
 
-    // Sun
-    sunMesh.rotation.y+=0.0025;
-    const pulse=1+0.035*Math.sin(frame*0.035);
-    sunLight.intensity=3.5*pulse;
+    sunMesh.rotation.y+=0.002;
+    const pulse=1+0.032*Math.sin(frame*0.032);
+    sunPointLight.intensity=3.8*pulse;
 
-    // Profile hologram bob + face camera
-    profileHoloMesh.position.y=SUN_R*2.8+Math.sin(frame*0.03)*SUN_R*0.18;
-    profileHoloMesh.lookAt(camera.position);
+    // Profile holo bob + face cam
+    profileHoloSprite.position.y=SUN_R*3.0+Math.sin(frame*0.028)*SUN_R*0.16;
 
-    // Solar wind
-    const swPos=solarWind.geometry.attributes.position;
-    for(let i=0;i<swPos.count;i++){
-      const vx=swPos.getX(i),vz=swPos.getZ(i);
-      const r2=Math.sqrt(vx*vx+vz*vz);
-      if(r2>62){const a=Math.random()*Math.PI*2;swPos.setXYZ(i,20*Math.cos(a),(Math.random()-.5)*20,20*Math.sin(a));}
-      else{swPos.setX(i,vx+(vx/r2)*0.1);swPos.setZ(i,vz+(vz/r2)*0.1);}
+    // Solar wind drift
+    const sw=solarWind.geometry.attributes.position;
+    for(let i=0;i<sw.count;i++){
+      const vx=sw.getX(i),vz=sw.getZ(i),r=Math.sqrt(vx*vx+vz*vz);
+      if(r>68){const a=Math.random()*Math.PI*2;sw.setXYZ(i,22*Math.cos(a),(Math.random()-.5)*22,22*Math.sin(a));}
+      else{sw.setX(i,vx+(vx/r)*0.09);sw.setZ(i,vz+(vz/r)*0.09);}
     }
-    swPos.needsUpdate=true;
-
-    asteroidBelt.rotation.y+=0.00006;
+    sw.needsUpdate=true;
+    astBelt.rotation.y+=0.000055;
 
     // Planets
     planets.forEach(p=>{
       if(!paused){
-        const pos=keplerPos(p,simDay);
-        p.mesh.position.copy(pos);
-        // Consistent slow rotation for all planets
-        p.mesh.rotation.y+=0.0012;
+        p.mesh.position.copy(kepPos(p,simDay));
+        p.mesh.rotation.y+=0.0011; // consistent slow rotation all planets
       }
-      // Hologram bob + face camera
-      if(p.holoSprite){
-        p.holoSprite.position.y=p.r*3.0+Math.sin(frame*0.038+p.initAngle)*p.r*0.25;
-      }
-      // Trail update
+      if(p.holoSpr) p.holoSpr.position.y=p.r*3.2+Math.sin(frame*0.035+p.initAngle)*p.r*0.22;
       if(!paused&&showTrails){
         p.mesh.getWorldPosition(wp);
-        p.trailPts[p.trailIdx%120].copy(wp);
-        p.trailIdx++;
-        const ordered=[];
-        for(let k=0;k<120;k++) ordered.push(p.trailPts[(p.trailIdx+k)%120].clone());
-        p.trailLine.geometry.setFromPoints(ordered);
-        p.trailLine.geometry.attributes.position.needsUpdate=true;
+        p.trailPts[p.trailIdx%120].copy(wp); p.trailIdx++;
+        const ord=[]; for(let k=0;k<120;k++) ord.push(p.trailPts[(p.trailIdx+k)%120].clone());
+        p.trailLine.geometry.setFromPoints(ord); p.trailLine.geometry.attributes.position.needsUpdate=true;
       }
     });
 
-    // Hover raycasting
-    raycaster.setFromCamera(mouse,camera);
-    const hits=raycaster.intersectObjects(planets.map(p=>p.mesh),true);
+    // Hover
+    ray.setFromCamera(mouse,camera);
+    const hits=ray.intersectObjects(planets.map(p=>p.mesh),true);
     if(hits.length){
       const p=planets.find(pl=>pl.mesh===hits[0].object||pl.mesh.children.some(c=>c===hits[0].object));
-      if(p&&p!==hoveredPlanet){
-        hoveredPlanet=p;
-        renderer.domElement.style.cursor='pointer';
-      }
       if(p){
+        hovP=p; renderer.domElement.style.cursor='pointer';
         p.mesh.getWorldPosition(wp);
         const proj=wp.clone().project(camera);
-        const rx=(proj.x*.5+.5)*W, ry=(-proj.y*.5+.5)*H;
+        const rx=(proj.x*.5+.5)*W,ry=(-proj.y*.5+.5)*H;
         tip.style.display='block';
-        tip.style.left=Math.min(rx+14,W-180)+'px';
-        tip.style.top=Math.max(ry-44,8)+'px';
-        tip.innerHTML=`<span style="font-family:Orbitron,monospace;font-size:.72rem;font-weight:700;color:#00d4ff">${p.name.toUpperCase()}</span><br><span style="font-size:.62rem;color:rgba(180,230,255,.55)">${p.link}</span>`;
+        tip.style.left=Math.min(rx+14,W-185)+'px'; tip.style.top=Math.max(ry-46,8)+'px';
+        tip.innerHTML=`<span style="font-family:Orbitron,monospace;font-size:.7rem;font-weight:700;color:#00d4ff">${p.name.toUpperCase()}</span><br><span style="font-size:.6rem;color:rgba(180,230,255,.5)">${p.link}</span>`;
       }
     } else {
-      if(hoveredPlanet) renderer.domElement.style.cursor='grab';
-      hoveredPlanet=null; tip.style.display='none';
+      if(hovP) renderer.domElement.style.cursor='grab';
+      hovP=null; tip.style.display='none';
     }
 
-    // Sim date
-    const de=document.getElementById('sol-date');
+    const de=document.getElementById('sl-date');
     if(de) de.textContent='Y'+Math.floor(simDay/365)+' D'+Math.floor(simDay%365);
 
-    ctrl.update();
+    orbitCtrl.update();
     renderer.render(scene,camera);
   }
   animate();
 
-  // ============================================================
+  // ===================================================================
   // RESIZE
-  // ============================================================
+  // ===================================================================
   let rTimer;
-  const ro=new ResizeObserver(()=>{
-    clearTimeout(rTimer);
-    rTimer=setTimeout(()=>{
-      const nw=wrap.offsetWidth,nh=wrap.offsetHeight;
-      camera.aspect=nw/nh; camera.updateProjectionMatrix();
-      renderer.setSize(nw,nh);
-    },200);
-  });
+  const ro=new ResizeObserver(()=>{clearTimeout(rTimer);rTimer=setTimeout(()=>{const nw=wrap.offsetWidth,nh=wrap.offsetHeight;camera.aspect=nw/nh;camera.updateProjectionMatrix();renderer.setSize(nw,nh);},200);});
   ro.observe(wrap);
 }
 
