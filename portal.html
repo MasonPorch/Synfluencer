@@ -2449,6 +2449,7 @@ function startIdentityCanvas() {
   // ===================================================================
   // INLINE ORBIT CONTROLS - ROTATE ONLY, SUN LOCKED CENTER
   // ===================================================================
+  // Camera: rotate-only around center, no panning allowed
   const orbitCtrl = (function(cam, dom) {
     const target = new THREE.Vector3(0,0,0);
     const sph = new THREE.Spherical().setFromVector3(new THREE.Vector3().copy(cam.position).sub(target));
@@ -2518,132 +2519,73 @@ function startIdentityCanvas() {
   })();
 
   // ===================================================================
-  // SUN - ultra premium
+  // CENTRAL PROFILE HOLOGRAM SPHERE
+  // *** CHANGE profileTextureURL to update the profile picture ***
+  const profileTextureURL = (currentUser&&currentUser.avatar_url)||'';
   // ===================================================================
-  const SUN_R = 26;
+  const SUN_R = 32;
 
-  function makeSunTex() {
+  function makeCentralHoloTex() {
     const c=document.createElement('canvas'); c.width=c.height=1024;
     const x=c.getContext('2d');
-    const g=x.createRadialGradient(512,512,0,512,512,512);
-    g.addColorStop(0,   '#fffde0');
-    g.addColorStop(0.08,'#fff5a0');
-    g.addColorStop(0.22,'#ffd84a');
-    g.addColorStop(0.45,'#ff9900');
-    g.addColorStop(0.7, '#e04a00');
-    g.addColorStop(0.88,'#8a1800');
-    g.addColorStop(1,   '#3a0800');
-    x.fillStyle=g; x.fillRect(0,0,1024,1024);
-    // Granulation cells
-    for(let i=0;i<500;i++){
-      const gx=Math.random()*1024,gy=Math.random()*1024,gr=3+Math.random()*22;
-      const ng=x.createRadialGradient(gx,gy,0,gx,gy,gr);
-      ng.addColorStop(0,`rgba(255,245,140,${0.05+Math.random()*0.12})`); ng.addColorStop(1,'transparent');
-      x.fillStyle=ng; x.beginPath(); x.arc(gx,gy,gr,0,Math.PI*2); x.fill();
+    x.clearRect(0,0,1024,1024);
+    const bg=x.createRadialGradient(512,512,0,512,512,512);
+    bg.addColorStop(0,'rgba(0,18,48,0.95)'); bg.addColorStop(1,'rgba(0,5,20,0.98)');
+    x.fillStyle=bg; x.fillRect(0,0,1024,1024);
+    x.strokeStyle='rgba(0,220,255,0.95)'; x.lineWidth=8;
+    x.beginPath(); x.arc(512,512,490,0,Math.PI*2); x.stroke();
+    x.strokeStyle='rgba(0,200,255,0.35)'; x.lineWidth=4;
+    x.beginPath(); x.arc(512,512,510,0,Math.PI*2); x.stroke();
+    for(let i=0;i<1024;i+=5){x.fillStyle='rgba(0,220,255,0.022)';x.fillRect(0,i,1024,2);}
+    const ig=x.createRadialGradient(512,512,200,512,512,490);
+    ig.addColorStop(0,'rgba(0,220,255,0)'); ig.addColorStop(0.7,'rgba(0,220,255,0.04)'); ig.addColorStop(1,'rgba(0,220,255,0.22)');
+    x.fillStyle=ig; x.fillRect(0,0,1024,1024);
+    for(let i=0;i<72;i++){
+      const a=(i/72)*Math.PI*2,r1=492,r2=i%9===0?530:i%3===0?515:504;
+      x.strokeStyle=`rgba(0,220,255,${i%9===0?0.95:i%3===0?0.55:0.28})`; x.lineWidth=i%9===0?5:2;
+      x.beginPath(); x.moveTo(512+r1*Math.cos(a),512+r1*Math.sin(a)); x.lineTo(512+r2*Math.cos(a),512+r2*Math.sin(a)); x.stroke();
     }
-    // Solar flares
-    for(let i=0;i<12;i++){
-      const a=(i/12)*Math.PI*2+Math.random()*0.2, len=60+Math.random()*120;
-      x.save(); x.translate(512,512); x.rotate(a);
-      const fg=x.createLinearGradient(380,0,512+len,0);
-      fg.addColorStop(0,'rgba(255,200,50,0)'); fg.addColorStop(0.35,'rgba(255,195,60,0.28)'); fg.addColorStop(0.65,'rgba(255,170,30,0.15)'); fg.addColorStop(1,'rgba(255,200,50,0)');
-      x.fillStyle=fg; x.fillRect(380,-4,len+132,8); x.restore();
+    x.font='bold 38px "Orbitron",monospace'; x.fillStyle='rgba(0,220,255,0.82)';
+    x.shadowColor='#00d4ff'; x.shadowBlur=14;
+    const lbl='SYNFLUENCER'; const arcR=445;
+    for(let ci=0;ci<lbl.length;ci++){
+      const a=-Math.PI/2-0.48+ci*0.09;
+      x.save(); x.translate(512,512); x.rotate(a+0.044*lbl.length/2);
+      x.translate(0,-arcR); x.fillText(lbl[ci],0,0); x.restore();
     }
-    // Profile circle
-    if(currentUser&&currentUser.avatar_url){
+    if(profileTextureURL){
       const img=new Image(); img.crossOrigin='anonymous';
       img.onload=()=>{
-        x.save(); x.beginPath(); x.arc(512,512,160,0,Math.PI*2); x.clip();
-        x.drawImage(img,352,352,320,320); x.restore();
-        sunMesh.material.map.needsUpdate=true; sunMesh.material.emissiveMap.needsUpdate=true;
+        x.save(); x.beginPath(); x.arc(512,512,440,0,Math.PI*2); x.clip();
+        x.drawImage(img,72,72,880,880); x.restore();
+        for(let si=0;si<1024;si+=5){x.fillStyle='rgba(0,220,255,0.018)';x.fillRect(0,si,1024,2);}
+        centralHoloMesh.material.map.needsUpdate=true;
+        centralHoloMesh.material.emissiveMap.needsUpdate=true;
       };
-      img.src=currentUser.avatar_url;
+      img.src=profileTextureURL;
+    } else {
+      x.font='500px serif'; x.textAlign='center'; x.textBaseline='middle';
+      x.shadowColor='#ff3cac'; x.shadowBlur=60;
+      x.fillStyle='rgba(255,60,172,0.92)';
+      x.fillText('\u{1F985}',512,512);
     }
     return new THREE.CanvasTexture(c);
   }
 
-  const sunTex=makeSunTex();
-  const sunMesh=new THREE.Mesh(
+  const centralHoloTex=makeCentralHoloTex();
+  const centralHoloMesh=new THREE.Mesh(
     new THREE.SphereGeometry(SUN_R,64,64),
-    new THREE.MeshStandardMaterial({map:sunTex,emissiveMap:sunTex,emissive:new THREE.Color(1,0.52,0.04),emissiveIntensity:1.8,roughness:1,metalness:0})
+    new THREE.MeshStandardMaterial({map:centralHoloTex,emissiveMap:centralHoloTex,emissive:new THREE.Color(0,0.85,1.0),emissiveIntensity:1.5,roughness:0.85,metalness:0})
   );
-  scene.add(sunMesh);
+  scene.add(centralHoloMesh);
 
-  // Corona sprites - layered
-  [[1.55,0.55,0xff9900],[2.2,0.28,0xff7700],[3.5,0.14,0xff5500],[6.0,0.06,0xff3300],[11,0.025,0xff2200]].forEach(([s,o,col])=>{
+  [[1.5,0.50,0x00ddff],[2.3,0.22,0x0099dd],[3.8,0.10,0x006699],[7.0,0.04,0x004466],[13,0.018,0x002233]].forEach(([s,o,col])=>{
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({color:col,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));
     sp.scale.set(SUN_R*s*2,SUN_R*s*2,1); scene.add(sp);
   });
-  const hotspot=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffffff,transparent:true,opacity:0.28,blending:THREE.AdditiveBlending,depthWrite:false}));
-  hotspot.scale.set(SUN_R*1.35*2,SUN_R*1.35*2,1); scene.add(hotspot);
+  const hotspot=new THREE.Sprite(new THREE.SpriteMaterial({color:0xaaffff,transparent:true,opacity:0.22,blending:THREE.AdditiveBlending,depthWrite:false}));
+  hotspot.scale.set(SUN_R*1.3*2,SUN_R*1.3*2,1); scene.add(hotspot);
 
-  // ===================================================================
-  // PROFILE HOLOGRAM ABOVE SUN
-  // ===================================================================
-  // *** SWAP THIS URL to change the hologram image ***
-  const HOLOGRAM_IMAGE_URL = (currentUser&&currentUser.avatar_url)||'';
-
-  function makeProfileHoloCanvas() {
-    const c=document.createElement('canvas'); c.width=c.height=512;
-    const x=c.getContext('2d');
-    x.clearRect(0,0,512,512);
-    // Glow ring
-    const og=x.createRadialGradient(256,256,145,256,256,256);
-    og.addColorStop(0,'rgba(0,220,255,0)'); og.addColorStop(0.68,'rgba(0,220,255,0.06)');
-    og.addColorStop(0.84,'rgba(0,220,255,0.42)'); og.addColorStop(0.93,'rgba(160,255,255,0.72)');
-    og.addColorStop(1,'rgba(0,220,255,0)');
-    x.fillStyle=og; x.fillRect(0,0,512,512);
-    // Dark bg inside
-    const ig=x.createRadialGradient(256,256,0,256,256,140);
-    ig.addColorStop(0,'rgba(0,8,28,0.90)'); ig.addColorStop(1,'rgba(0,10,35,0.72)');
-    x.fillStyle=ig; x.beginPath(); x.arc(256,256,142,0,Math.PI*2); x.fill();
-    // Scanlines
-    for(let i=0;i<512;i+=4){x.fillStyle='rgba(0,220,255,0.028)';x.fillRect(0,i,512,2);}
-    // Neon border
-    x.strokeStyle='rgba(0,220,255,0.92)'; x.lineWidth=3.8;
-    x.beginPath(); x.arc(256,256,145,0,Math.PI*2); x.stroke();
-    x.strokeStyle='rgba(0,200,255,0.32)'; x.lineWidth=1.5;
-    x.beginPath(); x.arc(256,256,160,0,Math.PI*2); x.stroke();
-    // Tick marks
-    for(let i=0;i<36;i++){
-      const a=(i/36)*Math.PI*2, r1=148, r2=i%9===0?170:i%3===0?162:156;
-      x.strokeStyle=`rgba(0,220,255,${i%9===0?0.95:i%3===0?0.55:0.28})`; x.lineWidth=i%9===0?2.8:1.1;
-      x.beginPath(); x.moveTo(256+r1*Math.cos(a),256+r1*Math.sin(a)); x.lineTo(256+r2*Math.cos(a),256+r2*Math.sin(a)); x.stroke();
-    }
-    // Image or phoenix
-    if(HOLOGRAM_IMAGE_URL){
-      const img=new Image(); img.crossOrigin='anonymous';
-      img.onload=()=>{
-        x.save(); x.beginPath(); x.arc(256,256,135,0,Math.PI*2); x.clip();
-        x.drawImage(img,121,121,270,270); x.restore();
-        for(let si=0;si<512;si+=4){x.fillStyle='rgba(0,220,255,0.022)';x.fillRect(0,si,512,2);}
-        profileHoloMat.map.needsUpdate=true;
-      };
-      img.src=HOLOGRAM_IMAGE_URL;
-    } else {
-      x.font='148px serif'; x.textAlign='center'; x.textBaseline='middle';
-      x.shadowColor='#ff3cac'; x.shadowBlur=35;
-      x.fillStyle='rgba(255,70,172,0.95)';
-      x.fillText('\uD83E\uDD85',256,256);
-    }
-    // "SYNFLUENCER" arc
-    x.font='bold 16px "Orbitron",monospace'; x.fillStyle='rgba(0,220,255,0.78)';
-    x.shadowColor='#00d4ff'; x.shadowBlur=7;
-    const label='SYNFLUENCER';
-    for(let ci=0;ci<label.length;ci++){
-      const a=-Math.PI/2-0.52+ci*0.1;
-      x.save(); x.translate(256,256); x.rotate(a+0.044*label.length/2);
-      x.translate(0,-128); x.fillText(label[ci],0,0); x.restore();
-    }
-    return c;
-  }
-
-  const profileHoloCanvas=makeProfileHoloCanvas();
-  const profileHoloMat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(profileHoloCanvas),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0.92});
-  const profileHoloSprite=new THREE.Sprite(profileHoloMat);
-  profileHoloSprite.scale.set(SUN_R*5.5,SUN_R*5.5,1);
-  profileHoloSprite.position.set(0,SUN_R*3.0,0);
-  scene.add(profileHoloSprite);
 
   // ===================================================================
   // PLANET + SOCIAL DATA
@@ -2651,10 +2593,10 @@ function startIdentityCanvas() {
   const AU=32; // slightly expanded for breathing room
 
   const PLANETS=[
-    {name:'Instagram',  icon:'\uD83D\uDCF8', link:'https://instagram.com',  color:0xC13584, em:0x4a0020, au:0.48, ecc:0.10, period:240,   r:5.8,  tilt:3,   bg:['#833ab4','#fd1d1d','#fcb045'], rings:false},
-    {name:'TikTok',     icon:'\uD83C\uDFB5', link:'https://tiktok.com',     color:0x010101, em:0x002020, au:0.82, ecc:0.07, period:480,   r:7.2,  tilt:177, bg:['#010101','#ff0050','#69C9D0'], rings:false},
-    {name:'YouTube',    icon:'\u25B6',        link:'https://youtube.com',    color:0xFF0000, em:0x550000, au:1.15, ecc:0.02, period:700,   r:7.8,  tilt:23,  bg:['#ff0000','#111111'],           rings:false},
-    {name:'X',          icon:'\u2716',        link:'https://x.com',          color:0x222222, em:0x111111, au:1.72, ecc:0.09, period:1100,  r:5.8,  tilt:25,  bg:['#14171A','#657786'],           rings:false},
+    {name:'Instagram',  icon:'\uD83D\uDCF8', link:'https://instagram.com',  color:0xC13584, em:0x4a0020, au:1.1,  ecc:0.10, period:380,   r:5.8,  tilt:3,   bg:['#833ab4','#fd1d1d','#fcb045'], rings:false},
+    {name:'TikTok',     icon:'\uD83C\uDFB5', link:'https://tiktok.com',     color:0x010101, em:0x002020, au:1.8,  ecc:0.07, period:700,   r:7.2,  tilt:177, bg:['#010101','#ff0050','#69C9D0'], rings:false},
+    {name:'YouTube',    icon:'\u25B6',        link:'https://youtube.com',    color:0xFF0000, em:0x550000, au:2.6,  ecc:0.02, period:1100,  r:7.8,  tilt:23,  bg:['#ff0000','#111111'],           rings:false},
+    {name:'X',          icon:'\u2716',        link:'https://x.com',          color:0x222222, em:0x111111, au:3.8,  ecc:0.09, period:1800,  r:5.8,  tilt:25,  bg:['#14171A','#657786'],           rings:false},
     {name:'Reddit',     icon:'\uD83D\uDC7E',  link:'https://reddit.com',     color:0xFF4500, em:0x661500, au:3.0,  ecc:0.05, period:2800,  r:14.5, tilt:3,   bg:['#ff4500','#cc2200'],           rings:true, ringColor:'#FF4500'},
     {name:'Discord',    icon:'\uD83C\uDFAE',  link:'https://discord.com',    color:0x5865F2, em:0x121a88, au:4.6,  ecc:0.04, period:5000,  r:12.0, tilt:27,  bg:['#5865F2','#404EED'],           rings:true, ringColor:'#7986f5'},
     {name:'LinkedIn',   icon:'\uD83D\uDCBC',  link:'https://linkedin.com',   color:0x0077B5, em:0x002244, au:6.2,  ecc:0.05, period:7800,  r:9.5,  tilt:98,  bg:['#0077B5','#005580'],           rings:false},
@@ -2782,9 +2724,17 @@ function startIdentityCanvas() {
     ));
 
     if(pd.rings) addRings(mesh, pd);
+    // Jupiter faint rings (luxury detail)
+    if(pd.name==='Reddit'||pd.name==='Discord'){/* rings already added */}
+    // Faint glow ring for all large outer planets
+    if(pd.r>=9.0&&!pd.rings){
+      const fr=pd.r*1.55, jrg=new THREE.RingGeometry(fr,fr+pd.r*0.8,64);
+      const jrm=new THREE.Mesh(jrg,new THREE.MeshBasicMaterial({color:new THREE.Color(pd.color),transparent:true,opacity:0.08,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+      jrm.rotation.x=Math.PI/2; mesh.add(jrm);
+    }
 
     // Hologram
-    const hs=pd.r*6.2;
+    const hs=pd.r*7.5;
     const holoSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:makeHoloTex(pd),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.95}));
     holoSpr.scale.set(hs,hs,1);
     holoSpr.position.set(0,pd.r*3.2,0);
@@ -2884,7 +2834,7 @@ function startIdentityCanvas() {
   }
   tog('tog-orbits',()=>showOrbits,v=>{showOrbits=v;},orbitLines);
   tog('tog-trails', ()=>showTrails,v=>{showTrails=v;},planets.map(p=>p.trailLine));
-  tog('tog-holos',  ()=>showHolos, v=>{showHolos=v;}, planets.map(p=>p.holoSpr).concat([profileHoloSprite]));
+  tog('tog-holos',  ()=>showHolos, v=>{showHolos=v;centralHoloMesh.visible=v;}, planets.map(p=>p.holoSpr));
   tog('tog-belt',   ()=>showBelt,  v=>{showBelt=v;},  [astBelt]);
 
   // ===================================================================
@@ -2926,12 +2876,12 @@ function startIdentityCanvas() {
     const spd=speedMap[(parseInt(document.getElementById('sl-speed')?.value||3))-1]||400;
     if(!paused) simDay+=spd/60;
 
-    sunMesh.rotation.y+=0.002;
+    centralHoloMesh.rotation.y+=0.0015;
     const pulse=1+0.032*Math.sin(frame*0.032);
     sunPointLight.intensity=3.8*pulse;
 
     // Profile holo bob + face cam
-    profileHoloSprite.position.y=SUN_R*3.0+Math.sin(frame*0.028)*SUN_R*0.16;
+    centralHoloMesh.position.y=Math.sin(frame*0.028)*SUN_R*0.08; // gentle bob
 
     // Solar wind drift
     const sw=solarWind.geometry.attributes.position;
