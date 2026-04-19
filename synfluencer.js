@@ -2543,15 +2543,15 @@ function updateNavBar(nb) {
       : `background:${currentUser.avatar_color||'linear-gradient(135deg,var(--hot),#B721FF)'};`;
     const avContent = currentUser.avatar_url ? '' : initials;
     nb.innerHTML = `
-      <div style="display:flex;align-items:center;gap:.6rem">
-        <div style="width:26px;height:26px;border-radius:50%;${avStyle}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;cursor:pointer;flex-shrink:0;overflow:hidden" onclick="synNav('scorecard')">${avContent}</div>
-        <span style="font-size:.78rem;color:var(--muted)">${escHtml(currentUser.display_name||currentUser.username)}</span>
-        <button onclick="doLogout()" class="btn-ghost" style="font-size:.72rem;padding:.28rem .65rem">Sign out</button>
+      <div style="display:flex;align-items:center;gap:.5rem">
+        <div style="width:28px;height:28px;border-radius:50%;${avStyle}display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;cursor:pointer;flex-shrink:0;overflow:hidden" onclick="synNav('scorecard')">${avContent}</div>
+        <span class="topbar-username" style="font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100px">${escHtml(currentUser.display_name||currentUser.username)}</span>
+        <button onclick="doLogout()" class="btn-ghost" style="font-size:.72rem;padding:.28rem .65rem;white-space:nowrap;flex-shrink:0">Sign out</button>
       </div>`;
   } else {
     nb.innerHTML = `
       <button onclick="openModal('login')" class="btn-ghost">Sign in</button>
-      <button onclick="openModal('register')" class="btn-hot">Join the Portal →</button>`;
+      <button onclick="openModal('register')" class="btn-hot">Join →</button>`;
   }
 }
 

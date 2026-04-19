@@ -9,7 +9,6 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/synfluencer.css">
-<link rel="stylesheet" href="/synfluencer-mobile.css">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -570,6 +569,115 @@
 #cursor-dot, #cursor-ring { display:none !important; }
 
 @media (max-width: 767px) {
+
+  /* ── TOPBAR: hide overflow items, compress to logo + user only ── */
+  .app-topbar {
+    padding: 0 10px !important;
+    gap: 6px !important;
+  }
+  /* Hide the "← Home" text link and "Dashboard" tag — too cramped */
+  .app-topbar-left a[href="/"],
+  .app-topbar-tag { display: none !important; }
+
+  /* Topbar right: hide username text, keep only avatar + sign-out */
+  #nav-auth-btns-app span[style*="font-size:.78rem"],
+  #nav-auth-btns-app .topbar-username { display: none !important; }
+  /* Make sign-out button tiny icon-only */
+  #nav-auth-btns-app .btn-ghost {
+    font-size: .65rem !important;
+    padding: .22rem .5rem !important;
+    min-height: 32px !important;
+  }
+  /* Keep topbar right from overflowing */
+  #nav-auth-btns-app > div {
+    gap: .35rem !important;
+  }
+
+  /* ── NICHE/FILTER PILLS: horizontal scroll, never wrap/stack ── */
+  .niche-bar,
+  [class*="niche-bar"],
+  .hub-niche-bar,
+  .events-filter-bar,
+  div[style*="display:flex"][style*="gap"][style*="flex-wrap"] {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+    width: 100% !important;
+  }
+  .niche-bar::-webkit-scrollbar,
+  .hub-niche-bar::-webkit-scrollbar,
+  .events-filter-bar::-webkit-scrollbar { display: none !important; }
+
+  /* Pills themselves: never shrink, always inline */
+  .niche-pill, .hub-niche-pill, .events-pill,
+  button[class*="pill"], button[class*="niche"],
+  button[class*="filter"] {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* ── SCROLL-MAIN: use full width, not squished column ── */
+  .scroll-main {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: .75rem !important;
+    overflow-x: hidden !important;
+  }
+
+  /* ── ALL PANELS: full width, no side gaps ── */
+  .panel, [class*="panel-"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+
+  /* ── SCORECARD / COMMAND PANELS: full width cards ── */
+  .cmd-main, .cmd-content,
+  [id*="panel-command"] .scroll-main {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: .75rem !important;
+    overflow-x: hidden !important;
+  }
+  /* Score cards and breakdown items: full width */
+  .cmd-score-card, .cmd-score-row,
+  .score-card, .score-breakdown-item,
+  [class*="score-"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* ── SPONSORS PANEL: filter buttons row ── */
+  [id*="panel-sponsors"] .scroll-main > div:first-child,
+  .sponsors-filter-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: .5rem !important;
+    padding: .75rem !important;
+  }
+
+  /* ── IDENTITY / COMMAND CANVAS: cap width ── */
+  canvas { max-width: 100% !important; }
+
+  /* ── HUB SUB-NAV (Reel/FYP/Following etc): horizontal scroll ── */
+  .hub-tabs, .hub-subnav,
+  div[class*="hub-tab"], div[class*="sub-nav"] {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+    gap: .4rem !important;
+    padding: .5rem .75rem !important;
+  }
+  .hub-tabs::-webkit-scrollbar { display: none !important; }
 
   /* 16px on ALL inputs — prevents iOS Safari zoom-on-focus.
      These specific selectors override the portal's smaller font-sizes. */
@@ -3818,7 +3926,6 @@ async function submitAddContact(e) {
 </script>
 </script>
 <script src="/synfluencer.js"></script>
-<script src="/synfluencer-mobile.js" defer></script>
 <script>
 // Init niche bar after JS loads
 document.addEventListener('DOMContentLoaded', function() {
