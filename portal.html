@@ -3620,7 +3620,15 @@ function showCmdPanel(panelId) {
     pc.style.setProperty('background', 'transparent', 'important');
     console.log('panel-command set to', pc.style.width, 'x', pc.style.height);
 
-    // Step 4: find the cmd-main container and size it
+    // Step 4: size the intermediate div and cmd-main explicitly
+    var innerDiv = pc.firstElementChild;
+    if (innerDiv) {
+      innerDiv.style.setProperty('display', 'flex', 'important');
+      innerDiv.style.setProperty('flex-direction', 'column', 'important');
+      innerDiv.style.setProperty('width', pw + 'px', 'important');
+      innerDiv.style.setProperty('height', ph + 'px', 'important');
+      innerDiv.style.setProperty('overflow', 'hidden', 'important');
+    }
     var cm = pc.querySelector('.cmd-main');
     if (cm) {
       cm.style.setProperty('flex', '1', 'important');
@@ -3628,7 +3636,8 @@ function showCmdPanel(panelId) {
       cm.style.setProperty('flex-direction', 'column', 'important');
       cm.style.setProperty('min-height', '0', 'important');
       cm.style.setProperty('overflow', 'hidden', 'important');
-      cm.style.setProperty('width', '100%', 'important');
+      cm.style.setProperty('width', pw + 'px', 'important');
+      cm.style.setProperty('height', (ph - 0) + 'px', 'important');
     }
     
     // Step 5: hide all cmd-panels, show the target
@@ -3640,8 +3649,8 @@ function showCmdPanel(panelId) {
     if (!el) { console.error('cmd-panel-' + panelId + ' not found'); return; }
     el.style.setProperty('display', 'flex', 'important');
     el.style.setProperty('flex-direction', 'column', 'important');
-    el.style.setProperty('width', '100%', 'important');
-    el.style.setProperty('height', '100%', 'important');
+    el.style.setProperty('width', pw + 'px', 'important');
+    el.style.setProperty('height', ph + 'px', 'important');
     el.style.setProperty('min-height', '0', 'important');
     el.style.setProperty('position', 'relative', 'important');
     el.style.setProperty('overflow', 'hidden', 'important');
