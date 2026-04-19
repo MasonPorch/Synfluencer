@@ -1268,6 +1268,25 @@ input:focus, textarea:focus, select:focus {
   z-index: 5 !important;
   display: flex !important;
 }
+
+/* Ensure star canvas is ALWAYS behind everything */
+#synf-stars-canvas {
+  z-index: -1 !important;
+}
+
+/* Ensure app shell is always above canvas */
+.app-shell {
+  position: relative !important;
+  z-index: 1 !important;
+}
+.panel-area {
+  position: relative !important;
+  z-index: 1 !important;
+}
+#portal-app {
+  position: relative !important;
+  z-index: 1 !important;
+}
 </style>
 
 <script>
@@ -1297,7 +1316,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </head>
 <body>
 
-<canvas id="synf-stars-canvas" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block"></canvas>
+<canvas id="synf-stars-canvas" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block"></canvas>
 <script>
 (function(){
   var c=document.getElementById('synf-stars-canvas');
