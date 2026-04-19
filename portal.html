@@ -1388,11 +1388,11 @@ document.addEventListener('DOMContentLoaded', function() {
           <span id="sb-cmd-arrow" style="font-size:.65rem;transition:transform .2s">▶</span>
         </button>
         <div id="sb-cmd-dropdown" style="display:none;flex-direction:column;background:rgba(0,0,0,.2)">
-          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'identity')},80)">🪐 Identity</button>
-          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'links')},80)">🔗 My Links</button>
-          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'scorecard')},80)">⭐ Scorecard</button>
-          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'sponsors')},80)">🤝 Sponsors</button>
-          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="setTimeout(function(){cmdNav(this,'crm')},80)">📱 Platform CRM</button>
+          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'identity')},80)})(this)">🪐 Identity</button>
+          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'links')},80)})(this)">🔗 My Links</button>
+          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'scorecard')},80)})(this)">⭐ Scorecard</button>
+          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'sponsors')},80)})(this)">🤝 Sponsors</button>
+          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="(function(el){setTimeout(function(){cmdNav(el,'crm')},80)})(this)">📱 Platform CRM</button>
         </div>
       </div>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
@@ -2310,7 +2310,7 @@ const PLATFORMS = [
 // ── Panel Navigation ──
 function cmdNav(btn, panel) {
   document.querySelectorAll('.cmd-sb-btn').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  if (btn && btn.classList) btn.classList.add('active');
   document.querySelectorAll('[id^="cmd-subnav-"]').forEach(b => b.classList.remove('active'));
   const subBtn = document.getElementById('cmd-subnav-' + panel);
   if (subBtn) subBtn.classList.add('active');
