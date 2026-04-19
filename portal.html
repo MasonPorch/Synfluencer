@@ -172,7 +172,7 @@
 
 /* ── PANELS ── */
 .cmd-panel{display:none;flex-direction:column}
-.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
+.cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden;background:rgb(6,3,18)!important;z-index:5}
 #cmd-panel-identity{flex:1;min-height:0;position:relative;overflow:hidden}
 
 /* ── HERO (identity + orbital) ── */
@@ -650,7 +650,7 @@
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
   }
-  .panel.visible { display: flex !important; pointer-events: all !important; }
+  .panel.visible { display: flex !important; pointer-events: all !important; background: rgb(6,3,18) !important; z-index: 5 !important; }
 
   /* Hub: single column */
   .panel-two-col { display: block !important; }
@@ -1233,7 +1233,7 @@ input:focus, textarea:focus, select:focus {
 
 <style id="panel-bg-fix">
 /* Force solid backgrounds so content isn't invisible behind star canvas */
-#panel-command.visible { background: rgba(3,2,12,0.97) !important; }
+#panel-command.visible { background: rgb(6,3,18) !important; z-index: 5 !important; }
 #panel-scorecard.visible, #panel-events.visible, 
 #panel-crm.visible, #panel-sponsors.visible,
 #panel-messages.visible { background: rgba(3,2,12,0.97) !important; }
@@ -1246,7 +1246,54 @@ input:focus, textarea:focus, select:focus {
 #cmd-panel-identity {
   background: transparent !important;
 }
+
+/* FINAL OVERRIDE: ensure all panels have solid bg */
+.panel.visible,
+#panel-command.visible,
+#panel-hub.visible,
+#panel-scorecard.visible,
+#panel-events.visible,
+#panel-crm.visible,
+#panel-sponsors.visible,
+#panel-messages.visible {
+  background: rgb(6, 3, 18) !important;
+  z-index: 5 !important;
+  display: flex !important;
+  pointer-events: all !important;
+}
+
+/* cmd-panels inside command center */
+.cmd-panel.active {
+  background: rgb(6, 3, 18) !important;
+  z-index: 5 !important;
+  display: flex !important;
+}
 </style>
+
+<script>
+// FORCE panel backgrounds - overrides all CSS specificity issues
+document.addEventListener('DOMContentLoaded', function() {
+  function forcePanelBg() {
+    var ids = ['cmd-panel-links','cmd-panel-scorecard','cmd-panel-sponsors','cmd-panel-crm'];
+    ids.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) {
+        el.style.setProperty('background', 'rgb(6,3,18)', 'important');
+        el.style.setProperty('min-height', '200px', 'important');
+      }
+    });
+    var pc = document.getElementById('panel-command');
+    if (pc) pc.style.setProperty('background', 'rgb(6,3,18)', 'important');
+  }
+  forcePanelBg();
+  // Also run when panels become visible
+  var orig = window.cmdNav;
+  window.cmdNav = function(btn, panel) {
+    if (typeof orig === 'function') orig(btn, panel);
+    forcePanelBg();
+  };
+});
+</script>
 </head>
 <body>
 
