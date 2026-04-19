@@ -3553,6 +3553,18 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
 // DEAD SIMPLE panel switcher - bypasses all CSS/framework issues
 function showCmdPanel(panelId) {
+  // First make panel-command visible (adds dimensions via position:absolute inset:0)
+  if (typeof synNav === 'function') synNav('command');
+  // Also force it directly in case synNav hasn't wired up yet
+  var pc = document.getElementById('panel-command');
+  if (pc) {
+    pc.classList.add('visible');
+    pc.style.display = 'flex';
+    pc.style.flexDirection = 'column';
+    pc.style.position = 'absolute';
+    pc.style.inset = '0';
+    pc.style.pointerEvents = 'all';
+  }
   // Hide all cmd panels
   var allPanels = document.querySelectorAll('.cmd-panel');
   for (var i = 0; i < allPanels.length; i++) {
