@@ -2403,17 +2403,33 @@ function startIdentityCanvas() {
   if (!canvas) return;
   if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
 
-  // Size canvas
+  // If called before layout, retry after a frame
+  const _testRect = canvas.getBoundingClientRect();
+  if (_testRect.width < 10 || _testRect.height < 10) {
+    setTimeout(startIdentityCanvas, 80);
+    return;
+  }
+
+  // Size canvas — use getBoundingClientRect for true rendered size
   const wrap = canvas.parentElement;
-  let CW = wrap.offsetWidth || 900;
-  let CH = wrap.offsetHeight || 520;
-  if (CW < 100) CW = window.innerWidth - 200;
-  if (CH < 100) CH = window.innerHeight - 100;
-  canvas.width = CW; canvas.height = CH;
+  const rect = canvas.getBoundingClientRect();
+  let CW = rect.width || wrap.offsetWidth || wrap.getBoundingClientRect().width || 900;
+  let CH = rect.height || wrap.offsetHeight || wrap.getBoundingClientRect().height || 520;
+  // Last resort fallbacks
+  if (CW < 50) CW = window.innerWidth - 200;
+  if (CH < 50) CH = window.innerHeight - 80;
+  if (CW < 50) CW = 900;
+  if (CH < 50) CH = 520;
+  canvas.width = CW;
+  canvas.height = CH;
   const ctx = canvas.getContext('2d');
 
   // ── State
-  let zoom = Math.min(CW, CH) / 900;
+  // Scale AU so the full solar system fits in view
+  // Neptune at 30 AU needs to fit in half the canvas
+  const AU_FIT = Math.min(CW, CH) * 0.42 / 30.07; // Neptune just fits
+  let zoom = 1;
+  const AU = AU_FIT; // pixels per AU
   let panX = 0, panY = 0;
   let simSpeed = 200; // days/sec
   let paused = false;
