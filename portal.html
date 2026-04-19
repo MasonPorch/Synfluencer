@@ -17,7 +17,6 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/synfluencer.css">
-<link rel="stylesheet" href="/synfluencer-mobile.css">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -3334,23 +3333,23 @@ function startIdentityCanvas() {
 
   const PLANETS = [
     { name: 'Instagram', link: 'https://instagram.com',  color: 0xC13584, em: 0x4a0020, au: 1.1,  ecc: 0.10, r: 5.8,  tilt: 3,   bg: ['#833ab4', '#fd1d1d', '#fcb045'], rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/instagram/E1306C' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/instagram.svg' },
     { name: 'TikTok',    link: 'https://tiktok.com',     color: 0x010101, em: 0x002020, au: 1.85, ecc: 0.07, r: 7.2,  tilt: 177, bg: ['#010101', '#ff0050', '#69C9D0'], rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/tiktok/ffffff' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/tiktok.svg' },
     { name: 'YouTube',   link: 'https://youtube.com',    color: 0xFF0000, em: 0x550000, au: 2.7,  ecc: 0.02, r: 7.8,  tilt: 23,  bg: ['#ff0000', '#111111'],            rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/youtube/FF0000' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/youtube.svg' },
     { name: 'X',         link: 'https://x.com',          color: 0x333333, em: 0x111111, au: 3.9,  ecc: 0.09, r: 5.8,  tilt: 25,  bg: ['#14171A', '#657786'],            rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/x/ffffff' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/x.svg' },
     { name: 'Reddit',    link: 'https://reddit.com',     color: 0xFF4500, em: 0x661500, au: 5.2,  ecc: 0.05, r: 14.5, tilt: 3,   bg: ['#ff4500', '#cc2200'],            rings: true,  ringColor: '#FF4500',
-      logoUrl: 'https://cdn.simpleicons.org/reddit/FF4500' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/reddit.svg' },
     { name: 'Discord',   link: 'https://discord.com',    color: 0x5865F2, em: 0x121a88, au: 6.6,  ecc: 0.04, r: 12.0, tilt: 27,  bg: ['#5865F2', '#404EED'],            rings: true,  ringColor: '#7986f5',
-      logoUrl: 'https://cdn.simpleicons.org/discord/5865F2' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/discord.svg' },
     { name: 'LinkedIn',  link: 'https://linkedin.com',   color: 0x0077B5, em: 0x002244, au: 8.0,  ecc: 0.05, r: 9.5,  tilt: 98,  bg: ['#0077B5', '#005580'],            rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/linkedin/0077B5' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/linkedin.svg' },
     { name: 'Pinterest', link: 'https://pinterest.com',  color: 0xE60023, em: 0x550008, au: 9.6,  ecc: 0.04, r: 8.5,  tilt: 28,  bg: ['#E60023', '#ad081b'],            rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/pinterest/E60023' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/pinterest.svg' },
     { name: 'Snapchat',  link: 'https://snapchat.com',   color: 0xFFFC00, em: 0x555500, au: 11.2, ecc: 0.03, r: 8.0,  tilt: 0,   bg: ['#FFFC00', '#e8e800'],            rings: false,
-      logoUrl: 'https://cdn.simpleicons.org/snapchat/FFFC00' },
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/snapchat.svg' },
   ];
 
   // ============================================================
@@ -3801,11 +3800,9 @@ async function loadLinks() {
 
 function renderLinks() {
   if (!currentUser) return;
-  // Only re-read from server data if _ltLinks hasn't been initialized this session.
-  // addLink/ltRemove modify _ltLinks directly; renderLinks must NOT overwrite them.
-  if (!Array.isArray(_ltLinks)) {
-    try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
-  }
+  // _ltLinks is managed by loadLinks() and addLink/ltRemove.
+  // renderLinks() only renders — never modifies _ltLinks.
+  if (!Array.isArray(_ltLinks)) _ltLinks = [];
   const list = document.getElementById('lt-list');
   if (!list) return;
   if (!_ltLinks.length) {
@@ -4816,12 +4813,15 @@ function showCmdPanel(panelId) {
     if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
     if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
     if (panelId === 'links') {
-      // Reset _ltLinks so we load fresh from server, then render
-      _ltLinks = null;
-      if (typeof loadLinks === 'function') loadLinks().then(function() {
+      if (typeof loadLinks === 'function') {
+        loadLinks().then(function() {
+          if (typeof renderLinks === 'function') renderLinks();
+          if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
+        });
+      } else {
         if (typeof renderLinks === 'function') renderLinks();
         if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
-      });
+      }
     }
     if (panelId === 'identity') {
       if (typeof populateIdentity    === 'function') populateIdentity();
@@ -4864,6 +4864,5 @@ function showCmdPanel(panelId) {
 }
 </script>
 
-<script src="/synfluencer-mobile.js" defer></script>
 </body>
 </html>
