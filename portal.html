@@ -3,12 +3,21 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,maximum-scale=5">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=5.0,viewport-fit=cover">
+<script>
+  (function(){
+    function setVh(){document.documentElement.style.setProperty('--real-vh',window.innerHeight*.01+'px');}
+    setVh();
+    window.addEventListener('resize',setVh,{passive:true});
+    window.addEventListener('orientationchange',function(){setTimeout(setVh,150);});
+  })();
+</script>
 <title>Synfluencer — Portal</title>
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/synfluencer.css">
+<link rel="stylesheet" href="/synfluencer-mobile.css">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -568,119 +577,50 @@
 }
 #cursor-dot, #cursor-ring { display:none !important; }
 
+/* ═══════════════════════════════════════════════════════════
+   PORTAL MOBILE CSS — merged from synfluencer-mobile.css
+   All overrides scoped to ≤767px. Desktop (≥1024px) untouched.
+═══════════════════════════════════════════════════════════ */
+
+/* ── GLOBAL SAFE RESETS (all breakpoints) ──────────────── */
+html { overflow-x: hidden; scrollbar-gutter: stable; }
+img, video, iframe, embed, object { max-width: 100%; height: auto; display: block; }
+svg { max-width: 100%; }
+p, h1, h2, h3, h4, h5, h6, li, td, th { overflow-wrap: break-word; word-break: break-word; }
+a, button, [role="button"], [onclick] { touch-action: manipulation; }
+input, select, textarea, [contenteditable] { font-size: max(16px, 1em); }
+.nav {
+  padding-left: max(2.5rem, env(safe-area-inset-left));
+  padding-right: max(2.5rem, env(safe-area-inset-right));
+}
+
+/* ── TOUCH POLISH (≤1023px) ────────────────────────────── */
+@media (max-width: 1023px) {
+  .feat-card:hover, .tier-node:hover, .post-card:hover { transform: none !important; }
+  .post-card, .feat-card, .tier-node, .event-card {
+    -webkit-tap-highlight-color: rgba(255,60,172,.08);
+    touch-action: manipulation;
+  }
+  #mobile-nav, .mob-bottom-nav {
+    padding-bottom: max(.75rem, env(safe-area-inset-bottom)) !important;
+  }
+  .niche-bar, .cmd-mobile-tabs, .profile-tabs, .scroll-main, .mob-drawer {
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-main { overscroll-behavior-y: contain; }
+}
+
+/* ── PHONES (≤767px) ──────────────────────────────────── */
 @media (max-width: 767px) {
 
-  /* ── TOPBAR: hide overflow items, compress to logo + user only ── */
-  .app-topbar {
-    padding: 0 10px !important;
-    gap: 6px !important;
-  }
-  /* Hide the "← Home" text link and "Dashboard" tag — too cramped */
-  .app-topbar-left a[href="/"],
-  .app-topbar-tag { display: none !important; }
-
-  /* Topbar right: hide username text, keep only avatar + sign-out */
-  #nav-auth-btns-app span[style*="font-size:.78rem"],
-  #nav-auth-btns-app .topbar-username { display: none !important; }
-  /* Make sign-out button tiny icon-only */
-  #nav-auth-btns-app .btn-ghost {
-    font-size: .65rem !important;
-    padding: .22rem .5rem !important;
-    min-height: 32px !important;
-  }
-  /* Keep topbar right from overflowing */
-  #nav-auth-btns-app > div {
-    gap: .35rem !important;
+  /* Root tokens */
+  :root {
+    --nav-h: 48px;
+    --app-sb: 0px;
+    --real-vh: 1vh; /* overridden by JS */
   }
 
-  /* ── NICHE/FILTER PILLS: horizontal scroll, never wrap/stack ── */
-  .niche-bar,
-  [class*="niche-bar"],
-  .hub-niche-bar,
-  .events-filter-bar,
-  div[style*="display:flex"][style*="gap"][style*="flex-wrap"] {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
-    padding-bottom: 2px !important;
-    width: 100% !important;
-  }
-  .niche-bar::-webkit-scrollbar,
-  .hub-niche-bar::-webkit-scrollbar,
-  .events-filter-bar::-webkit-scrollbar { display: none !important; }
-
-  /* Pills themselves: never shrink, always inline */
-  .niche-pill, .hub-niche-pill, .events-pill,
-  button[class*="pill"], button[class*="niche"],
-  button[class*="filter"] {
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
-  }
-
-  /* ── SCROLL-MAIN: use full width, not squished column ── */
-  .scroll-main {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: .75rem !important;
-    overflow-x: hidden !important;
-  }
-
-  /* ── ALL PANELS: full width, no side gaps ── */
-  .panel, [class*="panel-"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: hidden !important;
-  }
-
-  /* ── SCORECARD / COMMAND PANELS: full width cards ── */
-  .cmd-main, .cmd-content,
-  [id*="panel-command"] .scroll-main {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: .75rem !important;
-    overflow-x: hidden !important;
-  }
-  /* Score cards and breakdown items: full width */
-  .cmd-score-card, .cmd-score-row,
-  .score-card, .score-breakdown-item,
-  [class*="score-"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-
-  /* ── SPONSORS PANEL: filter buttons row ── */
-  [id*="panel-sponsors"] .scroll-main > div:first-child,
-  .sponsors-filter-row {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: .5rem !important;
-    padding: .75rem !important;
-  }
-
-  /* ── IDENTITY / COMMAND CANVAS: cap width ── */
-  canvas { max-width: 100% !important; }
-
-  /* ── HUB SUB-NAV (Reel/FYP/Following etc): horizontal scroll ── */
-  .hub-tabs, .hub-subnav,
-  div[class*="hub-tab"], div[class*="sub-nav"] {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    scrollbar-width: none !important;
-    -webkit-overflow-scrolling: touch !important;
-    gap: .4rem !important;
-    padding: .5rem .75rem !important;
-  }
-  .hub-tabs::-webkit-scrollbar { display: none !important; }
-
-  /* 16px on ALL inputs — prevents iOS Safari zoom-on-focus.
-     These specific selectors override the portal's smaller font-sizes. */
+  /* ── INPUTS: 16px prevents iOS Safari zoom-on-focus ── */
   input, select, textarea,
   .lt-input, .cmd-crm-search input,
   .cmd-crm-reply input, .cmd-field input,
@@ -688,7 +628,7 @@
     font-size: 16px !important;
   }
 
-  /* 44px minimum tap targets */
+  /* ── TAP TARGETS ── */
   button, .btn-cmd, .btn-cmd-hot,
   .cmd-sb-btn, .mob-nav-btn,
   .cmd-mobile-tab, .lt-del,
@@ -699,14 +639,11 @@
   }
   .mob-nav-btn { min-height: 56px !important; }
 
-
-  /* -- App structure --
-     The portal uses position:absolute panels inside a
-     flex column shell. We need exact heights to make the
-     absolute panels fill the right space. */
+  /* ── APP SHELL STRUCTURE ── */
   #portal-app {
     height: 100dvh !important;
-    height: 100vh !important; /* fallback */
+    height: 100vh !important;
+    height: calc(var(--real-vh, 1vh) * 100) !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
@@ -719,18 +656,21 @@
     overflow: hidden !important;
     min-height: 0 !important;
   }
-  /* Topbar fixed height */
+
+  /* Topbar */
   .app-topbar {
     height: 48px !important;
     min-height: 48px !important;
     flex-shrink: 0 !important;
     padding: 0 12px !important;
+    padding-left: max(12px, env(safe-area-inset-left)) !important;
+    padding-right: max(12px, env(safe-area-inset-right)) !important;
     display: flex !important;
     align-items: center !important;
   }
   .app-topbar-tag { display: none !important; }
 
-  /* Shell: single column, no sidebar */
+  /* Sidebar: hidden, replaced by bottom nav */
   .sb { display: none !important; }
   .app-shell {
     flex: 1 !important;
@@ -740,18 +680,18 @@
     min-height: 0 !important;
   }
 
-  /* Panel area: bounded height for absolute children */
+  /* Panel area: 48px topbar + 56px bottom nav = 104px taken */
   .panel-area {
     flex: 1 !important;
     position: relative !important;
     overflow: hidden !important;
-    /* 48px topbar + 56px bottom nav = 104px */
     height: calc(100dvh - 104px) !important;
     height: calc(100vh - 104px) !important;
+    height: calc(var(--real-vh, 1vh) * 100 - 104px) !important;
     min-height: 0 !important;
   }
 
-  /* Panels: fill the bounded panel-area */
+  /* Panels */
   .panel {
     position: absolute !important;
     inset: 0 !important;
@@ -760,23 +700,60 @@
     overflow-y: auto !important;
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: contain !important;
   }
-  .panel.visible { display: flex !important; pointer-events: all !important; }
+  .panel.visible {
+    display: flex !important;
+    pointer-events: all !important;
+  }
 
-  /* Hub: single column */
+  /* Hub */
   .panel-two-col { display: block !important; }
   .hub-right { display: none !important; }
   .scroll-main { padding: .65rem .9rem !important; }
 
-  /* Command center: stack tabs on top, content below */
+  /* Feed niche bar */
+  .niche-bar {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+    padding-left: .5rem !important;
+    padding-right: .5rem !important;
+  }
+  .niche-bar::-webkit-scrollbar { display: none !important; }
+  .niche-pill {
+    display: inline-flex !important;
+    flex-shrink: 0 !important;
+    min-height: 36px !important;
+  }
+  .post-card { width: 100% !important; max-width: 100% !important; }
+
+  /* ── COMMAND CENTER ── */
   #panel-command > div {
     display: flex !important;
     flex-direction: column !important;
     height: 100% !important;
     overflow: hidden !important;
   }
-  #panel-command > div > nav { display: none !important; } /* desktop sub-sidebar */
-  .cmd-mobile-tabs { display: flex !important; flex-shrink: 0 !important; }
+  #panel-command > div > nav { display: none !important; }
+  .cmd-mobile-tabs {
+    display: flex !important;
+    flex-shrink: 0 !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding: .5rem .9rem !important;
+    gap: .5rem !important;
+  }
+  .cmd-mobile-tabs::-webkit-scrollbar { display: none !important; }
+  .cmd-mobile-tab {
+    min-height: 40px !important;
+    font-size: .6rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
   .cmd-main {
     flex: 1 !important;
     overflow-y: auto !important;
@@ -785,13 +762,79 @@
     width: 100% !important;
   }
 
-  /* Messages panel mobile */
-  #panel-messages > div { flex-direction: column !important; }
-  #dm-inbox-col { width:100% !important; min-width:unset !important; border-right:none !important; border-bottom:1px solid var(--border) !important; max-height:38% !important; }
-  #dm-back { display:block !important; }
-  #dm-new-pane, #dm-convo { position:absolute !important; inset:0 !important; z-index:10 !important; background:var(--bg) !important; }
+  /* Identity panel — solar system fills available height */
+  #cmd-panel-identity {
+    position: absolute !important;
+    inset: 0 !important;
+    overflow: hidden !important;
+    background: #000205 !important;
+  }
+  #cmd-panel-identity canvas,
+  #solar-3d-container {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  /* HUD text scales for phone */
+  #cmd-panel-identity [style*="1.55rem"] { font-size: 1.1rem !important; }
+  #cmd-panel-identity [style*="Orbitron"][style*=".56rem"] { font-size: .48rem !important; }
+  /* Controls panel shrinks */
+  #cmd-panel-identity [style*="bottom:.6rem"][style*="right:.6rem"] {
+    bottom: .4rem !important;
+    right: .4rem !important;
+    min-width: 140px !important;
+  }
 
-  /* Bottom nav */
+  /* ── COMMAND GRIDS ── */
+  .cmd-sp-grid { grid-template-columns: 1fr !important; }
+  .cmd-cats { grid-template-columns: 1fr !important; }
+  .cmd-tiers { grid-template-columns: 1fr 1fr !important; }
+  .cmd-crm-kpi { grid-template-columns: 1fr 1fr !important; }
+  .events-grid { grid-template-columns: 1fr !important; }
+
+  /* Score hero: stack vertically */
+  .cmd-score-hero { flex-direction: column !important; gap: 1rem !important; }
+
+  /* ── CRM ── */
+  .cmd-crm-body { flex-direction: column !important; }
+  .cmd-crm-sidebar {
+    width: 100% !important;
+    height: 160px !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(0,212,255,.12) !important;
+  }
+
+  /* ── LINKS PANEL ── */
+  .lt-item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: .5rem !important;
+  }
+  .lt-inputs {
+    flex-direction: column !important;
+    gap: .4rem !important;
+  }
+  .lt-input.wide,
+  .lt-input.label,
+  .lt-sel { width: 100% !important; }
+
+  /* ── MESSAGES PANEL ── */
+  #panel-messages > div { flex-direction: column !important; }
+  #dm-inbox-col {
+    width: 100% !important;
+    min-width: unset !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    max-height: 38% !important;
+  }
+  #dm-back { display: block !important; }
+  #dm-new-pane, #dm-convo {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 10 !important;
+    background: var(--bg) !important;
+  }
+
+  /* ── BOTTOM NAV ── */
   #mobile-nav {
     display: block !important;
     flex-shrink: 0 !important;
@@ -804,45 +847,130 @@
     padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 
-  /* Gate (login screen) */
-  .gate-btns { flex-direction: column !important; gap: .55rem !important; }
+  /* ── AUTH GATE ── */
+  .gate-btns {
+    flex-direction: column !important;
+    gap: .55rem !important;
+    width: 100% !important;
+  }
   .gate-btn-primary, .gate-btn-ghost {
     width: 100% !important;
     min-height: 48px !important;
     text-align: center !important;
   }
 
-  /* Modals: slide up from bottom */
+  /* ── MODALS ── */
   .cmd-modal-backdrop { align-items: flex-end !important; padding: 0 !important; }
   .cmd-modal {
     width: 100% !important;
     max-width: 100% !important;
     border-radius: 20px 20px 0 0 !important;
     max-height: 88dvh !important;
+    max-height: 88vh !important;
     overflow-y: auto !important;
     padding: 1.4rem 1.25rem !important;
     margin: 0 !important;
   }
 
-  /* Command identity panel */
-  #cmd-panel-identity { min-height: min(450px, 65vw) !important; }
-  #solar-wrap { height: min(450px, 65vw) !important; }
+  /* ── PROFILE PAGE ── */
+  .profile-header, .prof-header {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 1rem !important;
+    padding: 1.2rem !important;
+  }
+  .profile-stats, .prof-stats { justify-content: center !important; gap: 1.2rem !important; }
+  .profile-tabs, .prof-tabs {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    white-space: nowrap !important;
+    scrollbar-width: none !important;
+  }
+  .profile-tabs::-webkit-scrollbar,
+  .prof-tabs::-webkit-scrollbar { display: none !important; }
+  .profile-grid, .prof-grid { grid-template-columns: 1fr !important; }
 
-  /* Command CRM */
-  .cmd-crm-body { flex-direction: column !important; }
-  .cmd-crm-sidebar {
-    width: 100% !important; height: 160px !important;
-    border-right: none !important;
-    border-bottom: 1px solid rgba(0,212,255,.12) !important;
+  /* ── SAFE AREA BOTTOM PADDING for fixed nav ── */
+  .app-topbar {
+    padding-top: env(safe-area-inset-top, 0) !important;
+  }
+  body {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0)) !important;
   }
 
-  /* Command grids */
+} /* end @media (max-width: 767px) */
+
+
+/* ── TINY PHONES (≤479px) ─────────────────────────────── */
+@media (max-width: 479px) {
+  :root { --nav-h: 52px; --app-sb: 0px; }
+
+  .app-topbar { padding: 0 10px !important; }
+  .app-topbar-logo { font-size: .78rem !important; }
+
+  /* Solar system HUD even smaller */
+  #cmd-panel-identity [style*="1.1rem"] { font-size: .92rem !important; }
+  #cmd-panel-identity [style*="bottom:.4rem"] { font-size: .42rem !important; min-width: 120px !important; }
+
+  /* Sponsor/score grids: single column */
   .cmd-sp-grid { grid-template-columns: 1fr !important; }
-  .cmd-cats { grid-template-columns: 1fr !important; }
-  .cmd-tiers { grid-template-columns: 1fr 1fr !important; }
-  .cmd-crm-kpi { grid-template-columns: 1fr 1fr !important; }
-  .events-grid { grid-template-columns: 1fr !important; }
-}
+  .cmd-tiers { grid-template-columns: 1fr !important; }
+  .cmd-crm-kpi { grid-template-columns: 1fr !important; }
+
+  /* Event cards */
+  .events-grid { grid-template-columns: 1fr !important; gap: .6rem !important; }
+
+  /* Niche bar on tiny screen */
+  .niche-pill { font-size: .68rem !important; padding: .25rem .6rem !important; }
+
+} /* end @media (max-width: 479px) */
+
+
+/* ── TABLETS (768px–1023px) ──────────────────────────── */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root { --app-sb: 0px; }
+
+  .sb { display: none !important; }
+  #mobile-nav { display: block !important; }
+  .hub-right { display: none !important; }
+  .panel-two-col { display: block !important; }
+  .scroll-main { padding: 1rem !important; }
+  .app-topbar-tag { display: none !important; }
+
+  .panel-area {
+    height: calc(100dvh - 104px) !important;
+    height: calc(100vh - 104px) !important;
+  }
+
+  .cmd-mobile-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding: .5rem !important;
+    gap: .5rem !important;
+  }
+  .cmd-mobile-tabs::-webkit-scrollbar { display: none !important; }
+
+  .cmd-sp-grid { grid-template-columns: 1fr 1fr !important; }
+  .events-grid { grid-template-columns: 1fr 1fr !important; }
+  .cmd-tiers { grid-template-columns: repeat(2, 1fr) !important; }
+
+  .gate-btns { flex-direction: column !important; gap: .55rem !important; }
+  .gate-btn-primary, .gate-btn-ghost { width: 100% !important; min-height: 48px !important; }
+
+  #mobile-nav {
+    height: 56px !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 300 !important;
+  }
+
+} /* end tablets */
+
 
 
 /* -- Solar Identity HUD -- */
@@ -4234,5 +4362,6 @@ function showCmdPanel(panelId) {
 }
 </script>
 
+<script src="/synfluencer-mobile.js" defer></script>
 </body>
 </html>
