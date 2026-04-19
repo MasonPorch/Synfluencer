@@ -174,6 +174,7 @@
 /* -- PANELS -- */
 .cmd-panel{display:none;flex-direction:column}
 .cmd-panel.active{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
+#cmd-panel-identity.cmd-panel.active{background:transparent!important}
 #cmd-panel-identity{flex:1;min-height:0;position:relative;overflow:hidden}
 
 /* -- HERO (identity + orbital) -- */
@@ -2421,7 +2422,7 @@ function startIdentityCanvas() {
   if (!container) {
     container = document.createElement('div');
     container.id = 'solar-3d-container';
-    container.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1';
+    container.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#000308';
     wrap.appendChild(container);
   }
   container.innerHTML = '';
@@ -2443,14 +2444,15 @@ function startIdentityCanvas() {
     const THREE = window.THREE;
 
     // -- Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W, H);
+    renderer.setClearColor(0x000308, 1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
-    renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
+    renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;background:#000308';
     container.appendChild(renderer.domElement);
     window._solarRenderer = renderer;
 
@@ -3902,7 +3904,7 @@ function showCmdPanel(panelId) {
     el.style.setProperty('min-height', '0', 'important');
     el.style.setProperty('position', 'relative', 'important');
     el.style.setProperty('overflow', 'hidden', 'important');
-    el.style.setProperty('background', 'rgba(6,3,18,.97)', 'important');
+    el.style.setProperty('background', panelId === 'identity' ? 'transparent' : 'rgba(6,3,18,.97)', 'important');
     el.style.setProperty('z-index', '2', 'important');
 
     // Step 6: call render functions
