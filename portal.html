@@ -1803,6 +1803,125 @@ input:focus, textarea:focus, select:focus {
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<style id="mobile-final-override">
+/*
+ * MOBILE FINAL OVERRIDE — loaded last, wins all specificity battles.
+ * Fixes: Block 2 sets app-shell to display:grid which recreates the sidebar column.
+ * This block comes after everything else in <head> so it always wins.
+ */
+@media (max-width: 1023px) {
+  /* Kill the grid layout completely — single column flex */
+  .app-shell {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: unset !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  /* Sidebar: absolutely gone */
+  .sb {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    overflow: hidden !important;
+  }
+  /* Panel area fills everything */
+  .panel-area {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 !important;
+    position: relative !important;
+    overflow: hidden !important;
+    min-height: 0 !important;
+  }
+  /* Portal app: flex column */
+  #portal-app {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  .app-root {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    width: 100% !important;
+  }
+  /* Bottom nav always visible */
+  #mobile-nav {
+    display: block !important;
+    position: fixed !important;
+    bottom: 0 !important; left: 0 !important; right: 0 !important;
+    height: 56px !important;
+    z-index: 999 !important;
+  }
+  /* All panels fill the area */
+  .panel {
+    position: absolute !important;
+    inset: 0 !important;
+    display: none !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+    width: 100% !important;
+  }
+  .panel.visible { display: flex !important; }
+  /* Command center panels */
+  .cmd-panel { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+  #panel-command { width: 100% !important; }
+  /* Hub: no two-column */
+  .panel-two-col { display: block !important; width: 100% !important; }
+  .hub-right { display: none !important; }
+  /* Topbar */
+  .app-topbar { height: 48px !important; flex-shrink: 0 !important; }
+  .app-topbar-tag { display: none !important; }
+}
+@media (max-width: 767px) {
+  /* Extra: panel height accounting for topbar + bottom nav */
+  .panel-area {
+    height: calc(100dvh - 104px) !important;
+    height: calc(100vh - 104px) !important;
+  }
+  /* Topbar right: hide username text, keep avatar */
+  .app-topbar-left > a { display: none !important; }
+  /* Events tab group: horizontal scroll */
+  .tab-group {
+    display: flex !important; flex-direction: row !important;
+    flex-wrap: nowrap !important; overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important; gap: .4rem !important;
+  }
+  .tab-group::-webkit-scrollbar { display: none !important; }
+  .vtab { flex-shrink: 0 !important; white-space: nowrap !important; min-height: 44px !important; }
+  /* Hub tabs: horizontal scroll */
+  .hub-tabs {
+    display: flex !important; flex-direction: row !important;
+    flex-wrap: nowrap !important; overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+  .hub-tabs::-webkit-scrollbar { display: none !important; }
+  .htab { flex-shrink: 0 !important; white-space: nowrap !important; }
+  /* Filter chips wrap */
+  .chip-group { display: flex !important; flex-wrap: wrap !important; gap: .4rem !important; }
+  .fchip { flex-shrink: 0 !important; white-space: nowrap !important; width: auto !important; }
+  /* Sponsors filter buttons: inline not full width */
+  .sp-filter-btn { width: auto !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+  /* Score card stacks */
+  .cmd-score-hero { flex-direction: column !important; }
+  /* Grids single column */
+  .cmd-sp-grid, .events-grid, .cmd-cats { grid-template-columns: 1fr !important; }
+  /* Inputs 16px for iOS zoom prevention */
+  input, select, textarea { font-size: 16px !important; }
+  /* Min tap targets */
+  button { min-height: 44px; touch-action: manipulation; }
+  .mob-nav-btn { min-height: 56px !important; }
+}
+</style>
 </head>
 <body>
 
