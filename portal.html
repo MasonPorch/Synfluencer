@@ -1248,15 +1248,8 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* FINAL OVERRIDE: ensure all panels have solid bg */
-.panel.visible,
-#panel-command.visible,
-#panel-hub.visible,
-#panel-scorecard.visible,
-#panel-events.visible,
-#panel-crm.visible,
-#panel-sponsors.visible,
-#panel-messages.visible {
-  background: rgb(6, 3, 18) !important;
+#panel-command.visible {
+  background: transparent !important;
   z-index: 5 !important;
   display: flex !important;
   pointer-events: all !important;
@@ -1302,7 +1295,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
     var pc = document.getElementById('panel-command');
-    if (pc) pc.style.setProperty('background', 'rgb(6,3,18)', 'important');
+    if (pc) pc.style.removeProperty('background');
   }
   forcePanelBg();
   // Also run when panels become visible
