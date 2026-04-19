@@ -3801,7 +3801,11 @@ async function loadLinks() {
 
 function renderLinks() {
   if (!currentUser) return;
-  try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
+  // Only re-read from server data if _ltLinks hasn't been initialized this session.
+  // addLink/ltRemove modify _ltLinks directly; renderLinks must NOT overwrite them.
+  if (!Array.isArray(_ltLinks)) {
+    try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
+  }
   const list = document.getElementById('lt-list');
   if (!list) return;
   if (!_ltLinks.length) {
@@ -4709,32 +4713,6 @@ function showEventDetail(type) {
 </script>
 
 <script>
-/* ── CRITICAL MOBILE FIX ─────────────────────────────────────────
-   synfluencer.js calls: portalApp.style.display = 'block'
-   This breaks the flex column layout. We intercept it to use 'flex'.
-──────────────────────────────────────────────────────────────── */
-(function() {
-  function fixPortalDisplay() {
-    var el = document.getElementById('portal-app');
-    if (!el) return;
-    var proto = Object.getPrototypeOf(el.style);
-    var desc = Object.getOwnPropertyDescriptor(proto, 'display') ||
-               Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'display');
-    if (!desc || !desc.set) return;
-    var origSet = desc.set;
-    Object.defineProperty(el.style, 'display', {
-      get: function() { return desc.get ? desc.get.call(el.style) : el.style.getPropertyValue('display'); },
-      set: function(v) { origSet.call(el.style, v === 'block' ? 'flex' : v); },
-      configurable: true
-    });
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fixPortalDisplay);
-  } else {
-    fixPortalDisplay();
-  }
-})();
-
 /* Solar system + panel init */
 document.addEventListener('DOMContentLoaded', function() {
   /* Patch synNav to fire solar system when Command Center opens */
@@ -4837,7 +4815,14 @@ function showCmdPanel(panelId) {
     if (panelId === 'scorecard' && typeof renderCmdScorecard === 'function') renderCmdScorecard();
     if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
     if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
-    if (panelId === 'links')    { if (typeof renderLinks === 'function') renderLinks(); if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns(); }
+    if (panelId === 'links') {
+      // Reset _ltLinks so we load fresh from server, then render
+      _ltLinks = null;
+      if (typeof loadLinks === 'function') loadLinks().then(function() {
+        if (typeof renderLinks === 'function') renderLinks();
+        if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
+      });
+    }
     if (panelId === 'identity') {
       if (typeof populateIdentity    === 'function') populateIdentity();
       if (typeof startIdentityCanvas === 'function') setTimeout(startIdentityCanvas, 150);

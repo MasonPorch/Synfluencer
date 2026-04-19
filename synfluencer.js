@@ -209,7 +209,7 @@ function synNav(panel) {
   if (btn) btn.classList.add('on');
 
   // Show / hide panels
-  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command'];
+  const panels = ['hub', 'scorecard', 'events', 'crm', 'sponsors', 'command', 'messages'];
   panels.forEach(p => {
     const el = document.getElementById('panel-' + p);
     if (!el) return;
