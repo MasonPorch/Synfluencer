@@ -127,7 +127,7 @@ function loadAuth() {
     if (document.getElementById('portal-gate')) {
       document.getElementById('portal-gate').classList.add('hidden');
       const app = document.getElementById('portal-app');
-      if (app) app.style.display = 'block';
+      if (app) { app.style.display = 'flex'; app.style.flexDirection = 'column'; app.style.height = '100vh'; app.style.overflow = 'hidden'; }
     }
     // Update UI
     updateSidebarUser();
