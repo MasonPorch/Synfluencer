@@ -1016,6 +1016,9 @@ html, body {
 /* ── COMMAND CENTER PANELS ── */
 .cmd-panel, #cmd-panel-identity, #cmd-panel-links, #cmd-panel-scorecard, 
 #cmd-panel-sponsors, #cmd-panel-crm {
+  background: rgba(3, 2, 12, 0.95) !important;
+}
+#cmd-panel-identity {
   background: transparent !important;
 }
 
@@ -1227,6 +1230,23 @@ input:focus, textarea:focus, select:focus {
 }
 </style>
 
+
+<style id="panel-bg-fix">
+/* Force solid backgrounds so content isn't invisible behind star canvas */
+#panel-command.visible { background: rgba(3,2,12,0.97) !important; }
+#panel-scorecard.visible, #panel-events.visible, 
+#panel-crm.visible, #panel-sponsors.visible,
+#panel-messages.visible { background: rgba(3,2,12,0.97) !important; }
+#cmd-panel-links, #cmd-panel-scorecard, #cmd-panel-sponsors, #cmd-panel-crm {
+  background: rgba(3,2,12,0.97) !important;
+  position: relative;
+  z-index: 2;
+}
+/* Identity panel stays transparent so canvas shows */
+#cmd-panel-identity {
+  background: transparent !important;
+}
+</style>
 </head>
 <body>
 
