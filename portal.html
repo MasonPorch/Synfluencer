@@ -1307,11 +1307,11 @@ input:focus, textarea:focus, select:focus {
           <span id="sb-cmd-arrow" style="font-size:.65rem;transition:transform .2s">▶</span>
         </button>
         <div id="sb-cmd-dropdown" style="display:none;flex-direction:column;background:rgba(0,0,0,.2)">
-          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="var p='identity';setTimeout(function(){cmdNav(null,p)},80)">🪐 Identity</button>
-          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="var p='links';setTimeout(function(){cmdNav(null,p)},80)">🔗 My Links</button>
-          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="var p='scorecard';setTimeout(function(){cmdNav(null,p)},80)">⭐ Scorecard</button>
-          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="var p='sponsors';setTimeout(function(){cmdNav(null,p)},80)">🤝 Sponsors</button>
-          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="var p='crm';setTimeout(function(){cmdNav(null,p)},80)">📱 Platform CRM</button>
+          <button class="sb-btn" id="sb-subnav-identity"  data-panel="command" data-cmd-panel="identity"  style="padding-left:1.8rem;font-size:.76rem" onclick="showCmdPanel(\'identity\')">🪐 Identity</button>
+          <button class="sb-btn" id="sb-subnav-links"     data-panel="command" data-cmd-panel="links"     style="padding-left:1.8rem;font-size:.76rem" onclick="showCmdPanel(\'links\')">🔗 My Links</button>
+          <button class="sb-btn" id="sb-subnav-scorecard" data-panel="command" data-cmd-panel="scorecard" style="padding-left:1.8rem;font-size:.76rem" onclick="showCmdPanel(\'scorecard\')">⭐ Scorecard</button>
+          <button class="sb-btn" id="sb-subnav-sponsors"  data-panel="command" data-cmd-panel="sponsors"  style="padding-left:1.8rem;font-size:.76rem" onclick="showCmdPanel(\'sponsors\')">🤝 Sponsors</button>
+          <button class="sb-btn" id="sb-subnav-crm"       data-panel="command" data-cmd-panel="crm"       style="padding-left:1.8rem;font-size:.76rem" onclick="showCmdPanel(\'crm\')">📱 Platform CRM</button>
         </div>
       </div>
       <div class="sb-sec" id="sb-admin-sec" style="display:none">Admin</div>
@@ -1876,11 +1876,11 @@ input:focus, textarea:focus, select:focus {
         <div style="display:flex;height:100%;overflow:hidden;flex-direction:column">
           <!-- Mobile-only horizontal tab strip -->
           <div class="cmd-mobile-tabs" id="cmd-mobile-tabs" role="tablist">
-            <button class="cmd-mobile-tab on" onclick="cmdMobileTab(this,'identity')" role="tab">🪐 Identity</button>
-            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'links')" role="tab">🔗 Links</button>
-            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'scorecard')" role="tab">⭐ Score</button>
-            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'sponsors')" role="tab">🤝 Sponsors</button>
-            <button class="cmd-mobile-tab" onclick="cmdMobileTab(this,'crm')" role="tab">📱 CRM</button>
+            <button class="cmd-mobile-tab on" onclick="showCmdPanel('identity')" role="tab">🪐 Identity</button>
+            <button class="cmd-mobile-tab" onclick="showCmdPanel('links')" role="tab">🔗 Links</button>
+            <button class="cmd-mobile-tab" onclick="showCmdPanel('scorecard')" role="tab">⭐ Score</button>
+            <button class="cmd-mobile-tab" onclick="showCmdPanel('sponsors')" role="tab">🤝 Sponsors</button>
+            <button class="cmd-mobile-tab" onclick="showCmdPanel('crm')" role="tab">📱 CRM</button>
           </div>
           <!-- Command panels -->
           <div class="cmd-main" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
@@ -3549,5 +3549,42 @@ document.addEventListener('DOMContentLoaded', function() {
   patchSynNav();
 });
 </script>
+
+<script>
+// DEAD SIMPLE panel switcher - bypasses all CSS/framework issues
+function showCmdPanel(panelId) {
+  // Hide all cmd panels
+  var allPanels = document.querySelectorAll('.cmd-panel');
+  for (var i = 0; i < allPanels.length; i++) {
+    allPanels[i].style.cssText = 'display:none!important';
+  }
+  // Show the target panel with every possible override
+  var el = document.getElementById('cmd-panel-' + panelId);
+  if (!el) { console.error('Panel not found: cmd-panel-' + panelId); return; }
+  el.style.cssText = [
+    'display:flex',
+    'flex:1',
+    'min-height:0',
+    'position:relative',
+    'overflow:hidden',
+    'background:rgba(6,3,18,.97)',
+    'z-index:10',
+    'width:100%',
+    'height:100%',
+    'flex-direction:column'
+  ].join(';');
+  
+  // Call the render function for this panel
+  if (panelId === 'scorecard' && typeof renderCmdScorecard === 'function') renderCmdScorecard();
+  if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
+  if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
+  if (panelId === 'links'     && typeof renderLinks        === 'function') { renderLinks(); buildQuickAddBtns(); }
+  if (panelId === 'identity') {
+    if (typeof populateIdentity    === 'function') populateIdentity();
+    if (typeof startIdentityCanvas === 'function') setTimeout(startIdentityCanvas, 100);
+  }
+}
+</script>
+
 </body>
 </html>
