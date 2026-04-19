@@ -2249,7 +2249,17 @@ function cmdNav(btn, panel) {
   }
 
   if (panel === 'identity') {
-    setTimeout(() => { populateIdentity(); startIdentityCanvas(); }, 80);
+    // Give the panel a moment to get its dimensions after display:flex is set
+    setTimeout(() => {
+      const c = document.getElementById('identity-canvas');
+      if (c) {
+        const w = c.parentElement;
+        c.width  = w.offsetWidth  || 900;
+        c.height = w.offsetHeight || 520;
+      }
+      if (typeof populateIdentity === 'function') populateIdentity();
+      if (typeof startIdentityCanvas === 'function') startIdentityCanvas();
+    }, 100);
   }
   if (panel === 'links') {
     renderLinks();
@@ -2350,8 +2360,13 @@ function startIdentityCanvas() {
   if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
 
   const wrap = canvas.parentElement;
-  canvas.width  = wrap.offsetWidth  || 800;
-  canvas.height = wrap.offsetHeight || 500;
+  // Get dimensions - try multiple parents up the chain
+  let cw = wrap.offsetWidth  || wrap.parentElement?.offsetWidth  || 900;
+  let ch = wrap.offsetHeight || wrap.parentElement?.offsetHeight || 520;
+  if (cw < 100) cw = window.innerWidth  - 200;
+  if (ch < 100) ch = window.innerHeight - 100;
+  canvas.width  = cw;
+  canvas.height = ch;
   const W = canvas.width, H = canvas.height;
   const cx = W/2, cy = H/2;
   const ctx = canvas.getContext('2d');
@@ -3512,6 +3527,27 @@ function showEventDetail(type) {
     toast(msgs[type] || 'Details coming soon', 'var(--blue)');
   }
 }
+</script>
+
+<script>
+/* Solar system + panel init */
+document.addEventListener('DOMContentLoaded', function() {
+  /* Patch synNav to fire solar system when Command Center opens */
+  function patchSynNav() {
+    if (typeof synNav !== 'function') { setTimeout(patchSynNav, 100); return; }
+    var _orig = synNav;
+    window.synNav = function(panel) {
+      _orig(panel);
+      if (panel === 'command') {
+        setTimeout(function() {
+          if (typeof populateIdentity === 'function') populateIdentity();
+          if (typeof startIdentityCanvas === 'function') startIdentityCanvas();
+        }, 150);
+      }
+    };
+  }
+  patchSynNav();
+});
 </script>
 </body>
 </html>
