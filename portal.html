@@ -1258,6 +1258,30 @@ input:focus, textarea:focus, select:focus {
 .cmd-panel.active{display:flex!important;flex:1;min-height:0;position:relative;overflow:hidden;background:rgba(6,3,18,.97)!important}
 #panel-command.visible .cmd-main{display:flex!important;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 </style>
+
+<script>
+// Fix: synfluencer.js sets portal-app to display:block but we need display:flex
+// Intercept using MutationObserver
+(function() {
+  var observer = new MutationObserver(function(mutations) {
+    mutations.forEach(function(m) {
+      if (m.attributeName === 'style') {
+        var el = m.target;
+        if (el.id === 'portal-app' && el.style.display === 'block') {
+          el.style.display = 'flex';
+          el.style.flexDirection = 'column';
+          el.style.height = '100vh';
+          el.style.overflow = 'hidden';
+        }
+      }
+    });
+  });
+  document.addEventListener('DOMContentLoaded', function() {
+    var app = document.getElementById('portal-app');
+    if (app) observer.observe(app, { attributes: true });
+  });
+})();
+</script>
 </head>
 <body>
 
