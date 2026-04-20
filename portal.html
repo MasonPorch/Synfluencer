@@ -3853,8 +3853,8 @@ function renderLinks() {
           <select class="lt-input lt-sel" onchange="ltUpdatePlatform(${i},this.value)" style="width:110px">
             ${PLATFORMS.map(p=>`<option value="${p.id}"${l.platform===p.id?' selected':''}>${p.label}</option>`).join('')}
           </select>
-          <input class="lt-input wide" value="${escHtml(l.url||'')}" placeholder="URL" oninput="_ltLinks[${i}].url=this.value"/>
-          <input class="lt-input label" value="${escHtml(l.label||'')}" placeholder="Label (opt)" oninput="_ltLinks[${i}].label=this.value"/>
+          <input class="lt-input wide" value="${escHtml(l.url||'')}" placeholder="URL" oninput="_ltLinks[${i}].url=this.value;autoSaveLinks()"/>
+          <input class="lt-input label" value="${escHtml(l.label||'')}" placeholder="Label (opt)" oninput="_ltLinks[${i}].label=this.value;autoSaveLinks()"/>
         </div>
         <button class="lt-del" onclick="ltRemove(${i})">✕</button>
       </div>`;
@@ -3872,16 +3872,19 @@ function renderLinks() {
 function ltUpdatePlatform(i, val) {
   _ltLinks[i].platform = val;
   renderLinks();
+  autoSaveLinks();
 }
 
 function ltRemove(i) {
   _ltLinks.splice(i, 1);
   renderLinks();
+  autoSaveLinks();
 }
 
 function addLink() {
   _ltLinks.push({ platform:'instagram', url:'', label:'' });
   renderLinks();
+  autoSaveLinks();
   setTimeout(() => {
     const items = document.querySelectorAll('.lt-item');
     if (items.length) {
@@ -3890,6 +3893,15 @@ function addLink() {
       if (input) input.focus();
     }
   }, 50);
+}
+
+// Debounced auto-save — fires 1.5s after last change
+let _ltSaveTimer = null;
+function autoSaveLinks() {
+  clearTimeout(_ltSaveTimer);
+  const statusEl = document.getElementById('lt-status');
+  if (statusEl) statusEl.textContent = 'Unsaved…';
+  _ltSaveTimer = setTimeout(saveLinks, 1500);
 }
 
 async function saveLinks() {
