@@ -3558,26 +3558,29 @@ input:focus, textarea:focus, select:focus {
 }
 
 
-/* ══════════════════════════════════════════════════════════
-   EVENTS GRID — definitive column rules (added last, wins)
-   ID selector used for maximum specificity
-══════════════════════════════════════════════════════════ */
-.events-grid,
+/* ══════════════════════════════════════════════════════
+   DEFINITIVE GRID — targets exact IDs in portal.html
+══════════════════════════════════════════════════════ */
+
+/* Target by ID (highest specificity) AND class */
 #events-grid,
 #products-grid,
-#services-grid {
+#services-grid,
+.events-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
-  gap: 1.2rem !important;
-  align-items: start !important;
+  gap: 1.25rem !important;
   width: 100% !important;
+  align-items: start !important;
   box-sizing: border-box !important;
 }
-/* ecard fills its grid cell */
+
+/* Cards fill cell evenly */
 .ecard {
   display: flex !important;
   flex-direction: column !important;
   height: 100% !important;
+  box-sizing: border-box !important;
 }
 .ecard-body {
   display: flex !important;
@@ -3587,12 +3590,13 @@ input:focus, textarea:focus, select:focus {
 .ecard-footer {
   margin-top: auto !important;
 }
-@media (max-width: 767px) {
-  .events-grid,
+
+/* Mobile only: 1 column */
+@media (max-width: 640px) {
   #events-grid,
   #products-grid,
-  #services-grid {
+  #services-grid,
+  .events-grid {
     grid-template-columns: 1fr !important;
-    gap: .65rem !important;
   }
 }
