@@ -1963,6 +1963,28 @@ input:focus, textarea:focus, select:focus {
 .cmd-mobile-tab { color: rgba(200,150,200,.6) !important; border-color: rgba(255,60,172,.15) !important; }
 .cmd-mobile-tab.on { background: rgba(255,60,172,.12) !important; color: #FF3CAC !important; border-color: rgba(255,60,172,.4) !important; }
 .panel-title { color: #FF3CAC !important; }
+
+/* ── EVENTS GRID: 3 columns desktop, 2 tablet, 1 mobile ── */
+@media (min-width: 1024px) {
+  .events-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: .9rem !important;
+    align-items: start !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .events-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: .75rem !important;
+    align-items: start !important;
+  }
+}
+/* Products and services views: fill available height */
+#view-products, #view-services {
+  flex: 1 !important;
+  min-height: 0 !important;
+}
 </style>
 </head>
 <body>
@@ -3343,8 +3365,8 @@ input:focus, textarea:focus, select:focus {
 
             </div>
           </div>
-          <div id="view-products" style="display:none">
-            <div style="padding:1.2rem 1rem;overflow-y:auto">
+          <div id="view-products" style="display:none;flex:1;min-height:0;overflow-y:auto">
+            <div style="padding:1.2rem 1rem">
               <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--hot);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Products</div>
               <div class="events-grid">
                 <div class="ecard" data-type="auratail" data-city="all" data-name="AuraTail Holo">
@@ -3557,8 +3579,8 @@ input:focus, textarea:focus, select:focus {
               </div>
             </div>
           </div>
-          <div id="view-services" style="display:none">
-            <div style="padding:1.2rem 1rem;overflow-y:auto">
+          <div id="view-services" style="display:none;flex:1;min-height:0;overflow-y:auto">
+            <div style="padding:1.2rem 1rem">
               <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--lav);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Services</div>
               <div class="events-grid">
                 <div class="ecard" data-type="clippers" data-city="all" data-name="Clippers">
