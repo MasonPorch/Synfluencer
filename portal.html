@@ -16,7 +16,7 @@
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/synfluencer.css?v=1776721563">
+<link rel="stylesheet" href="/synfluencer.css?v=1776722044">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -5545,13 +5545,6 @@ function addLink() {
 }
 
 // Debounced auto-save — fires 1.5s after last change
-let _ltSaveTimer = null;
-function autoSaveLinks() {
-  clearTimeout(_ltSaveTimer);
-  const statusEl = document.getElementById('lt-status');
-  if (statusEl) statusEl.textContent = 'Unsaved…';
-  _ltSaveTimer = setTimeout(saveLinks, 1500);
-}
 
 async function saveLinks() {
   if (!currentUser) return;
@@ -5723,14 +5716,6 @@ async function renderCmdScorecard() {
 ═══════════════════════════════════════════════════════════ */
 let _spFilter = 'all';
 
-async function loadSponsors() {
-  if (!currentUser) return;
-  try {
-    const token = localStorage.getItem('syn_token');
-    const r = await fetch('/api/sponsors', { headers:{'Authorization':'Bearer '+token} });
-    if (r.ok) userSponsors = await r.json();
-  } catch(e) {}
-}
 
 function cmdSpFilter(btn) {
   document.querySelectorAll('.sp-filter-btn').forEach(b => b.classList.remove('active'));
@@ -5791,57 +5776,7 @@ async function renderCmdSponsors() {
   </div>`;
 }
 
-function openAddSponsorModal() {
-  const m = document.getElementById('sp-modal');
-  if (m) { m.classList.remove('hidden'); document.getElementById('sp-err').textContent=''; document.getElementById('sp-form').reset(); return; }
 
-  // Create modal dynamically
-  const bd = document.createElement('div');
-  bd.id = 'sp-modal';
-  bd.className = 'cmd-modal-backdrop';
-  bd.innerHTML = `
-    <div class="cmd-modal">
-      <button class="cmd-modal-close" onclick="document.getElementById('sp-modal').classList.add('hidden')">✕</button>
-      <div class="cmd-modal-title">Add Sponsor</div>
-      <div style="font-size:.7rem;color:rgba(200,230,255,.35);margin-bottom:1rem;line-height:1.6">Sponsors will be reviewed and verified by the Synfluencer team before appearing publicly. Only add sponsors you actually work with.</div>
-      <form id="sp-form" onsubmit="submitAddSponsor(event)">
-        <div class="cmd-field"><label>Brand / Company Name *</label><input name="company" placeholder="e.g. Fashion Nova" required/></div>
-        <div class="cmd-field"><label>Category</label><input name="category" placeholder="e.g. Fashion, Beauty, Fitness"/></div>
-        <div class="cmd-field"><label>Deal Summary</label><input name="deal_summary" placeholder="e.g. Brand Ambassador · $1,200/mo"/></div>
-        <div class="cmd-field"><label>Platform / Source</label><input name="platform" placeholder="e.g. Email outreach, Via Synfluencer"/></div>
-        <div class="cmd-field"><label>Notes (for verification)</label><textarea name="notes" placeholder="Describe your relationship with this brand — helps us verify faster…"></textarea></div>
-        <button type="submit" class="cmd-submit">Submit for Verification →</button>
-        <div class="cmd-error" id="sp-err"></div>
-      </form>
-    </div>`;
-  document.body.appendChild(bd);
-}
-
-async function submitAddSponsor(e) {
-  e.preventDefault();
-  const f = e.target;
-  const err = document.getElementById('sp-err');
-  const company = f.company.value.trim();
-  if (!company) { err.textContent = 'Company name required'; return; }
-  const token = localStorage.getItem('syn_token');
-  err.textContent = 'Submitting…';
-  try {
-    const r = await fetch('/api/sponsors', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-      body: JSON.stringify({
-        company, category: f.category.value, deal_summary: f.deal_summary.value,
-        platform: f.platform.value, notes: f.notes.value,
-        initials: company.slice(0,2).toUpperCase(), status:'pending',
-        logo_color:'rgba(255,60,172,.08)', logo_text_color:'var(--hot)',
-      })
-    });
-    if (!r.ok) { const d = await r.json(); err.textContent = d.detail||'Error'; return; }
-    document.getElementById('sp-modal').classList.add('hidden');
-    toast('Sponsor submitted for verification ✓', 'var(--mint)');
-    renderCmdSponsors();
-  } catch(ex) { err.textContent = 'Network error'; }
-}
 
 function openEditSponsorModal(id) {
   const s = userSponsors.find(x => x.id === id);
@@ -5894,13 +5829,6 @@ async function submitEditSponsor(e, id) {
   } catch(ex) { err.textContent = 'Network error'; }
 }
 
-async function deleteSponsor(id) {
-  if (!confirm('Remove this sponsor?')) return;
-  const token = localStorage.getItem('syn_token');
-  await fetch(`/api/sponsors/${id}`, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
-  toast('Sponsor removed', 'var(--muted)');
-  renderCmdSponsors();
-}
 
 function openSponsorDetail(id) { openEditSponsorModal(id); }
 
@@ -6018,34 +5946,6 @@ function renderCrmMessages(msgs) {
   el.scrollTop = el.scrollHeight;
 }
 
-async function crmSend() {
-  if (!selectedContactId) return;
-  const inp = document.getElementById('crm-compose');
-  const body = (inp ? inp.value : '').trim();
-  if (!body) return;
-  inp.value = '';
-  inp.style.height = 'auto';
-  const token = localStorage.getItem('syn_token');
-  try {
-    const r = await fetch(`/api/crm/contacts/${selectedContactId}/messages`, {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-      body: JSON.stringify({ body, from_me:true })
-    });
-    if (r.ok) {
-      const msg = await r.json();
-      const el = document.getElementById('crm-msgs');
-      if (el) {
-        const time = new Date(msg.created_at||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-        const div = document.createElement('div');
-        div.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:.18rem;max-width:78%;align-self:flex-end';
-        div.innerHTML = `<div style="padding:.48rem .82rem;border-radius:14px 14px 3px 14px;font-size:.8rem;line-height:1.55;background:linear-gradient(135deg,rgba(0,180,220,.9),rgba(0,100,180,.9));color:#fff">${escHtml(body)}</div><div style="font-size:.55rem;color:rgba(200,230,255,.3);padding:0 .25rem">${time}</div>`;
-        el.appendChild(div);
-        el.scrollTop = el.scrollHeight;
-      }
-    }
-  } catch(e) {}
-}
 
 async function crmUpdateStage(stage) {
   if (!selectedContactId) return;
@@ -6086,77 +5986,7 @@ function crmBack() {
 
 function cmdCrmSearch(q) { renderCrmList(); }
 
-function openAddContactModal() {
-  let bd = document.getElementById('crm-add-modal');
-  if (!bd) {
-    bd = document.createElement('div');
-    bd.id = 'crm-add-modal';
-    bd.className = 'cmd-modal-backdrop';
-    document.body.appendChild(bd);
-  }
-  bd.innerHTML = `
-    <div class="cmd-modal">
-      <button class="cmd-modal-close" onclick="document.getElementById('crm-add-modal').classList.add('hidden')">✕</button>
-      <div class="cmd-modal-title">New Contact</div>
-      <form id="crm-add-form" onsubmit="submitAddContact(event)">
-        <div class="cmd-field"><label>Name *</label><input name="name" placeholder="Full name" required/></div>
-        <div class="cmd-field"><label>Company</label><input name="company" placeholder="Brand, Agency…"/></div>
-        <div class="cmd-field"><label>Role</label><input name="role" placeholder="Brand Manager, Agent…"/></div>
-        <div class="cmd-field"><label>Email</label><input name="email" type="email" placeholder="name@brand.com"/></div>
-        <div class="cmd-field"><label>Stage</label>
-          <select name="stage">
-            <option value="lead">Lead</option><option value="contacted">Contacted</option>
-            <option value="negotiating">Negotiating</option><option value="active">Active</option>
-          </select>
-        </div>
-        <div class="cmd-field"><label>First Message (optional)</label><textarea name="first_msg" placeholder="Say hello…" rows="2"></textarea></div>
-        <button type="submit" class="cmd-submit">Start Conversation →</button>
-        <div class="cmd-error" id="crm-add-err"></div>
-      </form>
-    </div>`;
-  bd.classList.remove('hidden');
-}
 
-async function submitAddContact(e) {
-  e.preventDefault();
-  const f = e.target;
-  const err = document.getElementById('crm-add-err');
-  const name = f.name.value.trim();
-  if (!name) { err.textContent = 'Name required'; return; }
-  const token = localStorage.getItem('syn_token');
-  err.textContent = 'Creating…';
-  try {
-    const initials = name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-    const r = await fetch('/api/crm/contacts', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-      body: JSON.stringify({
-        name, company:f.company.value, role:f.role.value,
-        email:f.email.value, stage:f.stage.value,
-        initials,
-        platform_color:'linear-gradient(135deg,var(--hot),#B721FF)',
-        avatar_color:'rgba(255,60,172,.1)', avatar_text:'var(--hot)',
-      })
-    });
-    if (!r.ok) { const d=await r.json(); err.textContent=d.detail||'Error'; return; }
-    const contact = await r.json();
-    userContacts.unshift(contact);
-
-    // Send first message if provided
-    if (f.first_msg.value.trim()) {
-      await fetch(`/api/crm/contacts/${contact.id}/messages`, {
-        method:'POST',
-        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-        body: JSON.stringify({ body: f.first_msg.value.trim(), from_me:true })
-      });
-    }
-
-    document.getElementById('crm-add-modal').classList.add('hidden');
-    renderCrmList();
-    selectContact(contact.id);
-    toast('Contact created ✓', 'var(--mint)');
-  } catch(ex) { err.textContent = 'Network error'; }
-}
 
 /* ═══════════════════════════════════════════════════════════
    CSS KEYFRAME ADDITIONS
@@ -6177,7 +6007,7 @@ async function submitAddContact(e) {
 
 </script>
 </script>
-<script src="/synfluencer.js?v=1776721563"></script>
+<script src="/synfluencer.js?v=1776722044"></script>
 <script>
 // Init niche bar after JS loads
 document.addEventListener('DOMContentLoaded', function() {
@@ -6439,143 +6269,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script>
-// DEAD SIMPLE panel switcher - bypasses all CSS/framework issues
-function showCmdPanel(panelId) {
-  try {
-    // Step 1: make outer panel visible via synNav
-    if (typeof synNav === 'function') synNav('command');
-    
-    // Step 2: get panel-area real pixel dimensions
-    // On mobile the sidebar is hidden by CSS, so panel-area should be full viewport width.
-    // Use requestAnimationFrame to ensure layout has settled before measuring.
-    var pa = document.querySelector('.panel-area');
-    if (!pa) { console.error('panel-area not found'); return; }
-    var isMobile = window.innerWidth < 1024;
-    var pw, ph;
-    if (isMobile) {
-      // On mobile always use full viewport — CSS hides the sidebar,
-      // but getBoundingClientRect may still report old layout values
-      pw = window.innerWidth;
-      ph = window.innerHeight - 104;
-    } else {
-      pw = pa.getBoundingClientRect().width || pa.offsetWidth;
-      ph = pa.getBoundingClientRect().height || pa.offsetHeight;
-      if (pw < 100) pw = window.innerWidth;
-      if (ph < 100) ph = window.innerHeight - 104;
-    }
-    
-    // Step 3: force panel-command to exact pixel size
-    var pc = document.getElementById('panel-command');
-    if (!pc) { console.error('panel-command not found'); return; }
-    pc.classList.add('visible');
-    pc.style.setProperty('display', 'flex', 'important');
-    pc.style.setProperty('flex-direction', 'column', 'important');
-    pc.style.setProperty('position', 'absolute', 'important');
-    pc.style.setProperty('top', '0px', 'important');
-    pc.style.setProperty('left', '0px', 'important');
-    pc.style.setProperty('width', pw + 'px', 'important');
-    pc.style.setProperty('height', ph + 'px', 'important');
-    pc.style.setProperty('z-index', '5', 'important');
-    pc.style.setProperty('overflow', 'hidden', 'important');
-    pc.style.setProperty('background', 'transparent', 'important');
-
-    // Step 4: size the intermediate div and cmd-main explicitly
-    var innerDiv = pc.firstElementChild;
-    if (innerDiv) {
-      innerDiv.style.setProperty('display', 'flex', 'important');
-      innerDiv.style.setProperty('flex-direction', 'column', 'important');
-      innerDiv.style.setProperty('width', pw + 'px', 'important');
-      innerDiv.style.setProperty('height', ph + 'px', 'important');
-      innerDiv.style.setProperty('overflow', 'hidden', 'important');
-    }
-    var cm = pc.querySelector('.cmd-main');
-    if (cm) {
-      cm.style.setProperty('flex', '1', 'important');
-      cm.style.setProperty('display', 'flex', 'important');
-      cm.style.setProperty('flex-direction', 'column', 'important');
-      cm.style.setProperty('min-height', '0', 'important');
-      cm.style.setProperty('overflow', 'hidden', 'important');
-      cm.style.setProperty('width', pw + 'px', 'important');
-      cm.style.setProperty('height', (ph - 0) + 'px', 'important');
-    }
-    
-    // Step 5: hide all cmd-panels, show the target
-    var allPanels = document.querySelectorAll('.cmd-panel');
-    for (var i = 0; i < allPanels.length; i++) {
-      allPanels[i].style.setProperty('display', 'none', 'important');
-    }
-    var el = document.getElementById('cmd-panel-' + panelId);
-    if (!el) { console.error('cmd-panel-' + panelId + ' not found'); return; }
-    el.style.setProperty('display', 'flex', 'important');
-    el.style.setProperty('flex-direction', 'column', 'important');
-    el.style.setProperty('width', pw + 'px', 'important');
-    el.style.setProperty('height', ph + 'px', 'important');
-    el.style.setProperty('min-height', '0', 'important');
-    el.style.setProperty('position', 'relative', 'important');
-    el.style.setProperty('overflow', 'hidden', 'important');
-    el.style.setProperty('background', panelId === 'identity' ? 'transparent' : 'rgba(6,3,18,.97)', 'important');
-    el.style.setProperty('z-index', '2', 'important');
-
-    // Step 6: call render functions
-    if (panelId === 'scorecard' && typeof renderCmdScorecard === 'function') renderCmdScorecard();
-    if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
-    if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
-    if (panelId === 'links') {
-      // Only fetch from server on first open (when _ltLinks hasn't been loaded)
-      // After that, keep the in-memory array so edits persist until Save is clicked
-      var needsLoad = !Array.isArray(window._ltLinks) || (window._ltLinks._loaded !== true);
-      if (needsLoad && typeof loadLinks === 'function') {
-        loadLinks().then(function() {
-          if (window._ltLinks) window._ltLinks._loaded = true;
-          if (typeof renderLinks === 'function') renderLinks();
-          if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
-        });
-      } else {
-        if (typeof renderLinks === 'function') renderLinks();
-        if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
-      }
-    }
-    if (panelId === 'identity') {
-      if (typeof populateIdentity    === 'function') populateIdentity();
-      if (typeof startIdentityCanvas === 'function') setTimeout(startIdentityCanvas, 150);
-    }
-    // Mobile: re-run after layout settles to get correct dimensions
-    if (window.innerWidth < 1024) {
-      setTimeout(function() {
-        var pa2 = document.querySelector('.panel-area');
-        var pw2 = pa2 ? pa2.getBoundingClientRect().width : window.innerWidth;
-        if (pw2 < window.innerWidth * 0.85) pw2 = window.innerWidth;
-        var ph2 = pa2 ? pa2.getBoundingClientRect().height : (window.innerHeight - 104);
-        var pc2 = document.getElementById('panel-command');
-        var el2 = document.getElementById('cmd-panel-' + panelId);
-        [pc2, el2].forEach(function(e) {
-          if (e) {
-            e.style.setProperty('width', pw2 + 'px', 'important');
-            e.style.setProperty('height', ph2 + 'px', 'important');
-          }
-        });
-        var inner2 = pc2 && pc2.firstElementChild;
-        if (inner2) {
-          inner2.style.setProperty('width', pw2 + 'px', 'important');
-          inner2.style.setProperty('height', ph2 + 'px', 'important');
-        }
-        var cm2 = pc2 && pc2.querySelector('.cmd-main');
-        if (cm2) {
-          cm2.style.setProperty('width', pw2 + 'px', 'important');
-          cm2.style.setProperty('height', ph2 + 'px', 'important');
-        }
-        // Re-trigger solar system with correct dimensions
-        if (panelId === 'identity' && typeof startIdentityCanvas === 'function') {
-          startIdentityCanvas();
-        }
-      }, 80);
-    }
-  } catch(e) {
-    console.error('showCmdPanel error:', e);
-  }
-}
-</script>
+<!-- showCmdPanel moved to synfluencer.js -->
 
 <script>
 /* EVENTS GRID FIX — inline in HTML, cannot be cached away */
