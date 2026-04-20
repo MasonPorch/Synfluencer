@@ -515,10 +515,20 @@ def logo_jpg(): return FileResponse("/app/logo.jpg", media_type="image/jpeg")
 def logo_gif(): return FileResponse("/app/logo.gif", media_type="image/gif")
 
 @app.get("/synfluencer.css")
-def synf_css(): return FileResponse("/app/synfluencer.css", media_type="text/css")
+def synf_css(): 
+    from fastapi.responses import FileResponse
+    r = FileResponse("/app/synfluencer.css", media_type="text/css")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
 
 @app.get("/synfluencer.js")
-def synf_js(): return FileResponse("/app/synfluencer.js", media_type="application/javascript")
+def synf_js():
+    from fastapi.responses import FileResponse
+    r = FileResponse("/app/synfluencer.js", media_type="application/javascript")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
 
 @app.get("/health")
 def health(): return {"status": "ok"}
