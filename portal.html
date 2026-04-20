@@ -8,7 +8,7 @@
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/synfluencer.css?v=1776716706">
+<link rel="stylesheet" href="/synfluencer.css?v=1776717568">
 
 
 
@@ -2498,7 +2498,50 @@
 </div><!-- /portal-app -->
 
 </script>
-<script src="/synfluencer.js?v=1776716706"></script>
+<script src="/synfluencer.js?v=1776717568">
+<script>
+/* PERMANENT FIX - runs after synfluencer.js loads */
+(function waitAndFix() {
+  if (typeof synNav !== 'function' || typeof switchEventsView !== 'function') {
+    setTimeout(waitAndFix, 50);
+    return;
+  }
+  /* Patch synNav once */
+  if (!synNav._patched) {
+    var _orig = synNav;
+    synNav = function(panel) {
+      _orig(panel);
+      if (panel === 'events') {
+        var vd = document.getElementById('view-discover');
+        if (vd) vd.style.cssText = 'display:block!important';
+        var vp = document.getElementById('view-products');
+        if (vp && vp.style.display !== 'block') vp.style.display = 'none';
+        var vs = document.getElementById('view-services');
+        if (vs && vs.style.display !== 'block') vs.style.display = 'none';
+        /* Fix all grids */
+        ['events-grid','products-grid','services-grid'].forEach(function(id) {
+          var g = document.getElementById(id);
+          if (g) g.style.cssText = 'display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:1.2rem!important;width:100%!important;align-items:start!important';
+        });
+      }
+    };
+    synNav._patched = true;
+  }
+  /* Also patch switchEventsView to fix grid after showing */
+  var _origSev = switchEventsView;
+  switchEventsView = function(name) {
+    _origSev(name);
+    setTimeout(function() {
+      ['events-grid','products-grid','services-grid'].forEach(function(id) {
+        var g = document.getElementById(id);
+        if (g && g.offsetWidth > 0) {
+          g.style.cssText = 'display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:1.2rem!important;width:100%!important;align-items:start!important';
+        }
+      });
+    }, 20);
+  };
+})();
+</script></script>
 <!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 <!-- ADD SPONSOR MODAL -->
 <div class="cmd-modal-backdrop hidden" id="sp-modal">
