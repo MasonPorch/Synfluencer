@@ -1268,7 +1268,15 @@ function tabOn(el) {
 function switchEventsView(name) {
   ['discover','booked','roi','vip','products','services'].forEach(v => {
     const el = document.getElementById('view-' + v);
-    if (el) el.style.display = v === name ? '' : 'none';
+    if (!el) return;
+    if (v === name) {
+      // products and services need flex to fill scroll-main height
+      el.style.cssText = (v === 'products' || v === 'services')
+        ? 'display:flex!important;flex:1;min-height:0;overflow-y:auto;flex-direction:column'
+        : '';
+    } else {
+      el.style.display = 'none';
+    }
   });
 }
 

@@ -1919,8 +1919,8 @@ input:focus, textarea:focus, select:focus {
   .sp-filter-btn { width: auto !important; white-space: nowrap !important; flex-shrink: 0 !important; }
   /* Score card stacks */
   .cmd-score-hero { flex-direction: column !important; }
-  /* Grids single column */
-  .cmd-sp-grid, .events-grid, .cmd-cats { grid-template-columns: 1fr !important; }
+  /* Grids single column — phones only */
+  .cmd-sp-grid, .cmd-cats { grid-template-columns: 1fr !important; }
   /* Inputs 16px for iOS zoom prevention */
   input, select, textarea { font-size: 16px !important; }
   /* Min tap targets */
@@ -1964,26 +1964,42 @@ input:focus, textarea:focus, select:focus {
 .cmd-mobile-tab.on { background: rgba(255,60,172,.12) !important; color: #FF3CAC !important; border-color: rgba(255,60,172,.4) !important; }
 .panel-title { color: #FF3CAC !important; }
 
-/* ── EVENTS GRID: 3 columns desktop, 2 tablet, 1 mobile ── */
-@media (min-width: 1024px) {
-  .events-grid {
+
+</style>
+<style id="grid-final-fix">
+/* Force 3-column grid on desktop - highest specificity, loaded last */
+@media screen and (min-width: 1024px) {
+  div.events-grid {
     display: grid !important;
     grid-template-columns: repeat(3, 1fr) !important;
     gap: .9rem !important;
     align-items: start !important;
+    width: 100% !important;
   }
 }
-@media (min-width: 768px) and (max-width: 1023px) {
-  .events-grid {
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  div.events-grid {
+    display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
     gap: .75rem !important;
     align-items: start !important;
   }
 }
-/* Products and services views: fill available height */
-#view-products, #view-services {
-  flex: 1 !important;
-  min-height: 0 !important;
+@media screen and (max-width: 767px) {
+  div.events-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: .6rem !important;
+  }
+}
+/* Products/services views must fill scroll-main */
+#view-products[style*="flex"],
+#view-services[style*="flex"] {
+  width: 100% !important;
+}
+#view-products .events-grid,
+#view-services .events-grid {
+  width: 100% !important;
 }
 </style>
 </head>
@@ -6263,6 +6279,22 @@ async function submitAddContact(e) {
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(renderNicheBar, 400);
   initMobileNav();
+  // Force correct grid columns based on viewport - overrides all CSS conflicts
+  function fixEventGrids() {
+    var grids = document.querySelectorAll('.events-grid');
+    var w = window.innerWidth;
+    var cols = w >= 1024 ? 'repeat(3,1fr)' : w >= 768 ? 'repeat(2,1fr)' : '1fr';
+    grids.forEach(function(g) {
+      g.style.setProperty('grid-template-columns', cols, 'important');
+      g.style.setProperty('display', 'grid', 'important');
+    });
+  }
+  fixEventGrids();
+  window.addEventListener('resize', fixEventGrids);
+  // Re-run after panels become visible
+  document.querySelectorAll('.mob-nav-btn, .vtab, .sb-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() { setTimeout(fixEventGrids, 100); });
+  });
 });
 
 /* ══════════════════════════════════════════
@@ -6656,6 +6688,8 @@ function showCmdPanel(panelId) {
   }
 }
 </script>
+
+
 
 </body>
 </html>
