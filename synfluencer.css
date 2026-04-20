@@ -3600,3 +3600,15 @@ input:focus, textarea:focus, select:focus {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Ensure panel-area is positioning context for absolute cmd panels */
+.panel-area { position: relative !important; }
+
+/* Desktop: cmd panels should not use absolute positioning that covers sidebar */
+@media (min-width: 1024px) {
+  #panel-command {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+  }
+}
