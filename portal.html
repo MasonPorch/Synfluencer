@@ -16,7 +16,7 @@
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/synfluencer.css?v=1776722819">
+<link rel="stylesheet" href="/synfluencer.css?v=1776723809">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -4944,8 +4944,9 @@ function startIdentityCanvas() {
         x.save(); x.beginPath(); x.arc(512, 512, 442, 0, Math.PI * 2); x.clip();
         x.drawImage(img, 70, 70, 884, 884); x.restore();
         for (let si = 0; si < 1024; si += 5) { x.fillStyle = 'rgba(0,220,255,0.018)'; x.fillRect(0, si, 1024, 2); }
-        profileHolo.material.map.needsUpdate = true;
-        profileHolo.material.emissiveMap.needsUpdate = true;
+        if (typeof profileHolo !== 'undefined' && profileHolo.material) {
+          profileHolo.material.map.needsUpdate = true;
+        }
       };
       img.src = profileTextureURL;
     } else {
@@ -4958,35 +4959,24 @@ function startIdentityCanvas() {
   }
 
   const profileHoloTex = makeProfileHoloTex();
-  const profileHolo = new THREE.Mesh(
-    new THREE.SphereGeometry(HOLO_R, 64, 64),
-    new THREE.MeshStandardMaterial({
-      map: profileHoloTex,
-      emissiveMap: profileHoloTex,
-      emissive: new THREE.Color(0, 0.85, 1.0),
-      emissiveIntensity: 2.5,
-      roughness: 0.9,
-      metalness: 0.0
-    })
-  );
+  // Use a Sprite (flat disc) like planet holos — not a sphere
+  const profileHolo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: profileHoloTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.97
+  }));
+  profileHolo.scale.set(HOLO_R * 7, HOLO_R * 7, 1);
   scene.add(profileHolo);
 
-  // Layered glow sprites  -  strong cyan bloom
-  [[1.6, 0.55, 0x00eeff], [2.4, 0.26, 0x00aadd], [4.0, 0.12, 0x007799],
-   [7.5, 0.055, 0x004455], [14, 0.022, 0x002233]].forEach(([s, o, col]) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      color: col, transparent: true, opacity: o,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    sp.scale.set(HOLO_R * s * 2, HOLO_R * s * 2, 1);
-    scene.add(sp);
-  });
-  const holoHotspot = new THREE.Sprite(new THREE.SpriteMaterial({
-    color: 0xccffff, transparent: true, opacity: 0.25,
+  // Subtle glow only — no sun-like bloom
+  const holoGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: 0x00eeff, transparent: true, opacity: 0.12,
     blending: THREE.AdditiveBlending, depthWrite: false
   }));
-  holoHotspot.scale.set(HOLO_R * 1.4 * 2, HOLO_R * 1.4 * 2, 1);
-  scene.add(holoHotspot);
+  holoGlow.scale.set(HOLO_R * 2.2, HOLO_R * 2.2, 1);
+  scene.add(holoGlow);
 
   // ============================================================
   // CHANGE 2: ECLIPTIC TILT GROUP  -  35 degrees diagonal
@@ -5338,7 +5328,7 @@ function startIdentityCanvas() {
     'display:flex',
     'align-items:center',
     'justify-content:center',
-    'transition:background .2s',
+    'transition:background .2s,border-color .2s',
     'pointer-events:auto',
     'background:transparent',
     'border:2px solid transparent'
@@ -5375,7 +5365,6 @@ function startIdentityCanvas() {
       // Refresh the hologram texture
       const newTex = makeProfileHoloTex();
       profileHolo.material.map = newTex;
-      profileHolo.material.emissiveMap = newTex;
       profileHolo.material.needsUpdate = true;
       // Also update avatar in sidebar/topbar
       if (currentUser) {
@@ -5536,7 +5525,7 @@ function startIdentityCanvas() {
     var ox = ((vec.x + 1) / 2) * canvasRect.width;
     var oy = ((1 - vec.y) / 2) * canvasRect.height;
     // Size in pixels: roughly HOLO_R projected - use fixed size relative to canvas
-    var holoScreenR = Math.max(40, Math.min(100, canvasRect.width * 0.08));
+    var holoScreenR = Math.max(22, Math.min(40, canvasRect.width * 0.028));
     var el = document.getElementById('holo-pfp-overlay');
     if (el) {
       el.style.left  = (ox - holoScreenR) + 'px';
@@ -6098,7 +6087,7 @@ function cmdCrmSearch(q) { renderCrmList(); }
 
 </script>
 </script>
-<script src="/synfluencer.js?v=1776722819"></script>
+<script src="/synfluencer.js?v=1776723809"></script>
 <script>
 // Init niche bar after JS loads
 document.addEventListener('DOMContentLoaded', function() {
