@@ -219,6 +219,14 @@ function synNav(panel) {
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
   if (panel === 'events') {
+    // Always show discover tab and fix grid when events panel opens
+    if (typeof switchEventsView === 'function') switchEventsView('discover');
+    // Reset the active vtab to Discover
+    var vtabs = document.querySelectorAll('#panel-events .vtab');
+    if (vtabs.length) {
+      vtabs.forEach(function(t) { t.classList.remove('on'); });
+      vtabs[0].classList.add('on');
+    }
     setTimeout(function() {
       if (typeof fixEventGrids === 'function') fixEventGrids();
     }, 50);
