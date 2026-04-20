@@ -2170,9 +2170,9 @@ input:focus, textarea:focus, select:focus {
             <div id="pageSub" class="panel-sub">Browse &amp; book events matched to your profile</div>
           </div>
           <div class="tab-group">
-            <button class="vtab on" onclick="tabOn(this);switchEventsView('discover')">Discover</button>
-            <button class="vtab" onclick="tabOn(this);switchEventsView('products')">Products</button>
-            <button class="vtab" onclick="tabOn(this);switchEventsView('services')">Services</button>
+            <button class="vtab on" onclick="tabOn(this);switchEventsView('discover');setTimeout(fixEventGrids,50)">Discover</button>
+            <button class="vtab" onclick="tabOn(this);switchEventsView('products');setTimeout(fixEventGrids,50)">Products</button>
+            <button class="vtab" onclick="tabOn(this);switchEventsView('services');setTimeout(fixEventGrids,50)">Services</button>
             <button class="vtab" onclick="tabOn(this);switchEventsView('vip')">VIP Access</button>
           </div>
         </div>
@@ -3381,150 +3381,136 @@ input:focus, textarea:focus, select:focus {
 
             </div>
           </div>
-          <div id="view-products" style="display:none;flex:1;min-height:0;overflow-y:auto">
-            <div style="padding:1.2rem 1rem">
-              <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--hot);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Products</div>
-              <div class="events-grid">
-                <div class="ecard" data-type="auratail" data-city="all" data-name="AuraTail Holo">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001020,#001a35);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+          <div id="view-products" style="display:none">
+            <div class="events-grid" id="products-grid">
+              <div class="ecard" data-type="auratail" data-city="all" data-name="AuraTail Holo">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001020,#001a35);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🚗
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,212,255,.15);color:#00D4FF;border:1px solid rgba(0,212,255,.3)">🚗 Vehicle Tech</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00D4FF;border:1px solid rgba(255,60,172,.3)">🚗 Vehicle Tech</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">VEHICLE TECH · SYNFLUENCER</div>
-                  <div class="ecard-title">AuraTail Holo</div>
-                  <div class="ecard-meta"><span>✦ Holographic rear-vehicle identity system</span></div>
-                  <div class="ecard-desc">Projects dynamic floating 3D visuals from your rear window or tailgate. App-controlled via Synfluencer. Speed-reactive brightness auto-adjusts day/night.</div>
+                  <div class="ecard-type" style="color:#00D4FF">🚗 Vehicle Tech</div>
+                  <div class="ecard-name">AuraTail Holo</div>
+                  <div class="ecard-loc">✦ Holographic rear-vehicle identity system</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Projects dynamic floating 3D visuals from your rear window or tailgate. App-controlled via Synfluencer. Speed-reactive with day/night auto-brightness.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="compliance-holo" data-city="all" data-name="Compliance Holo Display">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="compliance-holo" data-city="all" data-name="Compliance Holo Display">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🔮
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(183,33,255,.15);color:#B721FF;border:1px solid rgba(183,33,255,.3)">🔮 Smart Tech</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#B721FF;border:1px solid rgba(255,60,172,.3)">🔮 Smart Tech</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">SMART TECH · SYNFLUENCER</div>
-                  <div class="ecard-title">Compliance Holo Display</div>
-                  <div class="ecard-meta"><span>✦ Real-time windshield ID projection</span></div>
-                  <div class="ecard-desc">Authority handshake via NFC/QR — projects masked credentials, live registration, insurance, and VIN. Cryptographically signed. Session expires in 90 seconds.</div>
+                  <div class="ecard-type" style="color:#B721FF">🔮 Smart Tech</div>
+                  <div class="ecard-name">Compliance Holo Display</div>
+                  <div class="ecard-loc">✦ Real-time windshield ID projection</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Authority handshake via NFC/QR. Projects masked driver credentials, live registration, insurance, and VIN. Cryptographically signed. Expires in 90 seconds.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="smart-skin" data-city="all" data-name="Smart Skin System">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001a14,#002d1f);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="smart-skin" data-city="all" data-name="Smart Skin System">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001a14,#002d1f);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   💧
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,237,184,.15);color:#00EDB8;border:1px solid rgba(0,237,184,.3)">💧 Biometrics</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00EDB8;border:1px solid rgba(255,60,172,.3)">💧 Biometrics</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">BIOMETRICS · SYNFLUENCER</div>
-                  <div class="ecard-title">Smart Skin System</div>
-                  <div class="ecard-meta"><span>✦ Tracks hydration, UV, and skin health</span></div>
-                  <div class="ecard-desc">Real-time skin biometric monitoring. Auto-recommends and dispenses personalized skincare products based on your live data.</div>
+                  <div class="ecard-type" style="color:#00EDB8">💧 Biometrics</div>
+                  <div class="ecard-name">Smart Skin System</div>
+                  <div class="ecard-loc">✦ Tracks hydration, UV, and skin health</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Real-time skin monitoring. Auto-recommends and dispenses personalized skincare products based on your live biometric data.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="posture-ai" data-city="all" data-name="Posture AI Harness">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0800,#2d1000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="posture-ai" data-city="all" data-name="Posture AI Harness">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0800,#2d1000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🦾
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(255,107,53,.15);color:#FF6B35;border:1px solid rgba(255,107,53,.3)">🦾 Wearable</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF6B35;border:1px solid rgba(255,60,172,.3)">🦾 Wearable</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">WEARABLE · SYNFLUENCER</div>
-                  <div class="ecard-title">Posture AI Harness</div>
-                  <div class="ecard-meta"><span>✦ Real-time posture correction</span></div>
-                  <div class="ecard-desc">Micro-vibration feedback harness that trains your body toward perfect alignment. Tracks progress daily.</div>
+                  <div class="ecard-type" style="color:#FF6B35">🦾 Wearable</div>
+                  <div class="ecard-name">Posture AI Harness</div>
+                  <div class="ecard-loc">✦ Real-time posture correction</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Micro-vibration feedback harness that trains your body toward perfect alignment throughout the day.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="neural-device" data-city="all" data-name="Neural Relaxation Device">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="neural-device" data-city="all" data-name="Neural Relaxation Device">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🧠
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(200,180,255,.15);color:#C8B4FF;border:1px solid rgba(200,180,255,.3)">🧠 Neurotech</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#C8B4FF;border:1px solid rgba(255,60,172,.3)">🧠 Neurotech</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">NEUROTECH · SYNFLUENCER</div>
-                  <div class="ecard-title">Neural Relaxation Device</div>
-                  <div class="ecard-meta"><span>✦ Induces calm and focus states</span></div>
-                  <div class="ecard-desc">Synchronized sound + vibration frequencies guide your nervous system into calm or peak focus on demand.</div>
+                  <div class="ecard-type" style="color:#C8B4FF">🧠 Neurotech</div>
+                  <div class="ecard-name">Neural Relaxation Device</div>
+                  <div class="ecard-loc">✦ Induces calm and focus on demand</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Synchronized sound and vibration frequencies guide your nervous system into calm or peak focus states instantly.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="smart-dental" data-city="all" data-name="Smart Dental Kit">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001020,#001a35);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="smart-dental" data-city="all" data-name="Smart Dental Kit">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001020,#001a35);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🦷
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,212,255,.15);color:#00D4FF;border:1px solid rgba(0,212,255,.3)">🦷 Health Tech</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00D4FF;border:1px solid rgba(255,60,172,.3)">🦷 Health Tech</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">HEALTH TECH · SYNFLUENCER</div>
-                  <div class="ecard-title">Smart Dental Kit</div>
-                  <div class="ecard-meta"><span>✦ Brushing quality and gum health tracker</span></div>
-                  <div class="ecard-desc">Measures brushing technique, gum health metrics, and whitening progress. Turns your dental routine into an optimizable system.</div>
+                  <div class="ecard-type" style="color:#00D4FF">🦷 Health Tech</div>
+                  <div class="ecard-name">Smart Dental Kit</div>
+                  <div class="ecard-loc">✦ Brushing quality and gum health tracker</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Measures brushing technique, gum health, and whitening progress. Turns your dental routine into a measurable, optimizable system.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="grooming-kit" data-city="all" data-name="Grooming Intelligence Kit">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="grooming-kit" data-city="all" data-name="Grooming Intelligence Kit">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   ✂️
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">✂️ Style AI</span>
@@ -3532,75 +3518,66 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">STYLE AI · SYNFLUENCER</div>
-                  <div class="ecard-title">Grooming Intelligence Kit</div>
-                  <div class="ecard-meta"><span>✦ AI hair and beard analysis</span></div>
-                  <div class="ecard-desc">Analyzes your face shape and hair type to recommend the exact styles and products that work for you.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">✂️ Style AI</div>
+                  <div class="ecard-name">Grooming Intelligence Kit</div>
+                  <div class="ecard-loc">✦ AI hair and beard analysis</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Analyzes your face shape and hair type to recommend the exact styles and products that work specifically for you.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="smart-event-kit" data-city="all" data-name="Smart Event Kit">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="smart-event-kit" data-city="all" data-name="Smart Event Kit">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🎥
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(255,215,0,.15);color:#FFD700;border:1px solid rgba(255,215,0,.3)">🎥 Creator Tech</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FFD700;border:1px solid rgba(255,60,172,.3)">🎥 Creator Tech</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">CREATOR TECH · SYNFLUENCER</div>
-                  <div class="ecard-title">Smart Event Kit</div>
-                  <div class="ecard-meta"><span>✦ Turn any location into a content zone</span></div>
-                  <div class="ecard-desc">Pop-up kit with intelligent lighting, projection, and audio. Plug in anywhere and you're production-ready in minutes.</div>
+                  <div class="ecard-type" style="color:#FFD700">🎥 Creator Tech</div>
+                  <div class="ecard-name">Smart Event Kit</div>
+                  <div class="ecard-loc">✦ Turn any location into a content zone</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Pop-up kit with intelligent lighting, projection, and audio. Plug in anywhere and be production-ready in minutes.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="air-taxi" data-city="all" data-name="Electric Drone Air Taxi">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#000d1a,#001a2e);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="air-taxi" data-city="all" data-name="Electric Drone Air Taxi">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#000d1a,#001a2e);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🚁
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,212,255,.15);color:#00D4FF;border:1px solid rgba(0,212,255,.3)">🚁 eVTOL</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00D4FF;border:1px solid rgba(255,60,172,.3)">🚁 eVTOL</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">eVTOL · SYNFLUENCER</div>
-                  <div class="ecard-title">Electric Drone Air Taxi</div>
-                  <div class="ecard-meta"><span>✦ Miami to West Palm Beach in 30 min</span></div>
-                  <div class="ecard-desc">Electric vertical takeoff and landing aircraft. Skip the I-95 traffic entirely. ~$200 per ride. Available through the Synfluencer app.</div>
+                  <div class="ecard-type" style="color:#00D4FF">🚁 eVTOL</div>
+                  <div class="ecard-name">Electric Drone Air Taxi</div>
+                  <div class="ecard-loc">✦ Miami to West Palm Beach in 30 min</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Electric vertical takeoff and landing aircraft. Skip I-95 entirely. ~$200 per ride. Available through the Synfluencer app.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Notify Me →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Notify Me</button>
                     </div>
                   </div>
                 </div>
-              </div>
               </div>
             </div>
           </div>
-          <div id="view-services" style="display:none;flex:1;min-height:0;overflow-y:auto">
-            <div style="padding:1.2rem 1rem">
-              <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--lav);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Services</div>
-              <div class="events-grid">
-                <div class="ecard" data-type="clippers" data-city="all" data-name="Clippers">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+          <div id="view-services" style="display:none">
+            <div class="events-grid" id="services-grid">
+              <div class="ecard" data-type="clippers" data-city="all" data-name="Clippers">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   ✂️
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">✂️ Grooming</span>
@@ -3608,114 +3585,104 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">GROOMING · SYNFLUENCER</div>
-                  <div class="ecard-title">Clippers</div>
-                  <div class="ecard-meta"><span>✦ Professional barbers and stylists</span></div>
-                  <div class="ecard-desc">Book top-rated barbers and stylists from the Synfluencer network. On-site at events or to your location.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">✂️ Grooming</div>
+                  <div class="ecard-name">Clippers</div>
+                  <div class="ecard-loc">✦ Professional barbers and stylists</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Book top-rated barbers and stylists from the Synfluencer network. On-site at events or to your location.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Book Now →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Book Now</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="unban-devs" data-city="all" data-name="Unban DEVs">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="unban-devs" data-city="all" data-name="Unban DEVs">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🔓
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,237,184,.15);color:#00EDB8;border:1px solid rgba(0,237,184,.3)">🔓 Recovery</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00EDB8;border:1px solid rgba(255,60,172,.3)">🔓 Recovery</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">ACCOUNT RECOVERY · SYNFLUENCER</div>
-                  <div class="ecard-title">Unban DEVs</div>
-                  <div class="ecard-meta"><span>✦ Platform reinstatement specialists</span></div>
-                  <div class="ecard-desc">Banned on Instagram, TikTok, YouTube, or X? Our specialists have a proven track record getting accounts back.</div>
+                  <div class="ecard-type" style="color:#00EDB8">🔓 Recovery</div>
+                  <div class="ecard-name">Unban DEVs</div>
+                  <div class="ecard-loc">✦ Platform reinstatement specialists</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Banned on Instagram, TikTok, YouTube, or X? Our specialists have a proven track record getting accounts restored.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Help →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Help</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="vas" data-city="all" data-name="Virtual Assistants">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="vas" data-city="all" data-name="Virtual Assistants">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🤖
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(200,180,255,.15);color:#C8B4FF;border:1px solid rgba(200,180,255,.3)">🤖 Operations</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#C8B4FF;border:1px solid rgba(255,60,172,.3)">🤖 Operations</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">OPERATIONS · SYNFLUENCER</div>
-                  <div class="ecard-title">Virtual Assistants</div>
-                  <div class="ecard-meta"><span>✦ Vetted VAs for full creator ops</span></div>
-                  <div class="ecard-desc">DM management, scheduling, content repurposing, brand deal outreach, and full back-office support.</div>
+                  <div class="ecard-type" style="color:#C8B4FF">🤖 Operations</div>
+                  <div class="ecard-name">Virtual Assistants</div>
+                  <div class="ecard-loc">✦ Vetted VAs for full creator ops</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">DM management, scheduling, content repurposing, brand deal outreach, and full back-office support.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Hire Now →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Hire Now</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="humanitarian" data-city="all" data-name="Humanitarian Services">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="humanitarian" data-city="all" data-name="Humanitarian Services">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🌍
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,237,184,.15);color:#00EDB8;border:1px solid rgba(0,237,184,.3)">🌍 Impact</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00EDB8;border:1px solid rgba(255,60,172,.3)">🌍 Impact</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">IMPACT · SYNFLUENCER</div>
-                  <div class="ecard-title">Humanitarian Services</div>
-                  <div class="ecard-meta"><span>✦ Connect your platform to causes</span></div>
-                  <div class="ecard-desc">Volunteer coordination, fundraising infrastructure, and impact amplification. Use your audience for good.</div>
+                  <div class="ecard-type" style="color:#00EDB8">🌍 Impact</div>
+                  <div class="ecard-name">Humanitarian Services</div>
+                  <div class="ecard-loc">✦ Connect your platform to causes</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Volunteer coordination, fundraising infrastructure, and impact amplification for your audience.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Involved →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Involved</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="ticket-sales" data-city="all" data-name="Event Ticket Sales & VIP">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="ticket-sales" data-city="all" data-name="Event Ticket Sales & VIP">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🎟️
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(255,215,0,.15);color:#FFD700;border:1px solid rgba(255,215,0,.3)">🎟️ Ticketing</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FFD700;border:1px solid rgba(255,60,172,.3)">🎟️ Ticketing</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">TICKETING · SYNFLUENCER</div>
-                  <div class="ecard-title">Event Ticket Sales & VIP</div>
-                  <div class="ecard-meta"><span>✦ Full ticketing and VIP management</span></div>
-                  <div class="ecard-desc">End-to-end ticket sales, waitlists, VIP tiers, and door management for your events.</div>
+                  <div class="ecard-type" style="color:#FFD700">🎟️ Ticketing</div>
+                  <div class="ecard-name">Event Ticket Sales & VIP</div>
+                  <div class="ecard-loc">✦ Full ticketing and VIP management</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">End-to-end ticket sales, waitlists, VIP tiers, and door management built for Synfluencer events.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Set Up →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Set Up</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="sponsored-events" data-city="all" data-name="Sponsored Events">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="sponsored-events" data-city="all" data-name="Sponsored Events">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🤝
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">🤝 Sponsorship</span>
@@ -3723,114 +3690,104 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">SPONSORSHIP · SYNFLUENCER</div>
-                  <div class="ecard-title">Sponsored Events</div>
-                  <div class="ecard-meta"><span>✦ Brand-matched sponsored events</span></div>
-                  <div class="ecard-desc">We connect your event to brands that fit your audience. Sponsorship packages, activations, and brand integrations.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">🤝 Sponsorship</div>
+                  <div class="ecard-name">Sponsored Events</div>
+                  <div class="ecard-loc">✦ Brand-matched sponsored events</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">We connect your event to brands that fit your audience. Packages, activations, and brand integrations handled.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Sponsors →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Sponsors</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="featured-listings" data-city="all" data-name="Featured Listings">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="featured-listings" data-city="all" data-name="Featured Listings">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   📌
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(183,33,255,.15);color:#B721FF;border:1px solid rgba(183,33,255,.3)">📌 Visibility</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#B721FF;border:1px solid rgba(255,60,172,.3)">📌 Visibility</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">VISIBILITY · SYNFLUENCER</div>
-                  <div class="ecard-title">Featured Listings</div>
-                  <div class="ecard-meta"><span>✦ Premium placement across the platform</span></div>
-                  <div class="ecard-desc">Your event, product, or profile pinned to the top of relevant feeds, search results, and partner networks.</div>
+                  <div class="ecard-type" style="color:#B721FF">📌 Visibility</div>
+                  <div class="ecard-name">Featured Listings</div>
+                  <div class="ecard-loc">✦ Premium placement across the platform</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Your event, product, or profile pinned to the top of relevant feeds and partner networks.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Boost Now →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Boost Now</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="content-creation" data-city="all" data-name="Content Creation Packages">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0800,#2d1000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="content-creation" data-city="all" data-name="Content Creation Packages">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a0800,#2d1000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🎬
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(255,107,53,.15);color:#FF6B35;border:1px solid rgba(255,107,53,.3)">🎬 Production</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF6B35;border:1px solid rgba(255,60,172,.3)">🎬 Production</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">PRODUCTION · SYNFLUENCER</div>
-                  <div class="ecard-title">Content Creation Packages</div>
-                  <div class="ecard-meta"><span>✦ On-site drone crews and camera teams</span></div>
-                  <div class="ecard-desc">Full production packages with drones, camera operators, editors, and directors for events and brand campaigns.</div>
+                  <div class="ecard-type" style="color:#FF6B35">🎬 Production</div>
+                  <div class="ecard-name">Content Creation Packages</div>
+                  <div class="ecard-loc">✦ On-site drone crews and camera teams</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Full production packages with drones, camera operators, and editors for events and brand campaigns.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Book Crew →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Book Crew</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="growth-tools" data-city="all" data-name="Growth & Virality Tools">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="growth-tools" data-city="all" data-name="Growth & Virality Tools">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   📈
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,237,184,.15);color:#00EDB8;border:1px solid rgba(0,237,184,.3)">📈 Growth</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00EDB8;border:1px solid rgba(255,60,172,.3)">📈 Growth</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">GROWTH · SYNFLUENCER</div>
-                  <div class="ecard-title">Growth & Virality Tools</div>
-                  <div class="ecard-meta"><span>✦ Data-driven audience acceleration</span></div>
-                  <div class="ecard-desc">Viral campaign design, algorithm optimization, cross-platform growth strategies, and weekly analytics reports.</div>
+                  <div class="ecard-type" style="color:#00EDB8">📈 Growth</div>
+                  <div class="ecard-name">Growth & Virality Tools</div>
+                  <div class="ecard-loc">✦ Data-driven audience acceleration</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Viral campaign design, algorithm optimization, cross-platform growth strategies, and weekly analytics.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Start Growing →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Start Growing</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="legal-setup" data-city="all" data-name="Legal & Business Setup">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="legal-setup" data-city="all" data-name="Legal & Business Setup">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   ⚖️
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(200,180,255,.15);color:#C8B4FF;border:1px solid rgba(200,180,255,.3)">⚖️ Legal</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#C8B4FF;border:1px solid rgba(255,60,172,.3)">⚖️ Legal</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">LEGAL · SYNFLUENCER</div>
-                  <div class="ecard-title">Legal & Business Setup</div>
-                  <div class="ecard-meta"><span>✦ Contracts, LLCs, and creator legal</span></div>
-                  <div class="ecard-desc">Brand deal contracts, LLC formation, event waivers, IP protection, and dedicated creator attorney access.</div>
+                  <div class="ecard-type" style="color:#C8B4FF">⚖️ Legal</div>
+                  <div class="ecard-name">Legal & Business Setup</div>
+                  <div class="ecard-loc">✦ Contracts, LLCs, and creator legal</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Brand deal contracts, LLC formation, event waivers, IP protection, and dedicated creator attorney access.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Protected →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Protected</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="event-planning" data-city="all" data-name="Event Planning & Production">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="event-planning" data-city="all" data-name="Event Planning & Production">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🎪
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">🎪 Events</span>
@@ -3838,22 +3795,20 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">EVENTS · SYNFLUENCER</div>
-                  <div class="ecard-title">Event Planning & Production</div>
-                  <div class="ecard-meta"><span>✦ End-to-end event production</span></div>
-                  <div class="ecard-desc">Full-service event production from concept to execution — logistics, decor, talent booking, and technical direction.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">🎪 Events</div>
+                  <div class="ecard-name">Event Planning & Production</div>
+                  <div class="ecard-loc">✦ End-to-end event production</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Full-service production from concept to execution — logistics, decor, talent booking, and technical direction.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Plan Event →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Plan Event</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="influencer-matching" data-city="all" data-name="Influencer Matchmaking">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="influencer-matching" data-city="all" data-name="Influencer Matchmaking">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   💞
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">💞 Matching</span>
@@ -3861,114 +3816,104 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">MATCHING · SYNFLUENCER</div>
-                  <div class="ecard-title">Influencer Matchmaking</div>
-                  <div class="ecard-meta"><span>✦ Connect creators with brand events</span></div>
-                  <div class="ecard-desc">Paid matching service that places creators at events and campaigns perfectly aligned with their niche and audience.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">💞 Matching</div>
+                  <div class="ecard-name">Influencer Matchmaking</div>
+                  <div class="ecard-loc">✦ Connect creators with brand events</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Paid matching service placing creators at events and campaigns aligned with their niche and audience.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Matched →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Matched</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="wellness" data-city="all" data-name="Wellness & Biohacking">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="wellness" data-city="all" data-name="Wellness & Biohacking">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#001a0a,#002d14);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🧬
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(0,237,184,.15);color:#00EDB8;border:1px solid rgba(0,237,184,.3)">🧬 Wellness</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#00EDB8;border:1px solid rgba(255,60,172,.3)">🧬 Wellness</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">WELLNESS · SYNFLUENCER</div>
-                  <div class="ecard-title">Wellness & Biohacking</div>
-                  <div class="ecard-meta"><span>✦ Biohacking and recovery packages</span></div>
-                  <div class="ecard-desc">Cold plunge sessions, breathwork coaching, sauna protocols, red light therapy, and custom biohacking programs.</div>
+                  <div class="ecard-type" style="color:#00EDB8">🧬 Wellness</div>
+                  <div class="ecard-name">Wellness & Biohacking</div>
+                  <div class="ecard-loc">✦ Biohacking and recovery packages</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Cold plunge sessions, breathwork coaching, sauna protocols, red light therapy, and custom programs.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Book Session →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Book Session</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="ar-filters" data-city="all" data-name="AR Filters & Templates">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="ar-filters" data-city="all" data-name="AR Filters & Templates">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🕶️
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(183,33,255,.15);color:#B721FF;border:1px solid rgba(183,33,255,.3)">🕶️ AR</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#B721FF;border:1px solid rgba(255,60,172,.3)">🕶️ AR Studio</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">AR STUDIO · SYNFLUENCER</div>
-                  <div class="ecard-title">AR Filters & Templates</div>
-                  <div class="ecard-meta"><span>✦ Custom branded AR filters</span></div>
-                  <div class="ecard-desc">We build custom AR filters and video templates for your brand. Sell them to your audience or use them in campaigns.</div>
+                  <div class="ecard-type" style="color:#B721FF">🕶️ AR Studio</div>
+                  <div class="ecard-name">AR Filters & Templates</div>
+                  <div class="ecard-loc">✦ Custom branded AR filters</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">We build custom AR filters and video templates for your brand to sell or use in campaigns.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Order Filter →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Order Filter</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="event-insurance" data-city="all" data-name="Event Insurance">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="event-insurance" data-city="all" data-name="Event Insurance">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a1200,#2d2000);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🛡️
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(255,215,0,.15);color:#FFD700;border:1px solid rgba(255,215,0,.3)">🛡️ Insurance</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FFD700;border:1px solid rgba(255,60,172,.3)">🛡️ Insurance</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">INSURANCE · SYNFLUENCER</div>
-                  <div class="ecard-title">Event Insurance</div>
-                  <div class="ecard-meta"><span>✦ Comprehensive event coverage</span></div>
-                  <div class="ecard-desc">Liability, weather cancellation, vendor failure, and attendee injury coverage for any Synfluencer event.</div>
+                  <div class="ecard-type" style="color:#FFD700">🛡️ Insurance</div>
+                  <div class="ecard-name">Event Insurance</div>
+                  <div class="ecard-loc">✦ Comprehensive event coverage</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Liability, weather cancellation, vendor failure, and attendee injury coverage for any Synfluencer event.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Get Quote →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Get Quote</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="workshops" data-city="all" data-name="Workshop & Course Pipeline">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="workshops" data-city="all" data-name="Workshop & Course Pipeline">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#0d0020,#1a0035);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🎓
                   <div class="ecard-badges">
-                    <span class="ebadge" style="background:rgba(200,180,255,.15);color:#C8B4FF;border:1px solid rgba(200,180,255,.3)">🎓 Education</span>
+                    <span class="ebadge" style="background:rgba(255,60,172,.15);color:#C8B4FF;border:1px solid rgba(255,60,172,.3)">🎓 Education</span>
                     <span class="ebadge" style="background:rgba(255,215,0,.12);color:#FFD700;border:1px solid rgba(255,215,0,.3)">⏳ Coming Soon</span>
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">EDUCATION · SYNFLUENCER</div>
-                  <div class="ecard-title">Workshop & Course Pipeline</div>
-                  <div class="ecard-meta"><span>✦ Sell your knowledge</span></div>
-                  <div class="ecard-desc">Create, host, and monetize your own workshops, masterclasses, and online courses directly through Synfluencer.</div>
+                  <div class="ecard-type" style="color:#C8B4FF">🎓 Education</div>
+                  <div class="ecard-name">Workshop & Course Pipeline</div>
+                  <div class="ecard-loc">✦ Sell your knowledge</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Create, host, and monetize your own workshops, masterclasses, and online courses through Synfluencer.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Start Teaching →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Start Teaching</button>
                     </div>
                   </div>
                 </div>
               </div>
-                <div class="ecard" data-type="live-commerce" data-city="all" data-name="Live Commerce Integration">
-                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem">
+<div class="ecard" data-type="live-commerce" data-city="all" data-name="Live Commerce Integration">
+                <div class="ecard-img" style="background:linear-gradient(135deg,#1a000d,#2d0018);height:140px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:4.5rem;position:relative">
                   🛒
                   <div class="ecard-badges">
                     <span class="ebadge" style="background:rgba(255,60,172,.15);color:#FF3CAC;border:1px solid rgba(255,60,172,.3)">🛒 Commerce</span>
@@ -3976,20 +3921,17 @@ input:focus, textarea:focus, select:focus {
                   </div>
                 </div>
                 <div class="ecard-body">
-                  <div class="ecard-cat">COMMERCE · SYNFLUENCER</div>
-                  <div class="ecard-title">Live Commerce Integration</div>
-                  <div class="ecard-meta"><span>✦ In-stream shopping infrastructure</span></div>
-                  <div class="ecard-desc">Product drops, live sales, and in-stream checkout built directly into your Synfluencer live streams and posts.</div>
+                  <div class="ecard-type" style="color:#FF3CAC">🛒 Commerce</div>
+                  <div class="ecard-name">Live Commerce Integration</div>
+                  <div class="ecard-loc">✦ In-stream shopping infrastructure</div>
+                  <div style="font-size:.72rem;color:rgba(200,180,255,.55);line-height:1.6;margin-bottom:.65rem">Product drops, live sales, and in-stream checkout built directly into your Synfluencer streams and posts.</div>
                   <div class="ecard-footer">
-                    <div style="font-size:.65rem;color:var(--muted)">
-                      <span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span>
-                    </div>
+                    <div style="font-size:.65rem;color:var(--muted)"><span style="color:var(--gold);font-weight:600">🚀 Launching Soon</span></div>
                     <div class="ecard-btns">
-                      <button class="ebtn primary" onclick="toast('Coming soon — stay tuned!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF);color:#fff;border:none;font-weight:600">Enable Now →</button>
+                      <button class="ebtn primary" onclick="toast('Coming soon!','var(--gold)')" style="background:linear-gradient(135deg,#FF3CAC,#B721FF)">Enable Now</button>
                     </div>
                   </div>
                 </div>
-              </div>
               </div>
             </div>
           </div>
