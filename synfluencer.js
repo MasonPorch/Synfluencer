@@ -554,7 +554,7 @@ function switchTab(btn, tab) {
    NICHE REGISTRY
 ══════════════════════════════════════════════ */
 let currentNiche = null;
-const NICHE_LIST = [
+var NICHE_LIST = [
   {tag:'fashion',   emoji:'👗', label:'Fashion'},   {tag:'beauty',   emoji:'💄', label:'Beauty'},
   {tag:'luxury',    emoji:'💎', label:'Luxury'},    {tag:'fitness',  emoji:'💪', label:'Fitness'},
   {tag:'travel',    emoji:'✈️', label:'Travel'},    {tag:'food',     emoji:'🍽️', label:'Food'},
