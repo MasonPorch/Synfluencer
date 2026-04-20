@@ -12,7 +12,6 @@
 
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
 </head>
 <body>
 
@@ -2496,53 +2495,6 @@
 </nav>
 
 </div><!-- /portal-app -->
-
-</script>
-<script src="/synfluencer.js?v=1776717568">
-<script>
-/* PERMANENT FIX - runs after synfluencer.js loads */
-(function waitAndFix() {
-  if (typeof synNav !== 'function' || typeof switchEventsView !== 'function') {
-    setTimeout(waitAndFix, 50);
-    return;
-  }
-  /* Patch synNav once */
-  if (!synNav._patched) {
-    var _orig = synNav;
-    synNav = function(panel) {
-      _orig(panel);
-      if (panel === 'events') {
-        var vd = document.getElementById('view-discover');
-        if (vd) vd.style.cssText = 'display:block!important';
-        var vp = document.getElementById('view-products');
-        if (vp && vp.style.display !== 'block') vp.style.display = 'none';
-        var vs = document.getElementById('view-services');
-        if (vs && vs.style.display !== 'block') vs.style.display = 'none';
-        /* Fix all grids */
-        ['events-grid','products-grid','services-grid'].forEach(function(id) {
-          var g = document.getElementById(id);
-          if (g) g.style.cssText = 'display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:1.2rem!important;width:100%!important;align-items:start!important';
-        });
-      }
-    };
-    synNav._patched = true;
-  }
-  /* Also patch switchEventsView to fix grid after showing */
-  var _origSev = switchEventsView;
-  switchEventsView = function(name) {
-    _origSev(name);
-    setTimeout(function() {
-      ['events-grid','products-grid','services-grid'].forEach(function(id) {
-        var g = document.getElementById(id);
-        if (g && g.offsetWidth > 0) {
-          g.style.cssText = 'display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:1.2rem!important;width:100%!important;align-items:start!important';
-        }
-      });
-    }, 20);
-  };
-})();
-</script></script>
-<!-- synfluencer.js loadAuth() handles showing/hiding the portal gate automatically -->
 <!-- ADD SPONSOR MODAL -->
 <div class="cmd-modal-backdrop hidden" id="sp-modal">
   <div class="cmd-modal">
@@ -2588,18 +2540,79 @@
   </div>
 </div>
 
-<!-- ring tooltip -->
 <div class="ring-tooltip" id="ring-tooltip"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="/synfluencer.js?v=1776717910"></script>
+<script>
+/* EVENTS GRID FIX — inline in HTML, cannot be cached away */
+(function() {
+  function applyGridFix() {
+    /* Force view-discover visible */
+    var vd = document.getElementById('view-discover');
+    if (vd) vd.style.cssText = 'display:block';
 
+    /* Force all 3 grids to 3 columns */
+    ['events-grid','products-grid','services-grid'].forEach(function(id) {
+      var g = document.getElementById(id);
+      if (g) {
+        g.style.display = 'grid';
+        g.style.gridTemplateColumns = 'repeat(3,1fr)';
+        g.style.gap = '1.2rem';
+        g.style.width = '100%';
+        g.style.alignItems = 'start';
+      }
+    });
+  }
 
+  function patchFunctions() {
+    if (typeof synNav !== 'function' || typeof switchEventsView !== 'function') {
+      setTimeout(patchFunctions, 50);
+      return;
+    }
 
+    /* Patch synNav */
+    if (!synNav._evFixed) {
+      var _sn = synNav;
+      window.synNav = function(panel) {
+        _sn(panel);
+        if (panel === 'events') {
+          applyGridFix();
+        }
+      };
+      window.synNav._evFixed = true;
+    }
 
+    /* Patch switchEventsView */
+    if (!switchEventsView._evFixed) {
+      var _sv = switchEventsView;
+      window.switchEventsView = function(name) {
+        _sv(name);
+        setTimeout(function() {
+          ['events-grid','products-grid','services-grid'].forEach(function(id) {
+            var g = document.getElementById(id);
+            if (g && g.offsetParent !== null) {
+              g.style.display = 'grid';
+              g.style.gridTemplateColumns = 'repeat(3,1fr)';
+              g.style.gap = '1.2rem';
+              g.style.width = '100%';
+            }
+          });
+        }, 30);
+      };
+      window.switchEventsView._evFixed = true;
+    }
 
+    /* Run once now */
+    applyGridFix();
+  }
 
-
-
-
-
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', patchFunctions);
+  } else {
+    patchFunctions();
+  }
+})();
+</script>
 </body>
 </html>
