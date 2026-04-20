@@ -3412,6 +3412,38 @@ function startIdentityCanvas() {
       logoUrl: 'https://unpkg.com/simple-icons@v11/icons/snapchat.svg' },
   ];
 
+  // ── Inject user's saved profile links into planets ──────────
+  // bio_links is stored as JSON string: [{"platform":"instagram","url":"https://...","label":""}]
+  try {
+    var savedLinks = [];
+    if (currentUser && currentUser.bio_links) {
+      savedLinks = JSON.parse(currentUser.bio_links);
+    }
+    if (!Array.isArray(savedLinks)) savedLinks = [];
+    // Map platform id -> user's URL
+    var userLinkMap = {};
+    savedLinks.forEach(function(l) {
+      if (l && l.platform && l.url && l.url.trim()) {
+        userLinkMap[l.platform.toLowerCase()] = l.url.trim();
+      }
+    });
+    // Apply user links to planets by matching platform name
+    var nameToId = {
+      'instagram':'instagram', 'tiktok':'tiktok', 'youtube':'youtube',
+      'x':'x', 'reddit':'reddit', 'discord':'discord',
+      'linkedin':'linkedin', 'pinterest':'pinterest', 'snapchat':'snapchat'
+    };
+    PLANETS.forEach(function(pd) {
+      var id = nameToId[pd.name.toLowerCase()];
+      if (id && userLinkMap[id]) {
+        pd.link = userLinkMap[id];
+        pd.hasUserLink = true;
+      } else {
+        pd.hasUserLink = false;
+      }
+    });
+  } catch(e) {}
+
   // ============================================================
   // PLANET TEXTURE (procedural)
   // ============================================================
@@ -3717,7 +3749,7 @@ function startIdentityCanvas() {
     const hits = ray.intersectObjects(planets.map(p => p.mesh), true);
     if (hits.length) {
       const p = planets.find(pl => pl.mesh === hits[0].object || pl.mesh.children.some(c => c === hits[0].object));
-      if (p && p.link) window.open(p.link, '_blank', 'noopener');
+      if (p && p.hasUserLink && p.link) window.open(p.link, '_blank', 'noopener');
     }
   });
 
@@ -3790,7 +3822,10 @@ function startIdentityCanvas() {
         tip.style.display = 'block';
         tip.style.left = Math.min(rx + 14, W - 185) + 'px';
         tip.style.top = Math.max(ry - 46, 8) + 'px';
-        tip.innerHTML = `<span style="font-family:Orbitron,monospace;font-size:.7rem;font-weight:700;color:#00d4ff">${p.name.toUpperCase()}</span><br><span style="font-size:.6rem;color:rgba(180,230,255,.5)">${p.link}</span>`;
+        var tipUrl = p.hasUserLink
+          ? `<a href="${p.link}" style="color:rgba(100,220,255,.7);word-break:break-all;font-size:.58rem">${p.link}</a>`
+          : `<span style="color:rgba(255,60,172,.45);font-size:.6rem">Not connected — add in My Links</span>`;
+        tip.innerHTML = `<span style="font-family:Orbitron,monospace;font-size:.7rem;font-weight:700;color:#00d4ff">${p.name.toUpperCase()}</span><br>${tipUrl}`;
       }
     } else {
       if (hovP) renderer.domElement.style.cursor = 'grab';
