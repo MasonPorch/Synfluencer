@@ -2090,8 +2090,8 @@ input:focus, textarea:focus, select:focus {
           </div>
           <div class="tab-group">
             <button class="vtab on" onclick="tabOn(this);switchEventsView('discover')">Discover</button>
-            <button class="vtab" onclick="tabOn(this);switchEventsView('booked')">My Bookings</button>
-            <button class="vtab" onclick="tabOn(this);switchEventsView('roi')">ROI Tracker</button>
+            <button class="vtab" onclick="tabOn(this);switchEventsView('products')">Products</button>
+            <button class="vtab" onclick="tabOn(this);switchEventsView('services')">Services</button>
             <button class="vtab" onclick="tabOn(this);switchEventsView('vip')">VIP Access</button>
           </div>
         </div>
@@ -2216,13 +2216,30 @@ input:focus, textarea:focus, select:focus {
 
             </div>
           </div>
-          <div id="view-booked" style="display:none">
-            <div class="booked-list">
-              <div class="booked-item"><div class="bi-date"><div class="bi-day">24</div><div class="bi-mo">Jan</div></div><div class="bi-info"><div class="bi-name">Luxury Yacht Brand Day</div><div class="bi-meta"><span>📍 Miami Marina</span><span>⛵ Yacht Day</span><span>+600 pts</span></div></div><div class="bi-right"><div class="bi-pts">+600 pts</div><div class="bi-status bs-confirmed">Confirmed</div></div></div>
+          <div id="view-products" style="display:none">
+            <div class="scroll-main" style="padding:1.2rem">
+              <div style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--hot);letter-spacing:.12em;margin-bottom:1rem">YOUR PRODUCTS</div>
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;text-align:center;margin-bottom:1rem">
+                <div style="font-size:1.8rem;margin-bottom:.5rem">📦</div>
+                <div style="font-size:.88rem;color:var(--txt);font-weight:600;margin-bottom:.4rem">List your products</div>
+                <div style="font-size:.75rem;color:var(--muted);margin-bottom:1rem">Sell merchandise, presets, digital downloads, courses and more directly to your audience.</div>
+                <button class="btn-hot" onclick="alert('Products marketplace coming soon!')">+ Add Product</button>
+              </div>
+              <div style="font-size:.65rem;color:var(--muted);text-align:center">Products marketplace — coming soon to Synfluencer</div>
             </div>
-            <div class="empty-note">Book events from Discover to see them here.</div>
           </div>
-          <div id="view-roi" style="display:none"><div class="empty-note">Book events and attend them to see ROI data here.</div></div>
+          <div id="view-services" style="display:none">
+            <div class="scroll-main" style="padding:1.2rem">
+              <div style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--lav);letter-spacing:.12em;margin-bottom:1rem">YOUR SERVICES</div>
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;text-align:center;margin-bottom:1rem">
+                <div style="font-size:1.8rem;margin-bottom:.5rem">✨</div>
+                <div style="font-size:.88rem;color:var(--txt);font-weight:600;margin-bottom:.4rem">Offer your services</div>
+                <div style="font-size:.75rem;color:var(--muted);margin-bottom:1rem">Brand consulting, content creation, shoutouts, appearances, and custom packages — monetize your influence.</div>
+                <button class="btn-hot" onclick="alert('Services marketplace coming soon!')">+ Add Service</button>
+              </div>
+              <div style="font-size:.65rem;color:var(--muted);text-align:center">Services marketplace — coming soon to Synfluencer</div>
+            </div>
+          </div>
           <div id="view-vip" style="display:none">
             <div class="vip-section">
               <div class="section-label" style="color:var(--mint)">✓ Unlocked — Icon tier</div>
@@ -2601,11 +2618,11 @@ input:focus, textarea:focus, select:focus {
           <div id="id-name" style="font-family:'Orbitron',monospace;font-size:.78rem;font-weight:700;color:#fff;letter-spacing:.08em;text-shadow:0 0 20px rgba(0,0,0,.9);margin-bottom:.3rem">—</div>
           <div style="background:rgba(3,2,12,.8);border:1px solid rgba(255,45,143,.25);border-radius:9px;padding:.4rem .6rem;backdrop-filter:blur(14px)">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.25rem">
-              <span id="id-tier" style="font-family:'Orbitron',monospace;font-size:.58rem;font-weight:700;letter-spacing:.1em;color:#FF3CAC">SCOUT</span>
+              <span id="id-tier" style="font-family:'Orbitron',monospace;font-size:.58rem;font-weight:700;letter-spacing:.1em;color:var(--hot)">SCOUT</span>
               <span id="id-pts" style="font-size:.55rem;color:rgba(200,230,255,.5)">0 🪙</span>
             </div>
             <div style="background:rgba(255,45,143,.1);border-radius:999px;height:3px;overflow:hidden;margin-bottom:.22rem">
-              <div id="id-bar" style="height:100%;border-radius:999px;background:linear-gradient(90deg,#FF3CAC,#7B2FFF,#00C8F0);width:0%;transition:width .9s cubic-bezier(.16,1,.3,1)"></div>
+              <div id="id-bar" style="height:100%;border-radius:999px;background:linear-gradient(90deg,var(--hot),#B721FF,var(--lav));width:0%;transition:width .9s cubic-bezier(.16,1,.3,1)"></div>
             </div>
             <div id="id-next" style="font-size:.5rem;color:rgba(200,230,255,.4);text-align:right">0% to Signature</div>
           </div>
@@ -3329,7 +3346,7 @@ function startIdentityCanvas() {
   // ============================================================
   // PLANETS DATA  -  AU expanded, all same orbital period via ORBIT_SPEED
   // ============================================================
-  const AU = 38;
+  const AU = 22; // tightened so all planets fit on mobile
 
   const PLANETS = [
     { name: 'Instagram', link: 'https://instagram.com',  color: 0xC13584, em: 0x4a0020, au: 1.1,  ecc: 0.10, r: 5.8,  tilt: 3,   bg: ['#833ab4', '#fd1d1d', '#fcb045'], rings: false,
@@ -3623,18 +3640,7 @@ function startIdentityCanvas() {
   ctrlDiv.style.cssText = 'position:absolute;bottom:.6rem;right:.6rem;z-index:20;background:rgba(0,3,16,.88);border:1px solid rgba(0,180,255,.2);border-radius:11px;padding:.48rem .72rem;display:flex;flex-direction:column;gap:.32rem;min-width:168px';
   ctrlDiv.innerHTML = `
     <div style="display:flex;gap:.38rem;align-items:center">
-      <button id="sl-pause" style="flex:1;background:rgba(0,180,255,.1);border:1px solid rgba(0,180,255,.28);color:rgba(0,220,255,.88);border-radius:5px;padding:.18rem 0;cursor:pointer;font-family:Orbitron,monospace;font-size:.55rem;letter-spacing:.04em">&#9654; PLAY</button>
       <span id="sl-date" style="font-family:Orbitron,monospace;font-size:.48rem;color:rgba(0,180,255,.48)">Y0 D0</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:.38rem">
-      <span style="font-family:Orbitron,monospace;font-size:.47rem;color:rgba(0,180,255,.42);white-space:nowrap">SPEED</span>
-      <input id="sl-speed" type="range" min="1" max="5" value="3" style="flex:1;cursor:pointer;accent-color:#00c8f0">
-    </div>
-    <div style="display:flex;gap:.3rem;flex-wrap:wrap">
-      <button id="tog-orbits"  style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">ORBITS</button>
-      <button id="tog-trails"  style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">TRAILS</button>
-      <button id="tog-holos"   style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">HOLOS</button>
-      <button id="tog-belt"    style="font-family:Orbitron,monospace;font-size:.46rem;letter-spacing:.03em;border:1px solid rgba(0,200,240,.3);background:rgba(0,200,240,.1);color:rgba(0,220,255,.78);border-radius:4px;padding:.16rem .35rem;cursor:pointer">BELT</button>
     </div>
   `;
   ctr.appendChild(ctrlDiv);
@@ -3648,21 +3654,9 @@ function startIdentityCanvas() {
   const speedMap = [20, 100, 400, 1500, 5000];
   let showOrbits = true, showTrails = true, showHolos = true, showBelt = true;
 
-  document.getElementById('sl-pause').addEventListener('click', function() {
-    paused = !paused; this.innerHTML = paused ? '&#9654; PLAY' : '&#10074;&#10074; PAUSE';
-  });
-  function tog(id, getter, setter, objs) {
-    const b = document.getElementById(id); if (!b) return;
-    b.addEventListener('click', function() {
-      const v = !getter(); setter(v);
-      objs.forEach(o => o.visible = v);
-      this.style.opacity = v ? '1' : '0.38';
-    });
-  }
-  tog('tog-orbits', () => showOrbits, v => { showOrbits = v; }, orbitLines);
-  tog('tog-trails', () => showTrails, v => { showTrails = v; }, planets.map(p => p.trailLine));
-  tog('tog-holos',  () => showHolos,  v => { showHolos = v; profileHolo.visible = v; }, planets.map(p => p.holoSpr));
-  tog('tog-belt',   () => showBelt,   v => { showBelt = v; },  [astBelt]);
+  // Play/pause removed — speed is locked
+
+  // Toggle buttons removed
 
   // Raycaster
   const ray = new THREE.Raycaster();
@@ -3705,7 +3699,7 @@ function startIdentityCanvas() {
   function animate() {
     identityAnimId = requestAnimationFrame(animate);
     frame++;
-    const spd = speedMap[(parseInt(document.getElementById('sl-speed')?.value || 3)) - 1] || 400;
+    const spd = speedMap[1]; // locked to 2nd lowest speed (100 days/sec)
     if (!paused) simDay += spd / 60;
 
     // CHANGE 1: Profile hologram bobs on Y axis (amplitude 0.3 * HOLO_R)
@@ -3871,6 +3865,7 @@ async function saveLinks() {
       currentUser = {...currentUser, ...u};
       localStorage.setItem('syn_user', JSON.stringify(currentUser));
       if (statusEl) { statusEl.textContent = 'Saved ✓'; setTimeout(()=>{statusEl.textContent=''},2500); }
+      if (window._ltLinks) window._ltLinks._loaded = false;
       toast('Links saved ✓', 'var(--mint)');
     }
   } catch(e) {
@@ -3954,11 +3949,11 @@ async function renderCmdScorecard() {
     <!-- Score hero -->
     <div class="cmd-score-hero">
       <div>
-        <div style="font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.5);font-family:'Orbitron',monospace;margin-bottom:.4rem">Synfluencer Score</div>
-        <div class="cmd-score-num" style="font-size:3rem">${score.toLocaleString()}</div>
+        <div style="font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--hot);opacity:.7;font-family:'Orbitron',monospace;margin-bottom:.4rem">Synfluencer Score</div>
+        <div class="cmd-score-num" style="font-size:3rem;background:linear-gradient(135deg,var(--hot),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent">${score.toLocaleString()}</div>
         <div class="cmd-score-lbl">influence tokens</div>
         <div class="cmd-score-bar-track" style="width:100%;max-width:280px;margin-top:.65rem">
-          <div class="cmd-score-bar-fill" id="sc-bar-overall" style="width:0%;background:linear-gradient(90deg,#00C8F0,#7B2FFF,#FF2D8F)"></div>
+          <div class="cmd-score-bar-fill" id="sc-bar-overall" style="width:0%;background:linear-gradient(90deg,var(--hot),#B721FF,#FF2D8F)"></div>
         </div>
         <div style="font-size:.6rem;color:rgba(200,230,255,.4);margin-top:.3rem">${pctOverall}% to Syndicate</div>
       </div>
@@ -4717,6 +4712,14 @@ document.addEventListener('DOMContentLoaded', function() {
     if (typeof synNav !== 'function') { setTimeout(patchSynNav, 100); return; }
     var _orig = synNav;
     window.synNav = function(panel) {
+      // Before switching, clear ALL inline display styles set by showCmdPanel
+      // so CSS visibility rules can take over properly
+      var allPanels = document.querySelectorAll('.panel, .cmd-panel, #panel-command, #panel-command > div, .cmd-main');
+      allPanels.forEach(function(el) {
+        el.style.removeProperty('display');
+        el.style.removeProperty('width');
+        el.style.removeProperty('height');
+      });
       _orig(panel);
       if (panel === 'command') {
         setTimeout(function() {
@@ -4813,8 +4816,12 @@ function showCmdPanel(panelId) {
     if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
     if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
     if (panelId === 'links') {
-      if (typeof loadLinks === 'function') {
+      // Only fetch from server on first open (when _ltLinks hasn't been loaded)
+      // After that, keep the in-memory array so edits persist until Save is clicked
+      var needsLoad = !Array.isArray(window._ltLinks) || (window._ltLinks._loaded !== true);
+      if (needsLoad && typeof loadLinks === 'function') {
         loadLinks().then(function() {
+          if (window._ltLinks) window._ltLinks._loaded = true;
           if (typeof renderLinks === 'function') renderLinks();
           if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
         });

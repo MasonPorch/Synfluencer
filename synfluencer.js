@@ -1266,7 +1266,7 @@ function tabOn(el) {
 }
 
 function switchEventsView(name) {
-  ['discover','booked','roi','vip'].forEach(v => {
+  ['discover','booked','roi','vip','products','services'].forEach(v => {
     const el = document.getElementById('view-' + v);
     if (el) el.style.display = v === name ? '' : 'none';
   });
