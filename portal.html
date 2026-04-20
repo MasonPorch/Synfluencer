@@ -117,10 +117,17 @@
 
 /* ══ COMMAND CENTER (embedded) ══ */
 /* Bridge vars: command center uses --blue/--text, portal uses different names */
-#panel-command { --blue: #00d4ff; --text: #e8f4ff; --muted: rgba(200,230,255,.4); --card: rgba(0,18,36,.7); --border2: rgba(0,212,255,.2); }
+#panel-command {
+  --blue: #FF3CAC;
+  --blue2: #B721FF;
+  --text: #F5F0FF;
+  --muted: rgba(200,180,255,.55);
+  --card: rgba(20,5,35,.7);
+  --border2: rgba(255,60,172,.2);
+}
 
 :root{
-  --bg:#010408;--border:rgba(0,212,255,.15);--text:#e8f4ff;--muted:rgba(200,230,255,.4);
+  --bg:#010408;--border:rgba(255,60,172,.18);--text:#e8f4ff;--muted:rgba(200,230,255,.4);
   --hot:#FF3CAC;--blue:#00d4ff;--gold:#ffd700;--lav:#C8B4FF;--mint:#00F5C4;
   --card:rgba(0,18,36,.7);--border2:rgba(0,212,255,.2);
 }
@@ -1920,6 +1927,42 @@ input:focus, textarea:focus, select:focus {
   button { min-height: 44px; touch-action: manipulation; }
   .mob-nav-btn { min-height: 56px !important; }
 }
+
+/* ══ SYNFLUENCER BRAND COLOR OVERRIDES — supersedes all cyan ══ */
+/* Change --blue from cyan to Synfluencer hot pink across command center */
+#panel-command {
+  --blue: #FF3CAC !important;
+  --border2: rgba(255,60,172,.2) !important;
+}
+#panel-command .btn-cmd-hot,
+#panel-command .cmd-submit,
+#panel-command .lt-save-btn { background: linear-gradient(135deg,#FF3CAC,#B721FF) !important; color:#fff !important; border:none !important; }
+#panel-command .btn-cmd { border-color: rgba(255,60,172,.25) !important; color: rgba(255,120,185,.85) !important; }
+#panel-command .cmd-panel-title { color: #FF3CAC !important; }
+#panel-command .cmd-panel-header { border-bottom-color: rgba(255,60,172,.15) !important; }
+#panel-command .cmd-score-num {
+  background: linear-gradient(135deg,#FF3CAC,#B721FF,#C8B4FF) !important;
+  -webkit-background-clip: text !important; -webkit-text-fill-color: transparent !important;
+}
+#panel-command .cmd-score-bar-fill,
+#panel-command .cmd-tier-bar-fill { background: linear-gradient(90deg,#FF3CAC,#B721FF) !important; }
+#panel-command .cmd-score-lbl { color: rgba(255,60,172,.7) !important; }
+#panel-command .cmd-score-bar-track,
+#panel-command .cmd-cat-bar-track,
+#panel-command .cmd-tier-bar-track { background: rgba(255,60,172,.1) !important; }
+#panel-command .cmd-tier { border-color: rgba(255,60,172,.12) !important; }
+#panel-command .cmd-tier.current { border-color: rgba(255,60,172,.45) !important; background: rgba(255,60,172,.08) !important; }
+#panel-command .cmd-cat { border-color: rgba(255,60,172,.12) !important; }
+#panel-command .cmd-cat-pts,
+#panel-command .cmd-act-pts,
+#panel-command .cmd-crm-kpi-val { color: #FF3CAC !important; }
+#panel-command .cmd-crm-send { background: linear-gradient(135deg,#FF3CAC,#B721FF) !important; }
+#panel-command input:focus,
+#panel-command select:focus,
+#panel-command textarea:focus { border-color: rgba(255,60,172,.5) !important; }
+.cmd-mobile-tab { color: rgba(200,150,200,.6) !important; border-color: rgba(255,60,172,.15) !important; }
+.cmd-mobile-tab.on { background: rgba(255,60,172,.12) !important; color: #FF3CAC !important; border-color: rgba(255,60,172,.4) !important; }
+.panel-title { color: #FF3CAC !important; }
 </style>
 </head>
 <body>
@@ -4714,12 +4757,14 @@ document.addEventListener('DOMContentLoaded', function() {
     window.synNav = function(panel) {
       // Before switching, clear ALL inline display styles set by showCmdPanel
       // so CSS visibility rules can take over properly
-      var allPanels = document.querySelectorAll('.panel, .cmd-panel, #panel-command, #panel-command > div, .cmd-main');
+      // Only clear top-level panels — NOT cmd-panels (those get resized by showCmdPanel)
+      var allPanels = document.querySelectorAll('.panel:not(.cmd-panel)');
       allPanels.forEach(function(el) {
         el.style.removeProperty('display');
-        el.style.removeProperty('width');
-        el.style.removeProperty('height');
       });
+      // For panel-command wrapper, only clear display (not width/height — showCmdPanel resets those)
+      var pc = document.getElementById('panel-command');
+      if (pc) pc.style.removeProperty('display');
       _orig(panel);
       if (panel === 'command') {
         setTimeout(function() {
