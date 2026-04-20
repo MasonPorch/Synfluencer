@@ -16,7 +16,7 @@
 <meta name="description" content="Your Synfluencer dashboard. Manage events, sponsors, DMs, and your influence score.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23FF3CAC'/><text y='.9em' font-size='70' x='50%25' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/synfluencer.css?v=1776722044">
+<link rel="stylesheet" href="/synfluencer.css?v=1776722434">
 <style>
   /* Portal-specific: full viewport, no scroll at body level */
   html, body {
@@ -5325,6 +5325,79 @@ function startIdentityCanvas() {
   `;
   ctr.appendChild(hud);
 
+  // ── PROFILE PHOTO UPLOAD OVERLAY ─────────────────────────
+  // Invisible click zone centered on the hologram sphere.
+  // Tracks the projected screen position of profileHolo each frame.
+  const pfpOverlay = document.createElement('div');
+  pfpOverlay.id = 'holo-pfp-overlay';
+  pfpOverlay.style.cssText = [
+    'position:absolute',
+    'border-radius:50%',
+    'cursor:pointer',
+    'z-index:30',
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'transition:background .2s',
+    'pointer-events:auto',
+    'background:transparent',
+    'border:2px solid transparent'
+  ].join(';');
+  pfpOverlay.title = 'Change profile photo';
+
+  const pfpLabel = document.createElement('div');
+  pfpLabel.style.cssText = 'opacity:0;transition:opacity .2s;font-family:Orbitron,monospace;font-size:.55rem;letter-spacing:.1em;color:#fff;text-align:center;pointer-events:none;text-shadow:0 0 8px rgba(255,60,172,.8);background:rgba(0,0,0,.5);padding:.3rem .5rem;border-radius:6px;white-space:nowrap';
+  pfpLabel.textContent = '📷 CHANGE PHOTO';
+  pfpOverlay.appendChild(pfpLabel);
+
+  pfpOverlay.addEventListener('mouseenter', function() {
+    pfpOverlay.style.background = 'rgba(255,60,172,.15)';
+    pfpOverlay.style.borderColor = 'rgba(255,60,172,.5)';
+    pfpLabel.style.opacity = '1';
+  });
+  pfpOverlay.addEventListener('mouseleave', function() {
+    pfpOverlay.style.background = 'transparent';
+    pfpOverlay.style.borderColor = 'transparent';
+    pfpLabel.style.opacity = '0';
+  });
+
+  // File input hidden
+  const pfpFileInput = document.createElement('input');
+  pfpFileInput.type = 'file';
+  pfpFileInput.accept = 'image/*';
+  pfpFileInput.style.display = 'none';
+  pfpFileInput.addEventListener('change', function() {
+    const file = pfpFileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      profileTextureURL = e.target.result;
+      // Refresh the hologram texture
+      const newTex = makeProfileHoloTex();
+      profileHolo.material.map = newTex;
+      profileHolo.material.emissiveMap = newTex;
+      profileHolo.material.needsUpdate = true;
+      // Also update avatar in sidebar/topbar
+      if (currentUser) {
+        currentUser.avatar_url = profileTextureURL;
+        if (typeof handlePfpUpload === 'function') {
+          // Upload to server too
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          const fakeInput = { files: dt.files };
+          handlePfpUpload(fakeInput);
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+  ctr.appendChild(pfpFileInput);
+
+  pfpOverlay.addEventListener('click', function() {
+    pfpFileInput.click();
+  });
+  ctr.appendChild(pfpOverlay);
+
   const ctrlDiv = document.createElement('div');
   ctrlDiv.style.cssText = 'position:absolute;bottom:.6rem;right:.6rem;z-index:20;background:rgba(0,3,16,.88);border:1px solid rgba(0,180,255,.2);border-radius:11px;padding:.48rem .72rem;display:flex;flex-direction:column;gap:.32rem;min-width:168px';
   ctrlDiv.innerHTML = `
@@ -5453,6 +5526,24 @@ function startIdentityCanvas() {
     orbitCtrl.target.set(0, 0, 0);
     orbitCtrl.update();
     renderer.render(scene, camera);
+
+    // ── Update profile overlay position ──────────────────────
+    // Project profileHolo center to 2D screen coords
+    var vec = new THREE.Vector3();
+    profileHolo.getWorldPosition(vec);
+    vec.project(camera);
+    var canvasRect = renderer.domElement.getBoundingClientRect();
+    var ox = ((vec.x + 1) / 2) * canvasRect.width;
+    var oy = ((1 - vec.y) / 2) * canvasRect.height;
+    // Size in pixels: roughly HOLO_R projected - use fixed size relative to canvas
+    var holoScreenR = Math.max(40, Math.min(100, canvasRect.width * 0.08));
+    var el = document.getElementById('holo-pfp-overlay');
+    if (el) {
+      el.style.left  = (ox - holoScreenR) + 'px';
+      el.style.top   = (oy - holoScreenR) + 'px';
+      el.style.width  = (holoScreenR * 2) + 'px';
+      el.style.height = (holoScreenR * 2) + 'px';
+    }
   }
   animate();
 
@@ -6007,7 +6098,7 @@ function cmdCrmSearch(q) { renderCrmList(); }
 
 </script>
 </script>
-<script src="/synfluencer.js?v=1776722044"></script>
+<script src="/synfluencer.js?v=1776722434"></script>
 <script>
 // Init niche bar after JS loads
 document.addEventListener('DOMContentLoaded', function() {
