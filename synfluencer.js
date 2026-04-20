@@ -669,9 +669,26 @@ function buildFeedGateHtml(msg) {
 function renderNicheBar() {
   const bar = document.getElementById('niche-bar');
   if (!bar) return;
-  bar.innerHTML = NICHE_LIST.map(n =>
+  const featured = ['tech','fashion'];
+  const rest = NICHE_LIST.filter(n => !featured.includes(n.tag));
+  const featuredNiches = NICHE_LIST.filter(n => featured.includes(n.tag));
+  const dropdownId = 'niche-dropdown-menu';
+  bar.innerHTML = featuredNiches.map(n =>
     '<button class="niche-pill' + (currentNiche===n.tag?' niche-pill-on':'') + '" onclick="selectNiche(\'' + n.tag + '\')">' + n.emoji + ' ' + n.label + '</button>'
-  ).join('');
+  ).join('') +
+  '<div style="position:relative;display:inline-block">' +
+    '<button class="niche-pill" onclick="document.getElementById(\'' + dropdownId + '\').style.display=document.getElementById(\'' + dropdownId + '\').style.display===\'block\'?\'none\':\'block\'" style="background:rgba(255,60,172,.1);border-color:rgba(255,60,172,.3)">More ▾</button>' +
+    '<div id="' + dropdownId + '" style="display:none;position:absolute;top:110%;left:0;z-index:200;background:rgba(10,3,25,.97);border:1px solid rgba(255,60,172,.2);border-radius:12px;padding:.5rem;min-width:180px;box-shadow:0 8px 32px rgba(0,0,0,.5);max-height:300px;overflow-y:auto">' +
+      rest.map(n =>
+        '<button class="niche-pill' + (currentNiche===n.tag?' niche-pill-on':'') + '" onclick="selectNiche(\'' + n.tag + '\');document.getElementById(\'' + dropdownId + '\').style.display=\'none\'" style="display:block;width:100%;text-align:left;margin:.15rem 0">' + n.emoji + ' ' + n.label + '</button>'
+      ).join('') +
+    '</div>' +
+  '</div>';
+  // Close dropdown when clicking outside
+  document.onclick = function(e) {
+    var dd = document.getElementById(dropdownId);
+    if (dd && !dd.parentElement.contains(e.target)) dd.style.display = 'none';
+  };
 }
 
 function selectNiche(tag) {
@@ -1279,7 +1296,7 @@ function tabOn(el) {
 }
 
 function switchEventsView(name) {
-  ['discover','booked','roi','vip','products','services'].forEach(v => {
+  ['discover','booked','roi','products','services'].forEach(v => {
     const el = document.getElementById('view-' + v);
     if (el) el.style.display = v === name ? 'block' : 'none';
   });
