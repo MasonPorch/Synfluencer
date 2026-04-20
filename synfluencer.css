@@ -3601,14 +3601,7 @@ input:focus, textarea:focus, select:focus {
   }
 }
 
-/* Ensure panel-area is positioning context for absolute cmd panels */
-.panel-area { position: relative !important; }
 
-/* Desktop: cmd panels should not use absolute positioning that covers sidebar */
-@media (min-width: 1024px) {
-  #panel-command {
-    position: relative !important;
-    left: auto !important;
-    top: auto !important;
-  }
-}
+
+/* panel-area must be positioning context so cmd panels stay inside it */
+.panel-area { position: relative; overflow: hidden; }
