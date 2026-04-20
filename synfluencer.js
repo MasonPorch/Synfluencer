@@ -218,6 +218,11 @@ function synNav(panel) {
 
   // Panel-specific init
   if (panel === 'hub') { loadFeed(); updateLeaderboardWidget(); }
+  if (panel === 'events') {
+    setTimeout(function() {
+      if (typeof fixEventGrids === 'function') fixEventGrids();
+    }, 50);
+  }
   if (panel === 'command') {
     if (typeof toggleCmdDropdown === 'function') toggleCmdDropdown(true);
     if (typeof populateIdentity === 'function') populateIdentity();
@@ -3049,5 +3054,2100 @@ async function endMyStream() {
     setTimeout(refreshLiveStreams, 1500);
   } catch(e) {
     toast('Could not end stream');
+  }
+}
+
+
+
+/* ═══════════════════════════════════════════════════
+   PORTAL INLINE JS (extracted from portal.html)
+═══════════════════════════════════════════════════ */
+
+(function(){
+    function setVh(){document.documentElement.style.setProperty('--real-vh',window.innerHeight*.01+'px');}
+    setVh();
+    window.addEventListener('resize',setVh,{passive:true});
+    window.addEventListener('orientationchange',function(){setTimeout(setVh,150);});
+  })();
+
+/* Mobile viewport height fix.
+   CSS vh units include the browser address bar on mobile,
+   causing 100vh to be taller than the visible area.
+   This sets --vh to the true visible height. */
+(function(){
+  function setVH(){
+    var vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+  }
+  setVH();
+  window.addEventListener('resize', setVH);
+  window.addEventListener('orientationchange', function(){ setTimeout(setVH, 150); });
+
+  /* Add 'is-touch' class to body on touch devices.
+     Lets CSS target touch-specific fixes with body.is-touch .rule {} */
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    document.documentElement.classList.add('is-touch');
+    /* Also prevent the custom cursor from initializing on touch */
+    window.__isTouchDevice = true;
+  }
+})();
+
+// Global grid fixer — must be global so vtab onclick can call it
+function fixEventGrids() {
+  var grids = document.querySelectorAll('.events-grid');
+  var w = window.innerWidth;
+  var cols = w >= 1024 ? 'repeat(3,1fr)' : w >= 768 ? 'repeat(2,1fr)' : '1fr';
+  grids.forEach(function(g) {
+    g.style.setProperty('grid-template-columns', cols, 'important');
+    g.style.setProperty('display', 'grid', 'important');
+    g.style.setProperty('width', '100%', 'important');
+  });
+}
+document.addEventListener('DOMContentLoaded', function() {
+  fixEventGrids();
+  window.addEventListener('resize', fixEventGrids);
+});
+
+(function(){
+  var c=document.getElementById('synf-stars-canvas');
+  var x=c.getContext('2d');
+  var W,H;
+  function resize(){W=c.width=window.innerWidth;H=c.height=window.innerHeight;}
+  resize();
+  window.addEventListener('resize',resize);
+  var S=[];
+  for(var i=0;i<1800;i++){
+    var m=Math.random();
+    S.push({x:Math.random(),y:Math.random(),r:m<0.7?0.4+Math.random()*0.4:m<0.9?0.8+Math.random()*0.6:1.2+Math.random()*0.8,a:0.3+Math.random()*0.7,tw:Math.random()*Math.PI*2,sp:0.005+Math.random()*0.015,h:Math.random()<0.15?(Math.random()<0.5?210:30):0});
+  }
+  var N=[],hues=[220,260,180,30];
+  for(var i=0;i<4;i++) N.push({x:Math.random(),y:Math.random(),r:0.15+Math.random()*0.2,hue:hues[i],a:0.012+Math.random()*0.015});
+  var t=0;
+  function draw(){
+    x.clearRect(0,0,W,H);x.fillStyle='#00000a';x.fillRect(0,0,W,H);
+    for(var i=0;i<N.length;i++){var n=N[i];var gx=n.x*W,gy=n.y*H,gr=n.r*Math.min(W,H);var g=x.createRadialGradient(gx,gy,0,gx,gy,gr);g.addColorStop(0,'hsla('+n.hue+',70%,50%,'+n.a+')');g.addColorStop(1,'transparent');x.fillStyle=g;x.fillRect(0,0,W,H);}
+    for(var i=0;i<S.length;i++){var s=S[i];var tw=0.3+0.7*Math.sin(s.tw+t*s.sp);var a=s.a*tw;var sx=s.x*W,sy=s.y*H;if(s.r>1.0){var g=x.createRadialGradient(sx,sy,0,sx,sy,s.r*3);g.addColorStop(0,s.h===210?'rgba(180,210,255,'+a+')':s.h===30?'rgba(255,220,160,'+a+')':'rgba(255,255,255,'+a+')');g.addColorStop(1,'transparent');x.fillStyle=g;x.beginPath();x.arc(sx,sy,s.r*3,0,Math.PI*2);x.fill();}x.globalAlpha=a;x.fillStyle=s.h===210?'rgb(180,210,255)':s.h===30?'rgb(255,220,160)':'#fff';x.beginPath();x.arc(sx,sy,s.r,0,Math.PI*2);x.fill();s.tw+=0.003;}
+    x.globalAlpha=1;t++;requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+async function handlePfpUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const token = localStorage.getItem('syn_token');
+  if (!token) { if (typeof toast==='function') toast('Sign in to change your photo','var(--hot)'); return; }
+
+  // Compress image on canvas before uploading (max 400x400, JPEG 0.82)
+  const compressed = await compressImage(file, 400, 0.82);
+
+  // Instant local preview
+  const reader = new FileReader();
+  reader.onload = e => applyPortalAvatar(e.target.result);
+  reader.readAsDataURL(compressed);
+
+  const av = document.getElementById('mc-av-initials');
+  if (av) av.style.opacity = '0.5';
+  if (typeof toast==='function') toast('Uploading photo…', 'var(--lav)');
+
+  try {
+    const fd = new FormData();
+    fd.append('file', compressed, 'avatar.jpg');
+    const r = await fetch('/api/me/avatar', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: fd
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.detail || 'Upload failed (' + r.status + ')');
+    }
+    const data = await r.json();
+    if (data.avatar_url) {
+      applyPortalAvatar(data.avatar_url);
+      if (typeof currentUser !== 'undefined' && currentUser) {
+        currentUser.avatar_url = data.avatar_url;
+        localStorage.setItem('syn_user', JSON.stringify(currentUser));
+        if (typeof syncScoreCard === 'function') syncScoreCard();
+        if (typeof updateSidebarUser === 'function') updateSidebarUser();
+      }
+      if (typeof toast === 'function') toast('Profile photo saved ✓', 'var(--mint)');
+    }
+  } catch(e) {
+    console.error('Avatar upload error:', e);
+    if (typeof toast === 'function') toast('Photo upload failed: ' + e.message, 'var(--hot)');
+  }
+  if (av) av.style.opacity = '1';
+  input.value = '';
+}
+
+function applyPortalAvatar(url) {
+  const av = document.getElementById('mc-av-initials');
+  if (!av) return;
+  av.style.backgroundImage = 'url(' + url + ')';
+  av.style.backgroundSize = 'cover';
+  av.style.backgroundPosition = 'center';
+  av.textContent = '';
+}
+
+function compressImage(file, maxSize, quality) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else       { w = Math.round(w * maxSize / h); h = maxSize; }
+        }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', quality);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SYNFLUENCER COMMAND CENTER — Full Rebuild
+   Identity · Links · Scorecard · Sponsors · CRM/Messages
+═══════════════════════════════════════════════════════════ */
+
+// -- Guards --
+if (typeof escHtml === 'undefined') {
+  function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+}
+
+// -- State --
+let userSponsors = [];
+let userContacts = [];
+let selectedContactId = null;
+let identityAnimId = null;
+let _ltLinks = [];
+
+const PLATFORMS = [
+  { id:'instagram', label:'Instagram',   icon:'📸', color:'#e1306c',  planet:'#e1306c' },
+  { id:'tiktok',    label:'TikTok',      icon:'🎵', color:'#00d4ff',  planet:'#00d4ff' },
+  { id:'youtube',   label:'YouTube',     icon:'▶️', color:'#ff0000',  planet:'#cc0000' },
+  { id:'x',         label:'X / Twitter', icon:'𝕏',  color:'#aaaaaa',  planet:'#888888' },
+  { id:'onlyfans',  label:'OnlyFans',    icon:'💙', color:'#00aff0',  planet:'#0099d4' },
+  { id:'linkedin',  label:'LinkedIn',    icon:'💼', color:'#0077b5',  planet:'#0077b5' },
+  { id:'snapchat',  label:'Snapchat',    icon:'👻', color:'#FFFC00',  planet:'#ddda00' },
+  { id:'twitch',    label:'Twitch',      icon:'🎮', color:'#9147ff',  planet:'#7b35e8' },
+  { id:'pinterest', label:'Pinterest',   icon:'📌', color:'#e60023',  planet:'#c40020' },
+  { id:'cameo',     label:'Cameo',       icon:'🎬', color:'#ffd700',  planet:'#d4a000' },
+  { id:'website',   label:'Website',     icon:'🌐', color:'#00F5C4',  planet:'#00d4ab' },
+  { id:'other',     label:'Other',       icon:'🔗', color:'#BFA8FF',  planet:'#9b7cf8' },
+];
+
+// -- Panel Navigation --
+function cmdNav(btn, panel) {
+  document.querySelectorAll('.cmd-sb-btn').forEach(b => b.classList.remove('active'));
+  if (btn && btn.classList) btn.classList.add('active');
+  document.querySelectorAll('[id^="cmd-subnav-"]').forEach(b => b.classList.remove('active'));
+  const subBtn = document.getElementById('cmd-subnav-' + panel);
+  if (subBtn) subBtn.classList.add('active');
+  document.querySelectorAll('.cmd-panel').forEach(p => {
+    p.classList.remove('active');
+    p.style.display = 'none';
+  });
+  const el = document.getElementById('cmd-panel-' + panel);
+  if (el) {
+    el.classList.add('active');
+    el.style.display = 'flex';
+    el.style.flex = '1';
+    el.style.minHeight = '0';
+    el.style.position = 'relative';
+    el.style.overflow = 'hidden';
+    el.style.background = 'rgba(6,3,18,.97)';
+  }
+
+  if (panel === 'identity') {
+    // Give the panel a moment to get its dimensions after display:flex is set
+    setTimeout(() => {
+      const c = document.getElementById('identity-canvas');
+      if (c) {
+        const w = c.parentElement;
+        c.width  = w.offsetWidth  || 900;
+        c.height = w.offsetHeight || 520;
+      }
+      if (typeof populateIdentity === 'function') populateIdentity();
+      if (typeof startIdentityCanvas === 'function') startIdentityCanvas();
+    }, 100);
+  }
+  if (panel === 'links') {
+    renderLinks();
+    buildQuickAddBtns();
+  }
+  if (panel === 'scorecard') renderCmdScorecard();
+  if (panel === 'sponsors')  renderCmdSponsors();
+  if (panel === 'crm')       renderCmdCrm();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   IDENTITY — Canvas Solar System
+═══════════════════════════════════════════════════════════ */
+function populateIdentity() {
+  if (!currentUser) return;
+  const dn = currentUser.display_name || currentUser.username || '?';
+  const score = currentUser.influence_score || 0;
+  const tier  = currentUser.tier || 'Scout';
+
+  const nameEl = document.getElementById('id-name');
+  if (nameEl) nameEl.textContent = dn;
+
+  const tierEl = document.getElementById('id-tier');
+  if (tierEl) tierEl.textContent = tier.toUpperCase();
+
+  const ptsEl = document.getElementById('id-pts');
+  if (ptsEl) ptsEl.textContent = score.toLocaleString() + ' 🪙';
+
+  const TIERS = [
+    { name:'Scout',     from:0,     to:2500  },
+    { name:'Signature', from:2500,  to:6000  },
+    { name:'Icon',      from:6000,  to:10000 },
+    { name:'Syndicate', from:10000, to:10000 },
+  ];
+  const ct = TIERS.find(t => t.name === tier) || TIERS[0];
+  let pct = ct.name === 'Syndicate' ? 100 :
+    Math.min(100, Math.round(((score - ct.from) / (ct.to - ct.from)) * 100));
+  const next = TIERS[TIERS.indexOf(ct) + 1];
+
+  const bar = document.getElementById('id-bar');
+  if (bar) setTimeout(() => bar.style.width = pct + '%', 200);
+
+  const nextEl = document.getElementById('id-next');
+  if (nextEl) nextEl.textContent = next ? `${pct}% to ${next.name}` : '✦ Max Tier';
+
+  // PFP
+  const pfpDiv = document.getElementById('id-pfp-img');
+  if (pfpDiv) {
+    if (currentUser.avatar_url) {
+      pfpDiv.style.backgroundImage = 'url(' + currentUser.avatar_url + ')';
+      pfpDiv.style.backgroundSize = 'cover';
+      pfpDiv.style.backgroundPosition = 'center';
+      pfpDiv.textContent = '';
+    } else {
+      pfpDiv.style.backgroundImage = '';
+      pfpDiv.textContent = (dn[0]||'?').toUpperCase();
+    }
+  }
+
+  // PFP overlay hover
+  const wrap = document.getElementById('id-pfp-wrap');
+  const ov   = document.getElementById('id-pfp-overlay');
+  if (wrap && ov) {
+    wrap.onmouseenter = () => ov.style.opacity = '1';
+    wrap.onmouseleave = () => ov.style.opacity = '0';
+  }
+
+  startIdentityCanvas();
+}
+
+function cmdUploadPfp(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const token = localStorage.getItem('syn_token');
+  if (!token) { toast('Sign in first', 'var(--hot)'); return; }
+  toast('Uploading…', 'var(--lav)');
+  const fd = new FormData();
+  fd.append('file', file, 'avatar.jpg');
+  fetch('/api/me/avatar', { method:'POST', headers:{'Authorization':'Bearer '+token}, body:fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.avatar_url) {
+        currentUser.avatar_url = d.avatar_url;
+        localStorage.setItem('syn_user', JSON.stringify(currentUser));
+        populateIdentity();
+        if (typeof updateSidebarUser === 'function') updateSidebarUser();
+        toast('Photo updated ✓', 'var(--mint)');
+      }
+    })
+    .catch(() => toast('Upload failed', 'var(--hot)'));
+  input.value = '';
+}
+
+// -- Canvas Solar System --
+// ═══════════════════════════════════════════════════════
+//  SYNFLUENCER SOLAR SYSTEM v3 — Full 3D Holographic
+// ═══════════════════════════════════════════════════════
+function startIdentityCanvas() {
+/*
+ * ==========================================================
+ * CHANGES APPLIED (surgical edits to portal.html):
+ * 1. Sun removed; replaced with profileHolo sphere (radius 14, cyan emissive 2.5)
+ *    profileTextureURL variable at top for easy swap
+ * 2. Ecliptic tilted 35 degrees diagonally; all planets same orbital speed (ORBIT_SPEED)
+ *    and same axis rotation (ROT_SPEED); inner planet AU expanded for breathing room
+ * 3. Hologram textures load real logos via public CDN image URLs (simpleicons)
+ * 4. Camera rotate-only, target locked (0,0,0) every frame, no pan
+ * 5. Zero helpers/debug objects in scene
+ * 6. Premium lighting upgrade, richer rings, deeper space, stronger glow
+ * ==========================================================
+ */
+
+  const canvas = document.getElementById('identity-canvas');
+  if (!canvas) return;
+
+  if (identityAnimId) { cancelAnimationFrame(identityAnimId); identityAnimId = null; }
+  if (window._solarRenderer) {
+    try {
+      window._solarRenderer.setAnimationLoop(null);
+      window._solarRenderer.forceContextLoss();
+      window._solarRenderer.dispose();
+    } catch(e) {}
+    window._solarRenderer = null;
+  }
+
+  const wrap = canvas.parentElement;
+  canvas.style.display = 'none';
+
+  let ctr = document.getElementById('solar-3d-container');
+  if (ctr) { ctr.innerHTML = ''; }
+  else {
+    ctr = document.createElement('div');
+    ctr.id = 'solar-3d-container';
+    ctr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#000205;overflow:hidden';
+    wrap.appendChild(ctr);
+  }
+
+  if (typeof THREE === 'undefined') { setTimeout(startIdentityCanvas, 100); return; }
+
+  const W = wrap.offsetWidth || 900, H = wrap.offsetHeight || 520;
+
+  // ============================================================
+  // RENDERER
+  // ============================================================
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  renderer.setClearColor(0x000205, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = false;
+  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab';
+  ctr.appendChild(renderer.domElement);
+  window._solarRenderer = renderer;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 90000);
+  camera.position.set(0, 300, 520);
+  camera.lookAt(0, 0, 0);
+
+  // ============================================================
+  // CHANGE 4: ORBIT CONTROLS  -  ROTATE ONLY, TARGET LOCKED (0,0,0)
+  // ============================================================
+  const orbitCtrl = (function(cam, dom) {
+    const target = new THREE.Vector3(0, 0, 0);
+    const sph = new THREE.Spherical().setFromVector3(
+      new THREE.Vector3().copy(cam.position).sub(target)
+    );
+    const sphDelta = new THREE.Spherical();
+    let scale = 1, isDragging = false, lastX = 0, lastY = 0;
+    const MIN_DIST = 55, MAX_DIST = 3500;
+
+    function update() {
+      // Damp rotation
+      sph.theta += sphDelta.theta * 0.06;
+      sph.phi   += sphDelta.phi   * 0.06;
+      sphDelta.theta *= 0.88;
+      sphDelta.phi   *= 0.88;
+      // Clamp vertical angle
+      sph.phi = Math.max(0.05, Math.min(Math.PI * 0.45, sph.phi));
+      // Apply zoom
+      sph.radius = Math.max(MIN_DIST, Math.min(MAX_DIST, sph.radius * (1 + (scale - 1) * 0.12)));
+      scale = 1 + (scale - 1) * 0.85;
+      // Force target to (0,0,0) every frame  -  no panning
+      target.set(0, 0, 0);
+      const off = new THREE.Vector3().setFromSpherical(sph);
+      cam.position.copy(target).add(off);
+      cam.lookAt(target);
+    }
+
+    // Left drag = rotate only
+    dom.addEventListener('mousedown', e => {
+      if (e.button === 0) { isDragging = true; lastX = e.clientX; lastY = e.clientY; dom.style.cursor = 'grabbing'; }
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      sphDelta.theta -= 2 * Math.PI * dx / dom.clientWidth  * 0.55;
+      sphDelta.phi   -= 2 * Math.PI * dy / dom.clientHeight * 0.55;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; dom.style.cursor = 'grab'; });
+    dom.addEventListener('wheel', e => { e.preventDefault(); scale *= e.deltaY > 0 ? 1.1 : 0.91; }, { passive: false });
+    dom.addEventListener('contextmenu', e => e.preventDefault());
+    return { update, target };
+  })(camera, renderer.domElement);
+
+  // ============================================================
+  // CHANGE 6: UPGRADED LIGHTING  -  balanced cinematic
+  // ============================================================
+  // Central point light (replaces sun light, cyan-tinted for hologram)
+  const centerLight = new THREE.PointLight(0xaaeeff, 3.2, 0, 1.5);
+  centerLight.position.set(0, 0, 0);
+  scene.add(centerLight);
+  // Rich deep ambient
+  scene.add(new THREE.AmbientLight(0x06070f, 0.8));
+  // Warm rim from upper-right
+  const rimA = new THREE.DirectionalLight(0x2a1a4a, 0.5);
+  rimA.position.set(800, 400, -600); scene.add(rimA);
+  // Cold blue fill from below-left
+  const rimB = new THREE.DirectionalLight(0x0a1a3a, 0.3);
+  rimB.position.set(-500, -200, 600); scene.add(rimB);
+
+  // ============================================================
+  // STARS + MILKY WAY  -  deeper, richer
+  // ============================================================
+  (function() {
+    const v = [], v2 = [], v3 = [];
+    for (let i = 0; i < 11000; i++) {
+      const r = 15000 + Math.random() * 9000, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+      v.push(r * Math.sin(p) * Math.cos(t), r * Math.sin(p) * Math.sin(t), r * Math.cos(p));
+    }
+    for (let i = 0; i < 1800; i++) {
+      const r = 13000 + Math.random() * 5000, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+      v2.push(r * Math.sin(p) * Math.cos(t), r * Math.sin(p) * Math.sin(t), r * Math.cos(p));
+    }
+    // Milky Way band
+    for (let i = 0; i < 5000; i++) {
+      const t = Math.random() * Math.PI * 2, sp = (Math.random() - 0.5) * 0.22;
+      const r = 16000; v3.push(r * Math.cos(t), r * Math.sin(sp) * 480, r * Math.sin(t));
+    }
+    const bg = g => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g, 3)); return b; };
+    scene.add(new THREE.Points(bg(v),  new THREE.PointsMaterial({ color: 0xffffff, size: 1.9, sizeAttenuation: false, transparent: true, opacity: 0.82 })));
+    scene.add(new THREE.Points(bg(v2), new THREE.PointsMaterial({ color: 0xaabbff, size: 2.3, sizeAttenuation: false, transparent: true, opacity: 0.38 })));
+    scene.add(new THREE.Points(bg(v3), new THREE.PointsMaterial({ color: 0x7755bb, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.17 })));
+  })();
+
+  // ============================================================
+  // CHANGE 1: PROFILE HOLOGRAM SPHERE (replaces Sun entirely)
+  // === PROFILE PICTURE CHANGER - CHANGE THIS URL TO UPDATE ===
+  const profileTextureURL = (currentUser && currentUser.avatar_url) || '';
+  // ============================================================
+  const HOLO_R = 14; // radius 14 for dominance + breathing room
+
+  function makeProfileHoloTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 1024, 1024);
+    // Deep dark interior
+    const bg = x.createRadialGradient(512, 512, 0, 512, 512, 512);
+    bg.addColorStop(0, 'rgba(0,20,50,0.96)');
+    bg.addColorStop(0.6, 'rgba(0,12,35,0.97)');
+    bg.addColorStop(1, 'rgba(0,5,18,0.99)');
+    x.fillStyle = bg; x.fillRect(0, 0, 1024, 1024);
+    // Scanlines
+    for (let i = 0; i < 1024; i += 5) { x.fillStyle = 'rgba(0,220,255,0.024)'; x.fillRect(0, i, 1024, 2); }
+    // Inner cyan glow
+    const ig = x.createRadialGradient(512, 512, 180, 512, 512, 490);
+    ig.addColorStop(0, 'rgba(0,220,255,0)');
+    ig.addColorStop(0.75, 'rgba(0,220,255,0.05)');
+    ig.addColorStop(1, 'rgba(0,220,255,0.25)');
+    x.fillStyle = ig; x.fillRect(0, 0, 1024, 1024);
+    // Outer neon border
+    x.strokeStyle = 'rgba(0,220,255,0.96)'; x.lineWidth = 9;
+    x.beginPath(); x.arc(512, 512, 490, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = 'rgba(0,200,255,0.38)'; x.lineWidth = 4;
+    x.beginPath(); x.arc(512, 512, 508, 0, Math.PI * 2); x.stroke();
+    // Tick marks (72 around ring)
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2, r1 = 492, r2 = i % 9 === 0 ? 528 : i % 3 === 0 ? 512 : 502;
+      x.strokeStyle = `rgba(0,220,255,${i % 9 === 0 ? 0.95 : i % 3 === 0 ? 0.5 : 0.25})`;
+      x.lineWidth = i % 9 === 0 ? 5 : 1.5;
+      x.beginPath(); x.moveTo(512 + r1 * Math.cos(a), 512 + r1 * Math.sin(a));
+      x.lineTo(512 + r2 * Math.cos(a), 512 + r2 * Math.sin(a)); x.stroke();
+    }
+    // "SYNFLUENCER" arc text
+    x.font = 'bold 40px "Orbitron",monospace'; x.fillStyle = 'rgba(0,220,255,0.85)';
+    x.shadowColor = '#00d4ff'; x.shadowBlur = 16;
+    const lbl = 'SYNFLUENCER', arcR = 442;
+    for (let ci = 0; ci < lbl.length; ci++) {
+      const a = -Math.PI / 2 - 0.48 + ci * 0.09;
+      x.save(); x.translate(512, 512); x.rotate(a + 0.044 * lbl.length / 2);
+      x.translate(0, -arcR); x.fillText(lbl[ci], 0, 0); x.restore();
+    }
+    // Particle dots
+    for (let i = 0; i < 40; i++) {
+      const px = Math.random() * 1024, py = Math.random() * 1024;
+      x.fillStyle = `rgba(0,220,255,${0.1 + Math.random() * 0.3})`;
+      x.beginPath(); x.arc(px, py, 1 + Math.random() * 2.5, 0, Math.PI * 2); x.fill();
+    }
+    // Load PFP
+    if (profileTextureURL) {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        x.save(); x.beginPath(); x.arc(512, 512, 442, 0, Math.PI * 2); x.clip();
+        x.drawImage(img, 70, 70, 884, 884); x.restore();
+        for (let si = 0; si < 1024; si += 5) { x.fillStyle = 'rgba(0,220,255,0.018)'; x.fillRect(0, si, 1024, 2); }
+        profileHolo.material.map.needsUpdate = true;
+        profileHolo.material.emissiveMap.needsUpdate = true;
+      };
+      img.src = profileTextureURL;
+    } else {
+      x.font = '500px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.shadowColor = '#ff3cac'; x.shadowBlur = 60;
+      x.fillStyle = 'rgba(255,60,172,0.95)';
+      x.fillText('\u{1F985}', 512, 512);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  const profileHoloTex = makeProfileHoloTex();
+  const profileHolo = new THREE.Mesh(
+    new THREE.SphereGeometry(HOLO_R, 64, 64),
+    new THREE.MeshStandardMaterial({
+      map: profileHoloTex,
+      emissiveMap: profileHoloTex,
+      emissive: new THREE.Color(0, 0.85, 1.0),
+      emissiveIntensity: 2.5,
+      roughness: 0.9,
+      metalness: 0.0
+    })
+  );
+  scene.add(profileHolo);
+
+  // Layered glow sprites  -  strong cyan bloom
+  [[1.6, 0.55, 0x00eeff], [2.4, 0.26, 0x00aadd], [4.0, 0.12, 0x007799],
+   [7.5, 0.055, 0x004455], [14, 0.022, 0x002233]].forEach(([s, o, col]) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      color: col, transparent: true, opacity: o,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    sp.scale.set(HOLO_R * s * 2, HOLO_R * s * 2, 1);
+    scene.add(sp);
+  });
+  const holoHotspot = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: 0xccffff, transparent: true, opacity: 0.25,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  holoHotspot.scale.set(HOLO_R * 1.4 * 2, HOLO_R * 1.4 * 2, 1);
+  scene.add(holoHotspot);
+
+  // ============================================================
+  // CHANGE 2: ECLIPTIC TILT GROUP  -  35 degrees diagonal
+  // ALL planets live inside this group so they orbit on a tilted plane
+  // ============================================================
+  const eclipticGroup = new THREE.Object3D();
+  eclipticGroup.rotation.z = THREE.MathUtils.degToRad(35);
+  scene.add(eclipticGroup);
+
+  // UNIFORM orbital and rotation speeds
+  const ORBIT_SPEED = 0.011; // same for all planets
+  const ROT_SPEED   = 0.0012; // same axis rotation for all planets
+
+  // ============================================================
+  // PLANETS DATA  -  AU expanded, all same orbital period via ORBIT_SPEED
+  // ============================================================
+  const AU = 22; // tightened so all planets fit on mobile
+
+  const PLANETS = [
+    { name: 'Instagram', link: 'https://instagram.com',  color: 0xC13584, em: 0x4a0020, au: 1.1,  ecc: 0.10, r: 5.8,  tilt: 3,   bg: ['#833ab4', '#fd1d1d', '#fcb045'], rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/instagram.svg' },
+    { name: 'TikTok',    link: 'https://tiktok.com',     color: 0x010101, em: 0x002020, au: 1.85, ecc: 0.07, r: 7.2,  tilt: 177, bg: ['#010101', '#ff0050', '#69C9D0'], rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/tiktok.svg' },
+    { name: 'YouTube',   link: 'https://youtube.com',    color: 0xFF0000, em: 0x550000, au: 2.7,  ecc: 0.02, r: 7.8,  tilt: 23,  bg: ['#ff0000', '#111111'],            rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/youtube.svg' },
+    { name: 'X',         link: 'https://x.com',          color: 0x333333, em: 0x111111, au: 3.9,  ecc: 0.09, r: 5.8,  tilt: 25,  bg: ['#14171A', '#657786'],            rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/x.svg' },
+    { name: 'Reddit',    link: 'https://reddit.com',     color: 0xFF4500, em: 0x661500, au: 5.2,  ecc: 0.05, r: 14.5, tilt: 3,   bg: ['#ff4500', '#cc2200'],            rings: true,  ringColor: '#FF4500',
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/reddit.svg' },
+    { name: 'Discord',   link: 'https://discord.com',    color: 0x5865F2, em: 0x121a88, au: 6.6,  ecc: 0.04, r: 12.0, tilt: 27,  bg: ['#5865F2', '#404EED'],            rings: true,  ringColor: '#7986f5',
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/discord.svg' },
+    { name: 'LinkedIn',  link: 'https://linkedin.com',   color: 0x0077B5, em: 0x002244, au: 8.0,  ecc: 0.05, r: 9.5,  tilt: 98,  bg: ['#0077B5', '#005580'],            rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/linkedin.svg' },
+    { name: 'Pinterest', link: 'https://pinterest.com',  color: 0xE60023, em: 0x550008, au: 9.6,  ecc: 0.04, r: 8.5,  tilt: 28,  bg: ['#E60023', '#ad081b'],            rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/pinterest.svg' },
+    { name: 'Snapchat',  link: 'https://snapchat.com',   color: 0xFFFC00, em: 0x555500, au: 11.2, ecc: 0.03, r: 8.0,  tilt: 0,   bg: ['#FFFC00', '#e8e800'],            rings: false,
+      logoUrl: 'https://unpkg.com/simple-icons@v11/icons/snapchat.svg' },
+  ];
+
+  // ── Inject user's saved profile links into planets ──────────
+  // bio_links is stored as JSON string: [{"platform":"instagram","url":"https://...","label":""}]
+  try {
+    var savedLinks = [];
+    if (currentUser && currentUser.bio_links) {
+      savedLinks = JSON.parse(currentUser.bio_links);
+    }
+    if (!Array.isArray(savedLinks)) savedLinks = [];
+    // Map platform id -> user's URL
+    var userLinkMap = {};
+    savedLinks.forEach(function(l) {
+      if (l && l.platform && l.url && l.url.trim()) {
+        userLinkMap[l.platform.toLowerCase()] = l.url.trim();
+      }
+    });
+    // Apply user links to planets by matching platform name
+    var nameToId = {
+      'instagram':'instagram', 'tiktok':'tiktok', 'youtube':'youtube',
+      'x':'x', 'reddit':'reddit', 'discord':'discord',
+      'linkedin':'linkedin', 'pinterest':'pinterest', 'snapchat':'snapchat'
+    };
+    PLANETS.forEach(function(pd) {
+      var id = nameToId[pd.name.toLowerCase()];
+      if (id && userLinkMap[id]) {
+        pd.link = userLinkMap[id];
+        pd.hasUserLink = true;
+      } else {
+        pd.hasUserLink = false;
+      }
+    });
+  } catch(e) {}
+
+  // ============================================================
+  // PLANET TEXTURE (procedural)
+  // ============================================================
+  function hex2rgb(hex) { try { const n = parseInt(hex.replace('#', ''), 16); return [n >> 16, (n >> 8) & 255, n & 255]; } catch(e) { return [128, 128, 128]; } }
+  function lighterHex(hex, a) { const [r, g, b] = hex2rgb(hex); return `rgb(${Math.min(255,r+a)},${Math.min(255,g+a)},${Math.min(255,b+a)})`; }
+
+  function makePlanetTex(pd) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d');
+    const [c0, c1] = pd.bg;
+    const g = x.createRadialGradient(165, 135, 15, 256, 256, 256);
+    g.addColorStop(0, lighterHex(c0, 70));
+    g.addColorStop(0.35, c0);
+    g.addColorStop(0.75, c1 || c0);
+    g.addColorStop(1, '#050505');
+    x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+    // Surface bands
+    for (let i = 0; i < 12; i++) {
+      x.fillStyle = `rgba(0,0,0,${0.025 + i * 0.011})`; x.fillRect(0, i * (512 / 12), 512, 512 / 12 * 0.5);
+    }
+    // Specular
+    const sp = x.createRadialGradient(150, 112, 5, 162, 122, 160);
+    sp.addColorStop(0, 'rgba(255,255,255,0.28)'); sp.addColorStop(1, 'transparent');
+    x.fillStyle = sp; x.fillRect(0, 0, 512, 512);
+    // Large icon (emoji fallback shown until logo loads)
+    return new THREE.CanvasTexture(c);
+  }
+
+  // ============================================================
+  // CHANGE 3: HOLOGRAM TEXTURE WITH REAL LOGO FROM CDN
+  // ============================================================
+  function makeHoloTex(pd) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 512, 512);
+    // Outer glow ring
+    const og = x.createRadialGradient(256, 256, 95, 256, 256, 256);
+    og.addColorStop(0, 'rgba(0,220,255,0)');
+    og.addColorStop(0.62, 'rgba(0,220,255,0.06)');
+    og.addColorStop(0.83, 'rgba(0,220,255,0.45)');
+    og.addColorStop(0.94, 'rgba(180,255,255,0.72)');
+    og.addColorStop(1, 'rgba(0,220,255,0)');
+    x.fillStyle = og; x.fillRect(0, 0, 512, 512);
+    // Dark interior
+    const ig = x.createRadialGradient(256, 256, 0, 256, 256, 104);
+    ig.addColorStop(0, 'rgba(0,7,24,0.9)');
+    ig.addColorStop(1, 'rgba(0,10,32,0.72)');
+    x.fillStyle = ig; x.beginPath(); x.arc(256, 256, 110, 0, Math.PI * 2); x.fill();
+    // Scanlines
+    for (let i = 0; i < 512; i += 4) { x.fillStyle = 'rgba(0,220,255,0.026)'; x.fillRect(0, i, 512, 2); }
+    // Neon border
+    x.strokeStyle = 'rgba(0,220,255,0.94)'; x.lineWidth = 3.8;
+    x.beginPath(); x.arc(256, 256, 111, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = 'rgba(0,200,255,0.32)'; x.lineWidth = 1.5;
+    x.beginPath(); x.arc(256, 256, 126, 0, Math.PI * 2); x.stroke();
+    // Tick marks
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2, r1 = 113, r2 = i % 10 === 0 ? 134 : i % 5 === 0 ? 125 : 119;
+      x.strokeStyle = `rgba(0,220,255,${i % 10 === 0 ? 0.92 : i % 5 === 0 ? 0.52 : 0.26})`;
+      x.lineWidth = i % 10 === 0 ? 2.8 : 1.1;
+      x.beginPath(); x.moveTo(256 + r1 * Math.cos(a), 256 + r1 * Math.sin(a));
+      x.lineTo(256 + r2 * Math.cos(a), 256 + r2 * Math.sin(a)); x.stroke();
+    }
+    // Platform name
+    x.font = 'bold 30px "Orbitron","DM Sans",monospace';
+    x.fillStyle = 'rgba(0,220,255,0.95)';
+    x.shadowColor = '#00d4ff'; x.shadowBlur = 14;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(pd.name.toUpperCase(), 256, 350);
+    // Sparkle dots
+    for (let i = 0; i < 28; i++) {
+      x.fillStyle = `rgba(0,220,255,${0.1 + Math.random() * 0.35})`;
+      x.beginPath(); x.arc(Math.random() * 512, Math.random() * 512, 0.8 + Math.random() * 2.2, 0, Math.PI * 2); x.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+
+    // CHANGE 3: Load real logo from CDN URL into hologram center
+    if (pd.logoUrl) {
+      const logoImg = new Image(); logoImg.crossOrigin = 'anonymous';
+      logoImg.onload = () => {
+        // Draw logo bright and emissive inside the hologram circle
+        x.save();
+        x.beginPath(); x.arc(256, 256, 98, 0, Math.PI * 2); x.clip();
+        // White background glow to make logo pop
+        x.fillStyle = 'rgba(0,20,50,0.85)'; x.fill();
+        // Draw logo centered, slightly composited bright
+        x.globalCompositeOperation = 'lighter';
+        x.globalAlpha = 0.92;
+        x.drawImage(logoImg, 256 - 80, 256 - 80, 160, 160);
+        x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+        x.restore();
+        // Re-apply scanlines over logo
+        for (let i = 0; i < 512; i += 4) { x.fillStyle = 'rgba(0,220,255,0.02)'; x.fillRect(0, i, 512, 2); }
+        tex.needsUpdate = true;
+      };
+      logoImg.onerror = () => {
+        // Fallback: draw icon emoji if logo fails
+        x.font = '118px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.shadowColor = '#00ffff'; x.shadowBlur = 22;
+        x.fillStyle = 'rgba(255,255,255,0.95)';
+        x.fillText(pd.icon || '?', 256, 230);
+        tex.needsUpdate = true;
+      };
+      logoImg.src = pd.logoUrl;
+    }
+
+    return tex;
+  }
+
+  // ============================================================
+  // CHANGE 6: PREMIUM RINGS  -  Cassini Division, sparkle, wider
+  // ============================================================
+  function addRings(mesh, pd) {
+    const rIn = pd.r * 1.45, rOut = pd.r * 2.75;
+    const rg = new THREE.RingGeometry(rIn, rOut, 128);
+    const pos = rg.attributes.position, uv = rg.attributes.uv;
+    for (let k = 0; k < pos.count; k++) {
+      const vx = pos.getX(k), vz = pos.getZ(k);
+      uv.setXY(k, (Math.sqrt(vx * vx + vz * vz) - rIn) / (rOut - rIn), 0.5);
+    }
+    const rc = document.createElement('canvas'); rc.width = 1024; rc.height = 8;
+    const rx = rc.getContext('2d');
+    const col = pd.ringColor || '#aaaaaa';
+    const rgrad = rx.createLinearGradient(0, 0, 1024, 0);
+    rgrad.addColorStop(0,    'rgba(0,0,0,0)');
+    rgrad.addColorStop(0.04, col + 'bb');
+    rgrad.addColorStop(0.20, col + 'ff');
+    rgrad.addColorStop(0.33, col + 'cc');
+    rgrad.addColorStop(0.40, 'rgba(5,5,5,0.06)');  // Cassini gap
+    rgrad.addColorStop(0.46, col + 'ee');
+    rgrad.addColorStop(0.60, col + 'ff');
+    rgrad.addColorStop(0.74, col + 'bb');
+    rgrad.addColorStop(0.86, col + '77');
+    rgrad.addColorStop(0.96, col + '33');
+    rgrad.addColorStop(1,    'rgba(0,0,0,0)');
+    rx.fillStyle = rgrad; rx.fillRect(0, 0, 1024, 8);
+    // Premium sparkle on rings
+    for (let i = 0; i < 400; i++) {
+      const px = Math.random() * 1024, alpha = Math.random() * 0.45;
+      rx.fillStyle = `rgba(255,255,255,${alpha})`; rx.fillRect(px, Math.random() * 8, 1.5, 1);
+    }
+    const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(rc), side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    ring.rotation.x = Math.PI / 2;
+    mesh.add(ring);
+  }
+
+  // ============================================================
+  // BUILD PLANETS  -  inside eclipticGroup for diagonal orbit plane
+  // ============================================================
+  const planets = [], orbitLines = [];
+
+  PLANETS.forEach((pd, i) => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(pd.r, 52, 52),
+      new THREE.MeshStandardMaterial({
+        map: makePlanetTex(pd),
+        roughness: 0.65, metalness: 0.08,
+        emissive: new THREE.Color(pd.em), emissiveIntensity: 0.18
+      })
+    );
+    mesh.rotation.z = THREE.MathUtils.degToRad(pd.tilt || 0);
+
+    // Atmosphere glow
+    mesh.add(new THREE.Mesh(
+      new THREE.SphereGeometry(pd.r * 1.14, 32, 32),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(pd.color), transparent: true, opacity: 0.07,
+        side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    ));
+
+    // Rings
+    if (pd.rings) addRings(mesh, pd);
+
+    // Faint glow ring for large outer planets
+    if (pd.r >= 9.0 && !pd.rings) {
+      const fr = pd.r * 1.55;
+      const jrg = new THREE.RingGeometry(fr, fr + pd.r * 0.85, 64);
+      const jrm = new THREE.Mesh(jrg, new THREE.MeshBasicMaterial({
+        color: new THREE.Color(pd.color), transparent: true, opacity: 0.09,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      jrm.rotation.x = Math.PI / 2;
+      mesh.add(jrm);
+    }
+
+    // Hologram sprite
+    const hs = pd.r * 7.5;
+    const holoSpr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeHoloTex(pd), transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: 0.95
+    }));
+    holoSpr.scale.set(hs, hs, 1);
+    holoSpr.position.set(0, pd.r * 3.4, 0);
+    mesh.add(holoSpr);
+
+    // Initial position  -  spread evenly
+    const initAngle = (i / PLANETS.length) * Math.PI * 2;
+    mesh.position.set(pd.au * AU * Math.cos(initAngle), 0, pd.au * AU * Math.sin(initAngle));
+
+    // Orbit line  -  inside eclipticGroup
+    const oPts = [];
+    for (let j = 0; j <= 128; j++) {
+      const a = j / 128 * Math.PI * 2, d = pd.au * AU;
+      const b = d * Math.sqrt(1 - pd.ecc * pd.ecc), fc = d * pd.ecc;
+      oPts.push(new THREE.Vector3(d * Math.cos(a) - fc, 0, b * Math.sin(a)));
+    }
+    const ol = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(oPts),
+      new THREE.LineBasicMaterial({ color: new THREE.Color(pd.color), transparent: true, opacity: 0.14 })
+    );
+    eclipticGroup.add(ol);
+    orbitLines.push(ol);
+
+    // Trail
+    const tp = Array(120).fill(null).map(() => new THREE.Vector3());
+    const tg = new THREE.BufferGeometry().setFromPoints(tp);
+    const tl = new THREE.Line(tg, new THREE.LineBasicMaterial({
+      color: new THREE.Color(pd.color), transparent: true, opacity: 0.28
+    }));
+    scene.add(tl);
+
+    // Add mesh to eclipticGroup so it orbits in tilted plane
+    const pivot = new THREE.Object3D();
+    pivot.add(mesh);
+    eclipticGroup.add(pivot);
+
+    planets.push({ ...pd, mesh, pivot, holoSpr, trailLine: tl, trailPts: tp, trailIdx: 0, initAngle });
+  });
+
+  // ============================================================
+  // ASTEROID BELT  -  inside eclipticGroup for same tilt
+  // ============================================================
+  const astV = [];
+  for (let i = 0; i < 3200; i++) {
+    const a = (4.3 + Math.random() * 0.9) * AU, ang = Math.random() * Math.PI * 2, y = (Math.random() - .5) * 7;
+    astV.push(a * Math.cos(ang), y, a * Math.sin(ang));
+  }
+  const astGeo = new THREE.BufferGeometry(); astGeo.setAttribute('position', new THREE.Float32BufferAttribute(astV, 3));
+  const astBelt = new THREE.Points(astGeo, new THREE.PointsMaterial({ color: 0xbbaa88, size: 1.1, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending }));
+  eclipticGroup.add(astBelt);
+
+  // Solar wind (in world space, around center)
+  const swV = [];
+  for (let i = 0; i < 700; i++) { const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 38, y = (Math.random() - .5) * 28; swV.push(r * Math.cos(a), y, r * Math.sin(a)); }
+  const swGeo = new THREE.BufferGeometry(); swGeo.setAttribute('position', new THREE.Float32BufferAttribute(swV, 3));
+  const solarWind = new THREE.Points(swGeo, new THREE.PointsMaterial({ color: 0x55eeff, size: 1.2, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending }));
+  scene.add(solarWind);
+
+  // ============================================================
+  // HUD
+  // ============================================================
+  const hud = document.createElement('div');
+  hud.style.cssText = 'position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding-top:.9rem;gap:.25rem';
+  const dn    = currentUser ? (currentUser.display_name || currentUser.username || 'MasonPorch') : 'MasonPorch';
+  const tier  = currentUser ? (currentUser.tier || 'Scout') : 'Scout';
+  const score = currentUser ? (currentUser.influence_score || 0) : 0;
+  hud.innerHTML = `
+    <div style="font-family:'Syne',sans-serif;font-size:1.55rem;font-weight:800;letter-spacing:.05em;background:linear-gradient(90deg,#FF2D8F 0%,#C8A0FF 50%,#00C8F0 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px rgba(255,45,143,.4))">${dn}</div>
+    <div style="font-family:'Orbitron',monospace;font-size:.56rem;letter-spacing:.18em;color:#00C8F0;background:rgba(0,200,240,.09);border:1px solid rgba(0,200,240,.26);border-radius:20px;padding:.16rem .68rem;box-shadow:0 0 10px rgba(0,200,240,.18)">${tier.toUpperCase()} TIER &nbsp;&bull;&nbsp; ${score.toLocaleString()} PTS</div>
+  `;
+  ctr.appendChild(hud);
+
+  const ctrlDiv = document.createElement('div');
+  ctrlDiv.style.cssText = 'position:absolute;bottom:.6rem;right:.6rem;z-index:20;background:rgba(0,3,16,.88);border:1px solid rgba(0,180,255,.2);border-radius:11px;padding:.48rem .72rem;display:flex;flex-direction:column;gap:.32rem;min-width:168px';
+  ctrlDiv.innerHTML = `
+    <div style="display:flex;gap:.38rem;align-items:center">
+      <span id="sl-date" style="font-family:Orbitron,monospace;font-size:.48rem;color:rgba(0,180,255,.48)">Y0 D0</span>
+    </div>
+  `;
+  ctr.appendChild(ctrlDiv);
+
+  const tip = document.createElement('div');
+  tip.style.cssText = 'position:absolute;display:none;background:rgba(0,3,20,.93);border:1px solid rgba(0,220,255,.42);border-radius:9px;padding:.48rem .78rem;font-family:"DM Sans",sans-serif;font-size:.77rem;color:#e8f4ff;pointer-events:none;z-index:30;backdrop-filter:blur(12px);box-shadow:0 0 18px rgba(0,220,255,.18);white-space:nowrap';
+  ctr.appendChild(tip);
+
+  // Controls wiring
+  let paused = false, simDay = 0;
+  const speedMap = [20, 100, 400, 1500, 5000];
+  let showOrbits = true, showTrails = true, showHolos = true, showBelt = true;
+
+  // Play/pause removed — speed is locked
+
+  // Toggle buttons removed
+
+  // Raycaster
+  const ray = new THREE.Raycaster();
+  const mouse = new THREE.Vector2(-9999, -9999);
+  let hovP = null;
+  const DR = () => renderer.domElement.getBoundingClientRect();
+
+  renderer.domElement.addEventListener('mousemove', e => {
+    const r = DR(); mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1; mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  });
+  renderer.domElement.addEventListener('mouseleave', () => { mouse.set(-9999, -9999); tip.style.display = 'none'; hovP = null; });
+  renderer.domElement.addEventListener('click', e => {
+    const r = DR(), cm = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(cm, camera);
+    const hits = ray.intersectObjects(planets.map(p => p.mesh), true);
+    if (hits.length) {
+      const p = planets.find(pl => pl.mesh === hits[0].object || pl.mesh.children.some(c => c === hits[0].object));
+      if (p && p.hasUserLink && p.link) window.open(p.link, '_blank', 'noopener');
+    }
+  });
+
+  // ============================================================
+  // CHANGE 2: KEPLER  -  uses ORBIT_SPEED (same for all)
+  // ============================================================
+  function kepPos(pd, day) {
+    // Uniform speed: angle advances at ORBIT_SPEED per day
+    const M = ORBIT_SPEED * day + pd.initAngle;
+    let E = M; for (let k = 0; k < 6; k++) E = M + pd.ecc * Math.sin(E);
+    const nu = 2 * Math.atan2(Math.sqrt(1 + pd.ecc) * Math.sin(E / 2), Math.sqrt(1 - pd.ecc) * Math.cos(E / 2));
+    const r = pd.au * AU * (1 - pd.ecc * pd.ecc) / (1 + pd.ecc * Math.cos(nu));
+    return new THREE.Vector3(r * Math.cos(nu), 0, r * Math.sin(nu));
+  }
+
+  // ============================================================
+  // ANIMATION
+  // ============================================================
+  const wp = new THREE.Vector3();
+  let frame = 0;
+
+  function animate() {
+    identityAnimId = requestAnimationFrame(animate);
+    frame++;
+    const spd = speedMap[1]; // locked to 2nd lowest speed (100 days/sec)
+    if (!paused) simDay += spd / 60;
+
+    // CHANGE 1: Profile hologram bobs on Y axis (amplitude 0.3 * HOLO_R)
+    profileHolo.rotation.y += 0.0015;
+    profileHolo.position.y = Math.sin(frame * 0.028) * HOLO_R * 0.3;
+
+    // Center light pulse
+    centerLight.intensity = 3.2 + 0.4 * Math.sin(frame * 0.032);
+
+    // Solar wind drift
+    const sw = solarWind.geometry.attributes.position;
+    for (let i = 0; i < sw.count; i++) {
+      const vx = sw.getX(i), vz = sw.getZ(i), r = Math.sqrt(vx * vx + vz * vz);
+      if (r > 65) { const a = Math.random() * Math.PI * 2; sw.setXYZ(i, 18 * Math.cos(a), (Math.random() - .5) * 22, 18 * Math.sin(a)); }
+      else { sw.setX(i, vx + (vx / r) * 0.09); sw.setZ(i, vz + (vz / r) * 0.09); }
+    }
+    sw.needsUpdate = true;
+    astBelt.rotation.y += 0.000055;
+
+    // Planets  -  CHANGE 2: uniform ORBIT_SPEED + ROT_SPEED
+    planets.forEach(p => {
+      if (!paused) {
+        p.mesh.position.copy(kepPos(p, simDay));
+        p.mesh.rotation.y += ROT_SPEED;
+      }
+      if (p.holoSpr) p.holoSpr.position.y = p.r * 3.4 + Math.sin(frame * 0.035 + p.initAngle) * p.r * 0.22;
+      if (!paused && showTrails) {
+        p.mesh.getWorldPosition(wp);
+        p.trailPts[p.trailIdx % 120].copy(wp); p.trailIdx++;
+        const ord = []; for (let k = 0; k < 120; k++) ord.push(p.trailPts[(p.trailIdx + k) % 120].clone());
+        p.trailLine.geometry.setFromPoints(ord); p.trailLine.geometry.attributes.position.needsUpdate = true;
+      }
+    });
+
+    // Hover + tooltip
+    ray.setFromCamera(mouse, camera);
+    const hits = ray.intersectObjects(planets.map(p => p.mesh), true);
+    if (hits.length) {
+      const p = planets.find(pl => pl.mesh === hits[0].object || pl.mesh.children.some(c => c === hits[0].object));
+      if (p) {
+        hovP = p; renderer.domElement.style.cursor = 'pointer';
+        p.mesh.getWorldPosition(wp);
+        const proj = wp.clone().project(camera);
+        const rx = (proj.x * .5 + .5) * W, ry = (-proj.y * .5 + .5) * H;
+        tip.style.display = 'block';
+        tip.style.left = Math.min(rx + 14, W - 185) + 'px';
+        tip.style.top = Math.max(ry - 46, 8) + 'px';
+        var tipUrl = p.hasUserLink
+          ? `<a href="${p.link}" style="color:rgba(100,220,255,.7);word-break:break-all;font-size:.58rem">${p.link}</a>`
+          : `<span style="color:rgba(255,60,172,.45);font-size:.6rem">Not connected — add in My Links</span>`;
+        tip.innerHTML = `<span style="font-family:Orbitron,monospace;font-size:.7rem;font-weight:700;color:#00d4ff">${p.name.toUpperCase()}</span><br>${tipUrl}`;
+      }
+    } else {
+      if (hovP) renderer.domElement.style.cursor = 'grab';
+      hovP = null; tip.style.display = 'none';
+    }
+
+    const de = document.getElementById('sl-date');
+    if (de) de.textContent = 'Y' + Math.floor(simDay / 365) + ' D' + Math.floor(simDay % 365);
+
+    // CHANGE 4: force target to (0,0,0) every frame
+    orbitCtrl.target.set(0, 0, 0);
+    orbitCtrl.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Resize
+  let rTimer;
+  const ro = new ResizeObserver(() => {
+    clearTimeout(rTimer);
+    rTimer = setTimeout(() => {
+      const nw = wrap.offsetWidth, nh = wrap.offsetHeight;
+      camera.aspect = nw / nh; camera.updateProjectionMatrix();
+      renderer.setSize(nw, nh);
+    }, 200);
+  });
+  ro.observe(wrap);
+}
+
+
+async function loadLinks() {
+  if (!currentUser) return;
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) {
+      const u = await r.json();
+      currentUser = {...currentUser, ...u};
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+    }
+  } catch(e) {}
+  try { _ltLinks = JSON.parse(currentUser.bio_links || '[]'); } catch(e) { _ltLinks = []; }
+}
+
+function renderLinks() {
+  if (!currentUser) return;
+  // _ltLinks is managed by loadLinks() and addLink/ltRemove.
+  // renderLinks() only renders — never modifies _ltLinks.
+  if (!Array.isArray(_ltLinks)) _ltLinks = [];
+  const list = document.getElementById('lt-list');
+  if (!list) return;
+  if (!_ltLinks.length) {
+    list.innerHTML = '<div style="color:rgba(200,230,255,.3);font-size:.75rem;padding:.5rem 0">No links yet — add your first platform below</div>';
+  } else {
+    list.innerHTML = _ltLinks.map((l, i) => {
+      const plat = PLATFORMS.find(p => p.id === l.platform);
+      return `<div class="lt-item" data-idx="${i}">
+        <span class="lt-platform-ico">${plat ? plat.icon : '🔗'}</span>
+        <div class="lt-inputs">
+          <select class="lt-input lt-sel" onchange="ltUpdatePlatform(${i},this.value)" style="width:110px">
+            ${PLATFORMS.map(p=>`<option value="${p.id}"${l.platform===p.id?' selected':''}>${p.label}</option>`).join('')}
+          </select>
+          <input class="lt-input wide" value="${escHtml(l.url||'')}" placeholder="URL" oninput="_ltLinks[${i}].url=this.value;autoSaveLinks()"/>
+          <input class="lt-input label" value="${escHtml(l.label||'')}" placeholder="Label (opt)" oninput="_ltLinks[${i}].label=this.value;autoSaveLinks()"/>
+        </div>
+        <button class="lt-del" onclick="ltRemove(${i})">✕</button>
+      </div>`;
+    }).join('');
+  }
+  // Public URL
+  const pu = document.getElementById('public-url');
+  if (pu && currentUser.username) {
+    const url = `${location.origin}/u/${currentUser.username}`;
+    pu.href = url;
+    pu.textContent = url.replace('https://', '');
+  }
+}
+
+function ltUpdatePlatform(i, val) {
+  _ltLinks[i].platform = val;
+  renderLinks();
+  autoSaveLinks();
+}
+
+function ltRemove(i) {
+  _ltLinks.splice(i, 1);
+  renderLinks();
+  autoSaveLinks();
+}
+
+function addLink() {
+  _ltLinks.push({ platform:'instagram', url:'', label:'' });
+  renderLinks();
+  autoSaveLinks();
+  setTimeout(() => {
+    const items = document.querySelectorAll('.lt-item');
+    if (items.length) {
+      const last = items[items.length-1];
+      const input = last.querySelector('.lt-input.wide');
+      if (input) input.focus();
+    }
+  }, 50);
+}
+
+// Debounced auto-save — fires 1.5s after last change
+let _ltSaveTimer = null;
+function autoSaveLinks() {
+  clearTimeout(_ltSaveTimer);
+  const statusEl = document.getElementById('lt-status');
+  if (statusEl) statusEl.textContent = 'Unsaved…';
+  _ltSaveTimer = setTimeout(saveLinks, 1500);
+}
+
+async function saveLinks() {
+  if (!currentUser) return;
+  const token = localStorage.getItem('syn_token');
+  const statusEl = document.getElementById('lt-status');
+  if (statusEl) statusEl.textContent = 'Saving…';
+  try {
+    const r = await fetch('/api/me', {
+      method:'PATCH',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ bio_links: JSON.stringify(_ltLinks) })
+    });
+    if (r.ok) {
+      const u = await r.json();
+      currentUser = {...currentUser, ...u};
+      localStorage.setItem('syn_user', JSON.stringify(currentUser));
+      if (statusEl) { statusEl.textContent = 'Saved ✓'; setTimeout(()=>{statusEl.textContent=''},2500); }
+      if (window._ltLinks) window._ltLinks._loaded = false;
+      toast('Links saved ✓', 'var(--mint)');
+    }
+  } catch(e) {
+    if (statusEl) statusEl.textContent = 'Error';
+    toast('Save failed', 'var(--hot)');
+  }
+}
+
+function copyPublicUrl() {
+  const pu = document.getElementById('public-url');
+  if (!pu) return;
+  navigator.clipboard.writeText(pu.href || pu.textContent)
+    .then(() => toast('URL copied!', 'var(--mint)'))
+    .catch(() => toast('Copy failed', 'var(--hot)'));
+}
+
+function buildQuickAddBtns() {
+  const el = document.getElementById('lt-quick-btns');
+  if (!el) return;
+  el.innerHTML = PLATFORMS.map(p => `
+    <button onclick="ltQuickAdd('${p.id}')" style="display:flex;align-items:center;gap:.5rem;background:rgba(0,18,40,.5);border:1px solid rgba(0,200,240,.1);border-radius:8px;padding:.35rem .6rem;cursor:pointer;font-size:.72rem;color:rgba(200,230,255,.6);font-family:'DM Sans',sans-serif;transition:all .15s;text-align:left;width:100%" onmouseover="this.style.borderColor='rgba(0,200,240,.3)';this.style.color='#e8f4ff'" onmouseout="this.style.borderColor='rgba(0,200,240,.1)';this.style.color='rgba(200,230,255,.6)'">
+      <span style="font-size:.9rem">${p.icon}</span> ${p.label}
+    </button>
+  `).join('');
+}
+
+function ltQuickAdd(platformId) {
+  _ltLinks.push({ platform: platformId, url:'', label:'' });
+  renderLinks();
+  setTimeout(() => {
+    const items = document.querySelectorAll('.lt-item');
+    if (items.length) {
+      const last = items[items.length-1];
+      const input = last.querySelector('.lt-input.wide');
+      if (input) { input.focus(); input.scrollIntoView({behavior:'smooth',block:'center'}); }
+    }
+  }, 50);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SCORECARD
+═══════════════════════════════════════════════════════════ */
+async function renderCmdScorecard() {
+  const body = document.getElementById('cmd-score-body');
+  if (!body) return;
+  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view your scorecard.</div>'; return; }
+  body.innerHTML = '<div class="empty-state" style="padding:2rem">Loading…</div>';
+
+  // Refresh from API
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/me', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) { const u = await r.json(); currentUser = {...currentUser,...u}; localStorage.setItem('syn_user', JSON.stringify(currentUser)); }
+  } catch(e) {}
+
+  const score = currentUser.influence_score || 0;
+  const tier  = currentUser.tier || 'Scout';
+
+  const TIERS = [
+    { name:'Scout',     from:0,     to:2500,  color:'#9A8FAE', icon:'🌱', perks:['Access to The Hub','Event discovery','Basic analytics'] },
+    { name:'Signature', from:2500,  to:6000,  color:'#FF3CAC', icon:'⭐', perks:['Verified badge','Priority event booking','Sponsor matching'] },
+    { name:'Icon',      from:6000,  to:10000, color:'#C8B4FF', icon:'💎', perks:['Top placement in leaderboard','Exclusive events','Direct brand outreach'] },
+    { name:'Syndicate', from:10000, to:10000, color:'#FFD700', icon:'👑', perks:['White-glove concierge','Revenue sharing','Founding member status'] },
+  ];
+
+  const ct   = TIERS.find(t => t.name === tier) || TIERS[0];
+  const next = TIERS[TIERS.indexOf(ct) + 1];
+  const pct  = ct.name === 'Syndicate' ? 100 :
+    Math.min(100, Math.round(((score - ct.from) / (ct.to - ct.from)) * 100));
+  const pctOverall = Math.min(100, Math.round((score / 10000) * 100));
+
+  const cats = [
+    { icon:'🎪', name:'Event Attendance',    pts: Math.round(score*.28), color:'var(--blue)',  pct: Math.min(100,Math.round(score*.028)) },
+    { icon:'🤝', name:'Sponsor Deals',       pts: Math.round(score*.23), color:'var(--hot)',   pct: Math.min(100,Math.round(score*.023)) },
+    { icon:'👗', name:'Fashion Shows',       pts: Math.round(score*.21), color:'var(--mint)',  pct: Math.min(100,Math.round(score*.021)) },
+    { icon:'📱', name:'Audience Engagement', pts: Math.round(score*.18), color:'var(--gold)',  pct: Math.min(100,Math.round(score*.018)) },
+    { icon:'✍️', name:'Narrative Content',   pts: Math.round(score*.10), color:'var(--lav)',   pct: Math.min(100,Math.round(score*.010)) },
+  ];
+
+  body.innerHTML = `
+    <!-- Score hero -->
+    <div class="cmd-score-hero">
+      <div>
+        <div style="font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--hot);opacity:.7;font-family:'Orbitron',monospace;margin-bottom:.4rem">Synfluencer Score</div>
+        <div class="cmd-score-num" style="font-size:3rem;background:linear-gradient(135deg,var(--hot),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent">${score.toLocaleString()}</div>
+        <div class="cmd-score-lbl">influence tokens</div>
+        <div class="cmd-score-bar-track" style="width:100%;max-width:280px;margin-top:.65rem">
+          <div class="cmd-score-bar-fill" id="sc-bar-overall" style="width:0%;background:linear-gradient(90deg,var(--hot),#B721FF,#FF2D8F)"></div>
+        </div>
+        <div style="font-size:.6rem;color:rgba(200,230,255,.4);margin-top:.3rem">${pctOverall}% to Syndicate</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:2.2rem;margin-bottom:.3rem">${ct.icon}</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.82rem;font-weight:700;color:${ct.color};letter-spacing:.08em">${tier.toUpperCase()}</div>
+        ${next ? `<div style="font-size:.62rem;color:rgba(200,230,255,.35);margin-top:.3rem">${pct}% → ${next.name}</div>` : '<div style="font-size:.62rem;color:var(--gold)">✦ Maximum Tier</div>'}
+      </div>
+    </div>
+
+    <!-- Category breakdown -->
+    <div>
+      <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.75rem">Score Breakdown</div>
+      <div class="cmd-cats">
+        ${cats.map(c => `
+          <div class="cmd-cat">
+            <div class="cmd-cat-top">
+              <span class="cmd-cat-ico">${c.icon}</span>
+              <div>
+                <div class="cmd-cat-name">${c.name}</div>
+              </div>
+            </div>
+            <div class="cmd-cat-bar-track"><div class="cmd-cat-bar-fill sc-cat-bar" style="width:0%;background:${c.color}" data-w="${c.pct}"></div></div>
+            <div class="cmd-cat-pts" style="color:${c.color}">${c.pts.toLocaleString()} <span style="font-size:.55rem;color:rgba(200,230,255,.35)">pts</span></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Tier ladder -->
+    <div>
+      <div style="font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,200,240,.45);font-family:'Orbitron',monospace;margin-bottom:.75rem">Rank Tiers</div>
+      <div class="cmd-tiers">
+        ${TIERS.map(ti => {
+          const isCurrent = ti.name === tier;
+          const isPast    = TIERS.indexOf(ti) < TIERS.indexOf(ct);
+          return `<div class="cmd-tier${isCurrent?' current':''}">
+            <div style="font-size:1.3rem;margin-bottom:.3rem">${ti.icon}</div>
+            <div class="cmd-tier-name" style="color:${ti.color}">${ti.name.toUpperCase()}</div>
+            <div class="cmd-tier-range">${ti.from === ti.to ? `${ti.from.toLocaleString()}+` : `${ti.from.toLocaleString()} – ${ti.to.toLocaleString()}`} pts</div>
+            <div class="cmd-tier-bar-track"><div class="cmd-tier-bar-fill" style="width:${isCurrent?pct:isPast?100:0}%;background:${ti.color}"></div></div>
+            ${ti.perks.map(pk => `<div class="cmd-tier-perk"><span style="color:${ti.color}">✦</span>${pk}</div>`).join('')}
+            ${isCurrent ? `<div style="margin-top:.5rem;font-size:.58rem;font-family:'Orbitron',monospace;color:${ti.color};letter-spacing:.06em">← CURRENT</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  // Animate bars
+  setTimeout(() => {
+    const ob = document.getElementById('sc-bar-overall');
+    if (ob) ob.style.width = pctOverall + '%';
+    document.querySelectorAll('.sc-cat-bar').forEach(b => {
+      b.style.transition = 'width .9s cubic-bezier(.16,1,.3,1)';
+      b.style.width = b.dataset.w + '%';
+    });
+  }, 120);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SPONSORS
+═══════════════════════════════════════════════════════════ */
+let _spFilter = 'all';
+
+async function loadSponsors() {
+  if (!currentUser) return;
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/sponsors', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) userSponsors = await r.json();
+  } catch(e) {}
+}
+
+function cmdSpFilter(btn) {
+  document.querySelectorAll('.sp-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  _spFilter = btn.dataset.f;
+  renderCmdSponsors();
+}
+
+async function renderCmdSponsors() {
+  const body = document.getElementById('cmd-sp-body');
+  if (!body) return;
+  if (!currentUser) { body.innerHTML = '<div class="empty-state">Sign in to view sponsors.</div>'; return; }
+  await loadSponsors();
+
+  let list = userSponsors;
+  if (_spFilter !== 'all') list = list.filter(s => s.status === _spFilter);
+
+  if (!list.length) {
+    body.innerHTML = `<div class="cmd-sponsors-body">
+      <div class="empty-state" style="padding:3rem 1rem">
+        <div style="font-size:2rem;margin-bottom:.5rem">🤝</div>
+        <div style="margin-bottom:.5rem">${_spFilter==='all' ? 'No sponsors yet' : 'No '+_spFilter+' sponsors'}</div>
+        <div style="font-size:.72rem;color:rgba(200,230,255,.3);max-width:260px;margin:0 auto .75rem">Add a sponsor to track deals. Sponsors are verified by the Synfluencer team before appearing on your public profile.</div>
+        <button class="btn-cmd btn-cmd-hot" onclick="openAddSponsorModal()">+ Add Sponsor</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const statusLabel = { new:'Pending Review', pending:'Pending Review', open:'Active', active:'Verified ✓', negotiating:'Negotiating', done:'Closed', verified:'Verified ✓' };
+  const statusCls   = { new:'lead', pending:'lead', open:'active', active:'closed', negotiating:'negotiating', done:'closed', verified:'active' };
+
+  body.innerHTML = `<div class="cmd-sponsors-body">
+    <div class="cmd-sp-grid">
+      ${list.map(s => `
+        <div class="cmd-sp-card" onclick="openSponsorDetail(${s.id})">
+          <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.6rem">
+            <div class="cmd-sp-logo" style="background:${s.logo_color||'rgba(255,60,172,.1)'};color:${s.logo_text_color||'var(--hot)'}">${s.initials||s.company.slice(0,2).toUpperCase()}</div>
+            <div style="flex:1;min-width:0">
+              <div class="cmd-sp-name">${escHtml(s.company)}</div>
+              <div class="cmd-sp-cat">${escHtml(s.category||'')}</div>
+            </div>
+            <span class="cmd-sp-status ${statusCls[s.status]||'lead'}">${statusLabel[s.status]||s.status}</span>
+          </div>
+          ${s.deal_summary ? `<div class="cmd-sp-deal">${escHtml(s.deal_summary)}</div>` : ''}
+          ${s.platform ? `<div style="font-size:.62rem;color:rgba(200,230,255,.35);margin-top:.25rem">Via ${escHtml(s.platform)}</div>` : ''}
+          ${s.notes && (s.status==='pending'||s.status==='new') ? `<div style="margin-top:.5rem;font-size:.62rem;color:rgba(255,215,0,.6);background:rgba(255,215,0,.06);border-radius:6px;padding:.3rem .5rem;border:1px solid rgba(255,215,0,.12)">⏳ Awaiting verification by Synfluencer team</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.65rem;padding-top:.55rem;border-top:1px solid rgba(0,200,240,.08)">
+            <button onclick="event.stopPropagation();openEditSponsorModal(${s.id})" style="background:none;border:1px solid rgba(0,200,240,.12);color:rgba(200,230,255,.4);border-radius:5px;padding:.2rem .5rem;cursor:pointer;font-size:.62rem;transition:all .15s" onmouseover="this.style.color='#e8f4ff'" onmouseout="this.style.color='rgba(200,230,255,.4)'">Edit</button>
+            <button onclick="event.stopPropagation();deleteSponsor(${s.id})" style="background:none;border:1px solid rgba(255,80,80,.12);color:rgba(255,80,80,.3);border-radius:5px;padding:.2rem .5rem;cursor:pointer;font-size:.62rem;transition:all .15s" onmouseover="this.style.color='rgba(255,80,80,.8)'" onmouseout="this.style.color='rgba(255,80,80,.3)'">Remove</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div style="padding:.75rem 1rem;background:rgba(0,200,240,.04);border-top:1px solid rgba(0,200,240,.08);font-size:.65rem;color:rgba(200,230,255,.35);line-height:1.6">
+      ℹ️ Sponsors are verified by the Synfluencer team before appearing on your public profile. Adding a fake sponsor is a violation of our terms.
+    </div>
+  </div>`;
+}
+
+function openAddSponsorModal() {
+  const m = document.getElementById('sp-modal');
+  if (m) { m.classList.remove('hidden'); document.getElementById('sp-err').textContent=''; document.getElementById('sp-form').reset(); return; }
+
+  // Create modal dynamically
+  const bd = document.createElement('div');
+  bd.id = 'sp-modal';
+  bd.className = 'cmd-modal-backdrop';
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('sp-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">Add Sponsor</div>
+      <div style="font-size:.7rem;color:rgba(200,230,255,.35);margin-bottom:1rem;line-height:1.6">Sponsors will be reviewed and verified by the Synfluencer team before appearing publicly. Only add sponsors you actually work with.</div>
+      <form id="sp-form" onsubmit="submitAddSponsor(event)">
+        <div class="cmd-field"><label>Brand / Company Name *</label><input name="company" placeholder="e.g. Fashion Nova" required/></div>
+        <div class="cmd-field"><label>Category</label><input name="category" placeholder="e.g. Fashion, Beauty, Fitness"/></div>
+        <div class="cmd-field"><label>Deal Summary</label><input name="deal_summary" placeholder="e.g. Brand Ambassador · $1,200/mo"/></div>
+        <div class="cmd-field"><label>Platform / Source</label><input name="platform" placeholder="e.g. Email outreach, Via Synfluencer"/></div>
+        <div class="cmd-field"><label>Notes (for verification)</label><textarea name="notes" placeholder="Describe your relationship with this brand — helps us verify faster…"></textarea></div>
+        <button type="submit" class="cmd-submit">Submit for Verification →</button>
+        <div class="cmd-error" id="sp-err"></div>
+      </form>
+    </div>`;
+  document.body.appendChild(bd);
+}
+
+async function submitAddSponsor(e) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('sp-err');
+  const company = f.company.value.trim();
+  if (!company) { err.textContent = 'Company name required'; return; }
+  const token = localStorage.getItem('syn_token');
+  err.textContent = 'Submitting…';
+  try {
+    const r = await fetch('/api/sponsors', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        company, category: f.category.value, deal_summary: f.deal_summary.value,
+        platform: f.platform.value, notes: f.notes.value,
+        initials: company.slice(0,2).toUpperCase(), status:'pending',
+        logo_color:'rgba(255,60,172,.08)', logo_text_color:'var(--hot)',
+      })
+    });
+    if (!r.ok) { const d = await r.json(); err.textContent = d.detail||'Error'; return; }
+    document.getElementById('sp-modal').classList.add('hidden');
+    toast('Sponsor submitted for verification ✓', 'var(--mint)');
+    renderCmdSponsors();
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+function openEditSponsorModal(id) {
+  const s = userSponsors.find(x => x.id === id);
+  if (!s) return;
+  let bd = document.getElementById('sp-edit-modal');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'sp-edit-modal';
+    bd.className = 'cmd-modal-backdrop';
+    document.body.appendChild(bd);
+  }
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('sp-edit-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">Edit Sponsor</div>
+      <form id="sp-edit-form" onsubmit="submitEditSponsor(event,${id})">
+        <div class="cmd-field"><label>Deal Summary</label><input name="deal_summary" value="${escHtml(s.deal_summary||'')}"/></div>
+        <div class="cmd-field"><label>Status</label>
+          <select name="status">
+            <option value="pending"${s.status==='pending'?' selected':''}>Pending Review</option>
+            <option value="active"${s.status==='active'?' selected':''}>Active</option>
+            <option value="negotiating"${s.status==='negotiating'?' selected':''}>Negotiating</option>
+            <option value="done"${s.status==='done'?' selected':''}>Closed</option>
+          </select>
+        </div>
+        <div class="cmd-field"><label>Notes</label><textarea name="notes">${escHtml(s.notes||'')}</textarea></div>
+        <button type="submit" class="cmd-submit">Save Changes</button>
+        <div class="cmd-error" id="sp-edit-err"></div>
+      </form>
+    </div>`;
+  bd.classList.remove('hidden');
+}
+
+async function submitEditSponsor(e, id) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('sp-edit-err');
+  const token = localStorage.getItem('syn_token');
+  err.textContent = 'Saving…';
+  try {
+    const r = await fetch(`/api/sponsors/${id}`, {
+      method:'PATCH',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ deal_summary:f.deal_summary.value, status:f.status.value, notes:f.notes.value })
+    });
+    if (!r.ok) { err.textContent = 'Error saving'; return; }
+    document.getElementById('sp-edit-modal').classList.add('hidden');
+    toast('Sponsor updated ✓', 'var(--mint)');
+    renderCmdSponsors();
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+async function deleteSponsor(id) {
+  if (!confirm('Remove this sponsor?')) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/sponsors/${id}`, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
+  toast('Sponsor removed', 'var(--muted)');
+  renderCmdSponsors();
+}
+
+function openSponsorDetail(id) { openEditSponsorModal(id); }
+
+/* ═══════════════════════════════════════════════════════════
+   CRM / MESSAGES
+═══════════════════════════════════════════════════════════ */
+async function loadContacts() {
+  if (!currentUser) return;
+  try {
+    const token = localStorage.getItem('syn_token');
+    const r = await fetch('/api/crm/contacts', { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) userContacts = await r.json();
+  } catch(e) {}
+}
+
+function renderCmdCrm() {
+  if (!currentUser) return;
+  loadContacts().then(() => renderCrmList());
+}
+
+function renderCrmList() {
+  const el = document.getElementById('cmd-crm-list');
+  if (!el) return;
+  const q = (document.getElementById('cmd-crm-search-input')||{}).value||'';
+  const list = q ? userContacts.filter(c =>
+    c.name.toLowerCase().includes(q.toLowerCase()) ||
+    (c.company||'').toLowerCase().includes(q.toLowerCase())
+  ) : userContacts;
+
+  if (!list.length) {
+    el.innerHTML = q
+      ? `<div style="padding:1rem;text-align:center;font-size:.74rem;color:rgba(200,230,255,.3)">No results for "${escHtml(q)}"</div>`
+      : `<div style="padding:1.5rem 1rem;text-align:center;font-size:.74rem;color:rgba(200,230,255,.25)"><div style="font-size:1.8rem;margin-bottom:.4rem">💬</div>No contacts yet.<br/>Start a new conversation.</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c => {
+    const isSelected = c.id === selectedContactId;
+    const hasUnread  = c.unread;
+    return `<div class="cmd-crm-contact${isSelected?' selected':''}" onclick="selectContact(${c.id})">
+      <div class="cmd-crm-av" style="background:${c.avatar_color||'rgba(255,60,172,.15)'};color:${c.avatar_text||'var(--hot)'}">${c.initials||'?'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:.35rem">
+          <div class="cmd-crm-cname" style="${hasUnread?'font-weight:700;color:#e8f4ff':''}">${escHtml(c.name)}</div>
+          ${hasUnread?'<div style="width:7px;height:7px;border-radius:50%;background:var(--hot);flex-shrink:0"></div>':''}
+        </div>
+        <div class="cmd-crm-cmeta">${escHtml(c.company||c.stage||'')}</div>
+      </div>
+      <div style="font-size:.58rem;color:rgba(200,230,255,.3);flex-shrink:0">${c.last_contact||''}</div>
+    </div>`;
+  }).join('');
+}
+
+async function selectContact(id) {
+  selectedContactId = id;
+  renderCrmList();
+
+  const token = localStorage.getItem('syn_token');
+  let contact;
+  try {
+    const r = await fetch(`/api/crm/contacts/${id}`, { headers:{'Authorization':'Bearer '+token} });
+    if (r.ok) contact = await r.json();
+  } catch(e) {}
+  if (!contact) return;
+
+  // Update contact in local list
+  const idx = userContacts.findIndex(c => c.id === id);
+  if (idx >= 0) userContacts[idx] = contact;
+
+  // Show conversation
+  const emptyState = document.getElementById('crm-empty-state');
+  const convo      = document.getElementById('crm-convo');
+  if (emptyState) emptyState.style.display = 'none';
+  if (convo)      { convo.style.display = 'flex'; }
+
+  // Back button on mobile
+  const backBtn = document.getElementById('crm-back-btn');
+  if (backBtn) backBtn.style.display = window.innerWidth <= 768 ? 'block' : 'none';
+
+  // Avatar + name
+  const av = document.getElementById('crm-convo-av');
+  if (av) { av.style.background = contact.avatar_color||'rgba(255,60,172,.15)'; av.style.color = contact.avatar_text||'var(--hot)'; av.textContent = contact.initials||'?'; }
+  const nameEl = document.getElementById('crm-convo-name');
+  if (nameEl) nameEl.textContent = contact.name;
+  const metaEl = document.getElementById('crm-convo-meta');
+  if (metaEl) metaEl.textContent = [contact.company, contact.role].filter(Boolean).join(' · ') || contact.stage || '';
+
+  // Stage select
+  const stageEl = document.getElementById('crm-stage-sel');
+  if (stageEl) stageEl.value = contact.stage || 'lead';
+
+  // Messages
+  renderCrmMessages(contact.messages || []);
+
+  // Sidebar highlight mobile
+  const sidebar = document.getElementById('crm-sidebar');
+  if (sidebar && window.innerWidth <= 768) sidebar.style.display = 'none';
+}
+
+function renderCrmMessages(msgs) {
+  const el = document.getElementById('crm-msgs');
+  if (!el) return;
+  if (!msgs.length) {
+    el.innerHTML = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:rgba(200,230,255,.25);font-size:.74rem;text-align:center">No messages yet.<br/>Send the first message.</div>`;
+    return;
+  }
+  el.innerHTML = msgs.map(m => {
+    const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+    const me = m.from_me;
+    return `<div style="display:flex;flex-direction:column;align-items:${me?'flex-end':'flex-start'};gap:.18rem;max-width:78%;align-self:${me?'flex-end':'flex-start'}">
+      <div style="padding:.48rem .82rem;border-radius:${me?'14px 14px 3px 14px':'14px 14px 14px 3px'};font-size:.8rem;line-height:1.55;word-break:break-word;${me?'background:linear-gradient(135deg,rgba(0,180,220,.9),rgba(0,100,180,.9));color:#fff':'background:rgba(0,18,40,.8);border:1px solid rgba(0,200,240,.15);color:#e8f4ff'}">${escHtml(m.body)}</div>
+      <div style="font-size:.55rem;color:rgba(200,230,255,.3);padding:0 .25rem">${time}</div>
+    </div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+async function crmSend() {
+  if (!selectedContactId) return;
+  const inp = document.getElementById('crm-compose');
+  const body = (inp ? inp.value : '').trim();
+  if (!body) return;
+  inp.value = '';
+  inp.style.height = 'auto';
+  const token = localStorage.getItem('syn_token');
+  try {
+    const r = await fetch(`/api/crm/contacts/${selectedContactId}/messages`, {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({ body, from_me:true })
+    });
+    if (r.ok) {
+      const msg = await r.json();
+      const el = document.getElementById('crm-msgs');
+      if (el) {
+        const time = new Date(msg.created_at||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:.18rem;max-width:78%;align-self:flex-end';
+        div.innerHTML = `<div style="padding:.48rem .82rem;border-radius:14px 14px 3px 14px;font-size:.8rem;line-height:1.55;background:linear-gradient(135deg,rgba(0,180,220,.9),rgba(0,100,180,.9));color:#fff">${escHtml(body)}</div><div style="font-size:.55rem;color:rgba(200,230,255,.3);padding:0 .25rem">${time}</div>`;
+        el.appendChild(div);
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  } catch(e) {}
+}
+
+async function crmUpdateStage(stage) {
+  if (!selectedContactId) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/crm/contacts/${selectedContactId}`, {
+    method:'PATCH',
+    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+    body: JSON.stringify({ stage })
+  });
+  const c = userContacts.find(x => x.id === selectedContactId);
+  if (c) c.stage = stage;
+  renderCrmList();
+}
+
+async function crmDeleteContact() {
+  if (!selectedContactId || !confirm('Delete this contact and all messages?')) return;
+  const token = localStorage.getItem('syn_token');
+  await fetch(`/api/crm/contacts/${selectedContactId}`, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
+  userContacts = userContacts.filter(c => c.id !== selectedContactId);
+  selectedContactId = null;
+  const emptyState = document.getElementById('crm-empty-state');
+  const convo      = document.getElementById('crm-convo');
+  if (emptyState) emptyState.style.display = 'flex';
+  if (convo)      convo.style.display = 'none';
+  renderCrmList();
+  toast('Contact deleted', 'var(--muted)');
+}
+
+function crmBack() {
+  const sidebar = document.getElementById('crm-sidebar');
+  const convo   = document.getElementById('crm-convo');
+  const empty   = document.getElementById('crm-empty-state');
+  if (sidebar) sidebar.style.display = 'flex';
+  if (convo)   convo.style.display = 'none';
+  if (empty)   empty.style.display = 'flex';
+  selectedContactId = null;
+}
+
+function cmdCrmSearch(q) { renderCrmList(); }
+
+function openAddContactModal() {
+  let bd = document.getElementById('crm-add-modal');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'crm-add-modal';
+    bd.className = 'cmd-modal-backdrop';
+    document.body.appendChild(bd);
+  }
+  bd.innerHTML = `
+    <div class="cmd-modal">
+      <button class="cmd-modal-close" onclick="document.getElementById('crm-add-modal').classList.add('hidden')">✕</button>
+      <div class="cmd-modal-title">New Contact</div>
+      <form id="crm-add-form" onsubmit="submitAddContact(event)">
+        <div class="cmd-field"><label>Name *</label><input name="name" placeholder="Full name" required/></div>
+        <div class="cmd-field"><label>Company</label><input name="company" placeholder="Brand, Agency…"/></div>
+        <div class="cmd-field"><label>Role</label><input name="role" placeholder="Brand Manager, Agent…"/></div>
+        <div class="cmd-field"><label>Email</label><input name="email" type="email" placeholder="name@brand.com"/></div>
+        <div class="cmd-field"><label>Stage</label>
+          <select name="stage">
+            <option value="lead">Lead</option><option value="contacted">Contacted</option>
+            <option value="negotiating">Negotiating</option><option value="active">Active</option>
+          </select>
+        </div>
+        <div class="cmd-field"><label>First Message (optional)</label><textarea name="first_msg" placeholder="Say hello…" rows="2"></textarea></div>
+        <button type="submit" class="cmd-submit">Start Conversation →</button>
+        <div class="cmd-error" id="crm-add-err"></div>
+      </form>
+    </div>`;
+  bd.classList.remove('hidden');
+}
+
+async function submitAddContact(e) {
+  e.preventDefault();
+  const f = e.target;
+  const err = document.getElementById('crm-add-err');
+  const name = f.name.value.trim();
+  if (!name) { err.textContent = 'Name required'; return; }
+  const token = localStorage.getItem('syn_token');
+  err.textContent = 'Creating…';
+  try {
+    const initials = name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const r = await fetch('/api/crm/contacts', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name, company:f.company.value, role:f.role.value,
+        email:f.email.value, stage:f.stage.value,
+        initials,
+        platform_color:'linear-gradient(135deg,var(--hot),#B721FF)',
+        avatar_color:'rgba(255,60,172,.1)', avatar_text:'var(--hot)',
+      })
+    });
+    if (!r.ok) { const d=await r.json(); err.textContent=d.detail||'Error'; return; }
+    const contact = await r.json();
+    userContacts.unshift(contact);
+
+    // Send first message if provided
+    if (f.first_msg.value.trim()) {
+      await fetch(`/api/crm/contacts/${contact.id}/messages`, {
+        method:'POST',
+        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+        body: JSON.stringify({ body: f.first_msg.value.trim(), from_me:true })
+      });
+    }
+
+    document.getElementById('crm-add-modal').classList.add('hidden');
+    renderCrmList();
+    selectContact(contact.id);
+    toast('Contact created ✓', 'var(--mint)');
+  } catch(ex) { err.textContent = 'Network error'; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CSS KEYFRAME ADDITIONS
+═══════════════════════════════════════════════════════════ */
+(function injectStyles() {
+  const s = document.createElement('style');
+  s.textContent = `
+    @keyframes logoFloat {
+      0%,100% { transform: translateY(0) rotate(-2deg); }
+      50%      { transform: translateY(-6px) rotate(2deg); }
+    }
+    #id-pfp-wrap:hover { box-shadow: 0 0 32px rgba(255,45,143,.55), 0 0 64px rgba(255,45,143,.25) !important; transform: translateX(-50%) scale(1.05) !important; }
+    .lt-item .lt-sel { appearance:none; }
+    .cmd-crm-contact.selected { background:rgba(0,200,240,.09) !important; border-left:2px solid #00C8F0; }
+  `;
+  document.head.appendChild(s);
+})();
+
+// Init niche bar after JS loads
+document.addEventListener('DOMContentLoaded', function() {
+  setTimeout(renderNicheBar, 400);
+  initMobileNav();
+  // grid fix runs via global fixEventGrids()
+});
+
+/* ══════════════════════════════════════════
+   MOBILE NAVIGATION
+══════════════════════════════════════════ */
+function initMobileNav() {
+  if (window.innerWidth > 768) return;
+  // Sync mobile nav highlight with current panel
+  var orig = window.synNav;
+  if (orig) {
+    window.synNav = function(panel) {
+      orig(panel);
+      syncMobileNav(panel);
+    };
+  }
+}
+
+function mobileNav(panel) {
+  // On mobile, clear any stale inline pixel widths before navigating
+  if (window.innerWidth < 1024) {
+    var pc = document.getElementById('panel-command');
+    if (pc) {
+      var fullW = window.innerWidth;
+      var fullH = window.innerHeight - 104;
+      pc.style.removeProperty('width');
+      pc.style.removeProperty('height');
+      // Re-set to full viewport width
+      pc.style.setProperty('width', fullW + 'px', 'important');
+      pc.style.setProperty('height', fullH + 'px', 'important');
+      var inner = pc.firstElementChild;
+      if (inner) {
+        inner.style.setProperty('width', fullW + 'px', 'important');
+        inner.style.setProperty('height', fullH + 'px', 'important');
+      }
+      var cm = pc.querySelector('.cmd-main');
+      if (cm) {
+        cm.style.setProperty('width', fullW + 'px', 'important');
+        cm.style.setProperty('height', fullH + 'px', 'important');
+      }
+    }
+  }
+  // Map mobile shortcuts to actual panels
+  var cmdPanels = { scorecard:'scorecard', sponsors:'sponsors', crm:'crm' };
+  if (cmdPanels[panel]) {
+    // These live inside command center
+    if (typeof synNav === 'function') synNav('command');
+    setTimeout(function() {
+      if (typeof cmdNav === 'function') {
+        var btn = document.getElementById('cmd-subnav-' + panel) || document.getElementById('cmd-mobile-tabs');
+        cmdNav(btn, panel);
+        // Also sync mobile tabs
+        document.querySelectorAll('.cmd-mobile-tab').forEach(function(t) {
+          t.classList.toggle('on', t.textContent.toLowerCase().indexOf(panel.slice(0,4)) !== -1);
+        });
+      }
+    }, 80);
+  } else {
+    if (typeof synNav === 'function') synNav(panel);
+  }
+  syncMobileNav(panel);
+}
+
+function syncMobileNav(panel) {
+  var map = {
+    hub:'hub', events:'events',
+    command:'command', identity:'command',
+    links:'command', scorecard:'scorecard',
+    sponsors:'sponsors', crm:'command', messages:'messages'
+  };
+  var active = map[panel] || panel;
+  document.querySelectorAll('.mob-nav-btn').forEach(function(b) {
+    b.classList.remove('on');
+  });
+  // Scorecard → Score btn, sponsors → deals btn
+  var btnMap = {
+    hub:'mob-btn-hub', events:'mob-btn-events',
+    command:'mob-btn-command', identity:'mob-btn-command',
+    links:'mob-btn-command', scorecard:'mob-btn-scorecard',
+    sponsors:'mob-btn-sponsors', crm:'mob-btn-command', messages:'mob-btn-dm'
+  };
+  var target = btnMap[panel] || 'mob-btn-hub';
+  var el = document.getElementById(target);
+  if (el) el.classList.add('on');
+}
+
+function cmdMobileTab(btn, panel) {
+  document.querySelectorAll('.cmd-mobile-tab').forEach(function(t){ t.classList.remove('on'); });
+  btn.classList.add('on');
+  if (typeof cmdNav === 'function') cmdNav(btn, panel);
+}
+
+function toggleCmdDropdown(forceOpen) {
+  const drop = document.getElementById('sb-cmd-dropdown');
+  const arrow = document.getElementById('sb-cmd-arrow');
+  if (!drop) return;
+  const isOpen = drop.style.display === 'flex';
+  const open = forceOpen !== undefined ? forceOpen : !isOpen;
+  drop.style.display = open ? 'flex' : 'none';
+  drop.style.flexDirection = 'column';
+  if (arrow) arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
+
+function toggleCmdDropdown(forceOpen) {
+  const drop = document.getElementById('sb-cmd-dropdown');
+  const arrow = document.getElementById('sb-cmd-arrow');
+  if (!drop) return;
+  const isOpen = drop.style.display === 'flex';
+  const open = forceOpen !== undefined ? forceOpen : !isOpen;
+  drop.style.display = open ? 'flex' : 'none';
+  drop.style.flexDirection = 'column';
+  if (arrow) arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
+
+// -- WAITLIST / EVENT EXTRAS --------------------------
+function joinWaitlist(btn, name, pts) {
+  if (!currentUser && typeof currentUser !== 'undefined') {
+    if (typeof toast === 'function') toast('Sign in to join the waitlist', 'var(--hot)');
+    if (typeof openModal === 'function') openModal('login');
+    return;
+  }
+  // Animate button
+  btn.textContent = '✓ On the List!';
+  btn.style.background = 'linear-gradient(135deg,#00EDB8,#00A878)';
+  btn.disabled = true;
+  // Update the count label
+  const footer = btn.closest('.ecard-footer');
+  if (footer) {
+    const lbl = footer.querySelector('span[style*="00EDB8"]');
+    if (lbl) {
+      const match = footer.textContent.match(/(\d+) registered/);
+      if (match) {
+        const newCount = parseInt(match[1]) + 1;
+        footer.innerHTML = footer.innerHTML.replace(match[1] + ' registered', newCount + ' registered');
+      }
+    }
+  }
+  // Add badge to card
+  const card = btn.closest('.ecard');
+  if (card) {
+    const badges = card.querySelector('.ecard-badges');
+    if (badges) {
+      const b = document.createElement('span');
+      b.className = 'ebadge';
+      b.style.cssText = 'background:rgba(0,237,184,.12);color:#00EDB8;border:1px solid rgba(0,237,184,.3)';
+      b.textContent = 'Waitlisted ✓';
+      badges.prepend(b);
+    }
+  }
+  if (typeof toast === 'function') {
+    toast("You're on the waitlist for " + name + " · +" + pts + " 🪙 on confirmation ✦", 'var(--mint)');
+  } else {
+    alert("You're on the waitlist for " + name + "!");
+  }
+}
+
+function showEventDetail(type) {
+  if (typeof toast === 'function') {
+    const msgs = {
+      'car-meet': '🏎 Car Meet details — full info coming soon',
+      'gala': '🥂 Gala details — full info coming soon',
+      'brand': '👗 Brand activation brief — full info coming soon',
+    };
+    toast(msgs[type] || 'Details coming soon', 'var(--blue)');
+  }
+}
+
+/* Solar system + panel init */
+document.addEventListener('DOMContentLoaded', function() {
+  /* Patch synNav to fire solar system when Command Center opens */
+  function patchSynNav() {
+    if (typeof synNav !== 'function') { setTimeout(patchSynNav, 100); return; }
+    var _orig = synNav;
+    window.synNav = function(panel) {
+      // Before switching, clear ALL inline display styles set by showCmdPanel
+      // so CSS visibility rules can take over properly
+      // Only clear top-level panels — NOT cmd-panels (those get resized by showCmdPanel)
+      var allPanels = document.querySelectorAll('.panel:not(.cmd-panel)');
+      allPanels.forEach(function(el) {
+        el.style.removeProperty('display');
+      });
+      // For panel-command wrapper, only clear display (not width/height — showCmdPanel resets those)
+      var pc = document.getElementById('panel-command');
+      if (pc) pc.style.removeProperty('display');
+      _orig(panel);
+      if (panel === 'command') {
+        setTimeout(function() {
+          if (typeof populateIdentity === 'function') populateIdentity();
+          if (typeof startIdentityCanvas === 'function') startIdentityCanvas();
+        }, 150);
+      }
+    };
+  }
+  patchSynNav();
+});
+
+// DEAD SIMPLE panel switcher - bypasses all CSS/framework issues
+function showCmdPanel(panelId) {
+  try {
+    // Step 1: make outer panel visible via synNav
+    if (typeof synNav === 'function') synNav('command');
+    
+    // Step 2: get panel-area real pixel dimensions
+    // On mobile the sidebar is hidden by CSS, so panel-area should be full viewport width.
+    // Use requestAnimationFrame to ensure layout has settled before measuring.
+    var pa = document.querySelector('.panel-area');
+    if (!pa) { console.error('panel-area not found'); return; }
+    var isMobile = window.innerWidth < 1024;
+    var pw, ph;
+    if (isMobile) {
+      // On mobile always use full viewport — CSS hides the sidebar,
+      // but getBoundingClientRect may still report old layout values
+      pw = window.innerWidth;
+      ph = window.innerHeight - 104;
+    } else {
+      pw = pa.getBoundingClientRect().width || pa.offsetWidth;
+      ph = pa.getBoundingClientRect().height || pa.offsetHeight;
+      if (pw < 100) pw = window.innerWidth;
+      if (ph < 100) ph = window.innerHeight - 104;
+    }
+    
+    // Step 3: force panel-command to exact pixel size
+    var pc = document.getElementById('panel-command');
+    if (!pc) { console.error('panel-command not found'); return; }
+    pc.classList.add('visible');
+    pc.style.setProperty('display', 'flex', 'important');
+    pc.style.setProperty('flex-direction', 'column', 'important');
+    pc.style.setProperty('position', 'absolute', 'important');
+    pc.style.setProperty('top', '0px', 'important');
+    pc.style.setProperty('left', '0px', 'important');
+    pc.style.setProperty('width', pw + 'px', 'important');
+    pc.style.setProperty('height', ph + 'px', 'important');
+    pc.style.setProperty('z-index', '5', 'important');
+    pc.style.setProperty('overflow', 'hidden', 'important');
+    pc.style.setProperty('background', 'transparent', 'important');
+
+    // Step 4: size the intermediate div and cmd-main explicitly
+    var innerDiv = pc.firstElementChild;
+    if (innerDiv) {
+      innerDiv.style.setProperty('display', 'flex', 'important');
+      innerDiv.style.setProperty('flex-direction', 'column', 'important');
+      innerDiv.style.setProperty('width', pw + 'px', 'important');
+      innerDiv.style.setProperty('height', ph + 'px', 'important');
+      innerDiv.style.setProperty('overflow', 'hidden', 'important');
+    }
+    var cm = pc.querySelector('.cmd-main');
+    if (cm) {
+      cm.style.setProperty('flex', '1', 'important');
+      cm.style.setProperty('display', 'flex', 'important');
+      cm.style.setProperty('flex-direction', 'column', 'important');
+      cm.style.setProperty('min-height', '0', 'important');
+      cm.style.setProperty('overflow', 'hidden', 'important');
+      cm.style.setProperty('width', pw + 'px', 'important');
+      cm.style.setProperty('height', (ph - 0) + 'px', 'important');
+    }
+    
+    // Step 5: hide all cmd-panels, show the target
+    var allPanels = document.querySelectorAll('.cmd-panel');
+    for (var i = 0; i < allPanels.length; i++) {
+      allPanels[i].style.setProperty('display', 'none', 'important');
+    }
+    var el = document.getElementById('cmd-panel-' + panelId);
+    if (!el) { console.error('cmd-panel-' + panelId + ' not found'); return; }
+    el.style.setProperty('display', 'flex', 'important');
+    el.style.setProperty('flex-direction', 'column', 'important');
+    el.style.setProperty('width', pw + 'px', 'important');
+    el.style.setProperty('height', ph + 'px', 'important');
+    el.style.setProperty('min-height', '0', 'important');
+    el.style.setProperty('position', 'relative', 'important');
+    el.style.setProperty('overflow', 'hidden', 'important');
+    el.style.setProperty('background', panelId === 'identity' ? 'transparent' : 'rgba(6,3,18,.97)', 'important');
+    el.style.setProperty('z-index', '2', 'important');
+
+    // Step 6: call render functions
+    if (panelId === 'scorecard' && typeof renderCmdScorecard === 'function') renderCmdScorecard();
+    if (panelId === 'sponsors'  && typeof renderCmdSponsors  === 'function') renderCmdSponsors();
+    if (panelId === 'crm'       && typeof renderCmdCrm       === 'function') renderCmdCrm();
+    if (panelId === 'links') {
+      // Only fetch from server on first open (when _ltLinks hasn't been loaded)
+      // After that, keep the in-memory array so edits persist until Save is clicked
+      var needsLoad = !Array.isArray(window._ltLinks) || (window._ltLinks._loaded !== true);
+      if (needsLoad && typeof loadLinks === 'function') {
+        loadLinks().then(function() {
+          if (window._ltLinks) window._ltLinks._loaded = true;
+          if (typeof renderLinks === 'function') renderLinks();
+          if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
+        });
+      } else {
+        if (typeof renderLinks === 'function') renderLinks();
+        if (typeof buildQuickAddBtns === 'function') buildQuickAddBtns();
+      }
+    }
+    if (panelId === 'identity') {
+      if (typeof populateIdentity    === 'function') populateIdentity();
+      if (typeof startIdentityCanvas === 'function') setTimeout(startIdentityCanvas, 150);
+    }
+    // Mobile: re-run after layout settles to get correct dimensions
+    if (window.innerWidth < 1024) {
+      setTimeout(function() {
+        var pa2 = document.querySelector('.panel-area');
+        var pw2 = pa2 ? pa2.getBoundingClientRect().width : window.innerWidth;
+        if (pw2 < window.innerWidth * 0.85) pw2 = window.innerWidth;
+        var ph2 = pa2 ? pa2.getBoundingClientRect().height : (window.innerHeight - 104);
+        var pc2 = document.getElementById('panel-command');
+        var el2 = document.getElementById('cmd-panel-' + panelId);
+        [pc2, el2].forEach(function(e) {
+          if (e) {
+            e.style.setProperty('width', pw2 + 'px', 'important');
+            e.style.setProperty('height', ph2 + 'px', 'important');
+          }
+        });
+        var inner2 = pc2 && pc2.firstElementChild;
+        if (inner2) {
+          inner2.style.setProperty('width', pw2 + 'px', 'important');
+          inner2.style.setProperty('height', ph2 + 'px', 'important');
+        }
+        var cm2 = pc2 && pc2.querySelector('.cmd-main');
+        if (cm2) {
+          cm2.style.setProperty('width', pw2 + 'px', 'important');
+          cm2.style.setProperty('height', ph2 + 'px', 'important');
+        }
+        // Re-trigger solar system with correct dimensions
+        if (panelId === 'identity' && typeof startIdentityCanvas === 'function') {
+          startIdentityCanvas();
+        }
+      }, 80);
+    }
+  } catch(e) {
+    console.error('showCmdPanel error:', e);
   }
 }
