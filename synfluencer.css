@@ -3560,22 +3560,38 @@ input:focus, textarea:focus, select:focus {
 
 /* ══════════════════════════════════════════════════════════
    EVENTS GRID — definitive column rules (added last, wins)
+   ID selector used for maximum specificity
 ══════════════════════════════════════════════════════════ */
-.events-grid {
+.events-grid,
+#events-grid,
+#products-grid,
+#services-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
   gap: 1.2rem !important;
   align-items: start !important;
   width: 100% !important;
+  box-sizing: border-box !important;
 }
-@media (max-width: 1023px) {
-  .events-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: .85rem !important;
-  }
+/* ecard fills its grid cell */
+.ecard {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+.ecard-body {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 !important;
+}
+.ecard-footer {
+  margin-top: auto !important;
 }
 @media (max-width: 767px) {
-  .events-grid {
+  .events-grid,
+  #events-grid,
+  #products-grid,
+  #services-grid {
     grid-template-columns: 1fr !important;
     gap: .65rem !important;
   }
