@@ -2143,11 +2143,45 @@ input:focus, textarea:focus, select:focus {
             <div class="filter-row">
               <div class="chip-group">
                 <button class="fchip on" onclick="filterEvents(this,'all')">All</button>
-                <button class="fchip" onclick="filterEvents(this,'gala')">Galas</button>
-                <button class="fchip" onclick="filterEvents(this,'fashion')">Fashion Shows</button>
-                <button class="fchip" onclick="filterEvents(this,'brand')">Brand Activations</button>
-                <button class="fchip" onclick="filterEvents(this,'yacht')">Yacht Days</button>
+                <button class="fchip" onclick="filterEvents(this,'run-club')">🏃 Run Clubs</button>
                 <button class="fchip" onclick="filterEvents(this,'car-meet')">🏎 Car Meets</button>
+                <button class="fchip" onclick="filterEvents(this,'hackathon')">💻 Hackathons</button>
+                <button class="fchip" onclick="filterEvents(this,'chess')">♟ Chess Tournaments</button>
+                <button class="fchip" onclick="filterEvents(this,'ping-pong')">🏓 Ping Pong Wars</button>
+                <button class="fchip" onclick="filterEvents(this,'basketball')">🏀 Basketball</button>
+                <button class="fchip" onclick="filterEvents(this,'volleyball')">🏐 Volleyball</button>
+                <button class="fchip" onclick="filterEvents(this,'beach-flag')">🚩 Beach Flag Wars</button>
+                <button class="fchip" onclick="filterEvents(this,'dodgeball')">🎯 Dodgeball Arena</button>
+                <button class="fchip" onclick="filterEvents(this,'skate')">🛹 Skate Trick Battles</button>
+                <button class="fchip" onclick="filterEvents(this,'color-dating')">💘 Color Code Dating</button>
+                <button class="fchip" onclick="filterEvents(this,'picnic')">🧺 Picnic Circles</button>
+                <button class="fchip" onclick="filterEvents(this,'yacht')">⛵ Yacht Parties</button>
+                <button class="fchip" onclick="filterEvents(this,'fashion-pets')">🐾 Pet Fashion Shows</button>
+                <button class="fchip" onclick="filterEvents(this,'fashion-women')">👗 Women Fashion Shows</button>
+                <button class="fchip" onclick="filterEvents(this,'fashion-men')">🕴 Men Fashion Shows</button>
+                <button class="fchip" onclick="filterEvents(this,'breathwork')">🌊 Breathwork + Cold Plunge</button>
+                <button class="fchip" onclick="filterEvents(this,'beach-yoga')">🧘 Beach Yoga</button>
+                <button class="fchip" onclick="filterEvents(this,'coding-race')">⚡ Coding Races</button>
+                <button class="fchip" onclick="filterEvents(this,'obstacle')">🏋 Obstacle Courses</button>
+                <button class="fchip" onclick="filterEvents(this,'live-art')">🎨 Live Art Competitions</button>
+                <button class="fchip" onclick="filterEvents(this,'dance-battle')">💃 Dance Battles</button>
+                <button class="fchip" onclick="filterEvents(this,'hike')">🌅 Sunrise/Sunset Hikes</button>
+                <button class="fchip" onclick="filterEvents(this,'scavenger')">🗺 Scavenger Hunts</button>
+                <button class="fchip" onclick="filterEvents(this,'podcast')">🎙 Live Podcast Night</button>
+                <button class="fchip" onclick="filterEvents(this,'cosplay')">🎭 Cosplay Nights</button>
+                <button class="fchip" onclick="filterEvents(this,'jetski')">🚤 Jetski Races</button>
+                <button class="fchip" onclick="filterEvents(this,'silent-disco')">🎧 Silent Disco</button>
+                <button class="fchip" onclick="filterEvents(this,'tech-fashion')">🤖 Tech × Fashion</button>
+                <button class="fchip" onclick="filterEvents(this,'cooking')">👨‍🍳 Cooking Competitions</button>
+                <button class="fchip" onclick="filterEvents(this,'padel')">🎾 Padel Tournaments</button>
+                <button class="fchip" onclick="filterEvents(this,'kayak')">🛶 Kayak Races</button>
+                <button class="fchip" onclick="filterEvents(this,'surf')">🏄 Surfboard Competitions</button>
+                <button class="fchip" onclick="filterEvents(this,'ice-sculpture')">🧊 Ice Sculpture</button>
+                <button class="fchip" onclick="filterEvents(this,'sandcastle')">🏖 Sand Castle Competition</button>
+                <button class="fchip" onclick="filterEvents(this,'soccer')">⚽ Soccer Pop-Ups</button>
+                <button class="fchip" onclick="filterEvents(this,'pet-popup')">🐶 Pet Pop-Ups</button>
+                <button class="fchip" onclick="filterEvents(this,'gala')">🥂 Galas</button>
+                <button class="fchip" onclick="filterEvents(this,'brand')">✨ Brand Activations</button>
               </div>
               <div class="chip-group">
                 <button class="fchip lav on" onclick="cityFilter(this,'all')">All cities</button>
@@ -2260,27 +2294,190 @@ input:focus, textarea:focus, select:focus {
             </div>
           </div>
           <div id="view-products" style="display:none">
-            <div class="scroll-main" style="padding:1.2rem">
-              <div style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--hot);letter-spacing:.12em;margin-bottom:1rem">YOUR PRODUCTS</div>
-              <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;text-align:center;margin-bottom:1rem">
-                <div style="font-size:1.8rem;margin-bottom:.5rem">📦</div>
-                <div style="font-size:.88rem;color:var(--txt);font-weight:600;margin-bottom:.4rem">List your products</div>
-                <div style="font-size:.75rem;color:var(--muted);margin-bottom:1rem">Sell merchandise, presets, digital downloads, courses and more directly to your audience.</div>
-                <button class="btn-hot" onclick="alert('Products marketplace coming soon!')">+ Add Product</button>
+            <div style="padding:1.2rem 1rem;overflow-y:auto">
+              <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--hot);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Products</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.8rem">
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🚗</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">AURATAIL HOLO</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Aftermarket holographic display kit projecting dynamic floating 3D visuals from your vehicle's rear window or tailgate. App-controlled via Synfluencer. Speed-reactive. Day/night brightness auto-adjust. Geofencing on highways.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🔮</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">COMPLIANCE HOLO DISPLAY</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Real-time holographic projection onto your windshield. Authority handshake via NFC/QR — projects masked driver credentials, live registration & insurance, and VIN snapshot. Cryptographically signed. Session expires in 90 seconds.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">💧</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">SMART SKIN SYSTEM</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Tracks hydration, UV exposure, and skin quality in real time. Recommends and auto-dispenses personalized skincare products based on your biometric data.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🦾</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">POSTURE AI HARNESS</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Real-time posture correction via micro-vibration feedback. Wearable harness that trains your body to maintain optimal alignment.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🧠</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">NEURAL RELAXATION DEVICE</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Wearable that induces calm or focus states through synchronized sound and vibration frequencies. Your personal biohacking tool for peak mental performance.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🦷</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">SMART DENTAL KIT</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Tracks brushing quality, gum health, and whitening cycles. Turns your dental routine into a measurable, optimizable system.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">✂️</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">GROOMING INTELLIGENCE KIT</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">AI-powered hair and beard analysis. Suggests personalized styles and product recommendations based on your face shape and hair type.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🎥</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">SMART EVENT KIT</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">Pop-up content kit for creators: intelligent lighting, projection, and audio systems that transform any location into a professional content zone instantly.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
+                <div style="background:rgba(255,60,172,.06);border:1px solid rgba(255,60,172,.18);border-radius:14px;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem">
+                  <div style="font-size:1.5rem">🚁</div>
+                  <div style="font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;color:var(--hot);letter-spacing:.06em">ELECTRIC DRONE AIR TAXI</div>
+                  <div style="font-size:.72rem;color:var(--muted);line-height:1.55;flex:1">eVTOL aircraft connecting Miami to West Palm Beach in 30 minutes for ~$200. Electric vertical takeoff and landing — bypass the traffic entirely.</div>
+                  <div><span style="font-family:'Orbitron',monospace;font-size:.56rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:20px;padding:.15rem .55rem;letter-spacing:.06em">COMING SOON</span></div>
+                </div>
               </div>
-              <div style="font-size:.65rem;color:var(--muted);text-align:center">Products marketplace — coming soon to Synfluencer</div>
             </div>
           </div>
           <div id="view-services" style="display:none">
-            <div class="scroll-main" style="padding:1.2rem">
-              <div style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--lav);letter-spacing:.12em;margin-bottom:1rem">YOUR SERVICES</div>
-              <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;text-align:center;margin-bottom:1rem">
-                <div style="font-size:1.8rem;margin-bottom:.5rem">✨</div>
-                <div style="font-size:.88rem;color:var(--txt);font-weight:600;margin-bottom:.4rem">Offer your services</div>
-                <div style="font-size:.75rem;color:var(--muted);margin-bottom:1rem">Brand consulting, content creation, shoutouts, appearances, and custom packages — monetize your influence.</div>
-                <button class="btn-hot" onclick="alert('Services marketplace coming soon!')">+ Add Service</button>
+            <div style="padding:1.2rem 1rem;overflow-y:auto">
+              <div style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--lav);letter-spacing:.14em;margin-bottom:1.1rem;text-transform:uppercase">Synfluencer Services</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.75rem">
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">✂️</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Clippers</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Professional barbers and stylists bookable through the Synfluencer network.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🔓</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Unban DEVs</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Platform reinstatement specialists and social media account recovery services.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🤖</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Virtual Assistants</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Vetted VAs for DM management, scheduling, content repurposing, and full creator ops.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🌍</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Humanitarian Services</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Connect your platform to causes — volunteer coordination, fundraising support, and community impact amplification.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🎟️</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Event Ticket Sales & VIP</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Full ticketing infrastructure and VIP access management for your events.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🤝</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Sponsored Events</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Brand-sponsored event packages — we match your event to the right sponsors.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">📌</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Featured Listings</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Premium placement across the Synfluencer platform and partner networks.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🎬</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Content Creation Packages</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">On-site drone crews, camera operators, editors, and full production packages for any event or campaign.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">📈</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Growth & Virality Tools</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Data-driven growth strategies, viral campaign design, and audience acceleration systems.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">⚖️</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Legal & Business Setup</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Contracts, LLCs, event waivers, brand deal templates, and dedicated creator legal support.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🎪</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Event Planning & Production</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">End-to-end event production from concept to execution — logistics, decor, talent, and technical production.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">💞</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Influencer Matchmaking</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Paid service connecting creators with events and brands in their exact niche and audience demographic.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🧬</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Wellness & Biohacking</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Curated programs — cold plunges, breathwork coaching, sauna sessions, and advanced biohacking protocols.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🕶️</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">AR Filters & Templates</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Custom branded AR filters and video templates sold directly to your audience for their content.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🛡️</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Event Insurance</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Comprehensive event liability, weather cancellation, and vendor failure insurance coverage.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🎓</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Workshop & Course Pipeline</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">Create, host, and sell your own workshops, masterclasses, and online courses through Synfluencer.</div>
+                  </div>
+                </div>
+                <div style="background:rgba(200,180,255,.05);border:1px solid rgba(200,180,255,.15);border-radius:12px;padding:1rem;display:flex;align-items:flex-start;gap:.65rem">
+                  <span style="font-size:1.3rem;flex-shrink:0;margin-top:.05rem">🛒</span>
+                  <div>
+                    <div style="font-size:.78rem;font-weight:600;color:var(--txt);margin-bottom:.25rem">Live Commerce Integration</div>
+                    <div style="font-size:.68rem;color:var(--muted);line-height:1.55">In-stream shopping, product drops, and live sales infrastructure built into your Synfluencer presence.</div>
+                  </div>
+                </div>
               </div>
-              <div style="font-size:.65rem;color:var(--muted);text-align:center">Services marketplace — coming soon to Synfluencer</div>
             </div>
           </div>
           <div id="view-vip" style="display:none">
