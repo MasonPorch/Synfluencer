@@ -64,8 +64,6 @@ body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; ov
 
 
 
-100%{transform:translate(40px,30px) scale(1.08)}}
-100%{transform:translate(-30px,40px) scale(1.06)}}
 
 
 
@@ -569,7 +567,7 @@ body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; ov
 .search-box{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:.35rem .75rem;font-size:.73rem;color:var(--txt);outline:none;font-family:'DM Sans',sans-serif;transition:border-color .2s}
 .search-box::placeholder{color:var(--muted)}
 .search-box:focus{border-color:rgba(255,60,172,.35)}
-.events-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.9rem}
+/* events-grid base - desktop 3 col, controlled by media queries below */
 .ecard{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer;transition:border-color .2s,transform .15s}
 .ecard:hover{transform:translateY(-2px);border-color:rgba(200,180,255,.22)}
 .ecard.booked{border-color:rgba(0,245,196,.3)}
@@ -1571,7 +1569,6 @@ a, button, [role="button"] { touch-action: manipulation; }
   .niche-bar { overflow-x: auto !important; white-space: nowrap !important; }
 
   /* Misc grids */
-  .events-grid { grid-template-columns: 1fr !important; }
   .sponsors-layout { grid-template-columns: 1fr !important; }
 
   /* Touch */
@@ -2514,10 +2511,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   /* ═══════════════════════════════════════════════════════
      EVENTS PANEL
   ═══════════════════════════════════════════════════════ */
-  .events-grid {
-    grid-template-columns: 1fr !important;
-    gap: .75rem !important;
-  }
   .ecard {
     width: 100% !important;
     max-width: 100% !important;
@@ -2743,7 +2736,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   .cmd-tiers { grid-template-columns: 1fr !important; }
   .cmd-crm-kpi { grid-template-columns: 1fr !important; }
   .cmd-sp-grid { grid-template-columns: 1fr !important; }
-  .events-grid { grid-template-columns: 1fr !important; gap: .55rem !important; }
 
 } /* end @media (max-width: 479px) */
 
@@ -2777,7 +2769,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   .cmd-mobile-tabs::-webkit-scrollbar { display: none !important; }
 
   .cmd-sp-grid { grid-template-columns: 1fr 1fr !important; }
-  .events-grid { grid-template-columns: 1fr 1fr !important; }
   .cmd-tiers { grid-template-columns: repeat(2, 1fr) !important; }
 
   #mobile-nav {
@@ -2827,7 +2818,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   .cmd-crm-kpi { grid-template-columns: 1fr !important; }
 
   /* Event cards */
-  .events-grid { grid-template-columns: 1fr !important; gap: .6rem !important; }
 
   /* Niche bar on tiny screen */
   .niche-pill { font-size: .68rem !important; padding: .25rem .6rem !important; }
@@ -2862,7 +2852,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   .cmd-mobile-tabs::-webkit-scrollbar { display: none !important; }
 
   .cmd-sp-grid { grid-template-columns: 1fr 1fr !important; }
-  .events-grid { grid-template-columns: 1fr 1fr !important; }
   .cmd-tiers { grid-template-columns: repeat(2, 1fr) !important; }
 
   .gate-btns { flex-direction: column !important; gap: .55rem !important; }
@@ -3543,41 +3532,16 @@ input:focus, textarea:focus, select:focus {
 
 /* Force 3-column grid on desktop - highest specificity, loaded last */
 @media screen and (min-width: 1024px) {
-  div.events-grid {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: .9rem !important;
-    align-items: start !important;
-    width: 100% !important;
-  }
-}
+  div}
 @media screen and (min-width: 768px) and (max-width: 1023px) {
-  div.events-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: .75rem !important;
-    align-items: start !important;
-  }
-}
+  div}
 @media screen and (max-width: 767px) {
-  div.events-grid {
-    display: grid !important;
-    grid-template-columns: 1fr !important;
-    gap: .6rem !important;
-  }
-}
+  div}
 /* Products/services views must fill scroll-main */
 #view-products[style*="flex"],
 #view-services[style*="flex"] {
   width: 100% !important;
 }
-#view-products .events-grid,
-#view-services .events-grid {
-  width: 100% !important;
-}
-
-
-
 .mc-av-wrap:hover #pfp-hover-overlay { opacity: 1 !important; }
 
 /* EXPLICIT PANEL DIMENSIONS */
@@ -3591,4 +3555,28 @@ input:focus, textarea:focus, select:focus {
   position: absolute !important;
   top: 0 !important; left: 0 !important;
   right: 0 !important; bottom: 0 !important;
+}
+
+
+/* ══════════════════════════════════════════════════════════
+   EVENTS GRID — definitive column rules (added last, wins)
+══════════════════════════════════════════════════════════ */
+.events-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 1.2rem !important;
+  align-items: start !important;
+  width: 100% !important;
+}
+@media (max-width: 1023px) {
+  .events-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: .85rem !important;
+  }
+}
+@media (max-width: 767px) {
+  .events-grid {
+    grid-template-columns: 1fr !important;
+    gap: .65rem !important;
+  }
 }
