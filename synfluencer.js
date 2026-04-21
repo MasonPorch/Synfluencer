@@ -743,7 +743,7 @@ function renderGrid() {
 /* ══════════════════════════════════════════════
    LEADERBOARD WIDGET (hub right panel)
 ══════════════════════════════════════════════ */
-async const SEED_USERS = [
+const SEED_USERS = [
   {id:"seed_1",display_name:"Zara Montiel",username:"zaramontiel",tier:"Syndicate",influence_score:14820,avatar_color:"#FF3CAC",avatar_url:"",initials:"ZM"},
   {id:"seed_2",display_name:"Dev Kapoor",username:"devkapoor_",tier:"Syndicate",influence_score:13450,avatar_color:"#B721FF",avatar_url:"",initials:"DK"},
   {id:"seed_3",display_name:"Nia Osei",username:"niaosei",tier:"Syndicate",influence_score:12980,avatar_color:"#00D4FF",avatar_url:"",initials:"NO"},
