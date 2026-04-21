@@ -347,9 +347,25 @@ async function loadFeed(offset) {
     else allPosts = [...allPosts, ...posts];
 
     if (!offset) reel.innerHTML = '';
-    if (posts.length === 0 && !offset) { reel.innerHTML = buildEmptyFeed(); return; }
+    // Merge seed fashion posts into feed
+  const SEED_POSTS = [
+    {id:-1,author:{id:"seed_zaramontiel",display_name:"Zara Montiel",username:"zaramontiel",avatar_color:"#FF3CAC",avatar_url:"",initials:"ZM",tier:"Syndicate"},caption:"Just wrapped the Brickell rooftop shoot and I can't stop replaying every frame 🎞️ The way this Versace draped in the ocean wind... unmatched. Full BTS dropping tonight. #MiamiFashion #Synfluencer #RunwayReady",media_url:"https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:145,like_count:125,liked:false,time_ago:"2h ago",tag:"Fashion"},
+    {id:-2,author:{id:"seed_devkapoor_",display_name:"Dev Kapoor",username:"devkapoor_",avatar_color:"#B721FF",avatar_url:"",initials:"DK",tier:"Syndicate"},caption:"Menswear doesn't get enough credit in Miami. Changed that tonight. One custom suit, three different looks — styling thread incoming 🧵 #MensFashion #Miami305 #Synfluencer",media_url:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:132,like_count:92,liked:false,time_ago:"4h ago",tag:"Fashion"},
+    {id:-3,author:{id:"seed_niaosei",display_name:"Nia Osei",username:"niaosei",avatar_color:"#00D4FF",avatar_url:"",initials:"NO",tier:"Syndicate"},caption:"Closing the Synfluencer Fashion Show next month. The prep has been absolutely insane. Tickets in bio 🖤 #FashionIcon #MiamiModel #Synfluencer",media_url:"https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:189,like_count:175,liked:false,time_ago:"6h ago",tag:"Fashion"},
+    {id:-4,author:{id:"seed_marcoreyes305",display_name:"Marco Reyes",username:"marcoreyes305",avatar_color:"#FF6B35",avatar_url:"",initials:"MR",tier:"Icon"},caption:"Street style > everything. Caught between the Wynwood murals and the 305 sunset, this is what fashion feels like IRL 🏙️ #WynwoodStyle #StreetFashion #Synfluencer",media_url:"https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:98,like_count:76,liked:false,time_ago:"8h ago",tag:"Fashion"},
+    {id:-5,author:{id:"seed_siennablake",display_name:"Sienna Blake",username:"siennablake",avatar_color:"#FFD700",avatar_url:"",initials:"SB",tier:"Icon"},caption:"Florals for Spring? Groundbreaking. But my edit? Not your average 🌺 Full lookbook from the Design District pop-up now live. #FloralFashion #DesignDistrict",media_url:"https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:87,like_count:57,liked:false,time_ago:"10h ago",tag:"Fashion"},
+    {id:-6,author:{id:"seed_theonaka",display_name:"Theo Nakamura",username:"theonaka",avatar_color:"#00EDB8",avatar_url:"",initials:"TN",tier:"Icon"},caption:"Techwear meets the tropics. This collab with a local Miami designer is the crossover nobody asked for but everyone needed 🤖🌴 #TechWear #MiamiFashion #FutureStyle",media_url:"https://images.unsplash.com/photo-1558618047-f6ea7ef98b00?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:76,like_count:65,liked:false,time_ago:"12h ago",tag:"Fashion"},
+    {id:-7,author:{id:"seed_aaliyahbrooks",display_name:"Aaliyah Brooks",username:"aaliyahbrooks",avatar_color:"#FF3CAC",avatar_url:"",initials:"AB",tier:"Icon"},caption:"Everything I'm wearing is sustainable, local, and under $200. Front row at the Synfluencer x Art Basel pop-up 🎨 #SustainableFashion #ArtBasel #Synfluencer",media_url:"https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:112,like_count:100,liked:false,time_ago:"14h ago",tag:"Fashion"},
+    {id:-8,author:{id:"seed_priyamehta",display_name:"Priya Mehta",username:"priyamehta",avatar_color:"#B721FF",avatar_url:"",initials:"PM",tier:"Signature"},caption:"Luxury doesn't have to mean inaccessible. Styling tips for the high-fashion look on a real budget 💜 #FashionTips #BudgetLuxury #StyleHacks",media_url:"https://images.unsplash.com/photo-1485968579580-b6d095142e6e?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:64,like_count:28,liked:false,time_ago:"1d ago",tag:"Fashion"},
+    {id:-9,author:{id:"seed_jordanwest__",display_name:"Jordan West",username:"jordanwest__",avatar_color:"#00D4FF",avatar_url:"",initials:"JW",tier:"Signature"},caption:"Color blocking in Miami hits different when the backdrop is Biscayne Bay 🌊 #ColorBlock #MiamiFits #Synfluencer",media_url:"https://images.unsplash.com/photo-1475180429745-7e2bc4e66c12?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:55,like_count:28,liked:false,time_ago:"1d ago",tag:"Fashion"},
+    {id:-10,author:{id:"seed_camilleduval",display_name:"Camille Duval",username:"camilleduval",avatar_color:"#FF3CAC",avatar_url:"",initials:"CD",tier:"Signature"},caption:"The Synfluencer yacht party fit check you didn't know you needed ⛵ White linen, gold hoops, and a view that does all the work. #YachtStyle #MiamiLife",media_url:"https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:78,like_count:65,liked:false,time_ago:"2d ago",tag:"Fashion"},
+    {id:-11,author:{id:"seed_luisfontaine",display_name:"Luis Fontaine",username:"luisfontaine",avatar_color:"#C8B4FF",avatar_url:"",initials:"LF",tier:"Icon"},caption:"Bespoke tailoring in Miami is having a moment 🪡 Shot at the Pérez Art Museum during golden hour — the architecture does half the work. #BespokeFashion #MiamiArt",media_url:"https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:91,like_count:70,liked:false,time_ago:"2d ago",tag:"Fashion"},
+    {id:-12,author:{id:"seed_axelmorin",display_name:"Axel Morin",username:"axelmorin",avatar_color:"#FF6B35",avatar_url:"",initials:"AM",tier:"Signature"},caption:"3AM in South Beach and the fits are still going 🌙 Raw, real, and unfiltered Miami nightlife fashion. #NightlifeFashion #SoBe #Synfluencer",media_url:"https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&h=400&fit=crop&auto=format",media_type:"image",pts:43,like_count:15,liked:false,time_ago:"3d ago",tag:"Fashion"}
+  ];
+    const mergedPosts = !offset ? [...SEED_POSTS, ...posts] : posts;
+    if (mergedPosts.length === 0 && !offset) { reel.innerHTML = buildEmptyFeed(); return; }
 
-    posts.forEach(p => reel.insertAdjacentHTML('beforeend', buildPost(p)));
+    mergedPosts.forEach(p => reel.insertAdjacentHTML('beforeend', buildPost(p)));
     reel.insertAdjacentHTML('beforeend', `
       <div style="text-align:center;padding:1.2rem;border-bottom:1px solid var(--border)">
         <button onclick="loadFeed(${(offset||0)+20})" style="background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:.45rem 1.3rem;border-radius:999px;font-size:.72rem;cursor:pointer;font-family:'DM Sans',sans-serif">Load more ↓</button>
@@ -727,7 +743,61 @@ function renderGrid() {
 /* ══════════════════════════════════════════════
    LEADERBOARD WIDGET (hub right panel)
 ══════════════════════════════════════════════ */
-async function updateLeaderboardWidget() {
+async const SEED_USERS = [
+  {id:"seed_1",display_name:"Zara Montiel",username:"zaramontiel",tier:"Syndicate",influence_score:14820,avatar_color:"#FF3CAC",avatar_url:"",initials:"ZM"},
+  {id:"seed_2",display_name:"Dev Kapoor",username:"devkapoor_",tier:"Syndicate",influence_score:13450,avatar_color:"#B721FF",avatar_url:"",initials:"DK"},
+  {id:"seed_3",display_name:"Nia Osei",username:"niaosei",tier:"Syndicate",influence_score:12980,avatar_color:"#00D4FF",avatar_url:"",initials:"NO"},
+  {id:"seed_4",display_name:"Marco Reyes",username:"marcoreyes305",tier:"Icon",influence_score:9870,avatar_color:"#FF6B35",avatar_url:"",initials:"MR"},
+  {id:"seed_5",display_name:"Sienna Blake",username:"siennablake",tier:"Icon",influence_score:9210,avatar_color:"#FFD700",avatar_url:"",initials:"SB"},
+  {id:"seed_6",display_name:"Theo Nakamura",username:"theonaka",tier:"Icon",influence_score:8740,avatar_color:"#00EDB8",avatar_url:"",initials:"TN"},
+  {id:"seed_7",display_name:"Aaliyah Brooks",username:"aaliyahbrooks",tier:"Icon",influence_score:7650,avatar_color:"#FF3CAC",avatar_url:"",initials:"AB"},
+  {id:"seed_8",display_name:"Luis Fontaine",username:"luisfontaine",tier:"Icon",influence_score:6890,avatar_color:"#C8B4FF",avatar_url:"",initials:"LF"},
+  {id:"seed_9",display_name:"Priya Mehta",username:"priyamehta",tier:"Signature",influence_score:5920,avatar_color:"#B721FF",avatar_url:"",initials:"PM"},
+  {id:"seed_10",display_name:"Jordan West",username:"jordanwest__",tier:"Signature",influence_score:5340,avatar_color:"#00D4FF",avatar_url:"",initials:"JW"},
+  {id:"seed_11",display_name:"Camille Duval",username:"camilleduval",tier:"Signature",influence_score:4780,avatar_color:"#FF3CAC",avatar_url:"",initials:"CD"},
+  {id:"seed_12",display_name:"Axel Morin",username:"axelmorin",tier:"Signature",influence_score:4320,avatar_color:"#FF6B35",avatar_url:"",initials:"AM"},
+  {id:"seed_13",display_name:"Tasha V",username:"tashav_miami",tier:"Signature",influence_score:3980,avatar_color:"#00EDB8",avatar_url:"",initials:"TV"},
+  {id:"seed_14",display_name:"Kai Nakano",username:"kainakano",tier:"Signature",influence_score:3560,avatar_color:"#C8B4FF",avatar_url:"",initials:"KN"},
+  {id:"seed_15",display_name:"Elena Cruz",username:"elenacruz_",tier:"Signature",influence_score:3120,avatar_color:"#FFD700",avatar_url:"",initials:"EC"},
+  {id:"seed_16",display_name:"Remi Okafor",username:"remiokafor",tier:"Scout",influence_score:2640,avatar_color:"#FF3CAC",avatar_url:"",initials:"RO"},
+  {id:"seed_17",display_name:"Jade Sterling",username:"jadesterling",tier:"Scout",influence_score:2190,avatar_color:"#B721FF",avatar_url:"",initials:"JS"},
+  {id:"seed_18",display_name:"Noah Patel",username:"noahpatel305",tier:"Scout",influence_score:1870,avatar_color:"#00D4FF",avatar_url:"",initials:"NP"},
+  {id:"seed_19",display_name:"Maya Lin",username:"mayalin_",tier:"Scout",influence_score:1540,avatar_color:"#00EDB8",avatar_url:"",initials:"ML"},
+  {id:"seed_20",display_name:"Tyler Ross",username:"tylerross",tier:"Scout",influence_score:980,avatar_color:"#FF6B35",avatar_url:"",initials:"TR"},
+  {id:"seed_21",display_name:"Destiny Okafor",username:"destinyokafor",tier:"Syndicate",influence_score:11147,avatar_color:"#FFD700",avatar_url:"",initials:"DO"},
+  {id:"seed_22",display_name:"Felix Wagner",username:"felixwagner",tier:"Syndicate",influence_score:10752,avatar_color:"#00EDB8",avatar_url:"",initials:"FW"},
+  {id:"seed_23",display_name:"Amara Diallo",username:"amaradiallo",tier:"Icon",influence_score:9540,avatar_color:"#C8B4FF",avatar_url:"",initials:"AD"},
+  {id:"seed_24",display_name:"Ryan Castillo",username:"ryancastillo305",tier:"Icon",influence_score:8895,avatar_color:"#FF4500",avatar_url:"",initials:"RC"},
+  {id:"seed_25",display_name:"Simone Laurent",username:"simonelaurent",tier:"Icon",influence_score:8304,avatar_color:"#FF3CAC",avatar_url:"",initials:"SL"},
+  {id:"seed_26",display_name:"Kai Sterling",username:"kaisterling_",tier:"Icon",influence_score:7701,avatar_color:"#B721FF",avatar_url:"",initials:"KS"},
+  {id:"seed_27",display_name:"Brianna Fox",username:"briannafox",tier:"Icon",influence_score:7112,avatar_color:"#00D4FF",avatar_url:"",initials:"BF"},
+  {id:"seed_28",display_name:"Marcus Webb",username:"marcuswebb",tier:"Icon",influence_score:6779,avatar_color:"#FF6B35",avatar_url:"",initials:"MW"},
+  {id:"seed_29",display_name:"Lena Hoffman",username:"lenahoffman",tier:"Signature",influence_score:5534,avatar_color:"#FFD700",avatar_url:"",initials:"LH"},
+  {id:"seed_30",display_name:"Diego Santos",username:"diegosantos",tier:"Signature",influence_score:5186,avatar_color:"#00EDB8",avatar_url:"",initials:"DS"},
+  {id:"seed_31",display_name:"Zoe Mitchell",username:"zoemitchell_",tier:"Signature",influence_score:4726,avatar_color:"#C8B4FF",avatar_url:"",initials:"ZM"},
+  {id:"seed_32",display_name:"André Moreau",username:"andremoreau",tier:"Signature",influence_score:4315,avatar_color:"#FF4500",avatar_url:"",initials:"AM"},
+  {id:"seed_33",display_name:"Imani Johnson",username:"imanijohnson",tier:"Signature",influence_score:4017,avatar_color:"#FF3CAC",avatar_url:"",initials:"IJ"},
+  {id:"seed_34",display_name:"Tyler Chen",username:"tylerchen",tier:"Signature",influence_score:3801,avatar_color:"#B721FF",avatar_url:"",initials:"TC"},
+  {id:"seed_35",display_name:"Natasha Kim",username:"natashakim",tier:"Signature",influence_score:3549,avatar_color:"#00D4FF",avatar_url:"",initials:"NK"},
+  {id:"seed_36",display_name:"Victor Alves",username:"victoralves",tier:"Signature",influence_score:3398,avatar_color:"#FF6B35",avatar_url:"",initials:"VA"},
+  {id:"seed_37",display_name:"Chloe Dubois",username:"chloeduboiss",tier:"Signature",influence_score:2873,avatar_color:"#FFD700",avatar_url:"",initials:"CD"},
+  {id:"seed_38",display_name:"Elijah Moore",username:"elijahmoore",tier:"Scout",influence_score:2917,avatar_color:"#00EDB8",avatar_url:"",initials:"EM"},
+  {id:"seed_39",display_name:"Aria Patel",username:"ariapatel",tier:"Scout",influence_score:2401,avatar_color:"#C8B4FF",avatar_url:"",initials:"AP"},
+  {id:"seed_40",display_name:"Leo Ferreira",username:"leoferreira",tier:"Scout",influence_score:2339,avatar_color:"#FF4500",avatar_url:"",initials:"LF"},
+  {id:"seed_41",display_name:"Sofia Reyes",username:"sofiareyes305",tier:"Scout",influence_score:2044,avatar_color:"#FF3CAC",avatar_url:"",initials:"SR"},
+  {id:"seed_42",display_name:"Chase Walker",username:"chasewalker",tier:"Scout",influence_score:1712,avatar_color:"#B721FF",avatar_url:"",initials:"CW"},
+  {id:"seed_43",display_name:"Nadia Berger",username:"nadiaberger",tier:"Scout",influence_score:1609,avatar_color:"#00D4FF",avatar_url:"",initials:"NB"},
+  {id:"seed_44",display_name:"Finn O'Brien",username:"finnobrienfl",tier:"Scout",influence_score:1312,avatar_color:"#FF6B35",avatar_url:"",initials:"FO"},
+  {id:"seed_45",display_name:"Valentina Cruz",username:"valentinacruz",tier:"Scout",influence_score:993,avatar_color:"#FFD700",avatar_url:"",initials:"VC"},
+  {id:"seed_46",display_name:"Andre Baptiste",username:"andrebaptiste",tier:"Scout",influence_score:911,avatar_color:"#00EDB8",avatar_url:"",initials:"AB"},
+  {id:"seed_47",display_name:"Mia Torres",username:"miatorres_",tier:"Scout",influence_score:886,avatar_color:"#C8B4FF",avatar_url:"",initials:"MT"},
+  {id:"seed_48",display_name:"Oscar Lindqvist",username:"oscarlind",tier:"Scout",influence_score:694,avatar_color:"#FF4500",avatar_url:"",initials:"OL"},
+  {id:"seed_49",display_name:"Keisha Brown",username:"keishabrown",tier:"Scout",influence_score:512,avatar_color:"#FF3CAC",avatar_url:"",initials:"KB"},
+  {id:"seed_50",display_name:"Jaylen Davis",username:"jaylendavis",tier:"Scout",influence_score:309,avatar_color:"#B721FF",avatar_url:"",initials:"JD"},
+];
+
+
+function updateLeaderboardWidget() {
   const widget = document.getElementById('lb-list-widget');
   if (!widget) return;
 
@@ -808,6 +878,12 @@ async function updateLeaderboardWidget() {
     }
     users = Array.from(seen.values()).sort((a,b)=>(b.influence_score||0)-(a.influence_score||0));
   }
+
+  // ── Merge seed (demo) users so leaderboard always looks populated ──
+  SEED_USERS.forEach(s => {
+    if (!users.find(u => u.username === s.username)) users.push(s);
+  });
+  users.sort((a,b) => (b.influence_score||0) - (a.influence_score||0));
 
   // ── Always inject current user even if missing from API response ──
   if (currentUser && !users.find(u => u.id === currentUser.user_id || u.id === currentUser.id)) {

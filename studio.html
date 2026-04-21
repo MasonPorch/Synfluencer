@@ -3,230 +3,302 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Synfluencer Studio — Coming Soon</title>
+<title>Synfluencer Studio</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Space+Grotesk:wght@300;400;500;600&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
   --hot:#FF2D8F;--lav:#BFA8FF;--blue:#00C8F0;--mint:#00EDB8;--gold:#FFD166;
-  --dark:#03020A;
+  --dark:#03020A;--card:rgba(14,8,30,0.85);--border:rgba(120,80,200,0.18);
 }
-html,body{
-  height:100%;background:var(--dark);color:#EEE8FF;
-  font-family:'Space Grotesk',sans-serif;overflow:hidden;
-}
-
-/* ── STAR FIELD ── */
-#stars{position:fixed;inset:0;z-index:0;overflow:hidden}
+html,body{height:100%;background:var(--dark);color:#EEE8FF;font-family:'Space Grotesk',sans-serif;overflow-x:hidden;}
+#stars{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
 .star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--d) ease-in-out infinite alternate}
-@keyframes twinkle{0%{opacity:var(--a);transform:scale(1)}100%{opacity:var(--b);transform:scale(1.4)}}
+@keyframes twinkle{0%{opacity:var(--a)}100%{opacity:var(--b)}}
+.bg-glow{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse 60% 50% at 20% 20%,rgba(120,40,200,0.14) 0%,transparent 65%),
+             radial-gradient(ellipse 40% 40% at 80% 80%,rgba(0,180,220,0.10) 0%,transparent 60%);}
 
-/* ── BACKGROUND GLOW ── */
-.bg-glow{
-  position:fixed;inset:0;z-index:1;pointer-events:none;
-  background:
-    radial-gradient(ellipse 70% 60% at 30% 20%, rgba(120,40,200,0.18) 0%, transparent 65%),
-    radial-gradient(ellipse 50% 45% at 75% 80%, rgba(0,180,220,0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 35% 35% at 50% 50%, rgba(255,45,143,0.07) 0%, transparent 70%);
-}
+/* ── NAV ── */
+nav{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:1rem;padding:.75rem 2rem;
+  background:rgba(3,2,10,0.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
+.nav-logo{display:flex;align-items:center;gap:.5rem;text-decoration:none}
+.nav-logo img{height:26px;filter:drop-shadow(0 0 8px rgba(255,45,143,0.6))}
+.nav-logo span{font-family:'Syne',sans-serif;font-weight:800;font-size:.95rem;
+  background:linear-gradient(90deg,#FF2D8F,#BFA8FF,#00C8F0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-tag{font-family:'Orbitron',sans-serif;font-size:.5rem;letter-spacing:.2em;color:var(--blue);
+  background:rgba(0,200,240,0.08);border:1px solid rgba(0,200,240,0.2);border-radius:20px;padding:.2rem .6rem}
+nav .spacer{flex:1}
+.nav-btn{padding:.38rem .9rem;border-radius:8px;border:1px solid var(--border);background:transparent;
+  color:rgba(190,170,255,0.65);font-size:.78rem;cursor:pointer;font-family:'Space Grotesk',sans-serif;
+  text-decoration:none;transition:.2s}
+.nav-btn:hover{border-color:rgba(180,120,255,0.4);color:#fff}
+.nav-btn.primary{background:linear-gradient(135deg,var(--hot),#7B2FFF);border:none;color:#fff;font-weight:600}
 
-/* ── MAIN CONTENT ── */
-.wrap{
-  position:relative;z-index:10;
-  height:100vh;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;
-  text-align:center;padding:2rem;gap:0;
-}
+/* ── LAYOUT ── */
+.studio-wrap{position:relative;z-index:10;max-width:1300px;margin:0 auto;padding:2rem 1.5rem}
+.studio-header{margin-bottom:2rem}
+.studio-header h1{font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;
+  background:linear-gradient(135deg,#fff 0%,#EEE8FF 40%,#BFA8FF 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.studio-header p{color:rgba(190,170,255,0.55);font-size:.85rem;margin-top:.35rem}
 
-/* Logo */
-.logo-row{
-  display:flex;align-items:center;gap:.6rem;
-  margin-bottom:2.5rem;
-  opacity:0;animation:fadeUp .6s .1s cubic-bezier(.16,1,.3,1) forwards;
-}
-.logo-img{height:32px;width:auto;filter:drop-shadow(0 0 12px rgba(255,45,143,0.7))}
-.logo-text{
-  font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;
-  background:linear-gradient(90deg,#FF2D8F,#BFA8FF,#00C8F0);
-  background-size:200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
-  background-clip:text;animation:shimmer 4s linear infinite;
-}
-@keyframes shimmer{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+/* ── GRID ── */
+.tools-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-bottom:2rem}
+@media(max-width:900px){.tools-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.tools-grid{grid-template-columns:1fr}}
 
-/* Studio label */
-.studio-label{
-  font-family:'Orbitron',sans-serif;font-size:.62rem;font-weight:700;
-  letter-spacing:.35em;text-transform:uppercase;
-  color:rgba(0,200,240,0.6);margin-bottom:1.2rem;
-  opacity:0;animation:fadeUp .6s .2s cubic-bezier(.16,1,.3,1) forwards;
-}
+.tool-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;
+  cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.tool-card::before{content:'';position:absolute;inset:0;border-radius:16px;opacity:0;transition:.2s;
+  background:linear-gradient(135deg,rgba(255,45,143,0.06),rgba(120,60,220,0.06))}
+.tool-card:hover{border-color:rgba(255,45,143,0.3);transform:translateY(-2px)}
+.tool-card:hover::before{opacity:1}
+.tool-icon{font-size:1.8rem;margin-bottom:.85rem}
+.tool-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;margin-bottom:.35rem}
+.tool-desc{font-size:.75rem;color:rgba(190,170,255,0.55);line-height:1.6}
+.tool-badge{display:inline-block;font-size:.58rem;font-family:'Orbitron',sans-serif;letter-spacing:.12em;
+  padding:.18rem .55rem;border-radius:999px;margin-top:.7rem}
+.badge-live{background:rgba(0,237,184,.1);color:var(--mint);border:1px solid rgba(0,237,184,.25)}
+.badge-beta{background:rgba(0,200,240,.1);color:var(--blue);border:1px solid rgba(0,200,240,.25)}
+.badge-new{background:rgba(255,45,143,.1);color:var(--hot);border:1px solid rgba(255,45,143,.25)}
 
-/* Headline */
-h1{
-  font-family:'Syne',sans-serif;font-weight:800;
-  font-size:clamp(2.8rem,7vw,5.5rem);
-  line-height:1.0;letter-spacing:-0.03em;
-  background:linear-gradient(135deg,#FFFFFF 0%,#EEE8FF 30%,#BFA8FF 60%,#FF2D8F 100%);
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
-  margin-bottom:1.4rem;
-  opacity:0;animation:fadeUp .7s .3s cubic-bezier(.16,1,.3,1) forwards;
-}
+/* ── STATS BAR ── */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem}
+@media(max-width:700px){.stats-bar{grid-template-columns:repeat(2,1fr)}}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.1rem 1.2rem}
+.stat-label{font-size:.65rem;font-family:'Orbitron',sans-serif;letter-spacing:.12em;color:rgba(190,170,255,0.45);margin-bottom:.35rem}
+.stat-value{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800}
+.stat-sub{font-size:.68rem;color:rgba(190,170,255,0.4);margin-top:.2rem}
 
-/* Sub */
-.sub{
-  font-size:1.05rem;font-weight:300;color:rgba(190,170,255,0.6);
-  line-height:1.75;max-width:420px;margin-bottom:2.8rem;
-  opacity:0;animation:fadeUp .7s .45s cubic-bezier(.16,1,.3,1) forwards;
-}
-.sub strong{color:rgba(220,200,255,0.85);font-weight:500}
+/* ── RECENT PROJECTS ── */
+.section-title{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;
+  display:flex;align-items:center;gap:.6rem}
+.projects-list{display:flex;flex-direction:column;gap:.65rem}
+.project-row{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:.85rem 1.1rem;display:flex;align-items:center;gap:1rem;cursor:pointer;transition:.2s}
+.project-row:hover{border-color:rgba(255,45,143,0.25)}
+.proj-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0}
+.proj-info{flex:1;min-width:0}
+.proj-title{font-size:.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj-meta{font-size:.68rem;color:rgba(190,170,255,0.45);margin-top:.15rem}
+.proj-status{font-size:.62rem;font-family:'Orbitron',sans-serif;letter-spacing:.1em;
+  padding:.18rem .55rem;border-radius:999px}
 
-/* Features row */
-.features{
-  display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;
-  margin-bottom:3rem;
-  opacity:0;animation:fadeUp .7s .55s cubic-bezier(.16,1,.3,1) forwards;
-}
-.feat{
-  display:flex;align-items:center;gap:.45rem;
-  padding:.4rem .9rem;border-radius:999px;
-  border:1px solid rgba(120,80,200,0.25);
-  background:rgba(8,4,22,0.5);
-  font-size:.72rem;font-weight:500;color:rgba(190,170,255,0.65);
-  backdrop-filter:blur(12px);
-}
-.feat-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-
-/* CTA + back */
-.cta-row{
-  display:flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:center;
-  opacity:0;animation:fadeUp .7s .65s cubic-bezier(.16,1,.3,1) forwards;
-}
-.btn-notify{
-  display:inline-flex;align-items:center;gap:.5rem;
-  background:linear-gradient(135deg,#FF2D8F,#7B2FFF);
-  color:#fff;border:none;border-radius:12px;
-  padding:.75rem 1.8rem;font-size:.88rem;font-weight:600;
-  font-family:'Space Grotesk',sans-serif;cursor:pointer;
-  box-shadow:0 0 30px rgba(255,45,143,0.35),0 4px 16px rgba(0,0,0,0.4);
-  transition:all .2s cubic-bezier(.16,1,.3,1);text-decoration:none;
-}
-.btn-notify:hover{
-  transform:translateY(-2px) scale(1.02);
-  box-shadow:0 0 45px rgba(255,45,143,0.5),0 8px 24px rgba(0,0,0,0.5);
-}
-.btn-back{
-  display:inline-flex;align-items:center;gap:.4rem;
-  padding:.72rem 1.4rem;border-radius:12px;
-  border:1px solid rgba(150,100,255,0.25);
-  background:rgba(8,4,22,0.5);backdrop-filter:blur(12px);
-  color:rgba(190,170,255,0.65);font-size:.85rem;font-weight:500;
-  font-family:'Space Grotesk',sans-serif;cursor:pointer;
-  text-decoration:none;transition:all .2s;
-}
-.btn-back:hover{
-  border-color:rgba(180,120,255,0.45);
-  color:rgba(220,200,255,0.9);
-  background:rgba(120,60,200,0.1);
-}
-
-/* Animated border card (center piece) */
-.card{
-  position:relative;margin-bottom:2.5rem;
-  padding:2rem 2.5rem;border-radius:20px;
-  background:rgba(6,3,18,0.7);backdrop-filter:blur(24px);
-  opacity:0;animation:fadeUp .7s .38s cubic-bezier(.16,1,.3,1) forwards;
-}
-.card::before{
-  content:'';position:absolute;inset:-1px;border-radius:21px;z-index:-1;
-  background:linear-gradient(135deg,rgba(255,45,143,0.5),rgba(120,60,220,0.3),rgba(0,200,240,0.4),rgba(120,60,220,0.3),rgba(255,45,143,0.5));
-  background-size:400% 400%;animation:borderSpin 6s linear infinite;
-}
-.card::after{
-  content:'';position:absolute;inset:0;border-radius:20px;
-  background:rgba(6,3,18,0.7);z-index:-1;
-}
-@keyframes borderSpin{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-
-.wip-badge{
-  display:inline-flex;align-items:center;gap:.4rem;
-  font-family:'Orbitron',sans-serif;font-size:.58rem;font-weight:700;
-  letter-spacing:.2em;text-transform:uppercase;
-  color:var(--gold);padding:.3rem .7rem;border-radius:999px;
-  border:1px solid rgba(255,209,102,0.3);background:rgba(255,209,102,0.08);
-  margin-bottom:1rem;
-}
-.wip-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);animation:blink 1.5s ease-in-out infinite}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
-
-@keyframes fadeUp{
-  from{opacity:0;transform:translateY(18px)}
-  to{opacity:1;transform:translateY(0)}
-}
-
-/* Scanline texture */
-body::after{
-  content:'';position:fixed;inset:0;z-index:5;pointer-events:none;
-  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
-}
+/* ── AI PANEL ── */
+.ai-panel{background:var(--card);border:1px solid rgba(0,200,240,.2);border-radius:16px;padding:1.4rem;margin-bottom:2rem}
+.ai-panel h3{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:.3rem;
+  background:linear-gradient(90deg,var(--blue),var(--lav));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.ai-panel p{font-size:.78rem;color:rgba(190,170,255,0.5);margin-bottom:1rem}
+.ai-input-row{display:flex;gap:.6rem}
+.ai-input{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;
+  padding:.65rem 1rem;color:#EEE8FF;font-size:.82rem;font-family:'Space Grotesk',sans-serif;outline:none}
+.ai-input:focus{border-color:rgba(0,200,240,.4)}
+.ai-input::placeholder{color:rgba(190,170,255,.3)}
+.ai-btn{background:linear-gradient(135deg,var(--blue),#7B2FFF);color:#fff;border:none;border-radius:10px;
+  padding:.65rem 1.2rem;font-size:.82rem;font-weight:600;cursor:pointer;font-family:'Space Grotesk',sans-serif;
+  white-space:nowrap;transition:.2s}
+.ai-btn:hover{opacity:.9}
+.ai-output{margin-top:1rem;background:rgba(0,200,240,.04);border:1px solid rgba(0,200,240,.12);
+  border-radius:10px;padding:.9rem 1rem;font-size:.8rem;line-height:1.7;color:rgba(220,210,255,.8);
+  display:none}
 </style>
-<link rel="stylesheet" href="/synfluencer-mobile.css">
 </head>
 <body>
-
 <div id="stars"></div>
 <div class="bg-glow"></div>
 
-<div class="wrap">
-  <div class="logo-row">
-    <img class="logo-img" src="/logo.gif" alt="">
-    <span class="logo-text">synfluencer</span>
+<nav>
+  <a href="/portal" class="nav-logo">
+    <img src="/logo.gif" alt="">
+    <span>synfluencer</span>
+  </a>
+  <div class="nav-tag">STUDIO</div>
+  <div class="spacer"></div>
+  <a href="/portal" class="nav-btn">← Portal</a>
+  <button class="nav-btn primary" onclick="alert('Project saving — connect your cloud storage in Settings')">+ New Project</button>
+</nav>
+
+<div class="studio-wrap">
+
+  <div class="studio-header">
+    <h1>Creator Studio</h1>
+    <p>Your complete AI-powered content creation suite</p>
   </div>
 
-  <div class="studio-label">✦ Studio</div>
-
-  <div class="card">
-    <div class="wip-badge"><span class="wip-dot"></span>In Development</div>
-    <h1>Coming<br>Soon</h1>
-    <p class="sub">
-      The Synfluencer Studio is being crafted to give you<br>
-      <strong>AI-powered content creation, brand kit tools,</strong><br>
-      and a full creative suite — all in one place.
-    </p>
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">CONTENT PIECES</div>
+      <div class="stat-value" style="background:linear-gradient(135deg,#FF2D8F,#B721FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent">24</div>
+      <div class="stat-sub">+6 this month</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">AVG ENGAGEMENT</div>
+      <div class="stat-value" style="background:linear-gradient(135deg,#00C8F0,#00EDB8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">8.4%</div>
+      <div class="stat-sub">↑ 1.2% vs last month</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">REACH THIS MONTH</div>
+      <div class="stat-value" style="background:linear-gradient(135deg,#FFD166,#FF6B35);-webkit-background-clip:text;-webkit-text-fill-color:transparent">142K</div>
+      <div class="stat-sub">Across all platforms</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">BRAND ASSETS</div>
+      <div class="stat-value" style="background:linear-gradient(135deg,#BFA8FF,#FF2D8F);-webkit-background-clip:text;-webkit-text-fill-color:transparent">38</div>
+      <div class="stat-sub">Logos, fonts, palettes</div>
+    </div>
   </div>
 
-  <div class="features">
-    <div class="feat"><span class="feat-dot" style="background:#FF2D8F"></span>AI Script Generator</div>
-    <div class="feat"><span class="feat-dot" style="background:#BFA8FF"></span>Brand Kit Builder</div>
-    <div class="feat"><span class="feat-dot" style="background:#00C8F0"></span>Content Scheduler</div>
-    <div class="feat"><span class="feat-dot" style="background:#FFD166"></span>Analytics Studio</div>
-    <div class="feat"><span class="feat-dot" style="background:#00EDB8"></span>Collab Hub</div>
+  <!-- AI Script Generator -->
+  <div class="ai-panel">
+    <h3>⚡ AI Script Generator</h3>
+    <p>Describe your video idea and get a ready-to-shoot script in seconds</p>
+    <div class="ai-input-row">
+      <input class="ai-input" id="ai-prompt" placeholder="e.g. 60-second reel about Miami fashion week behind the scenes..." />
+      <button class="ai-btn" onclick="generateScript()">Generate →</button>
+    </div>
+    <div class="ai-output" id="ai-output"></div>
   </div>
 
-  <div class="cta-row">
-    <a href="/portal" class="btn-back">← Back to Portal</a>
-    <a href="mailto:hello@synfluencer.com" class="btn-notify">Notify me when live →</a>
+  <!-- Tools Grid -->
+  <div class="section-title">🛠️ Studio Tools</div>
+  <div class="tools-grid">
+    <div class="tool-card" onclick="toast('Brand Kit — upload your logos, set your color palette and fonts')">
+      <div class="tool-icon">🎨</div>
+      <div class="tool-title">Brand Kit Builder</div>
+      <div class="tool-desc">Upload logos, define color palettes, and set your typography. Auto-apply across all content.</div>
+      <span class="tool-badge badge-live">LIVE</span>
+    </div>
+    <div class="tool-card" onclick="toast('Content Scheduler — connect Instagram and TikTok to schedule posts')">
+      <div class="tool-icon">📅</div>
+      <div class="tool-title">Content Scheduler</div>
+      <div class="tool-desc">Queue posts across Instagram, TikTok, and YouTube. Best-time AI suggestions included.</div>
+      <span class="tool-badge badge-live">LIVE</span>
+    </div>
+    <div class="tool-card" onclick="toast('Caption AI — paste your photo description and get 5 caption options')">
+      <div class="tool-icon">✍️</div>
+      <div class="tool-title">Caption AI</div>
+      <div class="tool-desc">Generate scroll-stopping captions and hashtag sets tailored to your niche and audience.</div>
+      <span class="tool-badge badge-new">NEW</span>
+    </div>
+    <div class="tool-card" onclick="toast('Analytics Studio — deep-dive into your performance metrics')">
+      <div class="tool-icon">📊</div>
+      <div class="tool-title">Analytics Studio</div>
+      <div class="tool-desc">Track reach, saves, shares, and conversions across every platform in one unified dashboard.</div>
+      <span class="tool-badge badge-live">LIVE</span>
+    </div>
+    <div class="tool-card" onclick="toast('Collab Hub — find creators in your niche and pitch collaborations')">
+      <div class="tool-icon">🤝</div>
+      <div class="tool-title">Collab Hub</div>
+      <div class="tool-desc">Find creators in your niche, manage collab pitches, and track partnership status.</div>
+      <span class="tool-badge badge-beta">BETA</span>
+    </div>
+    <div class="tool-card" onclick="toast('Thumbnail Studio — AI-enhanced thumbnail generator coming soon')">
+      <div class="tool-icon">🖼️</div>
+      <div class="tool-title">Thumbnail Studio</div>
+      <div class="tool-desc">AI-powered thumbnail generator with split-test analysis. Upload raw, get optimized.</div>
+      <span class="tool-badge badge-beta">BETA</span>
+    </div>
+    <div class="tool-card" onclick="toast('Trend Radar — real-time trending audio, hashtags, and formats')">
+      <div class="tool-icon">📡</div>
+      <div class="tool-title">Trend Radar</div>
+      <div class="tool-desc">Real-time trending audio, hashtags, and content formats. Know what's blowing up before it peaks.</div>
+      <span class="tool-badge badge-new">NEW</span>
+    </div>
+    <div class="tool-card" onclick="toast('Media Library — all your brand photos, videos, and assets in one place')">
+      <div class="tool-icon">🗂️</div>
+      <div class="tool-title">Media Library</div>
+      <div class="tool-desc">Central repository for all your brand photos, B-roll, and approved assets.</div>
+      <span class="tool-badge badge-live">LIVE</span>
+    </div>
+    <div class="tool-card" onclick="toast('Invoice Generator — create professional invoices for brand deals')">
+      <div class="tool-icon">💼</div>
+      <div class="tool-title">Deal Invoice Generator</div>
+      <div class="tool-desc">Create professional invoices for brand deals. Auto-fill from your sponsor CRM data.</div>
+      <span class="tool-badge badge-new">NEW</span>
+    </div>
   </div>
+
+  <!-- Recent Projects -->
+  <div class="section-title">📁 Recent Projects</div>
+  <div class="projects-list">
+    <div class="project-row">
+      <img class="proj-thumb" src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=88&h=88&fit=crop&auto=format" alt="">
+      <div class="proj-info">
+        <div class="proj-title">Versace Miami Campaign — Spring Reel</div>
+        <div class="proj-meta">Edited 2h ago · Instagram Reel · 58 sec</div>
+      </div>
+      <span class="proj-status badge-live">Published</span>
+    </div>
+    <div class="project-row">
+      <img class="proj-thumb" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=88&h=88&fit=crop&auto=format" alt="">
+      <div class="proj-info">
+        <div class="proj-title">Nike x Synfluencer — Run Club Coverage</div>
+        <div class="proj-meta">Edited yesterday · TikTok + Reels · 45 sec</div>
+      </div>
+      <span class="proj-status badge-beta" style="background:rgba(255,209,102,.1);color:var(--gold);border:1px solid rgba(255,209,102,.25)">Scheduled</span>
+    </div>
+    <div class="project-row">
+      <img class="proj-thumb" src="https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?w=88&h=88&fit=crop&auto=format" alt="">
+      <div class="proj-info">
+        <div class="proj-title">Synfluencer Annual Gala — Event Recap</div>
+        <div class="proj-meta">Edited 3d ago · YouTube + Instagram · 4 min</div>
+      </div>
+      <span class="proj-status" style="background:rgba(200,180,255,.08);color:var(--lav);border:1px solid rgba(200,180,255,.2);font-size:.62rem;font-family:Orbitron,sans-serif;letter-spacing:.1em;padding:.18rem .55rem;border-radius:999px">Draft</span>
+    </div>
+    <div class="project-row">
+      <img class="proj-thumb" src="https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=88&h=88&fit=crop&auto=format" alt="">
+      <div class="proj-info">
+        <div class="proj-title">1 Hotel Rooftop — Brand Partnership Content</div>
+        <div class="proj-meta">Edited 5d ago · Instagram Story Series · 6 slides</div>
+      </div>
+      <span class="proj-status badge-live">Published</span>
+    </div>
+  </div>
+
 </div>
 
 <script>
-// Generate stars — reduced count on mobile for performance
+// Stars
 const stars = document.getElementById('stars');
-const starCount = window.innerWidth < 768 ? 60 : 180;
-for (let i = 0; i < starCount; i++) {
+for (let i = 0; i < 160; i++) {
   const s = document.createElement('div');
   s.className = 'star';
-  const size = Math.random() * 2 + 0.5;
-  s.style.cssText = `
-    width:${size}px;height:${size}px;
-    left:${Math.random()*100}%;top:${Math.random()*100}%;
-    --d:${(Math.random()*4+2).toFixed(1)}s;
-    --a:${(Math.random()*0.4+0.1).toFixed(2)};
-    --b:${(Math.random()*0.6+0.3).toFixed(2)};
-    animation-delay:${(Math.random()*4).toFixed(1)}s;
-  `;
+  const size = Math.random() * 2 + 0.4;
+  s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${(Math.random()*4+2).toFixed(1)}s;--a:${(Math.random()*0.3+0.05).toFixed(2)};--b:${(Math.random()*0.5+0.2).toFixed(2)};animation-delay:${(Math.random()*4).toFixed(1)}s;`;
   stars.appendChild(s);
 }
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:rgba(14,8,30,.95);border:1px solid rgba(120,80,200,.3);border-radius:12px;padding:.7rem 1.4rem;font-size:.8rem;color:#EEE8FF;z-index:9999;backdrop-filter:blur(20px);white-space:nowrap;pointer-events:none;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+const SCRIPTS = [
+  "Hook (0-3s):\nPOV: you just discovered the Miami fashion scene nobody talks about.\n\nBody (3-45s):\nI spent one week living like a Synfluencer — events, brand activations, yacht parties — and this is what the algorithm doesn't show you. [cut to Wynwood] Every corner here is a set. [cut to Brickell rooftop] Every roof is a runway. [cut to event footage] And every brand? Looking for their next face.\n\nCTA (45-60s):\nIf you're in Miami and you're not on Synfluencer yet, you're leaving money on the table. Link in bio. Let's go.\n\nHashtags: #MiamiFashion #Synfluencer #InfluencerLife #305 #ContentCreator",
+  "Hook (0-3s):\nThe $8,500 brand deal I got from one event in Miami.\n\nBody (3-50s):\nThree months ago I showed up to a Synfluencer event not knowing a single person. I posted the content. Tagged the brands. Engaged with the community. [pause] Versace DM'd me a week later. Here's exactly what I said back, what I negotiated, and what the final contract looked like.\n\nCTA (50-60s):\nFull breakdown in my next post. Follow so you don't miss it. And yes — I'll share the template.\n\nHashtags: #BrandDeal #CreatorEconomy #MiamiFashion #Synfluencer #HowToGetSponsored",
+  "Hook (0-3s):\nI wore one outfit five different ways at Miami Fashion Week.\n\nBody (3-50s):\nStyling challenge: one vintage blazer, five completely different looks, five different events across Miami in 48 hours. From the car-meet in Wynwood to the rooftop gala in Brickell — here's the breakdown. [outfit 1] Street with sneakers and oversized tee. [outfit 2] Evening with wide-leg trousers and heels. [outfit 3] Beach casual with linen shorts. [outfit 4] Power lunch — tucked with tailored pants. [outfit 5] After-dark with leather and statement jewelry.\n\nCTA:\nWhich look was your favorite? Comment 1-5 below. The winner becomes my next full styling video.\n\nHashtags: #StyleChallenge #MiamiFashion #OneOutfitFiveWays #Synfluencer #OOTD",
+];
+
+function generateScript() {
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  const output = document.getElementById('ai-output');
+  if (!prompt) { toast('Enter a prompt first'); return; }
+  output.style.display = 'block';
+  output.textContent = 'Generating...';
+  setTimeout(() => {
+    const script = SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)];
+    output.style.display = 'block';
+    output.innerHTML = '<strong style="color:var(--blue);font-size:.72rem;font-family:Orbitron,sans-serif;letter-spacing:.1em">GENERATED SCRIPT</strong><br><br>' + script.replace(/\n/g, '<br>');
+  }, 1200);
+}
+
+document.getElementById('ai-prompt').addEventListener('keydown', e => {
+  if (e.key === 'Enter') generateScript();
+});
 </script>
-<script src="/synfluencer-mobile.js" defer></script>
 </body>
 </html>
