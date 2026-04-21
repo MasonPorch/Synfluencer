@@ -501,6 +501,33 @@ def startup():
     finally:
         db.close()
 
+    # ── SEED SPONSORS FOR MasonPorch (rimfinh@gmail.com) ──
+    db = SessionLocal()
+    try:
+        mason = db.query(User).filter(User.email == "rimfinh@gmail.com").first()
+        if mason and db.query(Sponsor).filter(Sponsor.owner_id == mason.id).count() == 0:
+            seed_sponsors = [
+                Sponsor(owner_id=mason.id, company="Versace",        category="Luxury Fashion",    initials="VE", logo_color="rgba(255,215,0,.15)",   logo_text_color="#FFD700", deal_summary="Brand ambassador · $8,500/mo",  status="active",  platform="Via Synfluencer", notes="Quarterly campaign, Miami Fashion Week activation"),
+                Sponsor(owner_id=mason.id, company="Nike",           category="Sportswear",        initials="NK", logo_color="rgba(255,60,172,.12)",   logo_text_color="var(--hot)", deal_summary="Content creator · $4,200/mo", status="active",  platform="Via Synfluencer", notes="Footwear & apparel UGC, 4 posts/month"),
+                Sponsor(owner_id=mason.id, company="Revolve",        category="Fashion Retail",    initials="RV", logo_color="rgba(183,33,255,.12)",   logo_text_color="#B721FF", deal_summary="Affiliate partner · $2,800/mo",  status="active",  platform="Via Synfluencer", notes="Event coverage + product seeding"),
+                Sponsor(owner_id=mason.id, company="Red Bull",       category="Energy / Events",   initials="RB", logo_color="rgba(255,69,0,.12)",     logo_text_color="#FF4500", deal_summary="Event sponsor · $3,600 flat",    status="active",  platform="Direct",          notes="Synfluencer Run Club & hackathon sponsorship"),
+                Sponsor(owner_id=mason.id, company="Dior Beauty",    category="Beauty",            initials="DB", logo_color="rgba(200,180,255,.12)",  logo_text_color="var(--lav)", deal_summary="Brand gifting + $1,900/mo",   status="pend",    platform="Via Synfluencer", notes="Awaiting contract sign-off — campaign starts Q3"),
+                Sponsor(owner_id=mason.id, company="Porsche Miami",  category="Automotive",        initials="PM", logo_color="rgba(0,212,255,.12)",    logo_text_color="#00D4FF", deal_summary="Event activation · $5,000 flat", status="active",  platform="Direct",          notes="Exotic showcase car-meet activation"),
+                Sponsor(owner_id=mason.id, company="1 Hotel",        category="Hospitality",       initials="1H", logo_color="rgba(0,237,184,.12)",    logo_text_color="var(--mint)", deal_summary="Hosted stay + $1,200/mo",    status="active",  platform="Via Synfluencer", notes="South Beach rooftop events, Instagram coverage"),
+                Sponsor(owner_id=mason.id, company="MIAMI Magazine",  category="Media",            initials="MM", logo_color="rgba(255,209,102,.12)",  logo_text_color="#FFD166", deal_summary="Feature placement · $750/mo",    status="open",    platform="Direct",          notes="Quarterly editorial feature, 2 issues confirmed"),
+                Sponsor(owner_id=mason.id, company="FashionNova",    category="Fast Fashion",      initials="FN", logo_color="rgba(255,60,172,.12)",   logo_text_color="var(--hot)", deal_summary="Collab drops · $2,100/mo",    status="active",  platform="Via Synfluencer", notes="Monthly drop collab, TikTok + Instagram"),
+                Sponsor(owner_id=mason.id, company="Bumble BFF",     category="Tech / Social",     initials="BB", logo_color="rgba(255,215,0,.12)",    logo_text_color="#FFD700", deal_summary="Campaign · $1,500 flat",         status="done",    platform="Via Synfluencer", notes="Miami launch event coverage — completed"),
+            ]
+            for sp in seed_sponsors:
+                db.add(sp)
+            db.commit()
+            print("[SEED] Sponsors seeded for MasonPorch")
+    except Exception as e:
+        print(f"[SEED SPONSORS ERROR] {e}")
+        db.rollback()
+    finally:
+        db.close()
+
 # ── STATIC ──
 @app.get("/")
 def home(): return FileResponse("/app/synfluencer.html")
