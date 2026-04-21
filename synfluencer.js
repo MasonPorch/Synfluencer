@@ -797,7 +797,7 @@ const SEED_USERS = [
 ];
 
 
-function updateLeaderboardWidget() {
+async function updateLeaderboardWidget() {
   const widget = document.getElementById('lb-list-widget');
   if (!widget) return;
 
