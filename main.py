@@ -720,11 +720,48 @@ async def delete_post(post_id: int, u: User = Depends(get_current_user), db: Ses
 # SPONSORS
 # ══════════════════════════════════════════════
 
+def _seed_sponsors_for_user(user_id: int, db):
+    """Seed demo sponsors for MasonPorch account."""
+    seed_list = [
+        dict(company="Versace",       category="Luxury Fashion",   initials="VE", logo_color="rgba(255,215,0,.15)",  logo_text_color="#FFD700",      deal_summary="Brand ambassador · $8,500/mo",  status="active", platform="Via Synfluencer", notes="Miami Fashion Week campaign (seed)"),
+        dict(company="Nike",          category="Sportswear",       initials="NK", logo_color="rgba(255,60,172,.12)", logo_text_color="var(--hot)",    deal_summary="Content creator · $4,200/mo",   status="active", platform="Via Synfluencer", notes="Footwear & apparel UGC, 4 posts/month (seed)"),
+        dict(company="Revolve",       category="Fashion Retail",   initials="RV", logo_color="rgba(183,33,255,.12)", logo_text_color="#B721FF",       deal_summary="Affiliate partner · $2,800/mo", status="active", platform="Via Synfluencer", notes="Event coverage + product seeding (seed)"),
+        dict(company="Red Bull",      category="Energy / Events",  initials="RB", logo_color="rgba(255,69,0,.12)",   logo_text_color="#FF4500",       deal_summary="Event sponsor · $3,600 flat",   status="active", platform="Direct",          notes="Run Club & hackathon sponsorship (seed)"),
+        dict(company="Dior Beauty",   category="Beauty",           initials="DB", logo_color="rgba(200,180,255,.12)",logo_text_color="var(--lav)",    deal_summary="Brand gifting + $1,900/mo",     status="pend",   platform="Via Synfluencer", notes="Awaiting contract sign-off Q3 (seed)"),
+        dict(company="Porsche Miami", category="Automotive",       initials="PM", logo_color="rgba(0,212,255,.12)",  logo_text_color="#00D4FF",       deal_summary="Event activation · $5,000 flat",status="active", platform="Direct",          notes="Exotic showcase car-meet activation (seed)"),
+        dict(company="1 Hotel",       category="Hospitality",      initials="1H", logo_color="rgba(0,237,184,.12)",  logo_text_color="var(--mint)",   deal_summary="Hosted stay + $1,200/mo",       status="active", platform="Via Synfluencer", notes="South Beach rooftop events coverage (seed)"),
+        dict(company="MIAMI Magazine",category="Media",            initials="MM", logo_color="rgba(255,209,102,.12)",logo_text_color="#FFD166",       deal_summary="Feature placement · $750/mo",   status="open",   platform="Direct",          notes="Quarterly editorial feature (seed)"),
+        dict(company="FashionNova",   category="Fast Fashion",     initials="FN", logo_color="rgba(255,60,172,.12)", logo_text_color="var(--hot)",    deal_summary="Collab drops · $2,100/mo",      status="active", platform="Via Synfluencer", notes="Monthly drop collab TikTok + Instagram (seed)"),
+        dict(company="Bumble BFF",    category="Tech / Social",    initials="BB", logo_color="rgba(255,215,0,.12)",  logo_text_color="#FFD700",       deal_summary="Campaign · $1,500 flat",        status="done",   platform="Via Synfluencer", notes="Miami launch event — completed (seed)"),
+    ]
+    # Remove old seeds
+    db.query(Sponsor).filter(
+        Sponsor.owner_id == user_id,
+        Sponsor.notes.like("%(seed)%")
+    ).delete(synchronize_session=False)
+    for s in seed_list:
+        db.add(Sponsor(owner_id=user_id, **s))
+    db.commit()
+
 @app.get("/api/sponsors")
 def list_sponsors(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Auto-seed demo sponsors for MasonPorch if they have none
+    if u.email == "rimfinh@gmail.com" and db.query(Sponsor).filter(Sponsor.owner_id == u.id).count() == 0:
+        try:
+            _seed_sponsors_for_user(u.id, db)
+        except Exception as e:
+            print(f"[SEED SPONSORS] {e}")
     sponsors = db.query(Sponsor).filter(Sponsor.owner_id == u.id)\
                  .order_by(Sponsor.created_at.desc()).all()
     return [fmt_sponsor(s) for s in sponsors]
+
+@app.post("/api/admin/seed-sponsors")
+def seed_sponsors_endpoint(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Force re-seed sponsors for MasonPorch. Can be called any time."""
+    if u.email != "rimfinh@gmail.com" and not u.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    _seed_sponsors_for_user(u.id, db)
+    return {"seeded": True, "count": 10}
 
 @app.post("/api/sponsors", status_code=201)
 def create_sponsor(req: SponsorCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
