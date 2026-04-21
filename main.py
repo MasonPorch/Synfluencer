@@ -505,9 +505,16 @@ def startup():
     db = SessionLocal()
     try:
         mason = db.query(User).filter(User.email == "rimfinh@gmail.com").first()
-        if mason and db.query(Sponsor).filter(Sponsor.owner_id == mason.id).count() == 0:
+        if mason:
+            # Always re-seed — delete existing seed sponsors first
+            db.query(Sponsor).filter(
+                Sponsor.owner_id == mason.id,
+                Sponsor.notes.like("%(seed)%")
+            ).delete(synchronize_session=False)
+            db.commit()
+        if mason:
             seed_sponsors = [
-                Sponsor(owner_id=mason.id, company="Versace",        category="Luxury Fashion",    initials="VE", logo_color="rgba(255,215,0,.15)",   logo_text_color="#FFD700", deal_summary="Brand ambassador · $8,500/mo",  status="active",  platform="Via Synfluencer", notes="Quarterly campaign, Miami Fashion Week activation"),
+                Sponsor(owner_id=mason.id, company="Versace",        category="Luxury Fashion",    initials="VE", logo_color="rgba(255,215,0,.15)",   logo_text_color="#FFD700", deal_summary="Brand ambassador · $8,500/mo",  status="active",  platform="Via Synfluencer", notes="Quarterly campaign, Miami Fashion Week activation (seed)"),
                 Sponsor(owner_id=mason.id, company="Nike",           category="Sportswear",        initials="NK", logo_color="rgba(255,60,172,.12)",   logo_text_color="var(--hot)", deal_summary="Content creator · $4,200/mo", status="active",  platform="Via Synfluencer", notes="Footwear & apparel UGC, 4 posts/month"),
                 Sponsor(owner_id=mason.id, company="Revolve",        category="Fashion Retail",    initials="RV", logo_color="rgba(183,33,255,.12)",   logo_text_color="#B721FF", deal_summary="Affiliate partner · $2,800/mo",  status="active",  platform="Via Synfluencer", notes="Event coverage + product seeding"),
                 Sponsor(owner_id=mason.id, company="Red Bull",       category="Energy / Events",   initials="RB", logo_color="rgba(255,69,0,.12)",     logo_text_color="#FF4500", deal_summary="Event sponsor · $3,600 flat",    status="active",  platform="Direct",          notes="Synfluencer Run Club & hackathon sponsorship"),
