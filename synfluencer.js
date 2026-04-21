@@ -1417,20 +1417,22 @@ function bookEvent(btn, name, pts) {
 /* ══════════════════════════════════════════════
    SPONSORS PANEL — real API
 ══════════════════════════════════════════════ */
-async function loadSponsors() {
-  const grid = document.getElementById('sponsorGrid');
-  if (!grid) return;
-  if (!currentUser) {
-    grid.innerHTML = '<div style="grid-column:1/-1;padding:2.5rem;text-align:center;font-size:.8rem;color:var(--muted)"><div style="font-size:1.8rem;margin-bottom:.6rem">🤝</div>Sign in to manage your brand deals.</div>';
-    return;
-  }
+async async function loadSponsors() {
+  if (!currentUser) return;
   try {
     const res = await fetch(API + '/api/sponsors', { headers: authHeaders() });
     if (!res.ok) throw new Error();
-    allSponsors = await res.json();
-    renderSponsors(allSponsors);
+    const data = await res.json();
+    allSponsors = data;
+    // Also store in userSponsors for renderCmdSponsors
+    if (typeof userSponsors !== 'undefined') {
+      userSponsors = data;
+    }
+    // Render to sponsorGrid if it exists (hub panel)
+    const grid = document.getElementById('sponsorGrid');
+    if (grid) renderSponsors(allSponsors);
   } catch(e) {
-    grid.innerHTML = '<div style="grid-column:1/-1;padding:2rem;text-align:center;font-size:.8rem;color:var(--muted)">Could not load sponsors.</div>';
+    console.warn('loadSponsors error:', e);
   }
 }
 
