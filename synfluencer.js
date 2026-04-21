@@ -1417,7 +1417,7 @@ function bookEvent(btn, name, pts) {
 /* ══════════════════════════════════════════════
    SPONSORS PANEL — real API
 ══════════════════════════════════════════════ */
-async async function loadSponsors() {
+async function loadSponsors() {
   if (!currentUser) return;
   try {
     const res = await fetch(API + '/api/sponsors', { headers: authHeaders() });
