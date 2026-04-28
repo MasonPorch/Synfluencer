@@ -1153,17 +1153,19 @@ input[type="submit"], input[type="button"] {
   padding:7rem 2.5rem 4rem;
   position:relative;z-index:2;
   text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
 }
 .neph-section .lbadge{margin-bottom:2.5rem;display:inline-block}
 
 /* outer flex: socbar LEFT, scene CENTER */
-.neph-outer{display:flex;align-items:center;justify-content:center;}
-
-/* social bar — vertical column to the left */
-  50%{box-shadow:0 0 18px rgba(0,0,0,.6),0 0 12px rgba(255,60,172,.35)}
+.neph-outer{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
 }
-.nsoc-x {background:#14171a;border:1px solid rgba(255,255,255,.18)}
-.nsoc-sc svg{width:15px;height:15px}
 
 /* scene — fixed size, position:relative, NO overflow:hidden */
 .neph-scene{
