@@ -393,18 +393,14 @@ body{ background:#0A0A0A; color:var(--txt); font-family:'DM Sans',sans-serif; ov
 
 /* ── MODALS ── */
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:10000;display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(6px);-webkit-overflow-scrolling:touch;overflow-y:auto}
-.modal{background:#111;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:2rem;width:100%;max-width:420px;position:relative;max-height:90dvh;max-height:90vh;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
-@media(max-width:600px){.modal{padding:1.4rem 1.2rem;border-radius:16px;max-height:calc(var(--real-vh,1vh)*92);max-height:92dvh;margin:auto}}
+.modal{background:#111;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:2rem;width:100%;max-width:420px;position:relative;max-height:90dvh;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
 .modal-close{position:absolute;top:1rem;right:1rem;background:rgba(255,255,255,.05);border:none;color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center}
 .modal-close:hover{background:rgba(255,255,255,.1);color:var(--txt)}
 .modal h3{font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:.35rem;color:var(--txt)}
 .modal p{font-size:.82rem;color:var(--muted);margin-bottom:1.4rem}
 .form-group{margin-bottom:1rem}
 .form-group label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:.4rem}
-.form-input{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:.65rem 1rem;font-size:1rem;color:var(--txt);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
-@media(min-width:601px){.form-input{font-size:.85rem}}
-.modal::-webkit-scrollbar{width:3px}
-.modal::-webkit-scrollbar-thumb{background:rgba(255,60,172,.3);border-radius:999px}
+.form-input{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:.65rem 1rem;font-size:.85rem;color:var(--txt);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
 .form-input::placeholder{color:var(--muted)}
 .form-input:focus{border-color:rgba(255,60,172,.4)}
 .modal-switch{text-align:center;font-size:.78rem;color:var(--muted);margin-top:1rem}
