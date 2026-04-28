@@ -1160,18 +1160,12 @@ input[type="submit"], input[type="button"] {
 .neph-section .lbadge{margin-bottom:2.5rem;display:inline-block}
 
 /* outer flex: socbar LEFT, scene CENTER */
-.neph-outer{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:100%;
-}
 
 /* scene — fixed size, position:relative, NO overflow:hidden */
 .neph-scene{
   position:relative;
   width:600px;height:680px;
-  flex-shrink:0;
+  margin:0 auto;
 }
 
 /* connector lines */
@@ -1248,8 +1242,7 @@ input[type="submit"], input[type="button"] {
 }
 
 @media(max-width:800px){
-  .neph-outer{display:flex;align-items:center;justify-content:center;}
-    .neph-scene{width:340px;height:420px}
+      .neph-scene{width:340px;height:420px}
   .np-top{top:18px; left:170px}
   .np-ul{ top:98px; left:88px}
   .np-ur{ top:98px; left:252px}
@@ -1571,15 +1564,7 @@ input[type="submit"], input[type="button"] {
 <!-- ══ NEPHILIM CONSTELLATION ══ -->
 <section class="neph-section" id="syndicate">
   <span class="lbadge">The Syndicate</span>
-  <div class="neph-outer">
-    <div class="neph-soc nsoc-yt" title="YouTube"><svg viewBox="0 0 24 24" fill="#fff"><path d="M23 7s-.3-2-1.2-2.7C20.7 3 12 3 12 3S3.3 3 2.2 4.3C1.3 5 1 7 1 7S.7 9.1.7 11.2v2c0 2.1.3 4.2.3 4.2s.3 2 1.2 2.7C3.3 21 12 21 12 21s8.7 0 9.8-1.1c.9-.7 1.2-2.7 1.2-2.7s.3-2.1.3-4.2v-2C23.3 9.1 23 7 23 7zm-13.5 8.5V8.5l8 3.5-8 3.5z"/></svg></div>
-    <div class="neph-soc nsoc-x"  title="X / Twitter"><svg viewBox="0 0 24 24" fill="#fff"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.23H2.747l7.73-8.835L1.254 2.25H8.08l4.26 5.632 5.905-5.632zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
-    <div class="neph-soc nsoc-sc" title="Snapchat"><svg viewBox="0 0 24 24" fill="#000"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm5.5 13.3c-.3 0-.6.3-.6.6 0 .8-.6 1.5-1.4 1.6l-.3.1c-.8.1-1.5.1-1.5.1H9.8s-.7 0-1.5-.1l-.3-.1c-.8-.1-1.4-.8-1.4-1.6 0-.3-.3-.6-.6-.6H5.7c-.2 0-.4-.1-.4-.3 0-.2.1-.4.3-.4.8-.1 1.5-.5 2-1.1.4-.5.6-1 .7-1.6-.3-.3-.5-.7-.5-1.1V8.9c0-.9.7-1.6 1.6-1.6.8 0 1.4.5 1.5 1.3.5-.1 1-.2 1.6-.2s1.1.1 1.6.2c.1-.8.7-1.3 1.5-1.3.9 0 1.6.7 1.6 1.6v1.9c0 .4-.2.8-.5 1.1.1.6.3 1.1.7 1.6.5.6 1.2 1 2 1.1.2 0 .3.2.3.4 0 .2-.2.3-.4.3h-.3z"/></svg></div>
-    <div class="neph-soc nsoc-tw" title="Twitch"><svg viewBox="0 0 24 24" fill="#fff"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg></div>
-    <div class="neph-soc nsoc-li" title="LinkedIn"><svg viewBox="0 0 24 24" fill="#fff"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.124 2.062 2.062 0 0 1 0 4.124zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></div>
-    <div class="neph-soc nsoc-pi" title="Pinterest"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg></div>
-  </div>
-    <div class="neph-scene">
+  <div class="neph-scene">
 
       <svg class="neph-lines" viewBox="0 0 600 680" xmlns="http://www.w3.org/2000/svg">
         <line x1="300" y1="30"  x2="155" y2="160" stroke="rgba(255,60,172,.22)"  stroke-width="1" stroke-dasharray="5 7"/>
@@ -1671,8 +1656,7 @@ input[type="submit"], input[type="button"] {
         <img src="/logo.gif" alt="Nephilim" class="neph-img"/>
       </div>
 
-    </div><!-- /neph-scene -->
-  </div><!-- /neph-outer -->
+    </div>
 </section>
 
 <div class="section-divider"></div>
