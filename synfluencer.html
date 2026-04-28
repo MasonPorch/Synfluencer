@@ -1149,11 +1149,11 @@ input[type="submit"], input[type="button"] {
 #cursor-dot, #cursor-ring { display:none !important; }
 
 /* ══ NEPHILIM CONSTELLATION ══ */
-.neph-section{padding:7rem 0 4rem;position:relative;z-index:2;text-align:center;width:100%;display:block;}
-.neph-section .lbadge{margin-bottom:2.5rem;display:inline-block}
+.neph-section{padding:6rem 2.5rem;position:relative;z-index:2;overflow:hidden;text-align:center;}
+.neph-section .lbadge{margin-bottom:2.5rem;display:inline-block;}
 
 /* scene — fixed width, centered with margin auto */
-.neph-scene{position:relative;width:600px;height:680px;display:inline-block;vertical-align:top;}
+.neph-scene{position:relative;width:600px;height:680px;margin:0 auto;display:block;}
 
 /* connector lines */
 .neph-lines{
@@ -1229,7 +1229,7 @@ input[type="submit"], input[type="button"] {
 }
 
 @media(max-width:800px){
-      .neph-scene{position:relative;width:600px;height:680px;display:inline-block;vertical-align:top;}
+      .neph-scene{width:340px!important;height:420px!important;}
   .np-top{top:18px; left:170px}
   .np-ul{ top:98px; left:88px}
   .np-ur{ top:98px; left:252px}
