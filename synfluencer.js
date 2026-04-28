@@ -2463,10 +2463,40 @@ async function doRegister() {
 function openOnboarding() {
   const existing = document.getElementById('onboardModal');
   if (existing) existing.remove();
-  const modal = document.createElement('div');
-  modal.id = 'onboardModal';
-  modal.className = 'modal-backdrop';
-  const nicheButtons = [
+
+  // Inject styles once
+  if (!document.getElementById('ob-styles')) {
+    const s = document.createElement('style');
+    s.id = 'ob-styles';
+    s.textContent = `
+      .ob-wrap{position:relative;margin-bottom:.9rem}
+      .ob-trigger{width:100%;padding:.7rem 1rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:#9A8FAE;font-family:'DM Sans',sans-serif;font-size:.85rem;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .2s;outline:none}
+      .ob-trigger:hover{border-color:rgba(255,60,172,.35);background:rgba(255,60,172,.04)}
+      .ob-trigger.ob-open{border-color:rgba(255,60,172,.5);background:rgba(255,60,172,.06);color:#F5F0FF}
+      .ob-arrow{font-size:.65rem;color:#9A8FAE;transition:transform .22s;margin-left:.5rem;flex-shrink:0}
+      .ob-trigger.ob-open .ob-arrow{transform:rotate(180deg)}
+      .ob-dropdown{display:none;position:absolute;top:calc(100% + 5px);left:0;right:0;background:#161616;border:1px solid rgba(255,60,172,.25);border-radius:12px;overflow:hidden;z-index:99999;box-shadow:0 12px 40px rgba(0,0,0,.7),0 0 0 1px rgba(255,60,172,.08)}
+      .ob-dropdown.ob-open{display:block}
+      .ob-search{width:100%;padding:.55rem .9rem;background:rgba(255,255,255,.04);border:none;border-bottom:1px solid rgba(255,255,255,.07);color:#F5F0FF;font-family:'DM Sans',sans-serif;font-size:.82rem;outline:none}
+      .ob-search::placeholder{color:#9A8FAE}
+      .ob-list{max-height:210px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,60,172,.3) transparent}
+      .ob-list::-webkit-scrollbar{width:3px}
+      .ob-list::-webkit-scrollbar-thumb{background:rgba(255,60,172,.35);border-radius:999px}
+      .ob-item{display:flex;align-items:center;gap:.65rem;padding:.5rem .9rem;cursor:pointer;font-size:.82rem;color:#9A8FAE;transition:background .12s;border-bottom:1px solid rgba(255,255,255,.03);user-select:none}
+      .ob-item:last-child{border-bottom:none}
+      .ob-item:hover{background:rgba(255,60,172,.07);color:#F5F0FF}
+      .ob-item.ob-selected{background:rgba(255,60,172,.1);color:#F5F0FF}
+      .ob-check{width:16px;height:16px;border-radius:4px;border:1.5px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:.6rem;color:transparent;flex-shrink:0;transition:all .15s;background:transparent}
+      .ob-item.ob-selected .ob-check{background:linear-gradient(135deg,#FF3CAC,#B721FF);border-color:transparent;color:#fff}
+      .ob-tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.75rem;min-height:4px}
+      .ob-tag{display:inline-flex;align-items:center;gap:.28rem;background:rgba(255,60,172,.12);border:1px solid rgba(255,60,172,.28);color:#FF3CAC;border-radius:999px;padding:.2rem .55rem .2rem .65rem;font-size:.72rem;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .15s}
+      .ob-tag:hover{background:rgba(255,60,172,.2)}
+      .ob-tag-x{font-size:.6rem;opacity:.6;line-height:1}
+    `;
+    document.head.appendChild(s);
+  }
+
+  const niches = [
     {tag:'fashion',emoji:'👗',label:'Fashion'},{tag:'beauty',emoji:'💄',label:'Beauty'},
     {tag:'luxury',emoji:'💎',label:'Luxury'},{tag:'fitness',emoji:'💪',label:'Fitness'},
     {tag:'travel',emoji:'✈️',label:'Travel'},{tag:'food',emoji:'🍽️',label:'Food'},
@@ -2485,30 +2515,98 @@ function openOnboarding() {
     {tag:'fragrance',emoji:'🌸',label:'Fragrance'},{tag:'mentalhealth',emoji:'🧠',label:'Mind'},
     {tag:'crypto',emoji:'🪙',label:'Crypto'},{tag:'realestate',emoji:'🏠',label:'Real Estate'},
     {tag:'entrepreneurship',emoji:'🚀',label:'Entrepreneur'},{tag:'finance',emoji:'💰',label:'Finance'},
-    {tag:'podcasting',emoji:'🎙️',label:'Podcast'},{tag:'comedy',emoji:'🎭',label:'Comedy'},
-    {tag:'architecture',emoji:'🏛️',label:'Architecture'},{tag:'interior',emoji:'🛋️',label:'Interior'},
-  ].map(n =>
-    '<button class="interest-chip" data-tag="' + n.tag + '" onclick="toggleInterest(this)">' + n.emoji + ' ' + n.label + '</button>'
+    {tag:'podcasting',emoji:'🎙️',label:'Podcast'},{tag:'architecture',emoji:'🏛️',label:'Architecture'},
+    {tag:'interior',emoji:'🛋️',label:'Interior'},
+  ];
+
+  const listItems = niches.map(n =>
+    '<div class="ob-item" data-tag="' + n.tag + '" data-label="' + n.emoji + ' ' + n.label + '" onclick="obToggleItem(this)">' +
+      '<span class="ob-check">✓</span>' +
+      '<span>' + n.emoji + ' ' + n.label + '</span>' +
+    '</div>'
   ).join('');
 
-  modal.innerHTML = '<div class="modal" style="max-width:520px">' +
-    '<h3>✦ What are you into?</h3>' +
-    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
-    '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
-    '<div class="form-group">' +
-      '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
-    '</div>' +
-    '<div class="form-group">' +
-      '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
-    '</div>' +
-    '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
-    '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
-    '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
-  '</div>';
+  const modal = document.createElement('div');
+  modal.id = 'onboardModal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML =
+    '<div class="modal" style="max-width:480px;overflow:visible">' +
+      '<button class="modal-close" onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess()">✕</button>' +
+      '<h3>✦ What are you into?</h3>' +
+      '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.1rem">Pick your niches — we\'ll curate your feed around them.</p>' +
+      '<div class="ob-wrap">' +
+        '<button class="ob-trigger" id="ob-trigger" type="button" onclick="obToggleDropdown()">' +
+          '<span id="ob-trigger-txt">Choose your interests…</span>' +
+          '<span class="ob-arrow">▼</span>' +
+        '</button>' +
+        '<div class="ob-dropdown" id="ob-dropdown">' +
+          '<input class="ob-search" id="ob-search" placeholder="🔍  Search niches…" oninput="obFilter(this.value)">' +
+          '<div class="ob-list" id="ob-list">' + listItems + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ob-tags" id="ob-tags"></div>' +
+      '<div class="form-group">' +
+        '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+        '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
+        '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
+      '</div>' +
+      '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
+      '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
+      '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
+    '</div>';
+
   document.body.appendChild(modal);
-  modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
+  modal.addEventListener('click', e => {
+    const dd = document.getElementById('ob-dropdown');
+    const trigger = document.getElementById('ob-trigger');
+    if (dd && dd.classList.contains('ob-open') && !dd.contains(e.target) && e.target !== trigger && !trigger.contains(e.target)) {
+      dd.classList.remove('ob-open');
+      trigger.classList.remove('ob-open');
+    }
+    if (e.target === modal) { modal.remove(); onAuthSuccess(); }
+  });
+}
+
+function obToggleDropdown() {
+  const dd = document.getElementById('ob-dropdown');
+  const trigger = document.getElementById('ob-trigger');
+  if (!dd || !trigger) return;
+  const open = dd.classList.toggle('ob-open');
+  trigger.classList.toggle('ob-open', open);
+  if (open) { const s = document.getElementById('ob-search'); if (s) setTimeout(() => s.focus(), 50); }
+}
+
+function obToggleItem(el) {
+  el.classList.toggle('ob-selected');
+  obRefreshTags();
+}
+
+function obFilter(val) {
+  document.querySelectorAll('#ob-list .ob-item').forEach(el => {
+    el.style.display = el.dataset.label.toLowerCase().includes(val.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function obRefreshTags() {
+  const selected = document.querySelectorAll('#ob-list .ob-item.ob-selected');
+  const count = selected.length;
+  const countEl = document.getElementById('ob-count');
+  if (countEl) countEl.textContent = count + ' selected';
+  const triggerTxt = document.getElementById('ob-trigger-txt');
+  if (triggerTxt) triggerTxt.textContent = count === 0 ? 'Choose your interests…' : count + ' niche' + (count === 1 ? '' : 's') + ' selected';
+  const tagsEl = document.getElementById('ob-tags');
+  if (!tagsEl) return;
+  tagsEl.innerHTML = '';
+  selected.forEach(opt => {
+    const span = document.createElement('span');
+    span.className = 'ob-tag';
+    span.innerHTML = opt.dataset.label + ' <span class="ob-tag-x">✕</span>';
+    span.onclick = () => { opt.classList.remove('ob-selected'); obRefreshTags(); };
+    tagsEl.appendChild(span);
+  });
 }
 
 function toggleInterest(btn) {
@@ -2519,7 +2617,9 @@ function toggleInterest(btn) {
 }
 
 async function saveOnboarding() {
-  const tags = Array.from(document.querySelectorAll('.interest-chip-on')).map(b => b.dataset.tag);
+  const fromDropdown = Array.from(document.querySelectorAll('#ob-list .ob-item.ob-selected')).map(b => b.dataset.tag);
+  const fromChips = Array.from(document.querySelectorAll('.interest-chip-on')).map(b => b.dataset.tag);
+  const tags = fromDropdown.length ? fromDropdown : fromChips;
   const bio  = (document.getElementById('onboard-bio')  || {}).value || '';
   const age  = parseInt((document.getElementById('onboard-age') || {}).value) || 0;
   if (currentUser) {
