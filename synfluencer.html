@@ -646,6 +646,108 @@ body::after {
 .proof-text span { color: var(--muted); font-size: .74rem; }
 .proof-divider { width: 1px; height: 32px; background: var(--border); }
 
+/* ══ NEPHILIM CONSTELLATION ══ */
+.neph-section{
+  padding:6rem 2.5rem 3rem;
+  position:relative;z-index:2;
+  text-align:center;
+}
+.neph-scene{
+  position:relative;
+  width:600px;height:660px;
+  margin:0 auto;
+}
+.neph-lines{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:0;
+}
+.neph-av{
+  position:absolute;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  transform:translate(-50%,-50%);
+  z-index:3;
+}
+.neph-av-inner{
+  width:64px;height:64px;border-radius:50%;
+  background:linear-gradient(135deg,rgba(26,10,46,.9),rgba(61,10,110,.8));
+  border:2.5px solid rgba(255,60,172,.5);
+  box-shadow:0 0 16px rgba(255,60,172,.28),0 0 0 5px rgba(255,60,172,.06);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;cursor:pointer;position:relative;
+  transition:box-shadow .2s,transform .22s;
+}
+.neph-av-inner:hover{
+  box-shadow:0 0 30px rgba(255,60,172,.6),0 0 0 7px rgba(255,60,172,.14);
+  transform:scale(1.1);
+}
+.neph-av-inner img{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;border-radius:50%;display:none;
+}
+.neph-av-inner img[src]:not([src=""]){display:block}
+.neph-init{
+  font-family:'Syne',sans-serif;font-size:.68rem;font-weight:800;
+  color:rgba(200,180,255,.4);letter-spacing:.06em;pointer-events:none;
+}
+.neph-av-inner img[src]:not([src=""])~.neph-init{display:none}
+.neph-av-name{
+  font-size:.62rem;color:var(--muted);white-space:nowrap;
+  font-family:'DM Sans',sans-serif;max-width:80px;
+  overflow:hidden;text-overflow:ellipsis;
+}
+/* Diamond constellation positions — center at (300, 330) */
+.np-top{ top:30px;  left:300px }
+.np-ul{  top:155px; left:155px }
+.np-ur{  top:155px; left:445px }
+.np-ml{  top:330px; left:68px  }
+.np-mr{  top:330px; left:532px }
+.np-ll{  top:505px; left:155px }
+.np-lr{  top:505px; left:445px }
+.np-bot{ top:630px; left:300px }
+/* Central nephilim */
+.neph-center{
+  position:absolute;top:330px;left:300px;
+  transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;
+  z-index:2;pointer-events:none;
+}
+.neph-img{
+  width:200px;height:auto;
+  filter:drop-shadow(0 0 24px rgba(255,60,172,.55)) drop-shadow(0 0 10px rgba(183,33,255,.4));
+  animation:neph-float 5s ease-in-out infinite;
+}
+@keyframes neph-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.neph-glow{
+  position:absolute;width:240px;height:240px;border-radius:50%;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(255,60,172,.14) 0%,rgba(183,33,255,.07) 50%,transparent 70%);
+  animation:neph-glow-pulse 3s ease-in-out infinite;
+  pointer-events:none;z-index:1;
+}
+@keyframes neph-glow-pulse{0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}}
+.neph-lbl{
+  font-family:'Syne',sans-serif;font-size:.95rem;font-weight:800;
+  background:linear-gradient(90deg,var(--hot),var(--lav));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  letter-spacing:.06em;margin-top:.6rem;
+}
+.neph-sub{font-size:.62rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-top:.2rem}
+@media(max-width:680px){
+  .neph-scene{width:340px;height:400px}
+  .np-top{ top:18px;  left:170px }
+  .np-ul{  top:94px;  left:88px }
+  .np-ur{  top:94px;  left:252px }
+  .np-ml{  top:195px; left:38px  }
+  .np-mr{  top:195px; left:302px }
+  .np-ll{  top:296px; left:88px }
+  .np-lr{  top:296px; left:252px }
+  .np-bot{ top:372px; left:170px }
+  .neph-av-inner{width:46px;height:46px}
+  .neph-img{width:120px}
+  .neph-center{top:195px;left:170px}
+  .neph-glow{width:150px;height:150px}
+}
+
 /* ══ TESTIMONIAL STRIP ══ */
 .testimonials {
   padding: 6rem 2.5rem;
@@ -1378,6 +1480,84 @@ input[type="submit"], input[type="button"] {
 </div>
 
 <!-- ══ SECTION DIVIDER ══ -->
+<div class="section-divider"></div>
+
+<!-- ══ NEPHILIM CONSTELLATION ══ -->
+<section class="neph-section" id="syndicate">
+  <span class="lbadge">The Syndicate</span>
+  <div class="neph-scene">
+
+    <!-- Dashed connector lines -->
+    <svg class="neph-lines" viewBox="0 0 600 660" xmlns="http://www.w3.org/2000/svg">
+      <line x1="300" y1="30"  x2="155" y2="155" stroke="rgba(255,60,172,.2)"   stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="300" y1="30"  x2="445" y2="155" stroke="rgba(255,60,172,.2)"   stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="155" y1="155" x2="68"  y2="330" stroke="rgba(200,180,255,.15)" stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="445" y1="155" x2="532" y2="330" stroke="rgba(200,180,255,.15)" stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="68"  y1="330" x2="155" y2="505" stroke="rgba(200,180,255,.15)" stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="532" y1="330" x2="445" y2="505" stroke="rgba(200,180,255,.15)" stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="155" y1="505" x2="300" y2="630" stroke="rgba(255,60,172,.2)"   stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="445" y1="505" x2="300" y2="630" stroke="rgba(255,60,172,.2)"   stroke-width="1" stroke-dasharray="5 7"/>
+      <line x1="155" y1="155" x2="445" y2="155" stroke="rgba(255,60,172,.1)"   stroke-width="1" stroke-dasharray="3 9"/>
+      <line x1="68"  y1="330" x2="532" y2="330" stroke="rgba(200,180,255,.1)"  stroke-width="1" stroke-dasharray="3 9"/>
+      <line x1="155" y1="505" x2="445" y2="505" stroke="rgba(255,60,172,.1)"   stroke-width="1" stroke-dasharray="3 9"/>
+      <line x1="300" y1="30"  x2="300" y2="230" stroke="rgba(255,215,0,.1)"    stroke-width="1" stroke-dasharray="4 10"/>
+      <line x1="68"  y1="330" x2="208" y2="330" stroke="rgba(255,215,0,.1)"    stroke-width="1" stroke-dasharray="4 10"/>
+      <line x1="532" y1="330" x2="392" y2="330" stroke="rgba(255,215,0,.1)"    stroke-width="1" stroke-dasharray="4 10"/>
+      <line x1="300" y1="630" x2="300" y2="430" stroke="rgba(255,215,0,.1)"    stroke-width="1" stroke-dasharray="4 10"/>
+    </svg>
+
+    <!-- 1 top -->
+    <div class="neph-av np-top">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">01</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 2 upper-left -->
+    <div class="neph-av np-ul">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">02</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 3 upper-right -->
+    <div class="neph-av np-ur">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">03</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 4 mid-left -->
+    <div class="neph-av np-ml">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">04</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 5 mid-right -->
+    <div class="neph-av np-mr">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">05</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 6 lower-left -->
+    <div class="neph-av np-ll">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">06</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 7 lower-right -->
+    <div class="neph-av np-lr">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">07</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+    <!-- 8 bottom -->
+    <div class="neph-av np-bot">
+      <div class="neph-av-inner"><img src="" alt=""/><span class="neph-init">08</span></div>
+      <span class="neph-av-name">Coming soon</span>
+    </div>
+
+    <!-- Nephilim logo center -->
+    <div class="neph-center">
+      <div class="neph-glow"></div>
+      <img src="/logo.gif" alt="Nephilim" class="neph-img"/>
+      <div class="neph-lbl">The Syndicate</div>
+      <div class="neph-sub">Inner Circle</div>
+    </div>
+
+  </div>
+</section>
+
 <div class="section-divider"></div>
 
 <!-- ══ TESTIMONIALS ══ -->
