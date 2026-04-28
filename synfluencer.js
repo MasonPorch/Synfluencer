@@ -2360,7 +2360,7 @@ function openModal(type) {
       ` : `
         <h3>Join Synfluencer ✦</h3>
         <p>Free to join. Spots limited per city.</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem">
           <div class="form-group"><label>Display name</label><input id="authName" class="form-input" placeholder="Camila R."></div>
           <div class="form-group"><label>Username</label><input id="authUser" class="form-input" placeholder="camila.r" autocomplete="username"></div>
         </div>
@@ -2466,7 +2466,7 @@ function openOnboarding() {
   const modal = document.createElement('div');
   modal.id = 'onboardModal';
   modal.className = 'modal-backdrop';
-  const nicheButtons = [
+  const niches = [
     {tag:'fashion',emoji:'👗',label:'Fashion'},{tag:'beauty',emoji:'💄',label:'Beauty'},
     {tag:'luxury',emoji:'💎',label:'Luxury'},{tag:'fitness',emoji:'💪',label:'Fitness'},
     {tag:'travel',emoji:'✈️',label:'Travel'},{tag:'food',emoji:'🍽️',label:'Food'},
@@ -2485,30 +2485,133 @@ function openOnboarding() {
     {tag:'fragrance',emoji:'🌸',label:'Fragrance'},{tag:'mentalhealth',emoji:'🧠',label:'Mind'},
     {tag:'crypto',emoji:'🪙',label:'Crypto'},{tag:'realestate',emoji:'🏠',label:'Real Estate'},
     {tag:'entrepreneurship',emoji:'🚀',label:'Entrepreneur'},{tag:'finance',emoji:'💰',label:'Finance'},
-    {tag:'podcasting',emoji:'🎙️',label:'Podcast'},{tag:'comedy',emoji:'🎭',label:'Comedy'},
-    {tag:'architecture',emoji:'🏛️',label:'Architecture'},{tag:'interior',emoji:'🛋️',label:'Interior'},
-  ].map(n =>
-    '<button class="interest-chip" data-tag="' + n.tag + '" onclick="toggleInterest(this)">' + n.emoji + ' ' + n.label + '</button>'
+    {tag:'podcasting',emoji:'🎙️',label:'Podcast'},{tag:'architecture',emoji:'🏛️',label:'Architecture'},
+    {tag:'interior',emoji:'🛋️',label:'Interior'},
+  ];
+
+  const dropdownItems = niches.map(n =>
+    '<div class="ob-option" data-tag="' + n.tag + '" onclick="toggleObOption(this)">' +
+      '<span class="ob-option-check">✓</span>' +
+      '<span class="ob-option-label">' + n.emoji + ' ' + n.label + '</span>' +
+    '</div>'
   ).join('');
 
-  modal.innerHTML = '<div class="modal" style="max-width:520px">' +
-    '<h3>✦ What are you into?</h3>' +
-    '<p style="color:var(--muted);font-size:.82rem;margin-bottom:1.2rem">Pick as many niches as you like — we\'ll curate your FYP around them.</p>' +
-    '<div id="interest-grid" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.2rem">' + nicheButtons + '</div>' +
-    '<div class="form-group">' +
-      '<label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>' +
-    '</div>' +
-    '<div class="form-group">' +
-      '<label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>' +
-      '<input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">' +
-    '</div>' +
-    '<div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>' +
-    '<button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>' +
-    '<button onclick="document.getElementById(\'onboardModal\').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:\'DM Sans\',sans-serif">Skip for now</button>' +
-  '</div>';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:460px;padding:1.5rem">
+      <style>
+        .ob-dropdown-wrap{position:relative;margin-bottom:1rem}
+        .ob-trigger{width:100%;padding:.65rem .9rem;background:var(--card2);border:1px solid var(--border);border-radius:10px;color:var(--txt);font-family:'DM Sans',sans-serif;font-size:.82rem;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:border-color .15s}
+        .ob-trigger:hover,.ob-trigger.open{border-color:rgba(255,60,172,.4);background:rgba(255,60,172,.05)}
+        .ob-trigger-arrow{font-size:.7rem;transition:transform .2s;color:var(--muted)}
+        .ob-trigger.open .ob-trigger-arrow{transform:rotate(180deg)}
+        .ob-dropdown{display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--card);border:1px solid rgba(255,60,172,.25);border-radius:10px;max-height:220px;overflow-y:auto;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+        .ob-dropdown.open{display:block}
+        .ob-dropdown::-webkit-scrollbar{width:3px}
+        .ob-dropdown::-webkit-scrollbar-thumb{background:rgba(255,60,172,.3);border-radius:999px}
+        .ob-option{display:flex;align-items:center;gap:.6rem;padding:.52rem .85rem;cursor:pointer;font-size:.82rem;transition:background .12s;border-bottom:1px solid rgba(255,255,255,.03)}
+        .ob-option:last-child{border-bottom:none}
+        .ob-option:hover{background:rgba(255,60,172,.06)}
+        .ob-option.selected{background:rgba(255,60,172,.09);color:var(--txt)}
+        .ob-option-check{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.6rem;color:transparent;flex-shrink:0;transition:all .12s;background:transparent}
+        .ob-option.selected .ob-option-check{background:var(--hot);border-color:var(--hot);color:#fff}
+        .ob-tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.85rem;min-height:0}
+        .ob-tag{display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,60,172,.12);border:1px solid rgba(255,60,172,.3);color:var(--hot);border-radius:999px;padding:.2rem .6rem;font-size:.72rem;cursor:pointer}
+        .ob-tag-x{font-size:.65rem;opacity:.7}
+        .ob-tag:hover .ob-tag-x{opacity:1}
+      </style>
+      <button class="modal-close" onclick="document.getElementById('onboardModal').remove();onAuthSuccess()">✕</button>
+      <h3>✦ What are you into?</h3>
+      <p style="color:var(--muted);font-size:.82rem;margin-bottom:1rem">Pick your niches — we'll curate your feed around them.</p>
+
+      <div class="ob-dropdown-wrap">
+        <button class="ob-trigger" id="ob-trigger" onclick="toggleObDropdown()" type="button">
+          <span id="ob-trigger-label">Choose interests…</span>
+          <span class="ob-trigger-arrow">▼</span>
+        </button>
+        <div class="ob-dropdown" id="ob-dropdown">${dropdownItems}</div>
+      </div>
+      <div class="ob-tags" id="ob-tags"></div>
+
+      <div class="form-group">
+        <label>Bio <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>
+        <textarea id="onboard-bio" class="form-input" rows="2" maxlength="200" placeholder="Model · Miami · ★ Icon Tier · Living on the runway ✨" style="resize:none"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Age <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>
+        <input id="onboard-age" type="number" class="form-input" placeholder="25" min="13" max="100" style="width:100px">
+      </div>
+      <div id="ob-count" style="font-size:.7rem;color:var(--muted);margin-bottom:.8rem">0 selected</div>
+      <button onclick="saveOnboarding()" class="btn-full">Start My Feed →</button>
+      <button onclick="document.getElementById('onboardModal').remove();onAuthSuccess();" style="width:100%;background:none;border:none;color:var(--muted);margin-top:.5rem;cursor:pointer;font-size:.78rem;font-family:'DM Sans',sans-serif">Skip for now</button>
+      <div id="authError" style="color:var(--hot);font-size:.77rem;text-align:center;margin-top:.65rem;display:none"></div>
+    </div>`;
+
   document.body.appendChild(modal);
-  modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onAuthSuccess(); } });
+  modal.addEventListener('click', e => {
+    // Close dropdown on outside click
+    const dd = document.getElementById('ob-dropdown');
+    const trigger = document.getElementById('ob-trigger');
+    if (dd && trigger && !dd.contains(e.target) && !trigger.contains(e.target)) {
+      dd.classList.remove('open');
+      trigger.classList.remove('open');
+    }
+    if (e.target === modal) { modal.remove(); onAuthSuccess(); }
+  });
+}
+
+function toggleObDropdown() {
+  const dd = document.getElementById('ob-dropdown');
+  const trigger = document.getElementById('ob-trigger');
+  if (!dd || !trigger) return;
+  const isOpen = dd.classList.contains('open');
+  dd.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+function toggleObOption(el) {
+  const tag = el.dataset.tag;
+  el.classList.toggle('selected');
+  const selected = document.querySelectorAll('#ob-dropdown .ob-option.selected');
+  const count = selected.length;
+  // Update count label
+  const countEl = document.getElementById('ob-count');
+  if (countEl) countEl.textContent = count + ' selected';
+  // Update trigger label
+  const triggerLabel = document.getElementById('ob-trigger-label');
+  if (triggerLabel) triggerLabel.textContent = count === 0 ? 'Choose interests…' : count + ' interest' + (count === 1 ? '' : 's') + ' selected';
+  // Update tags row
+  const tagsEl = document.getElementById('ob-tags');
+  if (tagsEl) {
+    tagsEl.innerHTML = '';
+    selected.forEach(opt => {
+      const label = opt.querySelector('.ob-option-label').textContent;
+      const t = opt.dataset.tag;
+      const tag = document.createElement('span');
+      tag.className = 'ob-tag';
+      tag.dataset.tag = t;
+      tag.innerHTML = label + ' <span class="ob-tag-x">✕</span>';
+      tag.onclick = () => {
+        opt.classList.remove('selected');
+        toggleObOption(opt); // re-run to refresh counts/tags (will re-add then remove — so call directly)
+        // Actually just re-sync everything:
+        const ev = document.querySelectorAll('#ob-dropdown .ob-option.selected');
+        const c = ev.length;
+        if (document.getElementById('ob-count')) document.getElementById('ob-count').textContent = c + ' selected';
+        if (document.getElementById('ob-trigger-label')) document.getElementById('ob-trigger-label').textContent = c === 0 ? 'Choose interests…' : c + ' interest' + (c === 1 ? '' : 's') + ' selected';
+        tagsEl.innerHTML = '';
+        ev.forEach(o => {
+          const lbl = o.querySelector('.ob-option-label').textContent;
+          const span = document.createElement('span');
+          span.className = 'ob-tag';
+          span.dataset.tag = o.dataset.tag;
+          span.innerHTML = lbl + ' <span class="ob-tag-x">✕</span>';
+          span.onclick = span.onclick; // will be overwritten in next refresh
+          tagsEl.appendChild(span);
+        });
+      };
+      tagsEl.appendChild(tag);
+    });
+  }
 }
 
 function toggleInterest(btn) {
@@ -2519,7 +2622,10 @@ function toggleInterest(btn) {
 }
 
 async function saveOnboarding() {
-  const tags = Array.from(document.querySelectorAll('.interest-chip-on')).map(b => b.dataset.tag);
+  // Support both old chip method and new dropdown method
+  const fromChips = Array.from(document.querySelectorAll('.interest-chip-on')).map(b => b.dataset.tag);
+  const fromDropdown = Array.from(document.querySelectorAll('#ob-dropdown .ob-option.selected')).map(b => b.dataset.tag);
+  const tags = fromDropdown.length ? fromDropdown : fromChips;
   const bio  = (document.getElementById('onboard-bio')  || {}).value || '';
   const age  = parseInt((document.getElementById('onboard-age') || {}).value) || 0;
   if (currentUser) {
