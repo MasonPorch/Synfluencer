@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: 'Inter', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: #04000E;
+  color: #fff;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+canvas { display: block; }
+
+/* Loading screen */
+@keyframes spin-glow {
+  0%   { transform: rotate(0deg);   filter: drop-shadow(0 0 8px #FF3CAC); }
+  50%  { transform: rotate(180deg); filter: drop-shadow(0 0 24px #B721FF); }
+  100% { transform: rotate(360deg); filter: drop-shadow(0 0 8px #FF3CAC); }
+}
+.loader-icon { animation: spin-glow 1.4s linear infinite; }
+
+/* Hero text glow */
+@keyframes letter-glow {
+  0%,100% { text-shadow: 0 0 20px #FF3CAC, 0 0 40px #B721FF; }
+  50%      { text-shadow: 0 0 40px #FF3CAC, 0 0 80px #B721FF, 0 0 120px #FF3CAC; }
+}
+.hero-title { animation: letter-glow 3s ease-in-out infinite; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #04000E; }
+::-webkit-scrollbar-thumb { background: #FF3CAC44; border-radius: 2px; }
