@@ -564,6 +564,29 @@ def synf_js():
     r.headers["Pragma"] = "no-cache"
     return r
 
+# ── Connect (premium social-platform single-page app) ───────────────
+@app.get("/connect")
+def connect_home(): return FileResponse("/app/connect.html")
+
+@app.get("/connect.html")
+def connect_html(): return FileResponse("/app/connect.html")
+
+@app.get("/connect.css")
+def connect_css():
+    from fastapi.responses import FileResponse
+    r = FileResponse("/app/connect.css", media_type="text/css")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
+
+@app.get("/connect.js")
+def connect_js():
+    from fastapi.responses import FileResponse
+    r = FileResponse("/app/connect.js", media_type="application/javascript")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
+
 @app.get("/health")
 def health(): return {"status": "ok"}
 
