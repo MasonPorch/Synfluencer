@@ -20,7 +20,17 @@ CLOUDINARY_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "")
 ALGORITHM         = "HS256"
 TOKEN_EXPIRE      = 60 * 24 * 7
 
-engine       = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
+# If DATABASE_URL isn't set (typical local dev), fall back to a SQLite file so
+# the app can boot without Postgres. Production / Railway will always have
+# DATABASE_URL injected, so behavior there is unchanged.
+if not DATABASE_URL:
+    DATABASE_URL = "sqlite:///./synfluencer-dev.db"
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
+
+if IS_SQLITE:
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base         = declarative_base()
 
@@ -695,21 +705,21 @@ def startup():
 
 # ── STATIC ──
 @app.get("/")
-def home(): return FileResponse("/app/synfluencer.html")
+def home(): return FileResponse("./synfluencer.html")
 
 @app.get("/logo.svg")
-def logo_svg(): return FileResponse("/app/logo.svg", media_type="image/svg+xml")
+def logo_svg(): return FileResponse("./logo.svg", media_type="image/svg+xml")
 
 @app.get("/logo.jpg")
-def logo_jpg(): return FileResponse("/app/logo.jpg", media_type="image/jpeg")
+def logo_jpg(): return FileResponse("./logo.jpg", media_type="image/jpeg")
 
 @app.get("/logo.gif")
-def logo_gif(): return FileResponse("/app/logo.gif", media_type="image/gif")
+def logo_gif(): return FileResponse("./logo.gif", media_type="image/gif")
 
 @app.get("/synfluencer.css")
 def synf_css(): 
     from fastapi.responses import FileResponse
-    r = FileResponse("/app/synfluencer.css", media_type="text/css")
+    r = FileResponse("./synfluencer.css", media_type="text/css")
     r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     r.headers["Pragma"] = "no-cache"
     return r
@@ -717,7 +727,7 @@ def synf_css():
 @app.get("/synfluencer.js")
 def synf_js():
     from fastapi.responses import FileResponse
-    r = FileResponse("/app/synfluencer.js", media_type="application/javascript")
+    r = FileResponse("./synfluencer.js", media_type="application/javascript")
     r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     r.headers["Pragma"] = "no-cache"
     return r
@@ -1138,25 +1148,25 @@ def require_admin(u: User = Depends(get_current_user)):
     return u
 
 @app.get("/portal")
-def portal(): return FileResponse("/app/portal.html")
+def portal(): return FileResponse("./portal.html")
 
 @app.get("/command")
-def command_center(): return FileResponse("/app/command.html")
+def command_center(): return FileResponse("./command.html")
 
 @app.get("/studio")
-def studio(): return FileResponse("/app/studio.html")
+def studio(): return FileResponse("./studio.html")
 
 @app.get("/command.js")
-def command_js(): return FileResponse("/app/command.js", media_type="application/javascript")
+def command_js(): return FileResponse("./command.js", media_type="application/javascript")
 
 @app.get("/studio.js")
-def studio_js(): return FileResponse("/app/studio.js", media_type="application/javascript")
+def studio_js(): return FileResponse("./studio.js", media_type="application/javascript")
 
 @app.get("/command.css")
-def command_css(): return FileResponse("/app/command.css", media_type="text/css")
+def command_css(): return FileResponse("./command.css", media_type="text/css")
 
 @app.get("/studio.css")
-def studio_css(): return FileResponse("/app/studio.css", media_type="text/css")
+def studio_css(): return FileResponse("./studio.css", media_type="text/css")
 
 # ── ADMIN: platform stats overview ──
 @app.get("/api/leaderboard")
@@ -1678,10 +1688,10 @@ def get_user_profile(username: str, request: Request = None, db: Session = Depen
 
 @app.get("/u/{username}")
 def user_profile_page(username: str):
-    return FileResponse("/app/profile.html")
+    return FileResponse("./profile.html")
 
 @app.get("/profile.html")
-def profile_html(): return FileResponse("/app/profile.html")
+def profile_html(): return FileResponse("./profile.html")
 
 
 # ── Mux webhook (stream goes active/idle) ──
