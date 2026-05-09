@@ -128,9 +128,9 @@
           </div>
 
           <h1 class="reveal slogan font-display text-[clamp(2.75rem,8.5vw,7rem)] font-black leading-[0.92] tracking-[-0.025em]">
-            <span class="block">Sync.</span>
-            <span class="block italic text-blood">Influence.</span>
-            <span class="block relative">
+            <span class="slogan-line block">Sync.</span>
+            <span class="slogan-line block italic text-blood">Influence.</span>
+            <span class="slogan-line block relative">
               Dominate.
               <svg class="absolute -bottom-2 left-0 w-1/2" viewBox="0 0 300 12" fill="none" aria-hidden="true">
                 <path d="M2 8 Q 75 2, 150 6 T 298 5" stroke="url(#emberStroke)" stroke-width="3" stroke-linecap="round" />
@@ -150,7 +150,7 @@
           </p>
 
           <div class="reveal mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <button data-open-modal class="cta-primary group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-blood px-8 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
+            <button data-open-modal data-magnetic class="cta-primary group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-blood px-8 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
               <span class="relative z-10">Join the movement</span>
               <i class="fa-solid fa-arrow-right relative z-10 transition group-hover:translate-x-0.5"></i>
               <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full"></span>
@@ -204,7 +204,7 @@
         <div class="relative lg:col-span-5">
           <div class="relative mx-auto w-[300px] sm:w-[340px]">
             <div class="absolute -inset-10 -z-10 rounded-full bg-blood/20 blur-3xl"></div>
-            <div class="phone-frame animate-float">
+            <div data-tilt class="phone-frame animate-float">
               <div class="phone-screen">
                 <div class="flex items-center justify-between px-5 pt-5">
                   <span class="text-[10px] font-semibold tracking-widest text-bone/70">9:41</span>
@@ -276,6 +276,14 @@
         </div>
       </div>
 
+      <!-- Scroll cue -->
+      <a href="#features" class="scroll-cue group" aria-label="Scroll to features">
+        <span class="scroll-cue-pill">
+          <span class="scroll-cue-bead"></span>
+        </span>
+        <span class="scroll-cue-label">scroll</span>
+      </a>
+
       <!-- Marquee -->
       <div class="absolute bottom-0 left-0 right-0 z-10 overflow-hidden border-y border-bone/5 bg-coal/80 backdrop-blur">
         <div class="ticker flex whitespace-nowrap py-3 text-[12px] font-medium uppercase tracking-[0.4em] text-bone/35">
@@ -285,6 +293,25 @@
           <div class="flex shrink-0 items-center gap-12 pr-12" aria-hidden="true">
             <span>· Sync</span><span>· Influence</span><span>· Dominate</span><span>· Real-time</span><span>· Viral rooms</span><span>· Brand deals</span><span>· Creator-owned</span><span>· Audience first</span><span>· Founders cohort</span><span>· Limited keys</span>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PRESS STRIP ──────────────────────────────────────── -->
+    <section aria-label="Featured in" class="relative isolate border-y border-bone/5 bg-coal/30 px-6 py-12 md:px-12">
+      <div class="mx-auto flex max-w-7xl flex-col items-center gap-7 md:flex-row md:gap-12">
+        <div class="reveal flex shrink-0 items-center gap-3 text-[10px] font-medium uppercase tracking-[0.4em] text-bone/40">
+          <span class="h-px w-6 bg-blood/40"></span>
+          Featured in
+        </div>
+        <div class="press-strip">
+          <span>Vogue&nbsp;Business</span>
+          <span>TechCrunch</span>
+          <span>Rolling&nbsp;Stone</span>
+          <span>Forbes</span>
+          <span>WWD</span>
+          <span>Highsnobiety</span>
+          <span>Wired</span>
         </div>
       </div>
     </section>
@@ -432,7 +459,7 @@
 
         <div class="relative flex flex-col items-center justify-center gap-10 md:flex-row md:gap-6">
           <!-- Phone left: viral room -->
-          <div class="phone-frame animate-float-rev md:-mr-10 md:translate-y-8 md:rotate-[-8deg]">
+          <div data-tilt class="phone-frame animate-float-rev md:-mr-10 md:translate-y-8 md:rotate-[-8deg]">
             <div class="phone-screen">
               <div class="px-5 py-4">
                 <div class="flex items-center justify-between text-[10px] text-bone/60">
@@ -462,7 +489,7 @@
           </div>
 
           <!-- Phone center: brand match -->
-          <div class="phone-frame phone-large animate-float">
+          <div data-tilt class="phone-frame phone-large animate-float">
             <div class="phone-screen">
               <div class="px-5 py-5">
                 <div class="flex items-center justify-between">
@@ -517,7 +544,7 @@
           </div>
 
           <!-- Phone right: pulse analytics -->
-          <div class="phone-frame animate-float-rev md:-ml-10 md:translate-y-8 md:rotate-[8deg]" style="animation-delay:-2s;">
+          <div data-tilt class="phone-frame animate-float-rev md:-ml-10 md:translate-y-8 md:rotate-[8deg]" style="animation-delay:-2s;">
             <div class="phone-screen">
               <div class="px-5 py-5">
                 <div class="text-[10px] uppercase tracking-widest text-bone/40">Pulse · last 24h</div>
@@ -607,7 +634,7 @@
             required
             class="flex-1 rounded-full border border-bone/15 bg-coal/70 px-6 py-4 text-sm text-bone placeholder:text-bone/40 focus:border-blood focus:outline-none focus:ring-2 focus:ring-blood/40"
           />
-          <button type="submit" class="cta-primary group inline-flex items-center justify-center gap-2 rounded-full bg-blood px-7 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
+          <button type="submit" data-magnetic class="cta-primary group inline-flex items-center justify-center gap-2 rounded-full bg-blood px-7 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
             Get my key <i class="fa-solid fa-arrow-right"></i>
           </button>
         </form>
@@ -696,6 +723,15 @@
 
     <!-- Toast -->
     <div id="toast" class="pointer-events-none fixed bottom-8 left-1/2 z-50 -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"></div>
+
+    <!-- Live signup ticker — fake-ish "@xyz just joined" toasts (real social proof) -->
+    <div id="liveSignup" class="live-signup" role="status" aria-live="polite" aria-atomic="true">
+      <span class="live-signup-dot"></span>
+      <div class="live-signup-body">
+        <div class="live-signup-line"><span data-live="who"></span> just joined</div>
+        <div class="live-signup-meta"><span data-live="meta"></span></div>
+      </div>
+    </div>
 
     <script src="/synfluencer.js" defer></script>
   </body>
