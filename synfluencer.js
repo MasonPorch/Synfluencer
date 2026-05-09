@@ -472,4 +472,124 @@
     const y = $('#year');
     if (y) y.textContent = String(new Date().getFullYear());
   })();
+
+  /* ─────────────────────────────────────────────────────────
+     12.  MAGNETIC CTAs — buttons subtly drift toward the cursor
+          when hovered. ~12% of cursor offset, springs back smoothly.
+  ──────────────────────────────────────────────────────── */
+  (function magneticCTAs() {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const STRENGTH = 0.18;
+    $$('[data-magnetic]').forEach((el) => {
+      el.addEventListener('pointermove', (e) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = (e.clientX - cx) * STRENGTH;
+        const dy = (e.clientY - cy) * STRENGTH;
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      });
+      el.addEventListener('pointerleave', () => {
+        el.style.transform = '';
+      });
+    });
+  })();
+
+  /* ─────────────────────────────────────────────────────────
+     13.  3D TILT — phone mockups rotate based on cursor position.
+          The tilt is tiny (max 6°) so it reads as polish, not gimmick.
+  ──────────────────────────────────────────────────────── */
+  (function tiltPhones() {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const MAX = 6; // degrees
+    $$('[data-tilt]').forEach((el) => {
+      // capture the element's "resting" rotation from any inline transform
+      // (the showcase phones are already rotated -8°/+8° via Tailwind class —
+      //  we don't want to fight that, so we stack our tilt on top).
+      const initial = el.style.transform;
+      el.addEventListener('pointermove', (e) => {
+        const r = el.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width  - 0.5;
+        const py = (e.clientY - r.top)  / r.height - 0.5;
+        const ry =  px * MAX;
+        const rx = -py * MAX;
+        el.style.transform = `${initial} perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      });
+      el.addEventListener('pointerleave', () => {
+        el.style.transform = initial;
+      });
+    });
+  })();
+
+  /* ─────────────────────────────────────────────────────────
+     14.  LIVE SIGNUP TICKER — small toast bottom-left that cycles
+          fake-but-realistic "@xyz just joined" messages every ~6.5s.
+          Pulled from a curated pool so the same name doesn't repeat
+          back-to-back. Pauses while the tab is hidden.
+  ──────────────────────────────────────────────────────── */
+  (function liveSignup() {
+    const node = $('#liveSignup');
+    if (!node) return;
+    const whoEl  = node.querySelector('[data-live="who"]');
+    const metaEl = node.querySelector('[data-live="meta"]');
+    if (!whoEl || !metaEl) return;
+
+    const POOL = [
+      ['@aria.codes',     'New York · 412K followers'],
+      ['@kairomano',      'LA · 2.4M followers'],
+      ['@theo_n',         'Tokyo · 880K followers'],
+      ['@iris',           'London · 740K followers'],
+      ['@camila.v',       'Miami · 1.2M followers'],
+      ['@jackh',          'Austin · 320K followers'],
+      ['@zara',           'Toronto · 540K followers'],
+      ['@sofia.r',        'Lisbon · 218K followers'],
+      ['@maya.t',         'Berlin · 670K followers'],
+      ['@noahkit',        'Brooklyn · 195K followers'],
+      ['@lila.frame',     'Paris · 1.1M followers'],
+      ['@dan.exe',        'San Francisco · 88K followers'],
+      ['@kira.m',         'Seoul · 1.6M followers'],
+      ['@ines.p',         'Madrid · 312K followers'],
+      ['@ren.studio',     'Copenhagen · 425K followers'],
+    ];
+
+    let lastIdx = -1;
+    let visible = false;
+    let timer   = 0;
+
+    const show = (who, meta) => {
+      whoEl.textContent  = who;
+      metaEl.textContent = meta;
+      requestAnimationFrame(() => node.classList.add('show'));
+      visible = true;
+    };
+    const hide = () => {
+      node.classList.remove('show');
+      visible = false;
+    };
+    const cycle = () => {
+      // pick a different one than the last
+      let idx;
+      do { idx = Math.floor(Math.random() * POOL.length); } while (idx === lastIdx);
+      lastIdx = idx;
+      const [who, meta] = POOL[idx];
+      show(who, meta);
+      timer = setTimeout(() => {
+        hide();
+        timer = setTimeout(cycle, 1600);
+      }, 4500);
+    };
+
+    // first one shows after ~6s — just long enough that the page has settled
+    timer = setTimeout(cycle, 6000);
+
+    // pause when the tab is backgrounded (don't waste the user's attention)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+        if (visible) hide();
+      } else {
+        timer = setTimeout(cycle, 1500);
+      }
+    });
+  })();
 })();
