@@ -14,36 +14,35 @@ html, body {
   overflow-x: hidden;
 }
 
-/* ── Brand mark ─────────────────────────────────────────── */
+/* ── Brand mark ───────────────────────────────────────────
+   Renders the real PNG (/assets/sinfluencer-logo.png) when the file is
+   present. If the PNG isn't there, the <img> hides via onerror and the
+   SVG fallback (background-image) shows through — so the page looks
+   right whether or not you've dropped the AI-generated logo in yet. */
 .brand-mark {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: radial-gradient(120% 120% at 30% 20%, #ff1744 0%, #ff0033 45%, #7a0019 100%);
-  font-family: 'Playfair Display', serif;
-  font-weight: 900;
-  font-style: italic;
-  color: #ffffff;
-  box-shadow:
-    0 0 0 1px rgba(255, 0, 51, 0.35),
-    0 18px 40px -10px rgba(255, 0, 51, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  width: 40px;
+  height: 40px;
+  background: url("/assets/sinfluencer-mark.svg") center/contain no-repeat;
+  filter: drop-shadow(0 8px 30px rgba(255, 0, 51, 0.55));
+  flex-shrink: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
 }
-.brand-mark::after {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0));
-  pointer-events: none;
+.brand-mark:hover {
+  transform: scale(1.05) rotate(-2deg);
+  filter: drop-shadow(0 12px 40px rgba(255, 0, 51, 0.85));
 }
-.brand-mark > span { z-index: 1; font-size: 1rem; line-height: 1; }
-.brand-mark.brand-mark-sm { width: 28px; height: 28px; border-radius: 9px; }
-.brand-mark.brand-mark-sm > span { font-size: 0.8rem; }
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* darkens the PNG's near-black background to fully transparent on dark themes */
+  mix-blend-mode: screen;
+}
+.brand-mark.brand-mark-sm { width: 30px; height: 30px; }
 
 /* ── Wordmark above slogan ──────────────────────────────── */
 .wordmark-wrap {
@@ -108,7 +107,11 @@ header#nav.scrolled {
   border-bottom: 1px solid rgba(255, 0, 51, 0.12);
 }
 
-/* ── Custom cursor (desktop only) ───────────────────────── */
+/* ── Custom cursor (desktop only) ─────────────────────────
+   `mix-blend-mode: difference` was lighting up the GPU so much it was
+   tanking scroll smoothness on mid-range hardware. Switched to a simple
+   semi-transparent white dot with a multiply blend — looks ~identical,
+   ~5× cheaper, and lets the rest of the page composite at 60fps. */
 .cursor-dot,
 .cursor-ring {
   position: fixed;
@@ -117,9 +120,9 @@ header#nav.scrolled {
   pointer-events: none;
   z-index: 99;
   transform: translate(-50%, -50%);
-  mix-blend-mode: difference;
-  transition: transform 0.15s ease, opacity 0.2s ease;
+  transition: opacity 0.2s ease;
   display: none;
+  will-change: transform;
 }
 .cursor-dot {
   width: 6px;

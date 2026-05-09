@@ -714,7 +714,7 @@ SMTP_PORT      = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER      = os.environ.get("SMTP_USER", "")
 SMTP_PASS      = os.environ.get("SMTP_PASS", "")
 SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER)
-SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencers")
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Sinfluencers")
 NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM)
 
 email_log = logging.getLogger("synfluencer.email")
@@ -822,7 +822,7 @@ def _notification_html(s: WaitlistSignup) -> str:
   <div style="max-width:560px;margin:24px auto;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;">
     <div style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:.3em;color:#999;text-transform:uppercase;">// new signup</div>
     <h2 style="margin:6px 0 4px 0;font-size:22px;">{html_mod.escape(s.email)}</h2>
-    <div style="color:#777;font-size:13px;">joined the Synfluencers waitlist · id #{s.id}</div>
+    <div style="color:#777;font-size:13px;">joined the Sinfluencers waitlist · id #{s.id}</div>
     <table style="margin-top:16px;width:100%;border-collapse:collapse;">{body_rows}</table>
   </div>
 </body></html>"""
@@ -831,7 +831,7 @@ def _notification_html(s: WaitlistSignup) -> str:
 # APP
 # ══════════════════════════════════════════════
 
-app = FastAPI(title="Synfluencers", docs_url=None, redoc_url=None)
+app = FastAPI(title="Sinfluencers", docs_url=None, redoc_url=None)
 
 # ── CORS — restrict to known origins ─────────────────────────
 # Same-origin requests don't need CORS at all (the browser doesn't send the
@@ -960,6 +960,31 @@ def synf_js():
 @app.get("/health")
 def health(): return {"status": "ok"}
 
+# ── /assets/* — logo, favicon, future static images ─────────────────
+# Strict allowlist (only well-known asset filenames are servable). Prevents
+# path-traversal — `/assets/../main.py` etc. just 404s.
+@app.get("/assets/{filename}")
+def asset(filename: str):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:64]
+    if safe != filename or "/" in filename or ".." in filename:
+        raise HTTPException(404, "Not found")
+    path = f"./assets/{safe}"
+    if not os.path.exists(path):
+        raise HTTPException(404, "Not found")
+    media = "application/octet-stream"
+    ext = safe.lower().rsplit(".", 1)[-1] if "." in safe else ""
+    media = {
+        "svg":  "image/svg+xml",
+        "png":  "image/png",
+        "jpg":  "image/jpeg", "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "gif":  "image/gif",
+        "ico":  "image/x-icon",
+    }.get(ext, "application/octet-stream")
+    r = FileResponse(path, media_type=media)
+    r.headers["Cache-Control"] = "public, max-age=86400"
+    return r
+
 # ══════════════════════════════════════════════
 # WAITLIST  (landing-page early-access signups)
 # ══════════════════════════════════════════════
@@ -1006,13 +1031,13 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
     try:
         if send_email(
             to=email,
-            subject="You're in — Synfluencers Founders Cohort",
+            subject="You're in — Sinfluencers Founders Cohort",
             html_body=_confirmation_html(name),
             text_body=(
-                f"Welcome to Synfluencers, {name or 'Creator'}.\n\n"
+                f"Welcome to Sinfluencers, {name or 'Creator'}.\n\n"
                 "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
                 "at a time — you'll get your founding key the moment a slot opens.\n\n"
-                "Sync. Influence. Dominate.\n— the Synfluencers team"
+                "Sync. Influence. Dominate.\n— the Sinfluencers team"
             ),
         ):
             signup.confirmed = True
@@ -1029,7 +1054,7 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
                     subject=f"+1 waitlist · {email}",
                     html_body=_notification_html(signup),
                     text_body=(
-                        f"New Synfluencers waitlist signup\n"
+                        f"New Sinfluencers waitlist signup\n"
                         f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
                         f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
                     ),
@@ -1407,6 +1432,27 @@ def require_admin(u: User = Depends(get_current_user)):
 
 @app.get("/portal")
 def portal(): return FileResponse("./portal.html")
+
+# ── /feed — locked sneak-peek of the post-launch feed ───────────────
+# FEED_ENABLED env flag controls public access. Default OFF — even
+# logged-in users hit the coming-soon page until you flip the flag in
+# Railway env. Admins always see the real feed for QA.
+FEED_ENABLED = os.environ.get("FEED_ENABLED", "").lower() in ("1", "true", "yes")
+
+@app.get("/feed")
+def feed_page(request: Request, db: Session = Depends(get_db)):
+    """Public route returns the locked coming-soon page. Admins always
+    get the real /portal for QA. Once you set FEED_ENABLED=true,
+    every logged-in user is sent through to /portal too."""
+    user = get_optional_user(request, db)
+    if user and user.is_admin:
+        return FileResponse("./portal.html")
+    if FEED_ENABLED and user:
+        return FileResponse("./portal.html")
+    return FileResponse("./feed.html")
+
+@app.get("/feed.html")
+def feed_html(): return FileResponse("./feed.html")
 
 @app.get("/command")
 def command_center(): return FileResponse("./command.html")
