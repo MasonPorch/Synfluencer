@@ -349,7 +349,7 @@
 
     const VOICES = [
       {
-        quote: "I closed $32k in brand deals my first month on Synfluencer. The match AI did in 4 hours what I used to spend a year hustling for.",
+        quote: "I closed $32k in brand deals my first month on Synfluencers. The match AI did in 4 hours what I used to spend a year hustling for.",
         name: 'Camila Vega',
         role: '@camila.v · 1.2M · LA',
         avatar: 'https://randomuser.me/api/portraits/women/12.jpg',
@@ -367,7 +367,7 @@
         avatar: 'https://randomuser.me/api/portraits/women/65.jpg',
       },
       {
-        quote: "Synfluencer doesn't feel like another social app. It feels like the dashboard my agency was supposed to give me five years ago.",
+        quote: "Synfluencers doesn't feel like another social app. It feels like the dashboard my agency was supposed to give me five years ago.",
         name: 'Kai Romano',
         role: '@kairomano · 2.4M · LA',
         avatar: 'https://randomuser.me/api/portraits/men/85.jpg',
