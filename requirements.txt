@@ -3,6 +3,9 @@ uvicorn[standard]==0.29.0
 sqlalchemy==2.0.30
 psycopg2-binary==2.9.9
 python-jose[cryptography]==3.3.0
+# bcrypt MUST stay <4.1 — passlib 1.7.x crashes at import on bcrypt 4.1+ / 5.0
+# because of an internal "wrap-bug" probe that exceeds bcrypt's new 72-byte
+# enforcement. Until passlib ships a fix, keep bcrypt pinned.
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
 pydantic==2.7.1
