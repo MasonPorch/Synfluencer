@@ -255,15 +255,32 @@
       t.addEventListener('click', () => t.classList.toggle('on'))
     );
 
-    form?.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = form.querySelector('button[type="submit"]');
       const email = $('#modalEmail').value.trim();
+      const name  = $('#modalName')?.value.trim() || '';
+      const handle = $('#modalHandle')?.value.trim() || '';
       if (!email) return;
-      // Hand-off point — POST to /api/waitlist when the API exists.
+      const interests = $$('[data-tag].on').map(el => el.textContent.trim());
+
+      // visual lock during the request
+      const originalHtml = submitBtn?.innerHTML;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin"></i> Sending';
+      }
+
+      const ok = await submitWaitlist({ email, name, handle, interests, source: 'modal' });
+      if (submitBtn && originalHtml) { submitBtn.disabled = false; submitBtn.innerHTML = originalHtml; }
+      if (!ok) {
+        showToast("Couldn't send — try again in a beat");
+        return;
+      }
       form.classList.add('hidden');
       successMsg.classList.remove('hidden');
       showToast("You're in. Check your inbox ✦");
-      setTimeout(close, 1800);
+      setTimeout(close, 2000);
     });
   })();
 
@@ -273,14 +290,55 @@
   (function finalCta() {
     const form = $('#finalCta');
     if (!form) return;
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const v = $('#finalEmail').value.trim();
+      const input = $('#finalEmail');
+      const v = input.value.trim();
       if (!v) return;
-      $('#finalEmail').value = '';
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalHtml = submitBtn?.innerHTML;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin"></i> Sending';
+      }
+      const ok = await submitWaitlist({ email: v, source: 'final' });
+      if (submitBtn && originalHtml) { submitBtn.disabled = false; submitBtn.innerHTML = originalHtml; }
+      if (!ok) {
+        showToast("Couldn't send — try again in a beat");
+        return;
+      }
+      input.value = '';
       showToast("You're on the list ✦");
     });
   })();
+
+  /* ─────────────────────────────────────────────────────────
+     7b.  WAITLIST API client — single-flight, error-tolerant
+  ──────────────────────────────────────────────────────── */
+  async function submitWaitlist(payload) {
+    try {
+      const res = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        // 409/422/500 — read the error message if the server gave us one
+        try {
+          const data = await res.json();
+          console.warn('waitlist error', data);
+        } catch (_) {}
+        return false;
+      }
+      const data = await res.json().catch(() => ({}));
+      // returning the server response gives us "already on list" awareness
+      if (data.already_on_list) showToast("You're already on the list ✦");
+      return true;
+    } catch (err) {
+      console.warn('waitlist fetch failed', err);
+      return false;
+    }
+  }
 
   /* ─────────────────────────────────────────────────────────
      8.  TESTIMONIALS — inject + carousel
