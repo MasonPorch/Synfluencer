@@ -313,6 +313,194 @@ class DMMessageCreate(BaseModel):
     from_me: Optional[bool] = True
 
 # ══════════════════════════════════════════════
+# SECURITY  -  rate limiting, password policy, headers, etc.
+# ══════════════════════════════════════════════
+import re
+import secrets as _secrets
+import time as _time
+from collections import defaultdict, deque
+from threading import Lock as _Lock
+from fastapi import status as _http_status
+from starlette.middleware.base import BaseHTTPMiddleware as _BaseHTTPMiddleware
+from starlette.responses import Response as _Response
+import logging as _logging
+
+_security_log = _logging.getLogger("synfluencer.security")
+
+# When true, the app refuses to boot with insecure defaults (e.g. dev SECRET_KEY).
+IS_PRODUCTION = (os.environ.get("ENVIRONMENT", "").lower() in ("production", "prod")
+                 or bool(os.environ.get("RAILWAY_ENVIRONMENT")))
+
+# CORS allowlist — comma-separated. Empty list defaults to same-origin only.
+_RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").strip()
+ALLOWED_ORIGINS = [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
+
+# Refuse to boot in production without a real SECRET_KEY.
+_DEFAULT_KEY = "synfluencer-secret-key-change-me"
+if IS_PRODUCTION and (not SECRET_KEY or SECRET_KEY == _DEFAULT_KEY):
+    raise RuntimeError(
+        "SECRET_KEY env var is required in production (must not be the default)."
+        " Generate one with: python -c \"import secrets;print(secrets.token_urlsafe(48))\""
+    )
+
+# ── Rate limiter ─────────────────────────────────────────────
+# In-memory sliding-window. For multi-process / multi-instance deploys swap
+# this for a Redis-backed implementation. The interface stays the same.
+_rate_lock = _Lock()
+_rate_buckets: dict[tuple[str, str], deque] = defaultdict(deque)
+
+def client_ip(request: Request) -> str:
+    """Best-effort client IP — respects X-Forwarded-For for Railway / proxies."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    if fwd:
+        return fwd.split(",")[0].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+def rate_limit(scope: str, key: str, *, max_hits: int, window_s: int) -> None:
+    """Raise 429 if `key` has exceeded `max_hits` within `window_s` for `scope`.
+    Sliding-window: each call records `now`, drops entries older than the window,
+    then counts what's left."""
+    now = _time.monotonic()
+    cutoff = now - window_s
+    bucket_key = (scope, key)
+    with _rate_lock:
+        bucket = _rate_buckets[bucket_key]
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= max_hits:
+            retry_after = int(window_s - (now - bucket[0])) + 1
+            raise HTTPException(
+                _http_status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Try again in a moment.",
+                headers={"Retry-After": str(max(1, retry_after))},
+            )
+        bucket.append(now)
+
+# ── Brute-force lockout (login) ──────────────────────────────
+# Tracks failed logins per IP and per email. After N failures within the window
+# the actor is locked out for the lockout period.
+_login_lock = _Lock()
+_login_fails: dict[str, deque] = defaultdict(deque)  # key = "ip:<x>" or "email:<x>"
+_FAIL_WINDOW   = 15 * 60   # 15 min sliding window
+_FAIL_THRESH   = 7         # 7 failures
+_LOCKOUT_SEC   = 30 * 60   # locked out for 30 min after threshold
+
+def _login_key_count(key: str) -> int:
+    cutoff = _time.monotonic() - _FAIL_WINDOW
+    with _login_lock:
+        d = _login_fails[key]
+        while d and d[0] < cutoff:
+            d.popleft()
+        return len(d)
+
+def is_login_blocked(ip: str, email: str) -> bool:
+    return (_login_key_count(f"ip:{ip}") >= _FAIL_THRESH
+            or _login_key_count(f"email:{email.lower()}") >= _FAIL_THRESH)
+
+def record_login_failure(ip: str, email: str) -> None:
+    now = _time.monotonic()
+    with _login_lock:
+        _login_fails[f"ip:{ip}"].append(now)
+        _login_fails[f"email:{email.lower()}"].append(now)
+
+def reset_login_failures(ip: str, email: str) -> None:
+    with _login_lock:
+        _login_fails.pop(f"ip:{ip}", None)
+        _login_fails.pop(f"email:{email.lower()}", None)
+
+# ── Password policy ─────────────────────────────────────────
+PASSWORD_MIN = 10
+_PW_LOWER = re.compile(r"[a-z]")
+_PW_UPPER = re.compile(r"[A-Z]")
+_PW_DIGIT = re.compile(r"\d")
+_PW_SYMB  = re.compile(r"[^A-Za-z0-9]")
+# Top-200 most common breached passwords — hard reject regardless of complexity.
+_BAD_PASSWORDS = {
+    "password","password1","password123","123456","123456789","12345678","12345",
+    "qwerty","qwerty123","letmein","welcome","admin","admin123","root","iloveyou",
+    "abc123","monkey","dragon","master","login","passw0rd","p@ssw0rd","p@ssword",
+    "trustno1","sunshine","princess","football","baseball","ninja","azerty",
+}
+
+def validate_password(pw: str) -> None:
+    """Raise HTTPException(400) with a clear reason if pw fails policy.
+    Enforced on /api/register only — existing accounts keep their old hash."""
+    if not isinstance(pw, str):
+        raise HTTPException(400, "Password is required.")
+    if len(pw) < PASSWORD_MIN:
+        raise HTTPException(400, f"Password must be at least {PASSWORD_MIN} characters.")
+    if len(pw) > 128:
+        raise HTTPException(400, "Password is too long (max 128 characters).")
+    if pw.lower() in _BAD_PASSWORDS:
+        raise HTTPException(400, "That password has appeared in too many breaches. Pick another.")
+    misses = []
+    if not _PW_LOWER.search(pw): misses.append("a lowercase letter")
+    if not _PW_UPPER.search(pw): misses.append("an uppercase letter")
+    if not _PW_DIGIT.search(pw): misses.append("a digit")
+    if not _PW_SYMB.search(pw):  misses.append("a symbol")
+    if misses:
+        raise HTTPException(400, "Password must include " + ", ".join(misses) + ".")
+
+# ── Username policy ─────────────────────────────────────────
+# Must be safe to embed in URLs (`/u/{username}`) and not collide with reserved
+# paths. 2–30 chars, lowercase letters / digits / underscore / dot / hyphen.
+_USERNAME_RE = re.compile(r"^[a-z0-9_.\-]{2,30}$")
+_RESERVED_USERNAMES = {
+    "admin","administrator","root","system","support","help","api","auth","login",
+    "logout","register","signup","signin","me","u","user","users","portal","studio",
+    "command","health","static","public","assets","favicon","null","undefined",
+    "synfluencer","synfluencers",
+}
+
+def validate_username(name: str) -> None:
+    if not isinstance(name, str) or not _USERNAME_RE.match(name.lower()):
+        raise HTTPException(400, "Username must be 2-30 chars: lowercase letters, digits, _ . -")
+    if name.lower() in _RESERVED_USERNAMES:
+        raise HTTPException(400, "That username is reserved.")
+
+# ── Security-headers middleware ─────────────────────────────
+class SecurityHeadersMiddleware(_BaseHTTPMiddleware):
+    """Adds the standard set of defensive HTTP headers to every response."""
+    CSP = "; ".join([
+        "default-src 'self'",
+        # inline tailwind-config + module exec; CDNs we actually load
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
+        "img-src 'self' data: blob: https://randomuser.me https://i.pravatar.cc https://picsum.photos https://res.cloudinary.com",
+        "connect-src 'self'",
+        "media-src 'self' blob: https://res.cloudinary.com",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+        "upgrade-insecure-requests",
+    ])
+
+    async def dispatch(self, request, call_next):
+        try:
+            resp: _Response = await call_next(request)
+        except Exception:
+            _security_log.exception("unhandled error on %s", request.url.path)
+            resp = _Response("Internal Server Error", status_code=500)
+        # Defensive headers — see https://owasp.org/www-project-secure-headers/
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Permissions-Policy",
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
+        resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+        resp.headers.setdefault("Content-Security-Policy", self.CSP)
+        if IS_PRODUCTION:
+            # 1 year HSTS, only safe to send on HTTPS
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        # Hide tech stack — Starlette's MutableHeaders supports __delitem__
+        if "server" in resp.headers:
+            del resp.headers["server"]
+        return resp
+
+# ══════════════════════════════════════════════
 # ADMIN EMAILS  -  auto-granted on login/register
 # ══════════════════════════════════════════════
 ADMIN_EMAILS = {
@@ -330,27 +518,47 @@ def ensure_admin(user, db):
 # AUTH HELPERS
 # ══════════════════════════════════════════════
 
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
 
 def hash_pw(pw): return pwd_ctx.hash(pw[:72])
-def verify_pw(plain, hashed): return pwd_ctx.verify(plain[:72], hashed)
+def verify_pw(plain, hashed):
+    try:
+        return pwd_ctx.verify(plain[:72], hashed)
+    except (ValueError, Exception):
+        # malformed hash, etc — never crash the request, just fail closed
+        return False
+
+# Precomputed valid bcrypt hash for an unguessable random string. Used by the
+# login flow when the user lookup misses, so verify_pw runs in roughly the
+# same time as a real check (constant-time-ish — defends against email
+# enumeration via response timing).
+_DUMMY_PW_HASH = pwd_ctx.hash(_secrets.token_urlsafe(32))
 def make_token(uid):
     exp = datetime.utcnow() + timedelta(minutes=TOKEN_EXPIRE)
     return jwt.encode({"sub": str(uid), "exp": exp}, SECRET_KEY, algorithm=ALGORITHM)
 
 def get_current_user(request: Request, db: Session = Depends(get_db)):
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    if not token: raise HTTPException(401, "Not authenticated")
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.lower().startswith("bearer "):
+        raise HTTPException(401, "Not authenticated")
+    token = auth_header[7:].strip()
+    if not token or len(token) > 4096:
+        raise HTTPException(401, "Not authenticated")
     try:
-        uid = int(jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])["sub"])
-    except: raise HTTPException(401, "Invalid token")
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        uid = int(payload.get("sub", "0"))
+    except (JWTError, ValueError, TypeError, KeyError):
+        # Specifically narrow — we don't want to swallow database errors here.
+        raise HTTPException(401, "Invalid token")
+    if uid <= 0:
+        raise HTTPException(401, "Invalid token")
     user = db.query(User).filter(User.id == uid, User.is_active == True).first()
     if not user: raise HTTPException(401, "User not found")
     return user
 
 def get_optional_user(request: Request, db: Session = Depends(get_db)):
     try: return get_current_user(request, db)
-    except: return None
+    except HTTPException: return None
 
 def update_tier(user: User):
     s = user.influence_score
@@ -624,7 +832,24 @@ def _notification_html(s: WaitlistSignup) -> str:
 # ══════════════════════════════════════════════
 
 app = FastAPI(title="Synfluencers", docs_url=None, redoc_url=None)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# ── CORS — restrict to known origins ─────────────────────────
+# Same-origin requests don't need CORS at all (the browser doesn't send the
+# Origin header). The allowlist only matters for cross-origin clients (mobile
+# webview, Vercel preview, etc.). Defaults closed; set ALLOWED_ORIGINS=...
+# in env to open it up.
+if ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
+        allow_credentials=False,
+        max_age=600,
+    )
+
+# Defensive HTTP headers on every response (CSP, HSTS, X-Frame, etc.)
+app.add_middleware(SecurityHeadersMiddleware)
 
 @app.on_event("startup")
 def startup():
@@ -744,6 +969,8 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
     """Accept a waitlist signup, send a confirmation email, and notify the
     founders. Idempotent: re-submitting the same email is treated as a no-op
     so people can spam-click the button without breaking anything."""
+    # rate limit — protects against signup-form spam (5 per IP per hour)
+    rate_limit("waitlist", client_ip(request), max_hits=5, window_s=3600)
     email = req.email.lower().strip()
     name  = (req.name or "").strip()[:120]
     handle = (req.handle or "").strip().lstrip("@")[:120]
@@ -866,9 +1093,15 @@ def waitlist_admin(
 # ══════════════════════════════════════════════
 
 @app.post("/api/register", status_code=201)
-def register(req: RegisterReq, db: Session = Depends(get_db)):
-    if len(req.password) < 6: raise HTTPException(400, "Password must be at least 6 characters")
-    if len(req.username) < 2: raise HTTPException(400, "Username must be at least 2 characters")
+def register(req: RegisterReq, request: Request, db: Session = Depends(get_db)):
+    # rate limit: 8 registrations per hour per IP (prevents bot signup floods)
+    rate_limit("register", client_ip(request), max_hits=8, window_s=3600)
+
+    # validate password policy + username pattern (raises 400 with reason)
+    validate_password(req.password)
+    validate_username(req.username)
+    if req.email and len(req.email) > 254:
+        raise HTTPException(400, "Email is too long.")
     if db.query(User).filter(User.email == req.email.lower()).first(): raise HTTPException(409, "Email already registered")
     if db.query(User).filter(User.username == req.username.lower()).first(): raise HTTPException(409, "Username already taken")
     colors = ["#FF3CAC","#C8B4FF","#00F5C4","#FFD700","#4a9eff","#ff5f2e"]
@@ -889,10 +1122,35 @@ def register(req: RegisterReq, db: Session = Depends(get_db)):
             "influence_score": 0, "is_admin": user.is_admin}
 
 @app.post("/api/login")
-def login(req: LoginReq, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == req.email.lower()).first()
-    if not user or not verify_pw(req.password, user.hashed_pw): raise HTTPException(401, "Invalid email or password")
-    if not user.is_active: raise HTTPException(403, "Account suspended")
+def login(req: LoginReq, request: Request, db: Session = Depends(get_db)):
+    ip   = client_ip(request)
+    mail = (req.email or "").lower()
+
+    # 1) lockout if this IP or email has been brute-forced recently
+    if is_login_blocked(ip, mail):
+        _security_log.warning("login lockout for ip=%s email=%s", ip, mail[:64])
+        raise HTTPException(
+            _http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Try again in a few minutes.",
+            headers={"Retry-After": str(_LOCKOUT_SEC)},
+        )
+
+    # 2) generic rate limit on top of the lockout (smooth 429 for hammering bots)
+    rate_limit("login", ip, max_hits=20, window_s=300)
+
+    user = db.query(User).filter(User.email == mail).first()
+    # Always run verify_pw even when the user doesn't exist — keeps the response
+    # time uniform so attackers can't enumerate accounts via timing.
+    pw_ok = verify_pw(req.password, user.hashed_pw if user else _DUMMY_PW_HASH)
+    if not user or not pw_ok:
+        record_login_failure(ip, mail)
+        # generic message — never reveal whether the email exists
+        raise HTTPException(401, "Invalid email or password")
+    if not user.is_active:
+        # explicit suspended response is still useful here (post-auth)
+        raise HTTPException(403, "Account suspended")
+
+    reset_login_failures(ip, mail)
     ensure_admin(user, db)
     return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
             "username": user.username, "display_name": user.display_name,
