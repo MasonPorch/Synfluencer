@@ -15,34 +15,32 @@ html, body {
 }
 
 /* ── Brand mark ───────────────────────────────────────────
-   Renders the real PNG (/assets/sinfluencer-logo.png) when the file is
-   present. If the PNG isn't there, the <img> hides via onerror and the
-   SVG fallback (background-image) shows through — so the page looks
-   right whether or not you've dropped the AI-generated logo in yet. */
+   Renders /assets/sinfluencer-icon.png (the horned-S, already
+   transparent, processed by assets/process-logo.py). Uses a wider
+   aspect ratio than a square because the icon is naturally wider
+   than tall (≈ 3:2) thanks to the spread horns. */
 .brand-mark {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: url("/assets/sinfluencer-mark.svg") center/contain no-repeat;
-  filter: drop-shadow(0 8px 30px rgba(255, 0, 51, 0.55));
+  width: 48px;
+  height: 32px;
   flex-shrink: 0;
+  filter: drop-shadow(0 8px 24px rgba(255, 0, 51, 0.45));
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
 }
 .brand-mark:hover {
-  transform: scale(1.05) rotate(-2deg);
-  filter: drop-shadow(0 12px 40px rgba(255, 0, 51, 0.85));
+  transform: scale(1.06) rotate(-2deg);
+  filter: drop-shadow(0 14px 38px rgba(255, 0, 51, 0.85));
 }
 .brand-mark img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  /* darkens the PNG's near-black background to fully transparent on dark themes */
-  mix-blend-mode: screen;
+  /* image is already alpha-keyed (black bg removed at build time) */
 }
-.brand-mark.brand-mark-sm { width: 30px; height: 30px; }
+.brand-mark.brand-mark-sm { width: 36px; height: 24px; }
 
 /* ── Wordmark above slogan ──────────────────────────────── */
 .wordmark-wrap {
