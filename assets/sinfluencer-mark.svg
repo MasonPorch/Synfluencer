@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Sinfluencer">
+  <defs>
+    <!-- crimson body gradient — bright top, blood-red middle, wine bottom -->
+    <linearGradient id="sf-body" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%"  stop-color="#ff5577"/>
+      <stop offset="35%" stop-color="#ff1744"/>
+      <stop offset="65%" stop-color="#ff0033"/>
+      <stop offset="100%" stop-color="#5a0014"/>
+    </linearGradient>
+
+    <!-- specular highlight gradient that gives the embossed shine -->
+    <linearGradient id="sf-shine" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="35%"  stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- soft outer glow -->
+    <radialGradient id="sf-glow" cx="50%" cy="55%" r="60%">
+      <stop offset="0%"   stop-color="#ff0033" stop-opacity="0.55"/>
+      <stop offset="60%"  stop-color="#ff0033" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#ff0033" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ambient halo (so the mark glows against any dark background) -->
+  <circle cx="60" cy="60" r="58" fill="url(#sf-glow)"/>
+
+  <!-- LEFT HORN — curls outward and points up-left -->
+  <path
+    d="M 36 26
+       C 28 16, 18 8, 22 4
+       C 26 12, 32 18, 40 26
+       Z"
+    fill="url(#sf-body)"/>
+
+  <!-- RIGHT HORN — mirror -->
+  <path
+    d="M 84 26
+       C 92 16, 102 8, 98 4
+       C 94 12, 88 18, 80 26
+       Z"
+    fill="url(#sf-body)"/>
+
+  <!-- The S — bold serif italic, drawn at large size and centered.
+       Using <text> keeps it crisp at every scale and inherits Playfair
+       Display when the page has it loaded; falls back to Georgia. -->
+  <text x="60" y="92"
+        font-family="'Playfair Display', 'Cormorant Garamond', Georgia, serif"
+        font-size="92"
+        font-weight="900"
+        font-style="italic"
+        text-anchor="middle"
+        fill="url(#sf-body)"
+        stroke="#3a0010"
+        stroke-width="0.5">S</text>
+
+  <!-- subtle inner shine over the S to read as embossed metal -->
+  <text x="60" y="92"
+        font-family="'Playfair Display', 'Cormorant Garamond', Georgia, serif"
+        font-size="92"
+        font-weight="900"
+        font-style="italic"
+        text-anchor="middle"
+        fill="url(#sf-shine)"
+        opacity="0.7">S</text>
+</svg>

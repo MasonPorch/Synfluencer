@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Synfluencer — vanilla JS for the landing page
+   Sinfluencer — vanilla JS for the landing page
    - red ember particle canvas
    - scroll-reveal via IntersectionObserver
    - sticky nav state on scroll
@@ -41,8 +41,13 @@
       embers = [];
       sparks = [];
       const w = window.innerWidth, h = window.innerHeight;
-      const eN = Math.floor((w * h) / 28000);
-      const sN = Math.floor((w * h) / 12000);
+      // Tuned down ~50% — visually identical, halves draw cost.
+      // Phones get a third of that.
+      const isMobile = matchMedia('(max-width: 768px)').matches;
+      const divEmber = isMobile ? 90000 : 50000;
+      const divSpark = isMobile ? 40000 : 22000;
+      const eN = Math.floor((w * h) / divEmber);
+      const sN = Math.floor((w * h) / divSpark);
       for (let i = 0; i < eN; i++) embers.push(makeEmber(w, h, Math.random() * h));
       for (let i = 0; i < sN; i++) sparks.push(makeSpark(w, h, Math.random() * h));
     }
@@ -118,12 +123,31 @@
       canvas.style.display = 'none';
     } else {
       resize();
-      window.addEventListener('resize', resize, { passive: true });
+      // Debounce resize to avoid re-seeding particles every pixel during drag.
+      let resizeT;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeT);
+        resizeT = setTimeout(resize, 200);
+      }, { passive: true });
       document.addEventListener('visibilitychange', () => {
-        running = !document.hidden;
+        running = !document.hidden && _onScreen;
         if (running) rafId = requestAnimationFrame(frame);
         else cancelAnimationFrame(rafId);
       });
+      // Pause when the canvas is fully out of viewport (e.g. user scrolled
+      // far down the page). The hero is the only place embers really show
+      // through, and once the user has scrolled past it the cost is wasted.
+      let _onScreen = true;
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            _onScreen = e.isIntersecting;
+            const shouldRun = !document.hidden && _onScreen;
+            if (shouldRun && !running) { running = true; rafId = requestAnimationFrame(frame); }
+            if (!shouldRun && running) { running = false; cancelAnimationFrame(rafId); }
+          });
+        }, { rootMargin: '20% 0px' }).observe(canvas);
+      }
       rafId = requestAnimationFrame(frame);
     }
   })();
@@ -349,7 +373,7 @@
 
     const VOICES = [
       {
-        quote: "I closed $32k in brand deals my first month on Synfluencers. The match AI did in 4 hours what I used to spend a year hustling for.",
+        quote: "I closed $32k in brand deals my first month on Sinfluencers. The match AI did in 4 hours what I used to spend a year hustling for.",
         name: 'Camila Vega',
         role: '@camila.v · 1.2M · LA',
         avatar: 'https://randomuser.me/api/portraits/women/12.jpg',
@@ -367,7 +391,7 @@
         avatar: 'https://randomuser.me/api/portraits/women/65.jpg',
       },
       {
-        quote: "Synfluencers doesn't feel like another social app. It feels like the dashboard my agency was supposed to give me five years ago.",
+        quote: "Sinfluencers doesn't feel like another social app. It feels like the dashboard my agency was supposed to give me five years ago.",
         name: 'Kai Romano',
         role: '@kairomano · 2.4M · LA',
         avatar: 'https://randomuser.me/api/portraits/men/85.jpg',
@@ -475,21 +499,31 @@
 
   /* ─────────────────────────────────────────────────────────
      12.  MAGNETIC CTAs — buttons subtly drift toward the cursor
-          when hovered. ~12% of cursor offset, springs back smoothly.
+          when hovered. ~18% of cursor offset, springs back smoothly.
+          Pointer events are coalesced into one rAF tick so we paint
+          at most once per frame instead of once per move.
   ──────────────────────────────────────────────────────── */
   (function magneticCTAs() {
     if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     const STRENGTH = 0.18;
     $$('[data-magnetic]').forEach((el) => {
-      el.addEventListener('pointermove', (e) => {
+      let frame = 0;
+      let lastE = null;
+      const apply = () => {
+        frame = 0;
+        if (!lastE) return;
         const r = el.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const dx = (e.clientX - cx) * STRENGTH;
-        const dy = (e.clientY - cy) * STRENGTH;
+        const dx = (lastE.clientX - (r.left + r.width / 2)) * STRENGTH;
+        const dy = (lastE.clientY - (r.top  + r.height / 2)) * STRENGTH;
         el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-      });
+      };
+      el.addEventListener('pointermove', (e) => {
+        lastE = e;
+        if (!frame) frame = requestAnimationFrame(apply);
+      }, { passive: true });
       el.addEventListener('pointerleave', () => {
+        lastE = null;
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
         el.style.transform = '';
       });
     });
@@ -497,25 +531,30 @@
 
   /* ─────────────────────────────────────────────────────────
      13.  3D TILT — phone mockups rotate based on cursor position.
-          The tilt is tiny (max 6°) so it reads as polish, not gimmick.
+          Capped at 6° and rAF-throttled. Skipped on mobile.
   ──────────────────────────────────────────────────────── */
   (function tiltPhones() {
     if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const MAX = 6; // degrees
+    const MAX = 6;
     $$('[data-tilt]').forEach((el) => {
-      // capture the element's "resting" rotation from any inline transform
-      // (the showcase phones are already rotated -8°/+8° via Tailwind class —
-      //  we don't want to fight that, so we stack our tilt on top).
       const initial = el.style.transform;
-      el.addEventListener('pointermove', (e) => {
+      let frame = 0;
+      let lastE = null;
+      const apply = () => {
+        frame = 0;
+        if (!lastE) return;
         const r = el.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width  - 0.5;
-        const py = (e.clientY - r.top)  / r.height - 0.5;
-        const ry =  px * MAX;
-        const rx = -py * MAX;
-        el.style.transform = `${initial} perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
-      });
+        const px = (lastE.clientX - r.left) / r.width  - 0.5;
+        const py = (lastE.clientY - r.top)  / r.height - 0.5;
+        el.style.transform = `${initial} perspective(1200px) rotateX(${(-py * MAX).toFixed(2)}deg) rotateY(${(px * MAX).toFixed(2)}deg)`;
+      };
+      el.addEventListener('pointermove', (e) => {
+        lastE = e;
+        if (!frame) frame = requestAnimationFrame(apply);
+      }, { passive: true });
       el.addEventListener('pointerleave', () => {
+        lastE = null;
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
         el.style.transform = initial;
       });
     });

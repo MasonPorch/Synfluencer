@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>The Feed — Sinfluencers</title>
+    <meta name="description" content="The Sinfluencers feed — videos, photos, voice, live rooms. Coming soon." />
+    <meta name="robots" content="noindex" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+              display: ['"Playfair Display"', 'serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+            colors: {
+              ink: '#050505', coal: '#0a0a0a', ash: '#141414',
+              hairline: '#1f1f23',
+              blood: '#ff0033', ember: '#ff1744', wine: '#7a0019',
+              bone: '#f5f5f5',
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/synfluencer.css" />
+    <link rel="icon" type="image/svg+xml" href="/assets/sinfluencer-favicon.svg" />
+    <meta name="theme-color" content="#050505" />
+  </head>
+
+  <body class="bg-ink text-bone antialiased">
+    <!-- ── NAV ───────────────────────────────────────────────── -->
+    <header class="fixed inset-x-0 top-0 z-40 flex items-center justify-between px-6 py-4 backdrop-blur-xl md:px-12" style="background: rgba(5,5,5,0.78);">
+      <a href="/" class="flex items-center gap-3">
+        <span class="brand-mark"><img src="/assets/sinfluencer-logo.png" alt="" onerror="this.style.display='none'"/></span>
+        <span class="font-mono text-[13px] font-bold uppercase tracking-[0.3em]">sin<span class="text-blood">fluencers</span></span>
+      </a>
+      <a href="/" class="rounded-full border border-bone/15 px-5 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-bone/70 transition hover:border-blood hover:text-blood">
+        <i class="fa-solid fa-arrow-left mr-1"></i> Back to home
+      </a>
+    </header>
+
+    <!-- ── COMING-SOON GATE ──────────────────────────────────── -->
+    <main class="relative isolate flex min-h-screen items-center overflow-hidden px-6 pt-32 md:px-12">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+        <div class="absolute -top-40 right-[-10%] h-[680px] w-[680px] rounded-full bg-blood/15 blur-[140px]"></div>
+        <div class="absolute bottom-[-20%] left-[-15%] h-[600px] w-[600px] rounded-full bg-ember/10 blur-[150px]"></div>
+        <div class="absolute inset-0 grid-fade"></div>
+      </div>
+
+      <div class="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-12">
+        <!-- Left: messaging -->
+        <div class="lg:col-span-7">
+          <div class="mb-7 inline-flex items-center gap-3 rounded-full border border-blood/40 bg-blood/10 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.3em] text-blood">
+            <i class="fa-solid fa-lock"></i>
+            Founders only · gated
+          </div>
+
+          <h1 class="font-display text-[clamp(2.75rem,8vw,6rem)] font-black leading-[0.92] tracking-[-0.025em]">
+            The feed isn't<br />
+            <span class="italic text-blood">live yet.</span>
+          </h1>
+
+          <p class="mt-7 max-w-xl text-lg leading-relaxed text-bone/70 md:text-xl">
+            Videos. Photos. Voice notes. Live viral rooms. The whole thing is built — we're stress-testing
+            it inside the Founders Cohort first.
+          </p>
+
+          <ul class="mt-8 max-w-xl space-y-3 text-sm text-bone/70">
+            <li class="flex items-start gap-3"><i class="fa-solid fa-circle-check mt-0.5 text-blood"></i><span>Vertical video & multi-image carousels, full-bleed</span></li>
+            <li class="flex items-start gap-3"><i class="fa-solid fa-circle-check mt-0.5 text-blood"></i><span>Voice-note posts with on-device denoise</span></li>
+            <li class="flex items-start gap-3"><i class="fa-solid fa-circle-check mt-0.5 text-blood"></i><span>Brand-match drops landing right inside your stream</span></li>
+            <li class="flex items-start gap-3"><i class="fa-solid fa-circle-check mt-0.5 text-blood"></i><span>Pulse analytics on every post — reach, saves, sentiment</span></li>
+          </ul>
+
+          <div class="mt-10 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <a href="/#access" class="cta-primary group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-blood px-8 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
+              <span class="relative z-10">Get an early-access key</span>
+              <i class="fa-solid fa-arrow-right relative z-10 transition group-hover:translate-x-0.5"></i>
+              <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full"></span>
+            </a>
+            <span class="font-mono text-[11px] uppercase tracking-[0.25em] text-bone/40">// est. opening Q2</span>
+          </div>
+        </div>
+
+        <!-- Right: locked phone preview -->
+        <div class="relative lg:col-span-5">
+          <div class="relative mx-auto w-[320px] sm:w-[360px]">
+            <div class="absolute -inset-10 -z-10 rounded-full bg-blood/15 blur-3xl"></div>
+            <div class="phone-frame">
+              <div class="phone-screen relative">
+                <!-- blurred preview behind the lock -->
+                <div class="absolute inset-0 px-5 py-5" style="filter: blur(6px); opacity: 0.55;">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="brand-mark brand-mark-sm"><img src="/assets/sinfluencer-logo.png" alt="" onerror="this.style.display='none'"/></span>
+                      <span class="font-mono text-[10px] font-bold uppercase tracking-[0.25em]">sin<span class="text-blood">fluencers</span></span>
+                    </div>
+                    <i class="fa-solid fa-bolt text-blood"></i>
+                  </div>
+                  <div class="mt-4 space-y-3">
+                    <div class="mini-card">
+                      <div class="flex items-center gap-2">
+                        <div class="h-7 w-7 rounded-full bg-gradient-to-br from-blood to-wine"></div>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-semibold">@aria.codes</div>
+                          <div class="text-[9px] text-bone/45">3m · Live drop</div>
+                        </div>
+                      </div>
+                      <div class="mt-2 grid grid-cols-3 gap-1">
+                        <div class="grid-tile h-12 bg-gradient-to-br from-blood/40 to-wine/20"></div>
+                        <div class="grid-tile h-12 bg-gradient-to-tr from-ember/40 to-blood/20"></div>
+                        <div class="grid-tile h-12 bg-gradient-to-bl from-blood/30 to-coal"></div>
+                      </div>
+                    </div>
+                    <div class="mini-card">
+                      <div class="flex items-center gap-2">
+                        <div class="h-7 w-7 rounded-full bg-gradient-to-br from-ember to-blood"></div>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-semibold">@kairomano</div>
+                          <div class="text-[9px] text-bone/45">8m · Voice note</div>
+                        </div>
+                      </div>
+                      <div class="mt-2 flex items-center gap-2 rounded-full bg-blood/10 p-1.5 ring-1 ring-blood/20">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-blood text-[8px] text-white"><i class="fa-solid fa-play"></i></span>
+                        <div class="flex flex-1 items-end gap-px">
+                          <span class="vbar h-2"></span><span class="vbar h-4"></span><span class="vbar h-3"></span><span class="vbar h-5"></span><span class="vbar h-2"></span><span class="vbar h-4"></span><span class="vbar h-3"></span><span class="vbar h-5"></span><span class="vbar h-3"></span><span class="vbar h-2"></span><span class="vbar h-4"></span><span class="vbar h-3"></span>
+                        </div>
+                        <span class="text-[9px] text-bone/55">0:18</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- lock overlay -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center bg-ink/60 backdrop-blur-sm">
+                  <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blood to-wine shadow-blood">
+                    <i class="fa-solid fa-lock text-2xl text-white"></i>
+                  </div>
+                  <div class="mt-5 font-display text-2xl font-black italic">soon.</div>
+                  <div class="mt-1 px-8 text-center text-xs text-bone/55">
+                    Founders Cohort opens<br />in waves. We'll send your key.
+                  </div>
+                </div>
+              </div>
+              <span class="phone-notch"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="border-t border-bone/5 px-6 py-10 text-center md:px-12">
+      <p class="text-[11px] uppercase tracking-[0.3em] text-bone/35">
+        © <span id="year"></span> Sinfluencers — sync · influence · dominate
+      </p>
+    </footer>
+
+    <script>
+      document.getElementById('year').textContent = new Date().getFullYear();
+    </script>
+  </body>
+</html>
