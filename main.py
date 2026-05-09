@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form
+from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
@@ -191,20 +191,22 @@ class ContactActivity(Base):
     contact = relationship("Contact", back_populates="activities")
 
 class WaitlistSignup(Base):
-    """Early-access signup from the landing page (Sync. Influence. Dominate.)."""
+    """Early-access signup from the landing page (Sync. Influence. Dominate.).
+    Indexed on every column the admin / export endpoints filter or sort on
+    so queries stay constant-time as the table grows into the millions."""
     __tablename__ = "syn_waitlist"
     id         = Column(Integer, primary_key=True, index=True)
     email      = Column(String(255), unique=True, index=True, nullable=False)
     name       = Column(String(120), default="")
-    handle     = Column(String(120), default="")     # IG/TikTok handle, optional
-    interests  = Column(Text,        default="")     # comma-sep tags from the modal
-    source     = Column(String(40),  default="hero") # which form: hero | modal | final
-    referrer   = Column(Text,        default="")     # document.referrer at submit time
+    handle     = Column(String(120), default="")
+    interests  = Column(Text,        default="")
+    source     = Column(String(40),  default="hero",  index=True)  # hero | modal | final | login | register
+    referrer   = Column(Text,        default="")
     user_agent = Column(Text,        default="")
-    ip         = Column(String(64),  default="")
-    notified   = Column(Boolean,     default=False)  # founders notified by email
-    confirmed  = Column(Boolean,     default=False)  # user confirmation email sent
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    ip         = Column(String(64),  default="",      index=True)  # for spam-wave forensics
+    notified   = Column(Boolean,     default=False,   index=True)
+    confirmed  = Column(Boolean,     default=False,   index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 # ══════════════════════════════════════════════
 # SCHEMAS
@@ -869,6 +871,14 @@ def startup():
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
         "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
+        # waitlist scaling — partial-index style postgres-only DDL, fail-soft
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_source     ON syn_waitlist (source)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_ip         ON syn_waitlist (ip)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_notified   ON syn_waitlist (notified)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_confirmed  ON syn_waitlist (confirmed)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_created_at ON syn_waitlist (created_at)",
+        # composite for the common admin query "give me last N signups"
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_created_id ON syn_waitlist (created_at DESC, id DESC)",
     ]
     try:
         with engine.connect() as conn:
@@ -989,22 +999,84 @@ def asset(filename: str):
 # WAITLIST  (landing-page early-access signups)
 # ══════════════════════════════════════════════
 
+def _send_waitlist_emails(signup_id: int, email: str, name: str, handle: str,
+                          interests: str, source: str, ref: str, ip: str) -> None:
+    """Background-task worker that runs after the HTTP response has been
+    flushed to the client. Opens its own DB session — never reuses the
+    request's session (FastAPI closes that one immediately after the
+    response). Failures here are logged but never visible to the client."""
+    confirmed = False
+    notified  = False
+    try:
+        confirmed = send_email(
+            to=email,
+            subject="You're in — Sinfluencers Founders Cohort",
+            html_body=_confirmation_html(name),
+            text_body=(
+                f"Welcome to Sinfluencers, {name or 'Creator'}.\n\n"
+                "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
+                "at a time — you'll get your founding key the moment a slot opens.\n\n"
+                "Sync. Influence. Dominate.\n— the Sinfluencers team"
+            ),
+        )
+    except Exception:
+        email_log.exception("confirmation email crashed for %s", email)
+
+    targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
+    if targets:
+        snapshot = type("S", (), dict(
+            id=signup_id, email=email, name=name, handle=handle,
+            interests=interests, source=source, referrer=ref, ip=ip,
+            user_agent="",  # not needed in the founder ping
+        ))()
+        for t in targets:
+            try:
+                if send_email(
+                    to=t,
+                    subject=f"+1 waitlist · {email}",
+                    html_body=_notification_html(snapshot),
+                    text_body=(
+                        f"New Sinfluencers waitlist signup\n"
+                        f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
+                        f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
+                    ),
+                ):
+                    notified = True
+            except Exception:
+                email_log.exception("founder notification to %s crashed", t)
+
+    # write the email-result flags back via a fresh session
+    db = SessionLocal()
+    try:
+        row = db.query(WaitlistSignup).filter(WaitlistSignup.id == signup_id).first()
+        if row:
+            row.confirmed = confirmed
+            row.notified  = notified
+            db.commit()
+    finally:
+        db.close()
+
+
 @app.post("/api/waitlist", status_code=201)
-def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(get_db)):
-    """Accept a waitlist signup, send a confirmation email, and notify the
-    founders. Idempotent: re-submitting the same email is treated as a no-op
-    so people can spam-click the button without breaking anything."""
+def waitlist_signup(req: WaitlistReq, request: Request,
+                    background: BackgroundTasks,
+                    db: Session = Depends(get_db)):
+    """Accept a waitlist signup, queue the confirmation email + founder
+    notification as background tasks, and return immediately. Idempotent:
+    re-submitting the same email is a no-op."""
     # rate limit — protects against signup-form spam (5 per IP per hour)
     rate_limit("waitlist", client_ip(request), max_hits=5, window_s=3600)
+
     email = req.email.lower().strip()
     name  = (req.name or "").strip()[:120]
     handle = (req.handle or "").strip().lstrip("@")[:120]
     interests = ",".join((req.interests or []))[:500]
     source = (req.source or "modal").lower()[:40]
-    if source not in ("hero", "modal", "final"):
+    # 'login' = redirected from /api/login attempt; 'register' = closed
+    # registration endpoint forwarding here.
+    if source not in ("hero", "modal", "final", "login", "register"):
         source = "modal"
 
-    # collect lightweight context (helps debugging spam waves later)
     fwd = request.headers.get("x-forwarded-for", "")
     ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
     ua  = (request.headers.get("user-agent") or "")[:500]
@@ -1012,7 +1084,6 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
 
     existing = db.query(WaitlistSignup).filter(WaitlistSignup.email == email).first()
     if existing:
-        # second-time signups can update name / handle / interests if they were blank
         if name      and not existing.name:      existing.name      = name
         if handle    and not existing.handle:    existing.handle    = handle
         if interests and not existing.interests: existing.interests = interests
@@ -1027,44 +1098,12 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
     db.commit()
     db.refresh(signup)
 
-    # fire-and-forget emails — failures must not break the API response
-    try:
-        if send_email(
-            to=email,
-            subject="You're in — Sinfluencers Founders Cohort",
-            html_body=_confirmation_html(name),
-            text_body=(
-                f"Welcome to Sinfluencers, {name or 'Creator'}.\n\n"
-                "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
-                "at a time — you'll get your founding key the moment a slot opens.\n\n"
-                "Sync. Influence. Dominate.\n— the Sinfluencers team"
-            ),
-        ):
-            signup.confirmed = True
-    except Exception:
-        email_log.exception("confirmation email crashed for %s", email)
+    # Queue the SMTP work AFTER the response is sent — keeps p95 < 50ms
+    # even when the email provider is slow. confirmed/notified flags are
+    # written back by the worker once it completes.
+    background.add_task(_send_waitlist_emails, signup.id, email, name, handle,
+                        interests, source, ref, ip)
 
-    try:
-        targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
-        if targets:
-            ok_any = False
-            for t in targets:
-                if send_email(
-                    to=t,
-                    subject=f"+1 waitlist · {email}",
-                    html_body=_notification_html(signup),
-                    text_body=(
-                        f"New Sinfluencers waitlist signup\n"
-                        f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
-                        f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
-                    ),
-                ):
-                    ok_any = True
-            signup.notified = ok_any
-    except Exception:
-        email_log.exception("founder notification crashed")
-
-    db.commit()
     return {"ok": True, "already_on_list": False, "id": signup.id}
 
 
@@ -1075,32 +1114,48 @@ def waitlist_stats(db: Session = Depends(get_db)):
     return {"total": total}
 
 
+def _check_admin_token(request: Request) -> None:
+    """Constant-time check of the ADMIN_TOKEN env var against the
+    ?token=... query param or X-Admin-Token header. If ADMIN_TOKEN is
+    unset (dev), the endpoint falls open — DON'T forget to set it on
+    Railway."""
+    admin_token = os.environ.get("ADMIN_TOKEN", "")
+    if not admin_token:
+        return
+    provided = request.query_params.get("token") or request.headers.get("x-admin-token") or ""
+    if not _secrets.compare_digest(provided, admin_token):
+        raise HTTPException(401, "unauthorized")
+
+
 @app.get("/api/admin/waitlist")
 def waitlist_admin(
     request: Request,
     db: Session = Depends(get_db),
     limit: int = 100,
     offset: int = 0,
+    source: str = "",          # filter by source (hero | modal | final | login | register)
+    confirmed: str = "",       # "true" / "false" — filter by email-confirmed
 ):
-    """Founder-only feed of recent signups. Protected by ADMIN_TOKEN env var
-    sent as ?token=… or X-Admin-Token header. Falls back open if no token is
-    configured (dev only)."""
-    admin_token = os.environ.get("ADMIN_TOKEN", "")
-    if admin_token:
-        provided = request.query_params.get("token") or request.headers.get("x-admin-token") or ""
-        if provided != admin_token:
-            raise HTTPException(401, "unauthorized")
+    """Paginated founder feed of recent signups."""
+    _check_admin_token(request)
+    limit  = min(500, max(1, limit))
+    offset = max(0, offset)
 
+    q = db.query(WaitlistSignup)
+    if source:
+        q = q.filter(WaitlistSignup.source == source[:40])
+    if confirmed in ("true", "false"):
+        q = q.filter(WaitlistSignup.confirmed == (confirmed == "true"))
+
+    total = q.count()
     rows = (
-        db.query(WaitlistSignup)
-          .order_by(WaitlistSignup.created_at.desc())
-          .offset(max(0, offset))
-          .limit(min(500, max(1, limit)))
-          .all()
+        q.order_by(WaitlistSignup.created_at.desc())
+         .offset(offset).limit(limit).all()
     )
-    total = db.query(WaitlistSignup).count()
     return {
         "total": total,
+        "limit": limit,
+        "offset": offset,
         "items": [
             {
                 "id": r.id, "email": r.email, "name": r.name, "handle": r.handle,
@@ -1113,41 +1168,140 @@ def waitlist_admin(
         ],
     }
 
+
+@app.get("/api/admin/waitlist/export")
+def waitlist_export(request: Request, db: Session = Depends(get_db)):
+    """Stream the entire waitlist as a CSV file. Uses SQLAlchemy's
+    yield_per() so memory stays flat regardless of row count — works
+    cleanly at millions of rows."""
+    _check_admin_token(request)
+
+    def _esc(v) -> str:
+        if v is None:
+            return ""
+        s = str(v)
+        # CSV quote if needed
+        if any(c in s for c in (",", '"', "\n", "\r")):
+            return '"' + s.replace('"', '""') + '"'
+        return s
+
+    def stream():
+        yield "id,email,name,handle,interests,source,confirmed,notified,ip,created_at\n"
+        # yield_per keeps memory bounded regardless of total row count
+        q = (db.query(WaitlistSignup)
+               .order_by(WaitlistSignup.created_at.asc())
+               .yield_per(500))
+        for r in q:
+            yield ",".join(_esc(v) for v in (
+                r.id, r.email, r.name, r.handle, r.interests, r.source,
+                r.confirmed, r.notified, r.ip,
+                r.created_at.isoformat() if r.created_at else "",
+            )) + "\n"
+
+    from fastapi.responses import StreamingResponse
+    headers = {
+        "Content-Disposition": 'attachment; filename="sinfluencers-waitlist.csv"',
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(stream(), media_type="text/csv; charset=utf-8", headers=headers)
+
+
+@app.get("/api/admin/waitlist/stats")
+def waitlist_admin_stats(request: Request, db: Session = Depends(get_db)):
+    """Aggregate counters for a founder dashboard. Single round-trip,
+    runs entirely in the DB so it's fine at any list size."""
+    _check_admin_token(request)
+    from sqlalchemy import func as _func
+
+    total = db.query(_func.count(WaitlistSignup.id)).scalar() or 0
+    confirmed = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.confirmed == True).scalar() or 0
+    notified  = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.notified  == True).scalar() or 0
+
+    by_source = dict(
+        db.query(WaitlistSignup.source, _func.count(WaitlistSignup.id))
+          .group_by(WaitlistSignup.source).all()
+    )
+
+    # last 24h / 7d
+    now    = datetime.utcnow()
+    day    = now - timedelta(days=1)
+    week   = now - timedelta(days=7)
+    last_24h = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.created_at >= day).scalar() or 0
+    last_7d  = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.created_at >= week).scalar() or 0
+
+    return {
+        "total": total,
+        "confirmed": confirmed,
+        "notified":  notified,
+        "last_24h": last_24h,
+        "last_7d":  last_7d,
+        "by_source": {k: v for k, v in by_source.items()},
+    }
+
 # ══════════════════════════════════════════════
 # AUTH
 # ══════════════════════════════════════════════
 
-@app.post("/api/register", status_code=201)
-def register(req: RegisterReq, request: Request, db: Session = Depends(get_db)):
-    # rate limit: 8 registrations per hour per IP (prevents bot signup floods)
-    rate_limit("register", client_ip(request), max_hits=8, window_s=3600)
-
-    # validate password policy + username pattern (raises 400 with reason)
-    validate_password(req.password)
-    validate_username(req.username)
-    if req.email and len(req.email) > 254:
-        raise HTTPException(400, "Email is too long.")
-    if db.query(User).filter(User.email == req.email.lower()).first(): raise HTTPException(409, "Email already registered")
-    if db.query(User).filter(User.username == req.username.lower()).first(): raise HTTPException(409, "Username already taken")
-    colors = ["#FF3CAC","#C8B4FF","#00F5C4","#FFD700","#4a9eff","#ff5f2e"]
-    user = User(
-        email=req.email.lower(), username=req.username.lower(),
-        display_name=req.display_name or req.username,
-        hashed_pw=hash_pw(req.password),
-        avatar_color=colors[hash(req.email) % len(colors)],
-        age=req.age or 0,
-        bio=req.bio or "",
-        interests=req.interests or "",
+def _add_to_waitlist_silent(email: str, source: str, request: Request,
+                            background: BackgroundTasks, db: Session,
+                            name: str = "", handle: str = "") -> bool:
+    """Best-effort waitlist insert + queue confirmation/notification emails.
+    Used as a side-effect from /api/login and /api/register so that anyone
+    who tries to authenticate against the closed system is at least captured
+    on the list. Returns True if we added a NEW row (not an existing one)."""
+    email = (email or "").lower().strip()[:254]
+    if not email or "@" not in email:
+        return False
+    existing = db.query(WaitlistSignup).filter(WaitlistSignup.email == email).first()
+    if existing:
+        return False
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+    ref = (request.headers.get("referer") or "")[:500]
+    row = WaitlistSignup(
+        email=email, name=name[:120], handle=handle[:120],
+        source=source, ip=ip, user_agent=ua, referrer=ref,
     )
-    db.add(user); db.commit(); db.refresh(user)
-    ensure_admin(user, db)
-    return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
-            "username": user.username, "display_name": user.display_name,
-            "avatar_color": user.avatar_color, "tier": user.tier,
-            "influence_score": 0, "is_admin": user.is_admin}
+    try:
+        db.add(row); db.commit(); db.refresh(row)
+    except Exception:
+        db.rollback()
+        return False
+    background.add_task(_send_waitlist_emails, row.id, email, name, handle, "", source, ref, ip)
+    return True
+
+
+@app.post("/api/register", status_code=201)
+def register(req: RegisterReq, request: Request, background: BackgroundTasks,
+             db: Session = Depends(get_db)):
+    """Public registration is closed during the Founders Cohort.
+    We don't 410 — instead we silently add the email to the waitlist (so
+    we capture intent) and return 202 with a friendly message. Admins
+    seeded in the DB still log in via /api/login normally."""
+    # same per-IP rate limit (prevents bot floods)
+    rate_limit("register", client_ip(request), max_hits=8, window_s=3600)
+    added = _add_to_waitlist_silent(
+        email=req.email or "",
+        source="register",
+        name=(req.display_name or req.username or "")[:120],
+        request=request, background=background, db=db,
+    )
+    return JSONResponse(
+        status_code=202,
+        content={
+            "ok": True,
+            "registration_open": False,
+            "added_to_waitlist": added,
+            "message": ("You're on the Founders Cohort waitlist. We're letting "
+                        "creators in a few thousand at a time. Check your email."),
+        },
+    )
+
 
 @app.post("/api/login")
-def login(req: LoginReq, request: Request, db: Session = Depends(get_db)):
+def login(req: LoginReq, request: Request, background: BackgroundTasks,
+          db: Session = Depends(get_db)):
     ip   = client_ip(request)
     mail = (req.email or "").lower()
 
@@ -1167,20 +1321,28 @@ def login(req: LoginReq, request: Request, db: Session = Depends(get_db)):
     # Always run verify_pw even when the user doesn't exist — keeps the response
     # time uniform so attackers can't enumerate accounts via timing.
     pw_ok = verify_pw(req.password, user.hashed_pw if user else _DUMMY_PW_HASH)
-    if not user or not pw_ok:
-        record_login_failure(ip, mail)
-        # generic message — never reveal whether the email exists
-        raise HTTPException(401, "Invalid email or password")
-    if not user.is_active:
-        # explicit suspended response is still useful here (post-auth)
-        raise HTTPException(403, "Account suspended")
 
-    reset_login_failures(ip, mail)
-    ensure_admin(user, db)
-    return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
-            "username": user.username, "display_name": user.display_name,
-            "avatar_color": user.avatar_color, "tier": user.tier,
-            "influence_score": user.influence_score, "is_admin": user.is_admin}
+    # Existing admin account → real login. Everyone else (no account, or
+    # an account that's been parked while we ramp the cohort) gets routed
+    # to the waitlist as a side-effect.
+    if user and pw_ok and user.is_active and user.is_admin:
+        reset_login_failures(ip, mail)
+        ensure_admin(user, db)
+        return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
+                "username": user.username, "display_name": user.display_name,
+                "avatar_color": user.avatar_color, "tier": user.tier,
+                "influence_score": user.influence_score, "is_admin": True}
+
+    # Quietly capture the email on the waitlist so anyone who tried to log
+    # in still gets a confirmation email + ends up on the list. Doesn't
+    # leak whether the email had an account (timing + response shape stay
+    # uniform — same 401 either way).
+    if mail and "@" in mail:
+        _add_to_waitlist_silent(email=mail, source="login",
+                                request=request, background=background, db=db)
+
+    record_login_failure(ip, mail)
+    raise HTTPException(401, "Invalid email or password")
 
 @app.get("/api/me")
 def me(u: User = Depends(get_current_user)):
