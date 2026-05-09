@@ -506,7 +506,7 @@ SMTP_PORT      = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER      = os.environ.get("SMTP_USER", "")
 SMTP_PASS      = os.environ.get("SMTP_PASS", "")
 SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER)
-SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencer")
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencers")
 NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM)
 
 email_log = logging.getLogger("synfluencer.email")
@@ -557,7 +557,7 @@ def _confirmation_html(name: str) -> str:
              style="max-width:560px;width:100%;background:#0a0a0a;border:1px solid rgba(255,0,51,0.25);border-radius:24px;padding:36px 32px;">
         <tr><td>
           <div style="display:inline-block;background:linear-gradient(135deg,#ff1744,#7a0019);width:40px;height:40px;border-radius:12px;text-align:center;line-height:40px;font-weight:900;font-size:18px;color:#fff;font-family:'Times New Roman',serif;font-style:italic;box-shadow:0 0 0 1px rgba(255,0,51,0.35),0 18px 40px -10px rgba(255,0,51,0.65);">S</div>
-          <div style="display:inline-block;margin-left:10px;font-size:13px;letter-spacing:.3em;font-weight:700;color:#f5f5f5;text-transform:uppercase;">SYN<span style="color:#ff0033">FLUENCER</span></div>
+          <div style="display:inline-block;margin-left:10px;font-size:13px;letter-spacing:.3em;font-weight:700;color:#f5f5f5;text-transform:uppercase;">SYN<span style="color:#ff0033">FLUENCERS</span></div>
           <h1 style="margin:28px 0 8px 0;font-family:Georgia,'Playfair Display',serif;font-size:34px;line-height:1.1;font-weight:900;color:#f5f5f5;letter-spacing:-1px;">
             You're in, {safe_name}.
           </h1>
@@ -614,7 +614,7 @@ def _notification_html(s: WaitlistSignup) -> str:
   <div style="max-width:560px;margin:24px auto;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;">
     <div style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:.3em;color:#999;text-transform:uppercase;">// new signup</div>
     <h2 style="margin:6px 0 4px 0;font-size:22px;">{html_mod.escape(s.email)}</h2>
-    <div style="color:#777;font-size:13px;">joined the Synfluencer waitlist · id #{s.id}</div>
+    <div style="color:#777;font-size:13px;">joined the Synfluencers waitlist · id #{s.id}</div>
     <table style="margin-top:16px;width:100%;border-collapse:collapse;">{body_rows}</table>
   </div>
 </body></html>"""
@@ -623,7 +623,7 @@ def _notification_html(s: WaitlistSignup) -> str:
 # APP
 # ══════════════════════════════════════════════
 
-app = FastAPI(title="Synfluencer", docs_url=None, redoc_url=None)
+app = FastAPI(title="Synfluencers", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 @app.on_event("startup")
@@ -779,13 +779,13 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
     try:
         if send_email(
             to=email,
-            subject="You're in — Synfluencer Founders Cohort",
+            subject="You're in — Synfluencers Founders Cohort",
             html_body=_confirmation_html(name),
             text_body=(
-                f"Welcome to Synfluencer, {name or 'Creator'}.\n\n"
+                f"Welcome to Synfluencers, {name or 'Creator'}.\n\n"
                 "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
                 "at a time — you'll get your founding key the moment a slot opens.\n\n"
-                "Sync. Influence. Dominate.\n— the Synfluencer team"
+                "Sync. Influence. Dominate.\n— the Synfluencers team"
             ),
         ):
             signup.confirmed = True
@@ -802,7 +802,7 @@ def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(ge
                     subject=f"+1 waitlist · {email}",
                     html_body=_notification_html(signup),
                     text_body=(
-                        f"New Synfluencer waitlist signup\n"
+                        f"New Synfluencers waitlist signup\n"
                         f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
                         f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
                     ),
