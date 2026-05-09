@@ -10,4 +10,25 @@ venv/
 
 # Local env (template lives in .env.example)
 .env
-.env.local
+.env.*
+!.env.example
+*.env
+.envrc
+secrets.json
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+.aws/
+.npmrc
+
+# IDE config that often holds tokens
+.idea/
+.vscode/
+*.code-workspace
+
+# OS noise
+.DS_Store
+Thumbs.db
