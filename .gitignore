@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local SQLite DB (dev fallback when DATABASE_URL isn't set)
+*.db
+*.sqlite3
+
+# Local env (template lives in .env.example)
+.env
+.env.local
