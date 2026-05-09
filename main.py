@@ -180,6 +180,22 @@ class ContactActivity(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     contact = relationship("Contact", back_populates="activities")
 
+class WaitlistSignup(Base):
+    """Early-access signup from the landing page (Sync. Influence. Dominate.)."""
+    __tablename__ = "syn_waitlist"
+    id         = Column(Integer, primary_key=True, index=True)
+    email      = Column(String(255), unique=True, index=True, nullable=False)
+    name       = Column(String(120), default="")
+    handle     = Column(String(120), default="")     # IG/TikTok handle, optional
+    interests  = Column(Text,        default="")     # comma-sep tags from the modal
+    source     = Column(String(40),  default="hero") # which form: hero | modal | final
+    referrer   = Column(Text,        default="")     # document.referrer at submit time
+    user_agent = Column(Text,        default="")
+    ip         = Column(String(64),  default="")
+    notified   = Column(Boolean,     default=False)  # founders notified by email
+    confirmed  = Column(Boolean,     default=False)  # user confirmation email sent
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
 # ══════════════════════════════════════════════
 # SCHEMAS
 # ══════════════════════════════════════════════
@@ -204,6 +220,13 @@ class ProfileUpdate(BaseModel):
 class LoginReq(BaseModel):
     email:    EmailStr
     password: str
+
+class WaitlistReq(BaseModel):
+    email:     EmailStr
+    name:      Optional[str] = ""
+    handle:    Optional[str] = ""
+    interests: Optional[List[str]] = None
+    source:    Optional[str] = "modal"        # hero | modal | final
 
 
 class ContactCreate(BaseModel):
@@ -452,6 +475,141 @@ def fmt_message(m: DMMessage) -> dict:
             "created_at": m.created_at.isoformat()}
 
 # ══════════════════════════════════════════════
+# EMAIL  (stdlib smtplib — no extra deps required)
+# ══════════════════════════════════════════════
+# Configure these env vars in your deploy (Railway, .env, etc.):
+#   SMTP_HOST           e.g. smtp.gmail.com / smtp.sendgrid.net / smtp.resend.com
+#   SMTP_PORT           587 (STARTTLS) or 465 (SSL). default 587.
+#   SMTP_USER           login (often the same as the from address; "apikey" for SendGrid)
+#   SMTP_PASS           app password / API key
+#   SMTP_FROM           visible from address (e.g. hi@synfluencer.app)
+#   SMTP_FROM_NAME      visible from name (default "Synfluencer")
+#   NOTIFY_EMAIL        comma-separated list to ping when someone signs up
+#                       (defaults to SMTP_FROM if unset)
+# If SMTP_HOST is empty, email sending is silently disabled — the API still
+# saves the signup so you don't lose anyone while the SMTP is being wired.
+import smtplib, ssl, logging, html as html_mod
+from email.message import EmailMessage
+
+SMTP_HOST      = os.environ.get("SMTP_HOST", "")
+SMTP_PORT      = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER      = os.environ.get("SMTP_USER", "")
+SMTP_PASS      = os.environ.get("SMTP_PASS", "")
+SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER)
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencer")
+NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM)
+
+email_log = logging.getLogger("synfluencer.email")
+
+def _smtp_connect():
+    """Open an SMTP connection — STARTTLS on 587, SMTPS on 465."""
+    if SMTP_PORT == 465:
+        ctx = ssl.create_default_context()
+        s = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15, context=ctx)
+    else:
+        s = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+        s.ehlo()
+        s.starttls(context=ssl.create_default_context())
+        s.ehlo()
+    if SMTP_USER and SMTP_PASS:
+        s.login(SMTP_USER, SMTP_PASS)
+    return s
+
+def send_email(to: str, subject: str, html_body: str, text_body: str = "") -> bool:
+    """Send an HTML email (with text fallback). Returns True on success."""
+    if not SMTP_HOST or not SMTP_FROM:
+        email_log.warning("SMTP not configured; skipping send to %s", to)
+        return False
+    msg = EmailMessage()
+    msg["From"]    = f"{SMTP_FROM_NAME} <{SMTP_FROM}>"
+    msg["To"]      = to
+    msg["Subject"] = subject
+    msg.set_content(text_body or "Open this email in an HTML-capable client to view it.")
+    msg.add_alternative(html_body, subtype="html")
+    try:
+        with _smtp_connect() as s:
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        email_log.exception("send_email failed for %s: %s", to, e)
+        return False
+
+def _confirmation_html(name: str) -> str:
+    """Stylish dark/red HTML confirmation matching the landing page."""
+    safe_name = html_mod.escape(name) if name else "Creator"
+    return f"""\
+<!doctype html>
+<html><head><meta charset="utf-8"><title>You're in.</title></head>
+<body style="margin:0;padding:0;background:#050505;color:#f5f5f5;font-family:'Inter',Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050505;padding:40px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+             style="max-width:560px;width:100%;background:#0a0a0a;border:1px solid rgba(255,0,51,0.25);border-radius:24px;padding:36px 32px;">
+        <tr><td>
+          <div style="display:inline-block;background:linear-gradient(135deg,#ff1744,#7a0019);width:40px;height:40px;border-radius:12px;text-align:center;line-height:40px;font-weight:900;font-size:18px;color:#fff;font-family:'Times New Roman',serif;font-style:italic;box-shadow:0 0 0 1px rgba(255,0,51,0.35),0 18px 40px -10px rgba(255,0,51,0.65);">S</div>
+          <div style="display:inline-block;margin-left:10px;font-size:13px;letter-spacing:.3em;font-weight:700;color:#f5f5f5;text-transform:uppercase;">SYN<span style="color:#ff0033">FLUENCER</span></div>
+          <h1 style="margin:28px 0 8px 0;font-family:Georgia,'Playfair Display',serif;font-size:34px;line-height:1.1;font-weight:900;color:#f5f5f5;letter-spacing:-1px;">
+            You're in, {safe_name}.
+          </h1>
+          <p style="margin:0 0 18px 0;color:rgba(245,245,245,.7);font-size:15px;line-height:1.65;">
+            Welcome to the Founders Cohort. We're letting creators in a few thousand at a time —
+            you'll get your founding key the moment a slot opens.
+          </p>
+          <p style="margin:0 0 22px 0;color:rgba(245,245,245,.55);font-size:14px;line-height:1.65;">
+            In the meantime, here's what we're building:
+            <span style="color:#fff;font-weight:600;">real-time sync, viral rooms, brand-match AI, and pulse analytics.</span>
+            One platform. Every weapon a creator needs.
+          </p>
+          <table role="presentation" cellpadding="0" cellspacing="0">
+            <tr><td style="background:linear-gradient(135deg,#ff0033 0%, #c2001f 100%);border-radius:999px;">
+              <a href="https://synfluencer.app" target="_blank"
+                 style="display:inline-block;padding:14px 28px;color:#fff;font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;">
+                Sync. Influence. Dominate.
+              </a>
+            </td></tr>
+          </table>
+          <p style="margin:32px 0 0 0;color:rgba(245,245,245,.35);font-size:11px;line-height:1.6;letter-spacing:.05em;">
+            We'll never sell your email. Promise.
+            <br>If this wasn't you, just delete this and we'll wipe the entry.
+          </p>
+        </td></tr>
+      </table>
+      <p style="margin:18px 0 0 0;color:rgba(245,245,245,.25);font-size:11px;letter-spacing:.3em;text-transform:uppercase;font-family:'Courier New',monospace;">
+        // operating system for creators
+      </p>
+    </td></tr>
+  </table>
+</body></html>"""
+
+def _notification_html(s: WaitlistSignup) -> str:
+    """Founder notification email — quick scannable signup details."""
+    rows = [
+        ("Email",     s.email),
+        ("Name",      s.name or "—"),
+        ("Handle",    s.handle or "—"),
+        ("Interests", s.interests or "—"),
+        ("Source",    s.source or "modal"),
+        ("Referrer",  s.referrer or "—"),
+        ("IP",        s.ip or "—"),
+        ("UA",        (s.user_agent or "")[:120]),
+    ]
+    body_rows = "".join(
+        f"<tr><td style='padding:6px 14px 6px 0;color:#777;font-size:12px;text-transform:uppercase;letter-spacing:.1em;'>{k}</td>"
+        f"<td style='padding:6px 0;color:#111;font-size:14px;'>{html_mod.escape(str(v))}</td></tr>"
+        for k, v in rows
+    )
+    return f"""\
+<!doctype html>
+<html><body style="margin:0;background:#f5f5f5;font-family:Arial,sans-serif;">
+  <div style="max-width:560px;margin:24px auto;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;">
+    <div style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:.3em;color:#999;text-transform:uppercase;">// new signup</div>
+    <h2 style="margin:6px 0 4px 0;font-size:22px;">{html_mod.escape(s.email)}</h2>
+    <div style="color:#777;font-size:13px;">joined the Synfluencer waitlist · id #{s.id}</div>
+    <table style="margin-top:16px;width:100%;border-collapse:collapse;">{body_rows}</table>
+  </div>
+</body></html>"""
+
+# ══════════════════════════════════════════════
 # APP
 # ══════════════════════════════════════════════
 
@@ -566,6 +724,132 @@ def synf_js():
 
 @app.get("/health")
 def health(): return {"status": "ok"}
+
+# ══════════════════════════════════════════════
+# WAITLIST  (landing-page early-access signups)
+# ══════════════════════════════════════════════
+
+@app.post("/api/waitlist", status_code=201)
+def waitlist_signup(req: WaitlistReq, request: Request, db: Session = Depends(get_db)):
+    """Accept a waitlist signup, send a confirmation email, and notify the
+    founders. Idempotent: re-submitting the same email is treated as a no-op
+    so people can spam-click the button without breaking anything."""
+    email = req.email.lower().strip()
+    name  = (req.name or "").strip()[:120]
+    handle = (req.handle or "").strip().lstrip("@")[:120]
+    interests = ",".join((req.interests or []))[:500]
+    source = (req.source or "modal").lower()[:40]
+    if source not in ("hero", "modal", "final"):
+        source = "modal"
+
+    # collect lightweight context (helps debugging spam waves later)
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+    ref = (request.headers.get("referer") or "")[:500]
+
+    existing = db.query(WaitlistSignup).filter(WaitlistSignup.email == email).first()
+    if existing:
+        # second-time signups can update name / handle / interests if they were blank
+        if name      and not existing.name:      existing.name      = name
+        if handle    and not existing.handle:    existing.handle    = handle
+        if interests and not existing.interests: existing.interests = interests
+        db.commit()
+        return {"ok": True, "already_on_list": True, "id": existing.id}
+
+    signup = WaitlistSignup(
+        email=email, name=name, handle=handle, interests=interests,
+        source=source, referrer=ref, user_agent=ua, ip=ip,
+    )
+    db.add(signup)
+    db.commit()
+    db.refresh(signup)
+
+    # fire-and-forget emails — failures must not break the API response
+    try:
+        if send_email(
+            to=email,
+            subject="You're in — Synfluencer Founders Cohort",
+            html_body=_confirmation_html(name),
+            text_body=(
+                f"Welcome to Synfluencer, {name or 'Creator'}.\n\n"
+                "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
+                "at a time — you'll get your founding key the moment a slot opens.\n\n"
+                "Sync. Influence. Dominate.\n— the Synfluencer team"
+            ),
+        ):
+            signup.confirmed = True
+    except Exception:
+        email_log.exception("confirmation email crashed for %s", email)
+
+    try:
+        targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
+        if targets:
+            ok_any = False
+            for t in targets:
+                if send_email(
+                    to=t,
+                    subject=f"+1 waitlist · {email}",
+                    html_body=_notification_html(signup),
+                    text_body=(
+                        f"New Synfluencer waitlist signup\n"
+                        f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
+                        f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
+                    ),
+                ):
+                    ok_any = True
+            signup.notified = ok_any
+    except Exception:
+        email_log.exception("founder notification crashed")
+
+    db.commit()
+    return {"ok": True, "already_on_list": False, "id": signup.id}
+
+
+@app.get("/api/waitlist/stats")
+def waitlist_stats(db: Session = Depends(get_db)):
+    """Public counter for the landing page (used by the hero strip)."""
+    total = db.query(WaitlistSignup).count()
+    return {"total": total}
+
+
+@app.get("/api/admin/waitlist")
+def waitlist_admin(
+    request: Request,
+    db: Session = Depends(get_db),
+    limit: int = 100,
+    offset: int = 0,
+):
+    """Founder-only feed of recent signups. Protected by ADMIN_TOKEN env var
+    sent as ?token=… or X-Admin-Token header. Falls back open if no token is
+    configured (dev only)."""
+    admin_token = os.environ.get("ADMIN_TOKEN", "")
+    if admin_token:
+        provided = request.query_params.get("token") or request.headers.get("x-admin-token") or ""
+        if provided != admin_token:
+            raise HTTPException(401, "unauthorized")
+
+    rows = (
+        db.query(WaitlistSignup)
+          .order_by(WaitlistSignup.created_at.desc())
+          .offset(max(0, offset))
+          .limit(min(500, max(1, limit)))
+          .all()
+    )
+    total = db.query(WaitlistSignup).count()
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": r.id, "email": r.email, "name": r.name, "handle": r.handle,
+                "interests": r.interests, "source": r.source,
+                "confirmed": r.confirmed, "notified": r.notified,
+                "ip": r.ip, "referrer": r.referrer,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
 
 # ══════════════════════════════════════════════
 # AUTH
