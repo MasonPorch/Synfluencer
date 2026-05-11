@@ -33,23 +33,23 @@ html, body {
   object-fit: contain;
 }
 
-/* ── Intro video: plays once, then is fully removed ───────
-   The video is the actual page content while it plays — not a
-   background, not a layer. When .done is added (by JS, on the 'ended'
-   event or autoplay-blocked safety net) we fade it out briefly, then
-   hide it entirely so the post-roll is the only thing left on screen. */
+/* ── Intro video: plays full-screen, stays visible as backdrop ─────
+   The video is the loading screen while it plays. When it ends it stays
+   on screen (looping softly via JS) so the wordmark + button land on
+   top of moving brand footage, not on dead black. */
 #introVideo {
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  /* fills the viewport at object-cover; nothing else needed */
+}
+
+/* Dark scrim that lives under the post-roll. Invisible during playback,
+   fades in with the CTA so text/button stay legible against the video. */
+.post-roll-scrim {
+  opacity: 0;
+  transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity;
 }
-#introVideo.done {
-  opacity: 0;
-  pointer-events: none;
-}
-/* After the fade transition completes, JS adds .gone and the element
-   is removed from the layout entirely. */
-#introVideo.gone {
-  display: none !important;
+.post-roll-scrim.show {
+  opacity: 1;
 }
 
 /* ── Post-roll CTA reveal ─────────────────────────────────
@@ -204,14 +204,11 @@ html, body {
     transition-duration: 0.01ms !important;
   }
   /* Skip the cinematic reveal — just show it */
-  .post-roll {
+  .post-roll,
+  .post-roll-scrim {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
     pointer-events: auto !important;
-  }
-  /* And hide the video instantly when JS marks it done */
-  #introVideo.done {
-    display: none !important;
   }
 }
