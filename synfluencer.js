@@ -12,25 +12,36 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
   /* ─────────────────────────────────────────────────────────
-     1.  VIDEO → POST-ROLL CTA
+     1.  VIDEO  →  POST-ROLL CTA  (video stays as ambient backdrop)
   ──────────────────────────────────────────────────────── */
   (function videoFlow() {
     const video    = $('#introVideo');
     const postRoll = $('#postRoll');
+    const scrim    = $('#scrim');
     if (!postRoll) return;
 
     let revealed = false;
     const reveal = () => {
       if (revealed) return;
       revealed = true;
-      // The video was the loading sequence — its job is done. Fade it
-      // out, then remove it from the layout entirely (display: none).
-      // After that the wordmark + CTA are the only thing on the page.
-      if (video) {
-        video.classList.add('done');
-        setTimeout(() => video.classList.add('gone'), 650);
-      }
+      // Fade in the scrim + the wordmark/button on top of the video.
+      // The video keeps playing — looping softly so the page feels alive
+      // instead of frozen on a dead final frame.
+      scrim?.classList.add('show');
       postRoll.classList.add('show');
+      if (video) {
+        try {
+          video.loop = true;
+          // If the video sat paused on the last frame, kick it back into
+          // motion from the top. catch() handles the rare case where the
+          // browser already paused it and won't auto-resume.
+          if (video.paused || video.ended) {
+            video.currentTime = 0;
+            const p = video.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        } catch (_) {}
+      }
     };
 
     if (!video) { reveal(); return; }
