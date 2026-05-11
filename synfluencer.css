@@ -33,49 +33,178 @@ html, body {
   object-fit: contain;
 }
 
-/* ── Intro video: plays full-screen, stays visible as backdrop ─────
-   The video is the loading screen while it plays. When it ends it stays
-   on screen (looping softly via JS) so the wordmark + button land on
-   top of moving brand footage, not on dead black. */
-#introVideo {
-  /* fills the viewport at object-cover; nothing else needed */
-}
-
-/* Dark scrim that lives under the post-roll. Invisible during playback,
-   fades in with the CTA so text/button stay legible against the video. */
-.post-roll-scrim {
+/* ── Top bar (logo + tagline + Login) ────────────────────────────
+   Fades in just after the page mounts so the brand reads before the
+   video gets going. The `.ready` class is set by JS on DOMContentLoaded. */
+.topbar {
   opacity: 0;
-  transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
-}
-.post-roll-scrim.show {
-  opacity: 1;
-}
-
-/* ── Post-roll CTA reveal ─────────────────────────────────
-   Fades in cinematically when the intro video ends. The .show class
-   is added by JS after the 'ended' event (or after the autoplay
-   safety-net timeout fires). */
-.post-roll {
-  position: relative;
-  opacity: 0;
-  transform: translateY(20px) scale(0.985);
-  filter: blur(10px);
+  transform: translateY(-6px);
   transition:
-    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 1.4s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 1.4s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  will-change: opacity, transform, filter;
+    opacity 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+  will-change: opacity, transform;
 }
-.post-roll.show {
+.topbar.ready {
   opacity: 1;
-  transform: translateY(0) scale(1);
-  filter: blur(0);
-  pointer-events: auto;
+  transform: translateY(0);
 }
-.post-roll.show #ctaBtn {
-  animation: ctaPulse 3.5s ease-in-out 0.6s infinite;
+
+/* ── Centered vignette ───────────────────────────────────────────
+   Off during playback; fades in once the morph completes so the button
+   sits cleanly against whatever the video is frozen on. */
+.cta-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(5, 5, 5, 0.55) 0%,
+    rgba(5, 5, 5, 0.25) 30%,
+    rgba(5, 5, 5, 0) 65%
+  );
+  opacity: 0;
+  transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
+}
+.cta-vignette.show { opacity: 1; }
+
+/* ── Morphing CTA  (progress bar → centered button) ──────────────
+   One element. While the video plays it lives as a 3-px-tall neon bar
+   pinned to the very top edge of the viewport, with #progressFill
+   filling left-to-right in sync with video.currentTime. When the video
+   ends, JS adds .complete and the bar re-shapes — drops to center, fans
+   out into a pill, glows, and the label fades up. Pure CSS transitions,
+   no FLIP, no two-element crossfade. */
+.morph-cta {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 3px;
+  z-index: 40;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.05);
+  color: transparent;
+  overflow: hidden;
+  cursor: default;
+  pointer-events: none;
+  outline: none;
+  /* Stagger: position/shape morph first, glow + colour pour in slightly later */
+  transition:
+    top 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    left 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    width 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    height 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    border-radius 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+    background 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.5s,
+    border-color 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.5s,
+    box-shadow 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.5s;
+  will-change: top, left, width, height, transform, border-radius;
+}
+
+/* The fill — sized by JS via inline width: NN%. It's the visible neon
+   gradient that moves left → right as the video plays through. */
+.morph-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 0, 51, 0.85) 0%,
+    #ff1744 50%,
+    #ff0033 100%
+  );
+  box-shadow: 0 0 14px rgba(255, 0, 51, 0.65);
+  transition: width 0.18s linear, opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.55s;
+  will-change: width, opacity;
+}
+
+/* The label — invisible while we're in bar mode; flies in after the
+   shape morph settles. */
+.morph-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  color: #ffffff;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.6s,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.6s;
+  pointer-events: none;
+}
+.morph-label i {
+  font-size: 11px;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Final state — centered pill button */
+.morph-cta.complete {
+  top: 50%;
+  left: 50%;
+  width: clamp(280px, 36vw, 380px);
+  height: clamp(56px, 7vw, 68px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 0, 51, 0.55);
+  background: linear-gradient(135deg, #ff0033 0%, #c2001f 45%, #5a0014 100%);
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 28px 70px -18px rgba(255, 0, 51, 0.9),
+    0 0 100px -10px rgba(255, 0, 51, 0.55);
+  animation: ctaPulseGlow 3.6s ease-in-out 1.4s infinite;
+}
+.morph-cta.complete .morph-fill {
+  width: 100%;
+  opacity: 0;
+}
+.morph-cta.complete .morph-label {
+  opacity: 1;
+  transform: scale(1);
+}
+.morph-cta.complete:hover {
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.025);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.morph-cta.complete:active {
+  transform: translate(-50%, -50%) scale(0.97);
+  transition-duration: 0.1s;
+}
+.morph-cta.complete:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px rgba(255, 0, 51, 0.45),
+    0 28px 70px -18px rgba(255, 0, 51, 0.9);
+}
+
+@keyframes ctaPulseGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+      0 28px 70px -18px rgba(255, 0, 51, 0.9),
+      0 0 100px -10px rgba(255, 0, 51, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.10) inset,
+      0 34px 92px -10px rgba(255, 0, 51, 1),
+      0 0 140px 0 rgba(255, 0, 51, 0.85);
+  }
 }
 
 /* ── CTA button glow ──────────────────────────────────────
@@ -203,12 +332,9 @@ html, body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* Skip the cinematic reveal — just show it */
-  .post-roll,
-  .post-roll-scrim {
-    opacity: 1 !important;
-    transform: none !important;
-    filter: none !important;
-    pointer-events: auto !important;
-  }
+  /* Skip the cinematic morph — render the button in its final state.
+     Top bar and vignette show immediately too. */
+  .topbar { opacity: 1 !important; transform: none !important; }
+  .cta-vignette.show { opacity: 1 !important; }
+  .morph-cta.complete .morph-label { opacity: 1 !important; transform: none !important; }
 }
