@@ -3,19 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Sinfluencers — Sync. Influence. Dominate.</title>
+    <title>Synfluencer — Sync. Influence. Dominate.</title>
     <meta
       name="description"
-      content="The ultimate social platform where creators, influencers, and communities sync in real time and dominate together."
+      content="The social platform for creators, influencers, and the communities behind them."
     />
-    <!-- Favicons (real PNG, multi-size, transparent background) -->
-    <link rel="icon" type="image/png" sizes="64x64" href="/assets/sinfluencer-favicon.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/sinfluencer-icon.png" />
-    <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/assets/sinfluencer-favicon.svg" />
-    <meta name="theme-color" content="#050505" />
 
-    <!-- Tailwind CDN -->
+    <!-- Tailwind CDN (kept for utility classes — only ones we actually use) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
@@ -23,37 +17,14 @@
           extend: {
             fontFamily: {
               sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-              display: ['"Playfair Display"', '"Cormorant Garamond"', 'serif'],
+              display: ['"Playfair Display"', 'serif'],
               mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
             },
             colors: {
-              ink: '#050505',
-              coal: '#0a0a0a',
-              ash: '#141414',
-              blood: '#ff0033',
-              ember: '#ff1744',
-              wine: '#7a0019',
+              ink: '#050505', coal: '#0a0a0a',
+              hairline: '#1f1f23',
+              blood: '#ff0033', ember: '#ff1744', wine: '#7a0019',
               bone: '#f5f5f5',
-            },
-            borderRadius: { '4xl': '32px' },
-            boxShadow: {
-              blood: '0 0 0 1px rgba(255,0,51,0.30), 0 30px 80px -10px rgba(255,0,51,0.45)',
-              ember: '0 0 60px -10px rgba(255,23,68,0.6)',
-              tile: '0 1px 0 0 rgba(255,255,255,0.03) inset, 0 30px 60px -30px rgba(255,0,51,0.15)',
-            },
-            keyframes: {
-              float: { '0%,100%': { transform: 'translateY(0) rotate(-2deg)' }, '50%': { transform: 'translateY(-12px) rotate(-2deg)' } },
-              floatRev: { '0%,100%': { transform: 'translateY(-6px) rotate(3deg)' }, '50%': { transform: 'translateY(6px) rotate(3deg)' } },
-              pulseSlow: { '0%,100%': { opacity: 0.5, transform: 'scale(1)' }, '50%': { opacity: 0.9, transform: 'scale(1.05)' } },
-              shine: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
-              tickerX: { '0%': { transform: 'translateX(0)' }, '100%': { transform: 'translateX(-50%)' } },
-            },
-            animation: {
-              float: 'float 6s ease-in-out infinite',
-              'float-rev': 'floatRev 7s ease-in-out infinite',
-              'pulse-slow': 'pulseSlow 4s ease-in-out infinite',
-              shine: 'shine 5s linear infinite',
-              ticker: 'tickerX 40s linear infinite',
             },
           },
         },
@@ -64,683 +35,195 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&family=JetBrains+Mono:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=JetBrains+Mono:wght@500;700&display=swap"
       rel="stylesheet"
     />
 
     <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+      referrerpolicy="no-referrer"
+    />
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/synfluencer.css" />
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/sinfluencer-favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/sinfluencer-icon.png" />
+    <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
+    <meta name="theme-color" content="#050505" />
   </head>
   <body class="bg-ink text-bone antialiased">
-    <!-- Red ember canvas -->
-    <canvas id="particles" class="pointer-events-none fixed inset-0 z-0 h-full w-full"></canvas>
-
-    <!-- Custom cursor (desktop only) -->
-    <div id="cursorDot" class="cursor-dot"></div>
-    <div id="cursorRing" class="cursor-ring"></div>
-
-    <!-- ── NAV ───────────────────────────────────────────────── -->
-    <header
-      id="nav"
-      class="fixed inset-x-0 top-0 z-40 flex items-center justify-between px-6 py-4 transition-all md:px-12"
-    >
-      <a href="#" class="flex items-center gap-3">
-        <span class="brand-mark"><img src="/assets/sinfluencer-icon.png" alt="Sinfluencers" /></span>
-        <span class="font-mono text-[13px] font-bold uppercase tracking-[0.3em]">sin<span class="text-blood">fluencers</span></span>
-      </a>
-      <nav class="hidden items-center gap-9 text-[13px] font-medium uppercase tracking-[0.2em] text-bone/60 md:flex">
-        <a href="#features" class="transition hover:text-bone">Features</a>
-        <a href="#showcase" class="transition hover:text-bone">App</a>
-        <a href="/feed" class="group inline-flex items-center gap-2 transition hover:text-bone">
-          Feed
-          <span class="rounded-full bg-blood/15 px-1.5 py-0.5 text-[8px] font-bold tracking-[0.15em] text-blood ring-1 ring-blood/30">SOON</span>
-        </a>
-        <a href="#voices" class="transition hover:text-bone">Voices</a>
-        <a href="#access" class="transition hover:text-bone">Access</a>
-      </nav>
-      <button data-open-modal class="group relative inline-flex items-center gap-2 rounded-full bg-blood/10 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-blood ring-1 ring-blood/40 transition hover:bg-blood hover:text-white">
-        <span class="relative h-1.5 w-1.5 rounded-full bg-blood">
-          <span class="absolute inset-0 animate-ping rounded-full bg-blood/70"></span>
+    <!-- ── NAV (minimal: logo left, waitlist link right) ────────────── -->
+    <header class="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-6 py-5 md:px-10">
+      <a href="#" class="flex items-center gap-3" aria-label="Synfluencer home">
+        <span class="brand-mark"><img src="/assets/sinfluencer-icon.png" alt="" /></span>
+        <span class="font-display text-lg font-black italic tracking-wide text-bone md:text-xl">
+          Syn<span class="text-blood">fluencer</span>
         </span>
-        Join the movement
+      </a>
+      <button
+        data-open-modal
+        class="rounded-full border border-bone/20 bg-ink/40 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-bone/80 backdrop-blur-md transition hover:border-blood hover:text-blood"
+      >
+        Waitlist
       </button>
     </header>
 
-    <!-- ── HERO ──────────────────────────────────────────────── -->
-    <section class="relative isolate flex min-h-screen items-center overflow-hidden px-6 pt-32 md:px-12">
-      <!-- ambient glows + lines -->
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0">
-        <div class="absolute -top-40 right-[-10%] h-[680px] w-[680px] rounded-full bg-blood/20 blur-[140px] animate-pulse-slow"></div>
-        <div class="absolute bottom-[-20%] left-[-15%] h-[600px] w-[600px] rounded-full bg-ember/10 blur-[150px] animate-pulse-slow" style="animation-delay:-2s;"></div>
-        <div class="absolute inset-0 grid-fade"></div>
-        <div class="scan-line"></div>
+    <!-- ── HERO: full-screen video, then a post-roll CTA ────────────── -->
+    <main class="relative isolate flex min-h-dvh items-center justify-center overflow-hidden">
+      <!-- Video background -->
+      <video
+        id="introVideo"
+        class="absolute inset-0 -z-10 h-full w-full object-cover"
+        autoplay
+        muted
+        playsinline
+        preload="auto"
+        poster=""
+      >
+        <source src="/assets/intro.mov" type="video/quicktime" />
+        <source src="/assets/intro.mp4"  type="video/mp4" />
+        Your browser doesn't support HTML5 video.
+      </video>
+
+      <!-- Soft vignette so the post-roll button reads against any frame -->
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
+        <div class="absolute inset-0 bg-gradient-to-b from-ink/40 via-transparent to-ink/80"></div>
       </div>
 
-      <div class="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-12">
-        <!-- Copy -->
-        <div class="lg:col-span-7">
-          <div class="reveal mb-7 inline-flex items-center gap-3 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.3em] text-blood">
-            <span class="relative flex h-1.5 w-1.5">
-              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-blood opacity-75"></span>
-              <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-blood"></span>
-            </span>
-            Founders Cohort 01 · 4,287 keys left
-          </div>
-
-          <!-- WORDMARK above slogan -->
-          <div class="reveal wordmark-wrap mb-6">
-            <h2 class="wordmark">SIN<span class="text-blood">FLUENCERS</span></h2>
-            <span class="wordmark-tag">// the operating system for creators</span>
-          </div>
-
-          <h1 class="reveal slogan font-display text-[clamp(2.75rem,8.5vw,7rem)] font-black leading-[0.92] tracking-[-0.025em]">
-            <span class="slogan-line block">Sync.</span>
-            <span class="slogan-line block italic text-blood">Influence.</span>
-            <span class="slogan-line block relative">
-              Dominate.
-              <svg class="absolute -bottom-2 left-0 w-1/2" viewBox="0 0 300 12" fill="none" aria-hidden="true">
-                <path d="M2 8 Q 75 2, 150 6 T 298 5" stroke="url(#emberStroke)" stroke-width="3" stroke-linecap="round" />
-                <defs>
-                  <linearGradient id="emberStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0" stop-color="#ff1744" />
-                    <stop offset="1" stop-color="#7a0019" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-              </svg>
-            </span>
-          </h1>
-
-          <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-bone/70 md:text-xl">
-            The ultimate social platform where creators, influencers, and communities <span class="italic text-bone/95">sync in real time</span> and <span class="italic text-bone/95">dominate together.</span>
-            One feed. One audience. One frequency.
-          </p>
-
-          <div class="reveal mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <button data-open-modal data-magnetic class="cta-primary group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-blood px-8 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
-              <span class="relative z-10">Join the movement</span>
-              <i class="fa-solid fa-arrow-right relative z-10 transition group-hover:translate-x-0.5"></i>
-              <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full"></span>
-            </button>
-            <a href="#showcase" class="group inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.18em] text-bone/70 transition hover:text-bone">
-              <span class="flex h-10 w-10 items-center justify-center rounded-full border border-bone/15 transition group-hover:border-blood group-hover:text-blood"><i class="fa-solid fa-play text-[10px]"></i></span>
-              See it in motion
-            </a>
-          </div>
-
-          <!-- Trust signals -->
-          <div class="reveal mt-14 flex flex-wrap items-center gap-x-8 gap-y-5">
-            <div class="flex items-center gap-3">
-              <div class="flex -space-x-3">
-                <img class="h-9 w-9 rounded-full border-2 border-ink object-cover" src="https://randomuser.me/api/portraits/women/44.jpg" alt="" />
-                <img class="h-9 w-9 rounded-full border-2 border-ink object-cover" src="https://randomuser.me/api/portraits/men/32.jpg" alt="" />
-                <img class="h-9 w-9 rounded-full border-2 border-ink object-cover" src="https://randomuser.me/api/portraits/women/68.jpg" alt="" />
-                <img class="h-9 w-9 rounded-full border-2 border-ink object-cover" src="https://randomuser.me/api/portraits/men/85.jpg" alt="" />
-              </div>
-              <div class="text-xs leading-tight">
-                <div class="text-bone"><span class="font-bold">42,180</span> creators on the waitlist</div>
-                <div class="text-bone/50">growing 11% week over week</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-3 text-[12px] text-bone/55">
-              <div class="flex text-blood">
-                <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
-              </div>
-              <span><span class="font-bold text-bone">4.9</span> · founding creator rating</span>
-            </div>
-            <div class="flex items-center gap-3">
-              <a href="#" class="store-badge">
-                <i class="fa-brands fa-apple text-2xl"></i>
-                <div class="leading-tight">
-                  <div class="text-[9px] uppercase tracking-widest text-bone/45">Coming to</div>
-                  <div class="text-sm font-semibold">App Store</div>
-                </div>
-              </a>
-              <a href="#" class="store-badge">
-                <i class="fa-brands fa-google-play text-xl"></i>
-                <div class="leading-tight">
-                  <div class="text-[9px] uppercase tracking-widest text-bone/45">Coming to</div>
-                  <div class="text-sm font-semibold">Google Play</div>
-                </div>
-              </a>
-            </div>
-          </div>
+      <!-- POST-ROLL CTA — hidden until the video ends -->
+      <div id="postRoll" class="post-roll pointer-events-none flex flex-col items-center px-6 text-center">
+        <div class="mb-7 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/55">
+          // founders cohort · early access
         </div>
 
-        <!-- Hero phone preview -->
-        <div class="relative lg:col-span-5">
-          <div class="relative mx-auto w-[300px] sm:w-[340px]">
-            <div class="absolute -inset-10 -z-10 rounded-full bg-blood/20 blur-3xl"></div>
-            <div data-tilt class="phone-frame animate-float">
-              <div class="phone-screen">
-                <div class="flex items-center justify-between px-5 pt-5">
-                  <span class="text-[10px] font-semibold tracking-widest text-bone/70">9:41</span>
-                  <div class="flex items-center gap-1.5 text-bone/70">
-                    <i class="fa-solid fa-signal text-[9px]"></i>
-                    <i class="fa-solid fa-wifi text-[9px]"></i>
-                    <i class="fa-solid fa-battery-full text-[9px]"></i>
-                  </div>
-                </div>
-                <div class="px-5 pb-4 pt-2">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                      <span class="brand-mark brand-mark-sm"><img src="/assets/sinfluencer-icon.png" alt="Sinfluencers" /></span>
-                      <span class="font-mono text-[10px] font-bold uppercase tracking-[0.25em]">sin<span class="text-blood">fluencers</span></span>
-                    </div>
-                    <i class="fa-solid fa-bolt text-blood"></i>
-                  </div>
-                  <div class="mini-feed mt-4 space-y-3">
-                    <div class="mini-card">
-                      <div class="flex items-center gap-2">
-                        <div class="h-7 w-7 rounded-full bg-gradient-to-br from-blood to-wine"></div>
-                        <div class="flex-1">
-                          <div class="text-[11px] font-semibold">@aria.codes</div>
-                          <div class="text-[9px] text-bone/45">SYNCING with 3 others · live</div>
-                        </div>
-                        <span class="rounded-full bg-blood/15 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-blood">live</span>
-                      </div>
-                      <div class="mt-2 text-[11px] leading-snug text-bone/85">
-                        cooking the next drop with @kai and @theo. tap in.
-                      </div>
-                      <div class="mt-2 grid grid-cols-3 gap-1">
-                        <div class="grid-tile h-12 bg-gradient-to-br from-blood/40 via-wine/20 to-ink"></div>
-                        <div class="grid-tile h-12 bg-gradient-to-tr from-ember/30 via-coal to-ink"></div>
-                        <div class="grid-tile h-12 bg-gradient-to-bl from-blood/30 via-coal to-ink"></div>
-                      </div>
-                      <div class="mt-2 flex gap-3 text-[10px] text-bone/55">
-                        <span><i class="fa-solid fa-fire text-blood"></i> 1.2k</span>
-                        <span><i class="fa-regular fa-comment"></i> 84</span>
-                        <span><i class="fa-solid fa-bolt text-blood/80"></i> 312</span>
-                      </div>
-                    </div>
-                    <div class="mini-card">
-                      <div class="flex items-center gap-2">
-                        <div class="h-7 w-7 rounded-full bg-gradient-to-br from-ember to-blood"></div>
-                        <div class="flex-1">
-                          <div class="text-[11px] font-semibold">brand match</div>
-                          <div class="text-[9px] text-bone/45">DIOR Beauty · $4,200 deal</div>
-                        </div>
-                        <i class="fa-solid fa-bolt text-[10px] text-blood"></i>
-                      </div>
-                      <div class="mt-2 flex items-center justify-between rounded-full bg-blood/10 px-3 py-1.5 ring-1 ring-blood/25">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-blood">98% match</span>
-                        <span class="text-[10px] text-bone/70">Accept · 24h</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="mt-3 flex justify-around rounded-2xl bg-coal/80 py-3 ring-1 ring-blood/15">
-                    <i class="fa-solid fa-house text-blood"></i>
-                    <i class="fa-solid fa-tower-broadcast text-bone/40"></i>
-                    <span class="-mt-3 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blood to-wine text-white shadow-blood"><i class="fa-solid fa-bolt text-[10px]"></i></span>
-                    <i class="fa-solid fa-chart-line text-bone/40"></i>
-                    <i class="fa-solid fa-user text-bone/40"></i>
-                  </div>
-                </div>
-              </div>
-              <span class="phone-notch"></span>
-            </div>
-          </div>
-        </div>
+        <h1 class="font-display text-[clamp(2.4rem,7vw,5.25rem)] font-black italic leading-[1] tracking-tight text-bone">
+          Sync. <span class="text-blood">Influence.</span> Dominate.
+        </h1>
+
+        <button
+          id="ctaBtn"
+          data-open-modal
+          class="cta-glow group pointer-events-auto mt-12 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
+        >
+          <span>Join the waitlist</span>
+          <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i>
+        </button>
+
+        <p class="mt-5 text-[11px] uppercase tracking-[0.4em] text-bone/40">
+          invite-only · spots are limited
+        </p>
       </div>
 
-      <!-- Scroll cue -->
-      <a href="#features" class="scroll-cue group" aria-label="Scroll to features">
-        <span class="scroll-cue-pill">
-          <span class="scroll-cue-bead"></span>
-        </span>
-        <span class="scroll-cue-label">scroll</span>
-      </a>
+      <!-- TAGLINE always-on (very small, very minimal, bottom of frame) -->
+      <p class="absolute bottom-6 left-1/2 -translate-x-1/2 font-mono text-[9px] uppercase tracking-[0.5em] text-bone/35 md:text-[10px]">
+        sync · influence · dominate
+      </p>
+    </main>
 
-      <!-- Marquee -->
-      <div class="absolute bottom-0 left-0 right-0 z-10 overflow-hidden border-y border-bone/5 bg-coal/80 backdrop-blur">
-        <div class="ticker flex whitespace-nowrap py-3 text-[12px] font-medium uppercase tracking-[0.4em] text-bone/35">
-          <div class="flex shrink-0 items-center gap-12 pr-12">
-            <span>· Sync</span><span>· Influence</span><span>· Dominate</span><span>· Real-time</span><span>· Viral rooms</span><span>· Brand deals</span><span>· Creator-owned</span><span>· Audience first</span><span>· Founders cohort</span><span>· Limited keys</span>
-          </div>
-          <div class="flex shrink-0 items-center gap-12 pr-12" aria-hidden="true">
-            <span>· Sync</span><span>· Influence</span><span>· Dominate</span><span>· Real-time</span><span>· Viral rooms</span><span>· Brand deals</span><span>· Creator-owned</span><span>· Audience first</span><span>· Founders cohort</span><span>· Limited keys</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── PRESS STRIP ──────────────────────────────────────── -->
-    <section aria-label="Featured in" class="relative isolate border-y border-bone/5 bg-coal/30 px-6 py-12 md:px-12">
-      <div class="mx-auto flex max-w-7xl flex-col items-center gap-7 md:flex-row md:gap-12">
-        <div class="reveal flex shrink-0 items-center gap-3 text-[10px] font-medium uppercase tracking-[0.4em] text-bone/40">
-          <span class="h-px w-6 bg-blood/40"></span>
-          Featured in
-        </div>
-        <div class="press-strip">
-          <span>Vogue&nbsp;Business</span>
-          <span>TechCrunch</span>
-          <span>Rolling&nbsp;Stone</span>
-          <span>Forbes</span>
-          <span>WWD</span>
-          <span>Highsnobiety</span>
-          <span>Wired</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── FEATURES ─────────────────────────────────────────── -->
-    <section id="features" class="relative isolate px-6 py-28 md:px-12 md:py-40">
-      <div class="mx-auto max-w-7xl">
-        <div class="reveal mb-16 max-w-2xl">
-          <div class="mb-4 text-[11px] font-medium uppercase tracking-[0.4em] text-blood">// what's inside</div>
-          <h2 class="font-display text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
-            One platform.
-            <span class="block italic text-bone/40">Every weapon a creator needs.</span>
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <!-- Real-time Sync (large) -->
-          <article class="reveal feature-card group md:col-span-2 md:row-span-2">
-            <div class="flex h-full flex-col">
-              <div class="feature-ico"><i class="fa-solid fa-tower-broadcast"></i></div>
-              <h3 class="font-display text-3xl font-black tracking-tight md:text-4xl">Real-time sync.<br /><span class="italic text-blood">Across everything.</span></h3>
-              <p class="mt-3 max-w-md text-sm leading-relaxed text-bone/60">Drop a piece of content once. Push it across Instagram, TikTok, X, YouTube — synced, scheduled, and tracked. No more 4-app circus.</p>
-              <div class="mt-auto pt-10">
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div class="sync-pill"><i class="fa-brands fa-instagram"></i> IG <span class="text-blood">●</span></div>
-                  <div class="sync-pill"><i class="fa-brands fa-tiktok"></i> TT <span class="text-blood">●</span></div>
-                  <div class="sync-pill"><i class="fa-brands fa-youtube"></i> YT <span class="text-blood">●</span></div>
-                  <div class="sync-pill"><i class="fa-brands fa-x-twitter"></i> X <span class="text-blood">●</span></div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <!-- Collaborative Influence -->
-          <article class="reveal feature-card">
-            <div class="feature-ico"><i class="fa-solid fa-users-line"></i></div>
-            <h3 class="font-display text-2xl font-black tracking-tight">Collaborative influence.</h3>
-            <p class="mt-2 text-sm text-bone/60">Co-create in shared studios. Audiences merge, signal compounds, drops hit harder.</p>
-          </article>
-
-          <!-- Viral Rooms -->
-          <article class="reveal feature-card">
-            <div class="feature-ico"><i class="fa-solid fa-fire-flame-curved"></i></div>
-            <h3 class="font-display text-2xl font-black tracking-tight">Viral rooms.</h3>
-            <p class="mt-2 text-sm text-bone/60">Live audio + video lounges that detect lift in real time. When the room goes off, we boost it everywhere.</p>
-          </article>
-
-          <!-- Creator Monetization (full row) -->
-          <article class="reveal feature-card md:col-span-3">
-            <div class="grid items-center gap-6 md:grid-cols-2">
-              <div>
-                <div class="feature-ico"><i class="fa-solid fa-sack-dollar"></i></div>
-                <h3 class="font-display text-3xl font-black tracking-tight md:text-4xl">Monetize on autopilot.</h3>
-                <p class="mt-3 max-w-md text-sm text-bone/60">Brand deals matched to your audience by AI. Tipping, paid rooms, gated drops, royalties splits — all native, all instant.</p>
-              </div>
-              <div class="rounded-3xl border border-blood/20 bg-coal/70 p-5 ring-1 ring-blood/10">
-                <div class="flex items-center justify-between text-[10px] uppercase tracking-widest text-bone/45">
-                  <span>This week</span>
-                  <span class="text-blood">+312%</span>
-                </div>
-                <div class="mt-2 font-display text-3xl font-black md:text-4xl">$ <span class="counter" data-target="14820" data-prefix="">0</span></div>
-                <div class="mt-3 flex items-end gap-1.5">
-                  <span class="rev-bar" style="height:30%"></span>
-                  <span class="rev-bar" style="height:55%"></span>
-                  <span class="rev-bar" style="height:35%"></span>
-                  <span class="rev-bar" style="height:80%"></span>
-                  <span class="rev-bar" style="height:95%"></span>
-                  <span class="rev-bar" style="height:60%"></span>
-                  <span class="rev-bar" style="height:75%"></span>
-                  <span class="rev-bar" style="height:45%"></span>
-                  <span class="rev-bar" style="height:90%"></span>
-                  <span class="rev-bar" style="height:70%"></span>
-                  <span class="rev-bar" style="height:100%"></span>
-                  <span class="rev-bar" style="height:80%"></span>
-                </div>
-                <div class="mt-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-widest text-bone/55">
-                  <div class="rounded-xl border border-blood/15 px-2 py-1.5"><span class="block text-bone">Brand</span>$8.4k</div>
-                  <div class="rounded-xl border border-blood/15 px-2 py-1.5"><span class="block text-bone">Tips</span>$3.2k</div>
-                  <div class="rounded-xl border border-blood/15 px-2 py-1.5"><span class="block text-bone">Drops</span>$3.2k</div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <!-- Analytics -->
-          <article class="reveal feature-card">
-            <div class="feature-ico"><i class="fa-solid fa-chart-line"></i></div>
-            <h3 class="font-display text-2xl font-black tracking-tight">Pulse analytics.</h3>
-            <p class="mt-2 text-sm text-bone/60">Track lift, sentiment, and saturation in real time. The numbers most apps hide — front and center.</p>
-          </article>
-
-          <!-- Brand Match -->
-          <article class="reveal feature-card">
-            <div class="feature-ico"><i class="fa-solid fa-handshake"></i></div>
-            <h3 class="font-display text-2xl font-black tracking-tight">Brand match AI.</h3>
-            <p class="mt-2 text-sm text-bone/60">Surfaces deals that fit your aesthetic, audience, and rate. Auto-negotiates terms, drafts the contract, files the invoice.</p>
-          </article>
-
-          <!-- Audience IQ -->
-          <article class="reveal feature-card">
-            <div class="feature-ico"><i class="fa-solid fa-brain"></i></div>
-            <h3 class="font-display text-2xl font-black tracking-tight">Audience IQ.</h3>
-            <p class="mt-2 text-sm text-bone/60">Know exactly who shows up, when they're paying attention, and what makes them stay. No more guessing.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── METRICS ──────────────────────────────────────────── -->
-    <section id="metrics" class="relative isolate border-y border-bone/5 bg-coal/40 px-6 py-20 md:px-12">
-      <div class="mx-auto grid max-w-7xl grid-cols-2 gap-6 md:grid-cols-4">
-        <div class="metric reveal">
-          <div class="metric-num"><span class="counter" data-target="42180" data-suffix="">0</span></div>
-          <div class="metric-label">Creators on the waitlist</div>
-        </div>
-        <div class="metric reveal">
-          <div class="metric-num">$<span class="counter" data-target="2.4" data-decimals="1">0</span><span class="text-blood">M</span></div>
-          <div class="metric-label">Brand deals matched in beta</div>
-        </div>
-        <div class="metric reveal">
-          <div class="metric-num"><span class="counter" data-target="312" data-suffix="">0</span><span class="text-blood">+</span></div>
-          <div class="metric-label">Live viral rooms per night</div>
-        </div>
-        <div class="metric reveal">
-          <div class="metric-num"><span class="counter" data-target="98">0</span><span class="text-blood">%</span></div>
-          <div class="metric-label">Founders who'd recommend it</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── SHOWCASE ─────────────────────────────────────────── -->
-    <section id="showcase" class="relative isolate overflow-hidden px-6 py-28 md:px-12 md:py-40">
-      <div class="absolute inset-0 -z-10">
-        <div class="absolute left-1/2 top-1/2 h-[70%] w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blood/15 blur-[160px]"></div>
-      </div>
-      <div class="mx-auto max-w-7xl">
-        <div class="reveal mb-20 max-w-2xl">
-          <div class="mb-4 text-[11px] font-medium uppercase tracking-[0.4em] text-blood">// the experience</div>
-          <h2 class="font-display text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
-            Built for creators.
-            <span class="italic text-blood">Tuned for kings.</span>
-          </h2>
-          <p class="mt-5 max-w-lg text-base text-bone/60 md:text-lg">Every pixel mixed in the dark. Every transition tuned by hand. Sinfluencers gets out of the way so you can hit harder.</p>
-        </div>
-
-        <div class="relative flex flex-col items-center justify-center gap-10 md:flex-row md:gap-6">
-          <!-- Phone left: viral room -->
-          <div data-tilt class="phone-frame animate-float-rev md:-mr-10 md:translate-y-8 md:rotate-[-8deg]">
-            <div class="phone-screen">
-              <div class="px-5 py-4">
-                <div class="flex items-center justify-between text-[10px] text-bone/60">
-                  <span class="font-semibold tracking-widest">9:41</span>
-                  <span class="rounded-full bg-blood/20 px-2 py-0.5 font-bold uppercase tracking-widest text-blood">live</span>
-                </div>
-                <div class="mt-3 text-[10px] uppercase tracking-widest text-bone/40">Viral room</div>
-                <h4 class="font-display text-xl font-black leading-tight">2am studio.<br /><span class="italic text-blood">unreleased.</span></h4>
-                <div class="mt-4 grid grid-cols-3 gap-1.5">
-                  <div class="aspect-square rounded-lg bg-gradient-to-br from-blood/40 to-wine/20 ring-1 ring-blood/30 flex items-end justify-start p-1.5"><span class="text-[8px] font-semibold">@saigon</span></div>
-                  <div class="aspect-square rounded-lg bg-gradient-to-br from-ember/40 to-blood/20 ring-1 ring-blood/30 flex items-end justify-start p-1.5"><span class="text-[8px] font-semibold">@kai</span></div>
-                  <div class="aspect-square rounded-lg bg-gradient-to-br from-wine/40 to-coal ring-1 ring-blood/30 flex items-end justify-start p-1.5"><span class="text-[8px] font-semibold">@theo</span></div>
-                </div>
-                <div class="mt-3 flex items-center justify-between rounded-2xl bg-coal/80 px-3 py-2.5 ring-1 ring-blood/20">
-                  <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-headphones text-blood text-xs"></i>
-                    <span class="text-[10px] font-semibold">SYNC quality · 4.9</span>
-                  </div>
-                  <div class="text-[10px] text-bone/70">42 lurking</div>
-                </div>
-                <div class="mt-3 flex items-end gap-1 px-1">
-                  <span class="big-vbar" style="height:20%"></span><span class="big-vbar" style="height:55%"></span><span class="big-vbar" style="height:35%"></span><span class="big-vbar" style="height:80%"></span><span class="big-vbar" style="height:100%"></span><span class="big-vbar" style="height:65%"></span><span class="big-vbar" style="height:90%"></span><span class="big-vbar" style="height:45%"></span><span class="big-vbar" style="height:70%"></span><span class="big-vbar" style="height:30%"></span><span class="big-vbar" style="height:55%"></span><span class="big-vbar" style="height:80%"></span><span class="big-vbar" style="height:40%"></span><span class="big-vbar" style="height:95%"></span><span class="big-vbar" style="height:60%"></span><span class="big-vbar" style="height:35%"></span><span class="big-vbar" style="height:65%"></span><span class="big-vbar" style="height:45%"></span>
-                </div>
-              </div>
-            </div>
-            <span class="phone-notch"></span>
-          </div>
-
-          <!-- Phone center: brand match -->
-          <div data-tilt class="phone-frame phone-large animate-float">
-            <div class="phone-screen">
-              <div class="px-5 py-5">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <span class="brand-mark brand-mark-sm"><img src="/assets/sinfluencer-icon.png" alt="Sinfluencers" /></span>
-                    <span class="font-mono text-[10px] font-bold uppercase tracking-[0.25em]">sin<span class="text-blood">fluencers</span></span>
-                  </div>
-                  <span class="rounded-full bg-blood/15 px-2 py-0.5 text-[8px] font-bold uppercase tracking-widest text-blood ring-1 ring-blood/30">Match</span>
-                </div>
-
-                <div class="mt-5 rounded-2xl border border-blood/30 bg-gradient-to-br from-blood/15 via-coal to-coal p-4">
-                  <div class="flex items-center gap-3">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blood to-wine font-display text-xl font-black italic">D</div>
-                    <div class="flex-1 leading-tight">
-                      <div class="text-sm font-semibold">DIOR Beauty</div>
-                      <div class="text-[10px] text-bone/55">Spring 2026 launch</div>
-                    </div>
-                    <div class="rounded-full bg-blood/25 px-2 py-0.5 text-[10px] font-bold text-blood ring-1 ring-blood/40">98%</div>
-                  </div>
-                  <div class="mt-3 grid grid-cols-3 gap-1.5 text-[9px] uppercase tracking-widest text-bone/50">
-                    <div class="rounded-md border border-blood/15 px-1.5 py-1"><span class="block text-bone">Pay</span>$4.2k</div>
-                    <div class="rounded-md border border-blood/15 px-1.5 py-1"><span class="block text-bone">Posts</span>2 + 1</div>
-                    <div class="rounded-md border border-blood/15 px-1.5 py-1"><span class="block text-bone">Window</span>10d</div>
-                  </div>
-                  <div class="mt-3 flex gap-2">
-                    <button class="flex-1 rounded-full bg-blood py-2 text-[11px] font-bold uppercase tracking-widest text-white">Accept</button>
-                    <button class="rounded-full border border-bone/15 px-3 text-[11px] font-bold uppercase tracking-widest text-bone/70">Pass</button>
-                  </div>
-                </div>
-
-                <div class="mt-4 mini-card">
-                  <div class="text-[10px] uppercase tracking-widest text-bone/40">This week</div>
-                  <div class="mt-1 flex items-end justify-between">
-                    <div class="font-display text-2xl font-black">$<span class="counter" data-target="14820">0</span></div>
-                    <div class="text-[10px] font-bold text-blood">+312% wow</div>
-                  </div>
-                  <div class="mt-2 flex items-end gap-1">
-                    <span class="rev-bar" style="height:30%"></span><span class="rev-bar" style="height:55%"></span><span class="rev-bar" style="height:35%"></span><span class="rev-bar" style="height:80%"></span><span class="rev-bar" style="height:95%"></span><span class="rev-bar" style="height:60%"></span><span class="rev-bar" style="height:75%"></span><span class="rev-bar" style="height:45%"></span><span class="rev-bar" style="height:90%"></span><span class="rev-bar" style="height:70%"></span><span class="rev-bar" style="height:100%"></span><span class="rev-bar" style="height:80%"></span>
-                  </div>
-                </div>
-
-                <div class="mt-4 flex justify-around rounded-2xl bg-coal py-3 ring-1 ring-blood/15">
-                  <i class="fa-solid fa-house text-bone/40"></i>
-                  <i class="fa-solid fa-tower-broadcast text-bone/40"></i>
-                  <span class="-mt-3 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blood to-wine text-white shadow-blood"><i class="fa-solid fa-bolt text-[10px]"></i></span>
-                  <i class="fa-solid fa-chart-line text-blood"></i>
-                  <i class="fa-solid fa-user text-bone/40"></i>
-                </div>
-              </div>
-            </div>
-            <span class="phone-notch"></span>
-          </div>
-
-          <!-- Phone right: pulse analytics -->
-          <div data-tilt class="phone-frame animate-float-rev md:-ml-10 md:translate-y-8 md:rotate-[8deg]" style="animation-delay:-2s;">
-            <div class="phone-screen">
-              <div class="px-5 py-5">
-                <div class="text-[10px] uppercase tracking-widest text-bone/40">Pulse · last 24h</div>
-                <h4 class="mt-1 font-display text-xl font-black leading-tight">your audience<br /><span class="italic text-blood">is awake.</span></h4>
-                <div class="mt-4 rounded-2xl border border-blood/15 bg-coal/70 p-3">
-                  <div class="flex justify-between text-[10px] text-bone/55">
-                    <span>Reach</span><span class="text-bone">128.4k</span>
-                  </div>
-                  <div class="mt-2 h-1.5 rounded-full bg-coal">
-                    <div class="h-full w-[72%] rounded-full bg-gradient-to-r from-blood to-ember"></div>
-                  </div>
-                </div>
-                <div class="mt-2 rounded-2xl border border-blood/15 bg-coal/70 p-3">
-                  <div class="flex justify-between text-[10px] text-bone/55">
-                    <span>Saves</span><span class="text-bone">8.2k</span>
-                  </div>
-                  <div class="mt-2 h-1.5 rounded-full bg-coal">
-                    <div class="h-full w-[44%] rounded-full bg-gradient-to-r from-blood to-ember"></div>
-                  </div>
-                </div>
-                <div class="mt-2 rounded-2xl border border-blood/15 bg-coal/70 p-3">
-                  <div class="flex justify-between text-[10px] text-bone/55">
-                    <span>Sentiment</span><span class="text-blood">+0.84 hot</span>
-                  </div>
-                  <div class="mt-2 h-1.5 rounded-full bg-coal">
-                    <div class="h-full w-[88%] rounded-full bg-gradient-to-r from-blood to-ember"></div>
-                  </div>
-                </div>
-                <div class="mt-3 flex items-center gap-2 rounded-2xl border border-blood/30 bg-blood/10 px-3 py-2 text-[10px] text-blood">
-                  <i class="fa-solid fa-bolt"></i>
-                  <span class="font-semibold uppercase tracking-widest">Best time to post: 9:42 PM</span>
-                </div>
-              </div>
-            </div>
-            <span class="phone-notch"></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── TESTIMONIALS ─────────────────────────────────────── -->
-    <section id="voices" class="relative px-6 py-28 md:px-12 md:py-40">
-      <div class="mx-auto max-w-7xl">
-        <div class="reveal mb-16 flex flex-col gap-4 md:mb-20 md:flex-row md:items-end md:justify-between">
-          <div class="max-w-2xl">
-            <div class="mb-4 text-[11px] font-medium uppercase tracking-[0.4em] text-blood">// the voices</div>
-            <h2 class="font-display text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
-              The ones who already
-              <span class="italic text-blood">dominate.</span>
-            </h2>
-          </div>
-          <div class="flex gap-2">
-            <button id="testiPrev" class="testi-arrow" aria-label="Previous"><i class="fa-solid fa-arrow-left"></i></button>
-            <button id="testiNext" class="testi-arrow" aria-label="Next"><i class="fa-solid fa-arrow-right"></i></button>
-          </div>
-        </div>
-
-        <div id="testiTrack" class="testi-track">
-          <!-- injected by JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- ── FINAL CTA ────────────────────────────────────────── -->
-    <section id="access" class="relative isolate overflow-hidden px-6 py-32 md:px-12">
-      <div aria-hidden="true" class="absolute inset-0 -z-10">
-        <div class="absolute inset-0 bg-gradient-to-b from-ink via-ink to-blood/30"></div>
-        <div class="absolute -bottom-1/3 left-1/2 h-[80vh] w-[80vh] -translate-x-1/2 rounded-full bg-blood/40 blur-[180px]"></div>
-        <div class="absolute inset-0 grid-fade"></div>
-      </div>
-      <div class="reveal mx-auto max-w-4xl text-center">
-        <div class="mb-7 inline-flex items-center gap-3 rounded-full border border-blood/40 bg-blood/10 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.3em] text-blood">
-          <i class="fa-solid fa-fire"></i>
-          Founders Cohort 01 · ends at 50k
-        </div>
-        <h2 class="font-display text-[clamp(2.75rem,8vw,7rem)] font-black leading-[0.92] tracking-tight">
-          Sync. Influence.
-          <br />
-          <span class="italic text-blood">Dominate.</span>
-        </h2>
-        <p class="mx-auto mt-6 max-w-xl text-base leading-relaxed text-bone/65 md:text-lg">No public launch. No press. We're letting creators in a few thousand at a time. Drop your email and we'll cut you a key.</p>
-        <form id="finalCta" class="mx-auto mt-10 flex max-w-md flex-col items-stretch gap-3 sm:flex-row">
-          <input
-            id="finalEmail"
-            type="email"
-            placeholder="you@yours.com"
-            required
-            class="flex-1 rounded-full border border-bone/15 bg-coal/70 px-6 py-4 text-sm text-bone placeholder:text-bone/40 focus:border-blood focus:outline-none focus:ring-2 focus:ring-blood/40"
-          />
-          <button type="submit" data-magnetic class="cta-primary group inline-flex items-center justify-center gap-2 rounded-full bg-blood px-7 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
-            Get my key <i class="fa-solid fa-arrow-right"></i>
-          </button>
-        </form>
-        <div class="mx-auto mt-6 flex max-w-md items-center justify-center gap-2 text-[11px] text-bone/45">
-          <i class="fa-solid fa-shield-halved"></i>
-          We'll never sell your email. <span class="text-bone/30">·</span> Promise.
-        </div>
-      </div>
-    </section>
-
-    <!-- ── FOOTER ───────────────────────────────────────────── -->
-    <footer class="relative border-t border-bone/5 px-6 py-16 md:px-12">
-      <div class="mx-auto grid max-w-7xl grid-cols-2 gap-10 md:grid-cols-4">
-        <div class="col-span-2">
-          <div class="flex items-center gap-3">
-            <span class="brand-mark"><img src="/assets/sinfluencer-icon.png" alt="Sinfluencers" /></span>
-            <span class="font-mono text-[13px] font-bold uppercase tracking-[0.3em]">sin<span class="text-blood">fluencers</span></span>
-          </div>
-          <p class="mt-5 max-w-sm text-sm leading-relaxed text-bone/55">The operating system for creators, influencers, and the communities behind them. Sync. Influence. Dominate.</p>
-          <div class="mt-6 flex items-center gap-4 text-bone/50">
-            <a href="#" class="hover:text-blood"><i class="fa-brands fa-x-twitter"></i></a>
-            <a href="#" class="hover:text-blood"><i class="fa-brands fa-instagram"></i></a>
-            <a href="#" class="hover:text-blood"><i class="fa-brands fa-tiktok"></i></a>
-            <a href="#" class="hover:text-blood"><i class="fa-brands fa-youtube"></i></a>
-          </div>
-        </div>
-        <div>
-          <h4 class="text-[11px] font-semibold uppercase tracking-widest text-bone/45">Product</h4>
-          <ul class="mt-4 space-y-2 text-sm text-bone/70">
-            <li><a href="#features" class="hover:text-blood">Features</a></li>
-            <li><a href="#showcase" class="hover:text-blood">App preview</a></li>
-            <li><a href="#access" class="hover:text-blood">Early access</a></li>
-            <li><a href="#" class="hover:text-blood">Press kit</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="text-[11px] font-semibold uppercase tracking-widest text-bone/45">Company</h4>
-          <ul class="mt-4 space-y-2 text-sm text-bone/70">
-            <li><a href="#" class="hover:text-blood">About</a></li>
-            <li><a href="#" class="hover:text-blood">Careers</a></li>
-            <li><a href="#" class="hover:text-blood">Privacy</a></li>
-            <li><a href="#" class="hover:text-blood">Terms</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="mx-auto mt-12 flex max-w-7xl flex-col items-start gap-3 text-[11px] text-bone/35 md:flex-row md:items-center md:justify-between">
-        <span>© <span id="year"></span> Sinfluencers. Built for the bold.</span>
-        <span class="font-mono uppercase tracking-[0.3em]">v0.9.0 · Founders</span>
-      </div>
-    </footer>
-
-    <!-- ── EARLY-ACCESS MODAL ───────────────────────────────── -->
+    <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
     <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
       <div id="modalBackdrop" class="absolute inset-0 bg-ink/80 backdrop-blur-md"></div>
+
       <div id="modalCard" class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-8 shadow-blood">
         <div class="absolute -top-24 -right-24 h-60 w-60 rounded-full bg-blood/40 blur-3xl"></div>
-        <button id="modalClose" class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 transition hover:bg-white/5 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blood/40 bg-blood/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-blood">
-          <i class="fa-solid fa-key"></i> Founding key
-        </div>
-        <h3 class="font-display text-3xl font-black leading-tight">Cut to the front of the line.</h3>
-        <p class="mt-3 text-sm text-bone/60">We let creators in a few thousand at a time. Drop your email and we'll send a key the moment a slot opens.</p>
-        <form id="modalForm" class="mt-6 space-y-3">
-          <input id="modalName" type="text" placeholder="What should we call you?" class="w-full rounded-2xl border border-bone/15 bg-ink/70 px-5 py-3.5 text-sm text-bone placeholder:text-bone/40 focus:border-blood focus:outline-none focus:ring-2 focus:ring-blood/40" />
-          <input id="modalEmail" type="email" required placeholder="Email address" class="w-full rounded-2xl border border-bone/15 bg-ink/70 px-5 py-3.5 text-sm text-bone placeholder:text-bone/40 focus:border-blood focus:outline-none focus:ring-2 focus:ring-blood/40" />
-          <input id="modalHandle" type="text" placeholder="Your @ (instagram or tiktok — optional)" class="w-full rounded-2xl border border-bone/15 bg-ink/70 px-5 py-3.5 text-sm text-bone placeholder:text-bone/40 focus:border-blood focus:outline-none focus:ring-2 focus:ring-blood/40" />
-          <div class="flex flex-wrap gap-2 pt-1">
-            <span class="text-[10px] uppercase tracking-widest text-bone/40">I'm here for…</span>
-            <button type="button" data-tag class="tag">brand deals</button>
-            <button type="button" data-tag class="tag">viral rooms</button>
-            <button type="button" data-tag class="tag">monetization</button>
-            <button type="button" data-tag class="tag">analytics</button>
-            <button type="button" data-tag class="tag">just curious</button>
+
+        <button id="modalClose" class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 transition hover:bg-white/5 hover:text-white" aria-label="Close">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <!-- Form view -->
+        <div id="modalForm">
+          <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blood/40 bg-blood/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-blood">
+            <i class="fa-solid fa-bolt"></i> Founders cohort
           </div>
-          <button type="submit" class="cta-primary group mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-blood px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-blood transition hover:scale-[1.02]">
-            Send my key <i class="fa-solid fa-arrow-right"></i>
+
+          <h2 class="font-display text-3xl font-black leading-tight">
+            Be first to <span class="italic text-blood">Synfluencer.</span>
+          </h2>
+          <p class="mt-2 text-sm text-bone/60">
+            Early access for creators &amp; influencers who want to dominate.
+          </p>
+
+          <form id="waitlistForm" class="mt-6 space-y-3">
+            <input
+              id="wlName"
+              type="text"
+              placeholder="Your name"
+              autocomplete="name"
+              class="modal-input"
+            />
+            <input
+              id="wlEmail"
+              type="email"
+              required
+              placeholder="Email address"
+              autocomplete="email"
+              class="modal-input"
+            />
+            <input
+              id="wlHandle"
+              type="text"
+              placeholder="@instagram or @tiktok (optional)"
+              autocomplete="off"
+              class="modal-input"
+            />
+
+            <!-- Role selector -->
+            <div class="pt-1">
+              <div class="mb-2 text-[10px] uppercase tracking-[0.25em] text-bone/40">I'm a…</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-role="creator" class="role-pill role-active">
+                  <i class="fa-solid fa-fire"></i> Creator
+                </button>
+                <button type="button" data-role="brand" class="role-pill">
+                  <i class="fa-solid fa-briefcase"></i> Brand
+                </button>
+                <button type="button" data-role="fan" class="role-pill">
+                  <i class="fa-solid fa-heart"></i> Fan
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              id="wlSubmit"
+              class="cta-glow group mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white"
+            >
+              <span>Join the waitlist</span>
+              <i class="fa-solid fa-arrow-right transition group-hover:translate-x-0.5"></i>
+            </button>
+          </form>
+
+          <p class="mt-4 text-center text-[10px] text-bone/35">
+            No spam. Ever. <span class="text-bone/25">·</span> Unsubscribe anytime.
+          </p>
+        </div>
+
+        <!-- Success view (revealed after submit) -->
+        <div id="modalSuccess" class="hidden text-center">
+          <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blood/15 ring-1 ring-blood/40">
+            <i class="fa-solid fa-check text-2xl text-blood"></i>
+          </div>
+          <h2 class="font-display text-3xl font-black italic leading-tight">You're in.</h2>
+          <p class="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-bone/60">
+            We'll send your founding-key the moment a slot opens up. Check your inbox for confirmation.
+          </p>
+          <button
+            id="modalCloseSuccess"
+            class="mt-7 rounded-full border border-bone/20 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-bone/80 transition hover:border-blood hover:text-blood"
+          >
+            Close
           </button>
-        </form>
-        <p id="modalSuccess" class="hidden pt-4 text-center text-sm text-bone/70">
-          <i class="fa-solid fa-check-circle text-blood"></i>
-          You're on the list. Check your inbox in a beat.
-        </p>
-        <p class="mt-4 text-center text-[11px] text-bone/35">No spam. Ever.</p>
+        </div>
       </div>
     </div>
 
-    <!-- Toast -->
-    <div id="toast" class="pointer-events-none fixed bottom-8 left-1/2 z-50 -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"></div>
-
-    <!-- Live signup ticker — fake-ish "@xyz just joined" toasts (real social proof) -->
-    <div id="liveSignup" class="live-signup" role="status" aria-live="polite" aria-atomic="true">
-      <span class="live-signup-dot"></span>
-      <div class="live-signup-body">
-        <div class="live-signup-line"><span data-live="who"></span> just joined</div>
-        <div class="live-signup-meta"><span data-live="meta"></span></div>
-      </div>
-    </div>
+    <!-- Toast for inline feedback -->
+    <div id="toast" class="pointer-events-none fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"></div>
 
     <script src="/synfluencer.js" defer></script>
   </body>

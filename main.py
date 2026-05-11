@@ -990,6 +990,10 @@ def asset(filename: str):
         "webp": "image/webp",
         "gif":  "image/gif",
         "ico":  "image/x-icon",
+        "mp4":  "video/mp4",
+        "mov":  "video/quicktime",
+        "webm": "video/webm",
+        "ogg":  "video/ogg",
     }.get(ext, "application/octet-stream")
     r = FileResponse(path, media_type=media)
     r.headers["Cache-Control"] = "public, max-age=86400"
