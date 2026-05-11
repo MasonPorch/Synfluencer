@@ -12,63 +12,84 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
   /* ─────────────────────────────────────────────────────────
-     1.  VIDEO  →  POST-ROLL CTA  (video stays as ambient backdrop)
+     1.  VIDEO  →  PROGRESS BAR  →  MORPHED CTA BUTTON
   ──────────────────────────────────────────────────────── */
   (function videoFlow() {
     const video    = $('#introVideo');
-    const postRoll = $('#postRoll');
-    const scrim    = $('#scrim');
-    if (!postRoll) return;
+    const morph    = $('#morphCTA');
+    const fill     = $('#progressFill');
+    const vignette = $('#ctaVignette');
+    const topbar   = $('#topbar');
 
-    let revealed = false;
-    const reveal = () => {
-      if (revealed) return;
-      revealed = true;
-      // Fade in the scrim + the wordmark/button on top of the video.
-      // The video keeps playing — looping softly so the page feels alive
-      // instead of frozen on a dead final frame.
-      scrim?.classList.add('show');
-      postRoll.classList.add('show');
-      if (video) {
-        try {
-          video.loop = true;
-          // If the video sat paused on the last frame, kick it back into
-          // motion from the top. catch() handles the rare case where the
-          // browser already paused it and won't auto-resume.
-          if (video.paused || video.ended) {
-            video.currentTime = 0;
-            const p = video.play();
-            if (p && typeof p.catch === 'function') p.catch(() => {});
-          }
-        } catch (_) {}
-      }
+    // Fade the top bar in just after the page is interactive so the
+    // brand reads while the video gets going.
+    topbar && requestAnimationFrame(() => topbar.classList.add('ready'));
+
+    if (!morph) return;
+
+    let completed = false;
+    const complete = () => {
+      if (completed) return;
+      completed = true;
+      // 1) snap progress to 100% before the shape morph kicks in — feels
+      //    like the bar "filled up" rather than "moved while half empty"
+      if (fill) fill.style.width = '100%';
+      // 2) a tiny beat, then trigger the morph
+      setTimeout(() => {
+        morph.classList.add('complete');
+        morph.setAttribute('aria-label', 'Join the Waitlist');
+        morph.setAttribute('tabindex', '0');
+        vignette && vignette.classList.add('show');
+      }, 260);
     };
 
-    if (!video) { reveal(); return; }
+    if (!video) { complete(); return; }
 
-    // Primary trigger — the video finished playing once
-    video.addEventListener('ended', reveal);
+    // No looping — the video plays once and the browser leaves the last
+    // frame on screen (default <video> behaviour with loop=false).
+    video.loop = false;
 
-    // Belt-and-suspenders safety net: if autoplay was blocked OR the video
-    // file fails to load, the user still sees the CTA after a beat.
-    const safetyTimeout = setTimeout(reveal, 12000);
+    // Smooth progress bar — rAF beats `timeupdate` (which only fires
+    // ~4× per second). We tick every frame for buttery fill.
+    let rafId = 0;
+    const tick = () => {
+      if (completed) return;
+      const d = video.duration;
+      if (d && isFinite(d) && d > 0) {
+        const pct = Math.min(100, (video.currentTime / d) * 100);
+        if (fill) fill.style.width = pct + '%';
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    video.addEventListener('play',  () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(tick); });
+    video.addEventListener('pause', () => cancelAnimationFrame(rafId));
 
-    // Try to start playing — autoplay is allowed when muted+playsinline.
-    // If the browser still blocks (some mobile Safari variants), we'll
-    // fall through to the safety timeout above.
+    // Primary trigger — video finished playing through
+    video.addEventListener('ended', complete);
+
+    // Belt-and-suspenders safety net. Keyed off video duration when we
+    // have it (gives us the exact playtime + a small buffer), otherwise
+    // falls back to a sane upper bound. So autoplay-blocked / decode-error
+    // sessions still see the CTA.
+    let safetyTimeout;
+    const armSafety = (ms) => {
+      clearTimeout(safetyTimeout);
+      safetyTimeout = setTimeout(complete, ms);
+    };
+    armSafety(15000);
+    video.addEventListener('loadedmetadata', () => {
+      if (video.duration && isFinite(video.duration)) {
+        armSafety((video.duration + 2) * 1000);
+      }
+    });
+    video.addEventListener('error', () => { clearTimeout(safetyTimeout); complete(); });
+    video.addEventListener('ended', () => clearTimeout(safetyTimeout));
+
+    // Kick off autoplay. If blocked, gracefully fall through to the CTA.
     const playP = video.play && video.play();
     if (playP && typeof playP.catch === 'function') {
-      playP.catch(() => {
-        // autoplay blocked — show the CTA right away so the page isn't dead
-        clearTimeout(safetyTimeout);
-        reveal();
-      });
+      playP.catch(() => { clearTimeout(safetyTimeout); complete(); });
     }
-    video.addEventListener('error', () => {
-      clearTimeout(safetyTimeout);
-      reveal();
-    });
-    video.addEventListener('ended', () => clearTimeout(safetyTimeout));
   })();
 
   /* ─────────────────────────────────────────────────────────
@@ -107,7 +128,7 @@
       if (e.key === 'Escape' && modal.classList.contains('open')) close();
     });
 
-    // Role selector — exactly one of {creator, brand, fan} stays active
+    // Role selector — exactly one of {creator, influencer, brand, fan} stays active
     const rolePills = $$('[data-role]');
     rolePills.forEach((p) =>
       p.addEventListener('click', () => {

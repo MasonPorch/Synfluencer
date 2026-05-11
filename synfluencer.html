@@ -55,13 +55,52 @@
     <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
     <meta name="theme-color" content="#050505" />
   </head>
-  <body class="bg-ink text-bone antialiased">
-    <!-- ── HERO: intro video plays full-screen as a loading sequence.
-         When it ends, it stays visible (paused on the last frame, looping
-         softly as ambient background) and the wordmark + waitlist CTA
-         fade in on top, with a subtle scrim for legibility. ──────────── -->
+  <body class="bg-ink text-bone antialiased overflow-x-hidden">
+    <!-- ── MORPHING CTA ───────────────────────────────────────────────
+         Starts life as a thin neon-red progress bar pinned to the top
+         edge, filling in sync with the video. When the video ends, the
+         element MORPHS in place — drops to the center of the screen and
+         re-shapes into the premium "Join the waitlist" button. One DOM
+         node, one continuous transition, no crossfade. ──────────────── -->
+    <button
+      id="morphCTA"
+      class="morph-cta group"
+      data-open-modal
+      aria-label="Loading"
+      tabindex="-1"
+    >
+      <span id="progressFill" class="morph-fill"></span>
+      <span class="morph-label">
+        <span>Join the Waitlist</span>
+        <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
+      </span>
+    </button>
+
+    <!-- ── HEADER: centered SYNFLUENCER wordmark + tagline; tiny Login
+         pinned top-right. Minimal, fades in just after the page mounts. -->
+    <header id="topbar" class="topbar fixed inset-x-0 top-5 z-30 px-6 md:top-7 md:px-10">
+      <div class="relative mx-auto flex max-w-7xl items-start justify-center">
+        <a href="#" class="flex flex-col items-center text-center" aria-label="Synfluencer home">
+          <span class="font-display text-xl font-black italic leading-none tracking-[0.18em] text-bone drop-shadow-[0_2px_18px_rgba(0,0,0,0.85)] md:text-2xl">
+            SYN<span class="text-blood">FLUENCER</span>
+          </span>
+          <span class="mt-2 font-mono text-[9px] uppercase tracking-[0.45em] text-bone/45 md:text-[10px]">
+            Sync. Influence. Dominate.
+          </span>
+        </a>
+        <a
+          href="#"
+          id="loginLink"
+          class="absolute right-0 top-0.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-bone/55 transition hover:text-blood md:text-[11px]"
+        >
+          Login
+        </a>
+      </div>
+    </header>
+
+    <!-- ── HERO: full-screen autoplay video. Plays once and freezes on
+         the last frame — no loop, no jarring black flash. ─────────── -->
     <main class="relative min-h-dvh overflow-hidden bg-ink">
-      <!-- Intro video — fills the viewport. Stays visible after ending. -->
       <video
         id="introVideo"
         class="absolute inset-0 h-full w-full object-contain"
@@ -74,25 +113,13 @@
         Your browser doesn't support HTML5 video.
       </video>
 
-      <!-- Scrim — invisible during playback, fades in with the post-roll
-           so the wordmark + button stay readable against the video. -->
-      <div id="scrim" class="post-roll-scrim pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/55 via-ink/35 to-ink/80"></div>
-
-      <!-- POST-ROLL — wordmark + CTA, hidden until video ends. -->
-      <div id="postRoll" class="post-roll pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-        <h1 class="font-display text-[clamp(3rem,11vw,7.5rem)] font-black italic leading-[0.95] tracking-tight text-bone drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
-          Syn<span class="text-blood">fluencers</span>
-        </h1>
-
-        <button
-          id="ctaBtn"
-          data-open-modal
-          class="cta-glow group pointer-events-auto mt-12 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
-        >
-          <span>Join the waitlist</span>
-          <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i>
-        </button>
-      </div>
+      <!-- Soft vignette anchored at the center — only fades in after the
+           video ends, so the morphed button reads against any frame. -->
+      <div
+        id="ctaVignette"
+        aria-hidden="true"
+        class="cta-vignette pointer-events-none absolute inset-0"
+      ></div>
     </main>
 
     <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
@@ -146,9 +173,12 @@
             <!-- Role selector -->
             <div class="pt-1">
               <div class="mb-2 text-[10px] uppercase tracking-[0.25em] text-bone/40">I'm a…</div>
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
                 <button type="button" data-role="creator" class="role-pill role-active">
                   <i class="fa-solid fa-fire"></i> Creator
+                </button>
+                <button type="button" data-role="influencer" class="role-pill">
+                  <i class="fa-solid fa-bolt"></i> Influencer
                 </button>
                 <button type="button" data-role="brand" class="role-pill">
                   <i class="fa-solid fa-briefcase"></i> Brand
