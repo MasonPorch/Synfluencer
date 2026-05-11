@@ -23,10 +23,14 @@
     const reveal = () => {
       if (revealed) return;
       revealed = true;
+      // The video was the loading sequence — its job is done. Fade it
+      // out, then remove it from the layout entirely (display: none).
+      // After that the wordmark + CTA are the only thing on the page.
+      if (video) {
+        video.classList.add('done');
+        setTimeout(() => video.classList.add('gone'), 650);
+      }
       postRoll.classList.add('show');
-      // Fade the video element out — it was the loading sequence,
-      // its job is done. Post-roll lands on plain black.
-      if (video) video.classList.add('done');
     };
 
     if (!video) { reveal(); return; }

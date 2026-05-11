@@ -33,17 +33,23 @@ html, body {
   object-fit: contain;
 }
 
-/* ── Intro video: plays once, then fades to nothing ───────
-   The .done class is added by JS the moment 'ended' fires (or the
-   autoplay-blocked safety net trips). The video element gets removed
-   from sight cleanly so the post-roll lands on a plain black canvas. */
+/* ── Intro video: plays once, then is fully removed ───────
+   The video is the actual page content while it plays — not a
+   background, not a layer. When .done is added (by JS, on the 'ended'
+   event or autoplay-blocked safety net) we fade it out briefly, then
+   hide it entirely so the post-roll is the only thing left on screen. */
 #introVideo {
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity;
 }
 #introVideo.done {
   opacity: 0;
   pointer-events: none;
+}
+/* After the fade transition completes, JS adds .gone and the element
+   is removed from the layout entirely. */
+#introVideo.gone {
+  display: none !important;
 }
 
 /* ── Post-roll CTA reveal ─────────────────────────────────

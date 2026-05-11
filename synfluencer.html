@@ -56,13 +56,15 @@
     <meta name="theme-color" content="#050505" />
   </head>
   <body class="bg-ink text-bone antialiased">
-    <!-- ── HERO: intro video plays as a loading sequence, then fades out
-         to reveal the wordmark + waitlist CTA on plain black ─────────── -->
-    <main class="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-ink">
-      <!-- Intro video — plays once, then fades out -->
+    <!-- ── HERO: intro video plays full screen as the page content.
+         When it ends, the video is removed and the waitlist CTA takes its
+         place. The video is NOT a background — it IS the page. ───────── -->
+    <main class="relative flex min-h-dvh items-center justify-center overflow-hidden bg-ink px-4 py-6">
+      <!-- Intro video — the page's primary content while it plays.
+           Sized to fit the viewport at its natural aspect ratio. -->
       <video
         id="introVideo"
-        class="absolute inset-0 h-full w-full object-cover"
+        class="block max-h-[92dvh] max-w-full w-auto h-auto"
         autoplay
         muted
         playsinline
@@ -72,8 +74,9 @@
         Your browser doesn't support HTML5 video.
       </video>
 
-      <!-- POST-ROLL — hidden until the video ends, then fades in on black -->
-      <div id="postRoll" class="post-roll pointer-events-none flex flex-col items-center px-6 text-center">
+      <!-- POST-ROLL — hidden completely until the video ends. Then the
+           video is unmounted and the wordmark + CTA become the page. -->
+      <div id="postRoll" class="post-roll pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
         <h1 class="font-display text-[clamp(3rem,11vw,7.5rem)] font-black italic leading-[0.95] tracking-tight text-bone">
           Syn<span class="text-blood">fluencer</span>
         </h1>
