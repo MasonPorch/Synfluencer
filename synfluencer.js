@@ -24,6 +24,9 @@
       if (revealed) return;
       revealed = true;
       postRoll.classList.add('show');
+      // Fade the video element out — it was the loading sequence,
+      // its job is done. Post-roll lands on plain black.
+      if (video) video.classList.add('done');
     };
 
     if (!video) { reveal(); return; }

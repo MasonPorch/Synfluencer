@@ -33,6 +33,19 @@ html, body {
   object-fit: contain;
 }
 
+/* ── Intro video: plays once, then fades to nothing ───────
+   The .done class is added by JS the moment 'ended' fires (or the
+   autoplay-blocked safety net trips). The video element gets removed
+   from sight cleanly so the post-roll lands on a plain black canvas. */
+#introVideo {
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+#introVideo.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ── Post-roll CTA reveal ─────────────────────────────────
    Fades in cinematically when the intro video ends. The .show class
    is added by JS after the 'ended' event (or after the autoplay
@@ -190,5 +203,9 @@ html, body {
     transform: none !important;
     filter: none !important;
     pointer-events: auto !important;
+  }
+  /* And hide the video instantly when JS marks it done */
+  #introVideo.done {
+    display: none !important;
   }
 }
