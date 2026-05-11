@@ -56,51 +56,26 @@
     <meta name="theme-color" content="#050505" />
   </head>
   <body class="bg-ink text-bone antialiased">
-    <!-- ── NAV (minimal: logo left, waitlist link right) ────────────── -->
-    <header class="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-6 py-5 md:px-10">
-      <a href="#" class="flex items-center gap-3" aria-label="Synfluencer home">
-        <span class="brand-mark"><img src="/assets/sinfluencer-icon.png" alt="" /></span>
-        <span class="font-display text-lg font-black italic tracking-wide text-bone md:text-xl">
-          Syn<span class="text-blood">fluencer</span>
-        </span>
-      </a>
-      <button
-        data-open-modal
-        class="rounded-full border border-bone/20 bg-ink/40 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-bone/80 backdrop-blur-md transition hover:border-blood hover:text-blood"
-      >
-        Waitlist
-      </button>
-    </header>
-
-    <!-- ── HERO: full-screen video, then a post-roll CTA ────────────── -->
-    <main class="relative isolate flex min-h-dvh items-center justify-center overflow-hidden">
-      <!-- Video background -->
+    <!-- ── HERO: intro video plays as a loading sequence, then fades out
+         to reveal the wordmark + waitlist CTA on plain black ─────────── -->
+    <main class="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-ink">
+      <!-- Intro video — plays once, then fades out -->
       <video
         id="introVideo"
-        class="absolute inset-0 -z-10 h-full w-full object-cover"
+        class="absolute inset-0 h-full w-full object-cover"
         autoplay
         muted
         playsinline
         preload="auto"
-        poster=""
       >
         <source src="/assets/intro.mp4" type="video/mp4" />
         Your browser doesn't support HTML5 video.
       </video>
 
-      <!-- Soft vignette so the post-roll button reads against any frame -->
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
-        <div class="absolute inset-0 bg-gradient-to-b from-ink/40 via-transparent to-ink/80"></div>
-      </div>
-
-      <!-- POST-ROLL CTA — hidden until the video ends -->
+      <!-- POST-ROLL — hidden until the video ends, then fades in on black -->
       <div id="postRoll" class="post-roll pointer-events-none flex flex-col items-center px-6 text-center">
-        <div class="mb-7 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/55">
-          // founders cohort · early access
-        </div>
-
-        <h1 class="font-display text-[clamp(2.4rem,7vw,5.25rem)] font-black italic leading-[1] tracking-tight text-bone">
-          Sync. <span class="text-blood">Influence.</span> Dominate.
+        <h1 class="font-display text-[clamp(3rem,11vw,7.5rem)] font-black italic leading-[0.95] tracking-tight text-bone">
+          Syn<span class="text-blood">fluencer</span>
         </h1>
 
         <button
@@ -111,16 +86,7 @@
           <span>Join the waitlist</span>
           <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i>
         </button>
-
-        <p class="mt-5 text-[11px] uppercase tracking-[0.4em] text-bone/40">
-          invite-only · spots are limited
-        </p>
       </div>
-
-      <!-- TAGLINE always-on (very small, very minimal, bottom of frame) -->
-      <p class="absolute bottom-6 left-1/2 -translate-x-1/2 font-mono text-[9px] uppercase tracking-[0.5em] text-bone/35 md:text-[10px]">
-        sync · influence · dominate
-      </p>
     </main>
 
     <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
