@@ -192,13 +192,77 @@ html, body {
 }
 
 /* ==========================================================================
-   HERO — the actual waitlist landing.
-   Hidden behind the loader on first paint, fades + scales in once JS adds
+   ANIMATED PAGE BACKGROUND
+   Fixed full-viewport, behind every other layer. Three stacked elements:
+     - .page-bg::before  three red radial glows on a black canvas
+     - .page-bg::after   faint red 1px grid, masked with a radial fade
+     - .bg-particles     12 floating embers drifting bottom → top
+   ========================================================================== */
+.page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  overflow: hidden;
+  background: #050505;
+}
+.page-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80vw 70vh at 50% 18%, rgba(255, 0, 51, 0.13) 0%, transparent 55%),
+    radial-gradient(ellipse 60vw 50vh at 20% 75%, rgba(255, 0, 51, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse 55vw 50vh at 90% 50%, rgba(255, 0, 51, 0.07) 0%, transparent 45%);
+  animation: bgBreathe 9s ease-in-out infinite;
+}
+@keyframes bgBreathe {
+  0%, 100% { opacity: 0.85; }
+  50%      { opacity: 1; }
+}
+.page-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 0, 51, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 0, 51, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at center, black 5%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 5%, transparent 75%);
+  opacity: 0.45;
+}
+
+/* Floating red embers — each <span> sized to vh so they drift past the full page */
+.bg-particles {
+  position: absolute;
+  inset: 0;
+}
+.bg-particles span {
+  position: absolute;
+  bottom: -30px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ff0033;
+  box-shadow: 0 0 8px rgba(255, 0, 51, 0.7), 0 0 18px rgba(255, 0, 51, 0.3);
+  opacity: 0;
+  animation: bgFloat linear infinite;
+}
+@keyframes bgFloat {
+  0%   { transform: translateY(0)       translateX(0);    opacity: 0; }
+  8%   { opacity: 0.7; }
+  50%  { transform: translateY(-50vh)   translateX(12px); }
+  92%  { opacity: 0.7; }
+  100% { transform: translateY(-110vh)  translateX(-8px); opacity: 0; }
+}
+
+/* ==========================================================================
+   PAGE — scrollable wrapper that holds hero, services, footer-CTA, footer.
+   Hidden behind the loader on first paint; fades + scales in once JS adds
    the .reveal class.
    ========================================================================== */
-
-.hero {
-  background: #050505;
+.page {
   opacity: 0;
   transform: scale(0.965);
   filter: blur(8px);
@@ -206,17 +270,15 @@ html, body {
     opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s,
     transform 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.15s,
     filter 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
-  pointer-events: none;
   will-change: opacity, transform, filter;
 }
-.hero.reveal {
+.page.reveal {
   opacity: 1;
   transform: scale(1);
   filter: blur(0);
-  pointer-events: auto;
 }
 
-/* Subtle radial glow behind the headline */
+/* Subtle radial glow centered behind the headline */
 .hero-glow {
   background:
     radial-gradient(ellipse 60vw 50vh at 50% 50%,
@@ -225,25 +287,28 @@ html, body {
       transparent 65%);
 }
 
-/* Stagger child fades a bit so it doesn't all hit at once */
+/* Hero child stagger (each transitions on its own delay so the screen
+   resolves like a camera focus pull, not a slamming reveal) */
 .hero-chip,
 .hero-headline,
 .hero-sub,
-#ctaBtn,
+.hero .cta-glow,
 .hero-tagline,
-.hero-topbar {
+.hero-topbar,
+.scroll-cue {
   opacity: 0;
   transform: translateY(10px);
   transition:
     opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.hero.reveal .hero-topbar  { opacity: 1; transform: none; transition-delay: 0.05s; }
-.hero.reveal .hero-chip    { opacity: 1; transform: none; transition-delay: 0.35s; }
-.hero.reveal .hero-headline{ opacity: 1; transform: none; transition-delay: 0.55s; }
-.hero.reveal .hero-sub     { opacity: 1; transform: none; transition-delay: 0.85s; }
-.hero.reveal #ctaBtn       { opacity: 1; transform: none; transition-delay: 1.05s; }
-.hero.reveal .hero-tagline { opacity: 1; transform: none; transition-delay: 1.30s; }
+.page.reveal .hero-topbar  { opacity: 1; transform: none; transition-delay: 0.05s; }
+.page.reveal .hero-chip    { opacity: 1; transform: none; transition-delay: 0.35s; }
+.page.reveal .hero-headline{ opacity: 1; transform: none; transition-delay: 0.55s; }
+.page.reveal .hero-sub     { opacity: 1; transform: none; transition-delay: 0.85s; }
+.page.reveal .hero .cta-glow { opacity: 1; transform: none; transition-delay: 1.05s; }
+.page.reveal .hero-tagline { opacity: 1; transform: none; transition-delay: 1.30s; }
+.page.reveal .scroll-cue   { opacity: 1; transform: none; transition-delay: 1.55s; }
 
 /* "First" gets a slow ember glow */
 .hero-first {
@@ -263,6 +328,112 @@ html, body {
       0 0 42px rgba(255, 0, 51, 0.85),
       0 0 90px rgba(255, 0, 51, 0.55);
   }
+}
+
+/* Scroll cue arrow nudges down to invite scroll */
+.scroll-cue i {
+  animation: scrollNudge 1.8s ease-in-out infinite;
+}
+@keyframes scrollNudge {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(4px); }
+}
+
+/* ==========================================================================
+   FEATURE CARDS — "Every weapon. One platform."
+   Glassy dark cards with a red gradient wash, lift + neon glow on hover.
+   ========================================================================== */
+.feature-card {
+  position: relative;
+  padding: 1.6rem 1.25rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    linear-gradient(180deg, rgba(255, 0, 51, 0.05) 0%, transparent 100%),
+    rgba(10, 10, 10, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.35s ease;
+  overflow: hidden;
+}
+.feature-card::before {
+  /* hairline red top border accent that brightens on hover */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 0, 51, 0.55), transparent);
+  opacity: 0.6;
+  transition: opacity 0.35s ease, left 0.35s ease, right 0.35s ease;
+}
+.feature-card:hover {
+  border-color: rgba(255, 0, 51, 0.4);
+  transform: translateY(-5px);
+  box-shadow:
+    0 22px 56px -22px rgba(255, 0, 51, 0.5),
+    0 0 0 1px rgba(255, 0, 51, 0.10) inset;
+}
+.feature-card:hover::before {
+  opacity: 1;
+  left: 4%;
+  right: 4%;
+}
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.18), rgba(255, 0, 51, 0.04));
+  border: 1px solid rgba(255, 0, 51, 0.3);
+  color: #ff0033;
+  font-size: 16px;
+  margin-bottom: 0.85rem;
+  box-shadow: 0 0 22px -8px rgba(255, 0, 51, 0.6) inset;
+}
+.feature-title {
+  font-family: 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f5f5f5;
+  margin-bottom: 0.45rem;
+}
+.feature-desc {
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgba(245, 245, 245, 0.55);
+}
+@media (min-width: 768px) {
+  .feature-card { padding: 1.9rem 1.5rem; }
+  .feature-title { font-size: 14px; }
+  .feature-desc { font-size: 13px; }
+  .feature-icon { width: 46px; height: 46px; font-size: 17px; }
+}
+
+/* ==========================================================================
+   SCROLL REVEAL — IntersectionObserver-driven entrance for sections below
+   the fold. Children can opt into a per-element delay via --reveal-delay.
+   ========================================================================== */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s);
+  will-change: opacity, transform;
+}
+.scroll-reveal.in-view {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* ── CTA button glow — used by hero CTA AND modal submit ───────────
@@ -299,8 +470,8 @@ html, body {
     0 22px 60px -18px rgba(255, 0, 51, 0.85);
 }
 
-/* When the hero is revealed, kick the CTA into a slow ember pulse */
-.hero.reveal #ctaBtn {
+/* When the page is revealed, kick the hero CTA into a slow ember pulse */
+.page.reveal #ctaBtn {
   animation: ctaPulse 3.6s ease-in-out 2.2s infinite;
 }
 @keyframes ctaPulse {
@@ -405,16 +576,18 @@ html, body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* Skip the cinematic loader entirely — JS still trips .done so this just
-     means the fade-out happens instantly. Hero shows immediately. */
+  /* Skip the loader, the page fade, the scroll-reveal entrances —
+     just show everything in its final state. */
   .loader { display: none !important; }
-  .hero {
+  .page {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
-    pointer-events: auto !important;
   }
-  .hero-chip, .hero-headline, .hero-sub, #ctaBtn, .hero-tagline, .hero-topbar {
+  .hero-chip, .hero-headline, .hero-sub, .hero .cta-glow,
+  .hero-tagline, .hero-topbar, .scroll-cue, .scroll-reveal {
     opacity: 1 !important; transform: none !important;
   }
+  /* Floating embers stop drifting */
+  .bg-particles span { display: none !important; }
 }

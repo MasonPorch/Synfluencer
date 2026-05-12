@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Synfluencer — Sync. Influence. Dominate.</title>
+    <title>Synfluencers — Sync. Influence. Dominate.</title>
     <meta
       name="description"
       content="The social platform for creators, influencers, and the communities behind them."
@@ -55,31 +55,42 @@
     <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
     <meta name="theme-color" content="#050505" />
   </head>
-  <body class="bg-ink text-bone antialiased overflow-x-hidden">
+  <body class="bg-ink text-bone antialiased">
     <!-- ══════════════════════════════════════════════════════════════
-         CINEMATIC LOADER  (~4 s, then fades out into the hero below)
-         Layers, back to front:
-           1. faint background grid + scanline sweep
-           2. orbital particle ring around the logo
-           3. SVG progress ring that fills from 0% → 100% as JS ticks
-           4. concentric pulse rings expanding outward
-           5. SYNFLUENCER wordmark with neon red text-shadow + pulse
-           6. progress bar + counter below
-           7. tagline fades in last
+         ANIMATED PAGE BACKGROUND
+         Fixed behind everything else. Three layers:
+           - .page-bg::before  red radial glows on a black canvas
+           - .page-bg::after   faint red grid, masked with a radial fade
+           - .bg-particles    12 floating red embers drifting upward
+         ════════════════════════════════════════════════════════════ -->
+    <div class="page-bg" aria-hidden="true">
+      <div class="bg-particles">
+        <span style="left:6%;  animation-duration:19s; animation-delay:0s"></span>
+        <span style="left:14%; animation-duration:23s; animation-delay:5s"></span>
+        <span style="left:23%; animation-duration:21s; animation-delay:11s"></span>
+        <span style="left:32%; animation-duration:26s; animation-delay:2s"></span>
+        <span style="left:41%; animation-duration:20s; animation-delay:14s"></span>
+        <span style="left:48%; animation-duration:24s; animation-delay:7s"></span>
+        <span style="left:58%; animation-duration:22s; animation-delay:18s"></span>
+        <span style="left:66%; animation-duration:18s; animation-delay:9s"></span>
+        <span style="left:74%; animation-duration:25s; animation-delay:3s"></span>
+        <span style="left:82%; animation-duration:21s; animation-delay:15s"></span>
+        <span style="left:89%; animation-duration:23s; animation-delay:6s"></span>
+        <span style="left:95%; animation-duration:27s; animation-delay:12s"></span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         CINEMATIC LOADER  (~4 s, then fades out into the page below)
          ════════════════════════════════════════════════════════════ -->
     <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
-      <!-- Background scanline (sweeps top to bottom once on mount) -->
       <div class="loader-scanline pointer-events-none absolute inset-x-0"></div>
 
-      <!-- Stage: rings + particles + logo all centered on one another -->
       <div class="loader-stage relative flex h-[300px] w-[300px] items-center justify-center md:h-[360px] md:w-[360px]">
-
-        <!-- Expanding pulse rings (CSS) -->
         <span class="loader-pulse" style="animation-delay:0s"></span>
         <span class="loader-pulse" style="animation-delay:0.9s"></span>
         <span class="loader-pulse" style="animation-delay:1.8s"></span>
 
-        <!-- Orbital particles — small dots positioned by --angle / --r -->
         <div class="loader-particles">
           <span style="--a:15deg;  --r:140px; --d:0.10s; --s:1.6s"></span>
           <span style="--a:65deg;  --r:130px; --d:0.25s; --s:1.9s"></span>
@@ -91,7 +102,6 @@
           <span style="--a:345deg; --r:125px; --d:0.80s; --s:1.7s"></span>
         </div>
 
-        <!-- SVG rings: faint background + animated progress arc + glow -->
         <svg class="loader-rings absolute inset-0 -rotate-90" viewBox="0 0 360 360" aria-hidden="true">
           <defs>
             <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -107,103 +117,171 @@
               </feMerge>
             </filter>
           </defs>
-          <!-- Faint track -->
           <circle cx="180" cy="180" r="165" fill="none"
                   stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-          <!-- Tick marks every 30° -->
           <g stroke="rgba(255,0,51,0.30)" stroke-width="1.2" stroke-linecap="round">
             <line x1="180" y1="6"   x2="180" y2="14"/>
             <line x1="180" y1="346" x2="180" y2="354"/>
             <line x1="6"   y1="180" x2="14"  y2="180"/>
             <line x1="346" y1="180" x2="354" y2="180"/>
           </g>
-          <!-- Progress arc — circumference = 2π·165 ≈ 1036.726 -->
           <circle id="loaderRing" cx="180" cy="180" r="165" fill="none"
                   stroke="url(#ringGrad)" stroke-width="2" stroke-linecap="round"
                   filter="url(#ringGlow)"
                   stroke-dasharray="1036.726" stroke-dashoffset="1036.726"/>
         </svg>
 
-        <!-- Logo (always above everything in the stage) -->
         <div class="relative z-10 text-center">
-          <h1 class="loader-logo font-display text-[clamp(1.6rem,5.5vw,2.5rem)] font-black italic tracking-[0.22em]">
-            SYN<span class="text-blood">FLUENCER</span>
+          <h1 class="loader-logo font-display text-[clamp(1.5rem,5vw,2.4rem)] font-black italic tracking-[0.22em]">
+            SYN<span class="text-blood">FLUENCERS</span>
           </h1>
         </div>
       </div>
 
-      <!-- Progress bar -->
       <div class="loader-bar mt-12 h-px w-64 overflow-hidden rounded-full bg-bone/10 md:mt-14 md:w-80">
         <div id="loaderFill" class="loader-fill h-full" style="width:0%"></div>
       </div>
 
-      <!-- Counter -->
       <div class="loader-pct mt-4 flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/45">
         <span id="loaderPct">0%</span>
         <span class="text-bone/20">/</span>
         <span class="text-bone/35">Initialising</span>
       </div>
 
-      <!-- Tagline (fades in around 1.4 s in) -->
       <div class="loader-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/35 md:mt-20 md:text-[11px]">
         Sync. Influence. Dominate.
       </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
-         HERO — the actual waitlist landing.
-         Hidden under the loader on first paint, fades + scales in once
-         the loader signals .reveal.
+         PAGE — scrollable wrapper. Hero, services, footer-CTA, footer.
+         Hidden under the loader on first paint; fades + scales in once
+         JS adds .reveal.
          ════════════════════════════════════════════════════════════ -->
-    <main id="hero" class="hero fixed inset-0 z-0 flex flex-col items-center justify-center px-6 text-center">
-      <!-- Top bar: brand + Login -->
-      <header class="hero-topbar absolute inset-x-0 top-5 z-10 flex items-center justify-between px-6 md:top-7 md:px-10">
-        <span class="font-display text-sm font-black italic tracking-[0.18em] text-bone md:text-base">
-          SYN<span class="text-blood">FLUENCER</span>
-        </span>
-        <a
-          href="#"
-          id="loginLink"
-          class="text-[10px] font-semibold uppercase tracking-[0.3em] text-bone/55 transition hover:text-blood md:text-[11px]"
+    <div id="page" class="page relative z-0">
+
+      <!-- HERO ─────────────────────────────────────────────────── -->
+      <section class="hero relative flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+        <!-- Top bar: wordmark left, logo PNG right -->
+        <header class="hero-topbar absolute inset-x-0 top-5 z-10 flex items-center justify-between px-6 md:top-7 md:px-10">
+          <span class="font-display text-sm font-black italic tracking-[0.18em] text-bone md:text-base">
+            SYN<span class="text-blood">FLUENCERS</span>
+          </span>
+          <a href="#" class="block transition hover:scale-105" aria-label="Synfluencers">
+            <img
+              src="/assets/sinfluencer-icon.png"
+              alt="Synfluencers"
+              class="h-9 w-auto md:h-11 drop-shadow-[0_4px_18px_rgba(255,0,51,0.5)]"
+            />
+          </a>
+        </header>
+
+        <!-- Radial glow centered behind the headline -->
+        <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
+
+        <!-- Pre-title chip -->
+        <div class="hero-chip mb-7 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
+          <i class="fa-solid fa-bolt text-[9px]"></i>
+          Founders Cohort · Early Access
+        </div>
+
+        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(5rem,17vw,11.5rem)]">
+          Be <span class="hero-first text-blood">First</span>.
+        </h1>
+
+        <p class="hero-sub mt-6 max-w-md text-base leading-relaxed text-bone/55 md:text-lg">
+          Join the waitlist for early access to Synfluencers.
+        </p>
+
+        <button
+          id="ctaBtn"
+          data-open-modal
+          class="cta-glow group mt-10 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
         >
-          Login
+          <span>Join the Waitlist</span>
+          <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
+        </button>
+
+        <p class="hero-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
+          Sync · Influence · Dominate
+        </p>
+
+        <!-- Scroll cue -->
+        <a href="#services" class="scroll-cue absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-bone/30 transition hover:text-bone/60">
+          <span class="font-mono text-[9px] uppercase tracking-[0.5em]">Scroll</span>
+          <i class="fa-solid fa-chevron-down text-[10px]"></i>
         </a>
-      </header>
+      </section>
 
-      <!-- Subtle radial backdrop glow behind the headline -->
-      <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
+      <!-- SERVICES — "Every weapon. One platform." ──────────────── -->
+      <section id="services" class="services relative px-6 py-24 md:px-10 md:py-32">
+        <div class="mx-auto max-w-6xl">
+          <div class="scroll-reveal mx-auto max-w-2xl text-center">
+            <p class="mb-3 font-mono text-[10px] uppercase tracking-[0.5em] text-blood/80 md:text-[11px]">
+              ✦ The Arsenal ✦
+            </p>
+            <h2 class="font-display text-[clamp(2rem,6vw,3.75rem)] font-black italic leading-[0.95] tracking-tight">
+              Every weapon. <span class="text-blood">One platform.</span>
+            </h2>
+            <p class="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-bone/55 md:text-base">
+              Built for creators who treat influence like a craft. No gimmicks. Just the operating system you'd build for yourself if you had the time.
+            </p>
+          </div>
 
-      <!-- Pre-title chip -->
-      <div class="hero-chip mb-7 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
-        <i class="fa-solid fa-bolt text-[9px]"></i>
-        Founders Cohort · Early Access
-      </div>
+          <div class="mt-14 grid grid-cols-2 gap-3 md:mt-20 md:grid-cols-4 md:gap-4">
+            <div class="scroll-reveal feature-card" style="--reveal-delay:0s">
+              <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
+              <h3 class="feature-title">Brand-Match AI</h3>
+              <p class="feature-desc">Algorithmic pairing with brands hungry for your audience.</p>
+            </div>
+            <div class="scroll-reveal feature-card" style="--reveal-delay:0.10s">
+              <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
+              <h3 class="feature-title">Pulse Analytics</h3>
+              <p class="feature-desc">Real-time influence metrics. See every spike, every shift.</p>
+            </div>
+            <div class="scroll-reveal feature-card" style="--reveal-delay:0.20s">
+              <div class="feature-icon"><i class="fa-solid fa-fire"></i></div>
+              <h3 class="feature-title">Viral Rooms</h3>
+              <p class="feature-desc">Curated drop rooms. Launch where the algorithm bites.</p>
+            </div>
+            <div class="scroll-reveal feature-card" style="--reveal-delay:0.30s">
+              <div class="feature-icon"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+              <h3 class="feature-title">Instant Payouts</h3>
+              <p class="feature-desc">No 30-day waits. Money the moment a deal closes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <!-- Headline -->
-      <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(5rem,17vw,11.5rem)]">
-        Be <span class="hero-first text-blood">First</span>.
-      </h1>
+      <!-- FOOTER CTA — "doors close soon" ──────────────────────── -->
+      <section class="footer-cta relative px-6 py-20 text-center md:py-32">
+        <div class="scroll-reveal mx-auto max-w-2xl">
+          <p class="mb-3 font-mono text-[10px] uppercase tracking-[0.5em] text-blood/70 md:text-[11px]">
+            ✦ Limited Seats ✦
+          </p>
+          <h2 class="font-display text-[clamp(1.85rem,5.5vw,3.25rem)] font-black italic leading-[1] tracking-tight">
+            The doors close <span class="text-blood">soon.</span>
+          </h2>
+          <p class="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-bone/55 md:text-base">
+            Founders Cohort is capped. Slot in now or watch the launch from the outside.
+          </p>
+          <button
+            data-open-modal
+            class="cta-glow group mt-9 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
+          >
+            <span>Join the Waitlist</span>
+            <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
+          </button>
+        </div>
+      </section>
 
-      <!-- Sub -->
-      <p class="hero-sub mt-6 max-w-md text-base leading-relaxed text-bone/55 md:text-lg">
-        Join the waitlist for early access to Synfluencer.
-      </p>
-
-      <!-- CTA -->
-      <button
-        id="ctaBtn"
-        data-open-modal
-        class="cta-glow group mt-10 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
-      >
-        <span>Join the Waitlist</span>
-        <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
-      </button>
-
-      <!-- Bottom tagline -->
-      <p class="hero-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
-        Sync · Influence · Dominate
-      </p>
-    </main>
+      <!-- FOOTER ──────────────────────────────────────────────── -->
+      <footer class="relative border-t border-bone/5 px-6 py-8 text-center">
+        <p class="font-mono text-[9px] uppercase tracking-[0.4em] text-bone/30 md:text-[10px]">
+          © Synfluencers · Sync. Influence. Dominate.
+        </p>
+      </footer>
+    </div>
 
     <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
     <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
@@ -223,7 +301,7 @@
           </div>
 
           <h2 class="font-display text-3xl font-black leading-tight">
-            Be first to <span class="italic text-blood">Synfluencer.</span>
+            Be first to <span class="italic text-blood">Synfluencers.</span>
           </h2>
           <p class="mt-2 text-sm text-bone/60">
             Early access for creators &amp; influencers who want to dominate.
