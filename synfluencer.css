@@ -6,12 +6,22 @@
 
 :root { color-scheme: dark; }
 
-html, body {
+/* html keeps a solid black bg as the ultimate fallback. Body is
+   transparent so the .bg-fx layer paints the real backdrop unobstructed
+   across every view in the SPA. */
+html {
   background: #050505;
   color: #f5f5f5;
   font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+body {
+  background: transparent;
+  color: #f5f5f5;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  min-height: 100dvh;
 }
 
 /* ── Brand mark ──────────────────────────────────────────── */
@@ -205,11 +215,19 @@ html, body {
 .bg-fx {
   position: fixed;
   inset: 0;
-  z-index: 0;            /* sits ABOVE body bg, below all content */
+  z-index: 0;            /* bottom of the stacking context */
   pointer-events: none;
   overflow: hidden;
-  background: #050505;
+  background: #050505;   /* solid base, the glow paints on top */
 }
+/* Make absolutely sure every interactive layer sits above .bg-fx. */
+#loader   { z-index: 60 !important; }
+#topnav   { z-index: 40 !important; }
+.views    { position: relative; z-index: 10; }
+#postModal,
+#editModal { z-index: 50 !important; }
+#appBanner { z-index: 50 !important; }
+#toast     { z-index: 70 !important; }
 .bg-fx-glow {
   position: absolute;
   inset: 0;
@@ -249,9 +267,7 @@ html, body {
   opacity: 0.08;
 }
 
-/* Above the bg, everything else needs a stacking context */
-body > *:not(.bg-fx) { position: relative; z-index: 1; }
-#loader { z-index: 40 !important; }
+/* (explicit z-index rules for every layer live in the .bg-fx block above) */
 
 /* Legacy aliases — portal.html still uses .page-bg / .aurora markup.
    Map them onto the new system so the portal background works without
@@ -2122,21 +2138,25 @@ body > *:not(.bg-fx) { position: relative; z-index: 1; }
   z-index: 31;
 }
 
-/* ── Views container + view transitions ─────────────────────────── */
+/* ── Views container + view transitions ─────────────────────────
+   The base .view is fully hidden (display: none). Only .view.active
+   renders, and the entrance animation lives on .active so it replays
+   every time the router swaps in a new view.
+   .view-home uses display: flex so its hero is vertically centered;
+   every other view uses display: block.
+   ──────────────────────────────────────────────────────────────── */
 .views {
   position: relative;
-  z-index: 1;
+  z-index: 10;
   padding-top: 76px; /* topnav clearance */
 }
-.view {
-  display: none;
-  opacity: 0;
-  transform: translateY(8px);
-  animation: viewIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.view { display: none; }
+.view.active {
+  display: block;
+  animation: viewIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.view.active { display: block; }
 @keyframes viewIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -2174,8 +2194,13 @@ body > *:not(.bg-fx) { position: relative; z-index: 1; }
 /* ─────────────────────────────────────────────────────────────────
    1) HOME
    ───────────────────────────────────────────────────────────────── */
-.view-home { display: none; }
-.view-home.active { display: flex; align-items: center; justify-content: center; min-height: calc(100dvh - 76px); padding: 32px 20px 60px; }
+.view-home.active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - 76px);
+  padding: 32px 20px 60px;
+}
 .home-hero {
   max-width: 760px;
   margin: 0 auto;
