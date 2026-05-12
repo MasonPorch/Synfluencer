@@ -13,19 +13,19 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
   /* ─────────────────────────────────────────────────────────
-     1.  LOADER  →  HERO
+     1.  LOADER  →  PAGE
   ──────────────────────────────────────────────────────── */
   (function loaderFlow() {
     const loader = $('#loader');
-    const hero   = $('#hero');
+    const page   = $('#page');
     const ring   = $('#loaderRing');
     const fill   = $('#loaderFill');
     const pct    = $('#loaderPct');
 
-    // If anything's missing, just reveal the hero straight away — never
-    // strand the user on a half-built page.
-    if (!loader || !hero) {
-      hero && hero.classList.add('reveal');
+    // If anything's missing, just reveal the page straight away — never
+    // strand the user on a half-built screen.
+    if (!loader || !page) {
+      page && page.classList.add('reveal');
       return;
     }
 
@@ -66,7 +66,7 @@
       // Brief "settle" before the cross-fade — feels deliberate, not abrupt
       setTimeout(() => {
         loader.classList.add('done');
-        hero.classList.add('reveal');
+        page.classList.add('reveal');
         // After the fade transition completes, fully unmount the loader so
         // it stops painting / consuming compositor frames.
         setTimeout(() => { loader.remove(); }, FADE_OUT_MS);
@@ -82,10 +82,34 @@
     }
 
     // Failsafe: if for any reason the rAF loop dies (tab background, etc.),
-    // make sure the hero still reveals within ~6 s.
+    // make sure the page still reveals within ~6 s.
     setTimeout(() => {
-      if (!hero.classList.contains('reveal')) finish();
+      if (!page.classList.contains('reveal')) finish();
     }, DURATION_MS + SETTLE_MS + 1500);
+  })();
+
+  /* ─────────────────────────────────────────────────────────
+     1b. SCROLL-REVEAL  (sections below the fold)
+         Anything with .scroll-reveal fades + rises into view the
+         moment it enters the viewport. One-shot — unobserve after.
+  ──────────────────────────────────────────────────────── */
+  (function scrollReveal() {
+    const targets = $$('.scroll-reveal');
+    if (!targets.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      // Old browsers: just show everything
+      targets.forEach((el) => el.classList.add('in-view'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15, rootMargin: '0px 0px -10% 0px' });
+    targets.forEach((el) => io.observe(el));
   })();
 
   /* ─────────────────────────────────────────────────────────
