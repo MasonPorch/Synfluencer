@@ -89,6 +89,45 @@
   })();
 
   /* ─────────────────────────────────────────────────────────
+     1a. AURORA PARALLAX  (the cool premium thing)
+         Tracks cursor → writes --px / --py CSS vars on <html>.
+         CSS uses them to offset the aurora orbs' anchor points,
+         producing a subtle "depth" tilt as the user moves the
+         mouse. eased via rAF so it never feels jittery.
+  ──────────────────────────────────────────────────────── */
+  (function auroraParallax() {
+    // Touch / pointer-coarse devices don't get parallax — looks weird
+    // when scroll-controlled, and saves a rAF loop on phones.
+    if (matchMedia('(pointer: coarse)').matches) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const root = document.documentElement;
+    let tx = 0, ty = 0;     // target (live mouse pos in -0.5 .. 0.5)
+    let cx = 0, cy = 0;     // current (eased toward target)
+    let pending = false;
+
+    function onMove(e) {
+      tx = (e.clientX / window.innerWidth)  - 0.5;
+      ty = (e.clientY / window.innerHeight) - 0.5;
+      if (!pending) { pending = true; requestAnimationFrame(tick); }
+    }
+    function tick() {
+      // critically-damped-ish ease, ~0.06 of remaining per frame
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      root.style.setProperty('--px', cx.toFixed(3));
+      root.style.setProperty('--py', cy.toFixed(3));
+      // keep running while there's appreciable distance
+      if (Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001) {
+        requestAnimationFrame(tick);
+      } else {
+        pending = false;
+      }
+    }
+    window.addEventListener('mousemove', onMove, { passive: true });
+  })();
+
+  /* ─────────────────────────────────────────────────────────
      1b. SCROLL-REVEAL  (sections below the fold)
          Anything with .scroll-reveal fades + rises into view the
          moment it enters the viewport. One-shot — unobserve after.
