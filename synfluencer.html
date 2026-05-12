@@ -172,20 +172,33 @@
         <!-- Radial glow centered behind the headline -->
         <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
 
+        <!-- Big brand mark — logo PNG + wordmark side-by-side, the
+             centerpiece of the page. -->
+        <div class="hero-brand">
+          <img
+            src="/assets/sinfluencer-logo.png"
+            alt="Synfluencers logo"
+            class="hero-logo"
+          />
+          <span class="hero-wordmark font-display font-black italic">
+            SYN<span class="text-blood">FLUENCERS</span>
+          </span>
+        </div>
+
         <!-- Pre-title chip -->
-        <div class="hero-chip mb-7 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
+        <div class="hero-chip mt-8 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
           <i class="fa-solid fa-bolt text-[9px]"></i>
           Founders Cohort · Early Access
         </div>
 
-        <!-- Hairline red accent above the headline (editorial touch) -->
-        <span aria-hidden="true" class="hero-accent block h-px w-12 bg-blood/70 mb-5"></span>
+        <!-- Hairline red accent under the chip (editorial touch) -->
+        <span aria-hidden="true" class="hero-accent block h-px w-12 bg-blood/70 mb-5 mt-6"></span>
 
-        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(5rem,17vw,11.5rem)]">
+        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(3rem,10vw,7rem)]">
           Be <span class="hero-first text-blood">First</span>.
         </h1>
 
-        <p class="hero-sub mt-6 max-w-md text-base leading-relaxed text-bone/55 md:text-lg">
+        <p class="hero-sub mt-5 max-w-md text-sm leading-relaxed text-bone/55 md:text-base">
           Join the waitlist for early access to Synfluencers.
         </p>
 
@@ -448,6 +461,29 @@
             Close
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- ── MOBILE APP INSTALL BANNER ─────────────────────────────────
+         Sticky bottom card shown only on mobile viewports. Dismissible
+         (the dismissal is remembered in localStorage so it doesn't nag).
+         The store buttons auto-pick App Store vs Google Play based on
+         the device — JS swaps the href so iPhone users go to Apple and
+         Android users go to Play. ──────────────────────────────────── -->
+    <div id="appBanner" class="app-banner" role="complementary" aria-label="Get the Synfluencers app">
+      <button id="appBannerClose" class="app-banner-close" aria-label="Dismiss">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="app-banner-inner">
+        <img src="/assets/sinfluencer-icon.png" alt="" class="app-banner-icon" />
+        <div class="app-banner-copy">
+          <div class="app-banner-title">Get the Synfluencers app</div>
+          <div class="app-banner-sub">Full feed, instant bookings.</div>
+        </div>
+        <a id="appBannerCta" href="#" class="app-banner-cta" aria-label="Get the app">
+          <i class="fa-brands fa-apple"></i>
+          <span>Get</span>
+        </a>
       </div>
     </div>
 
