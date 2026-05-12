@@ -115,25 +115,50 @@
          the link strip behind a hamburger.
          ════════════════════════════════════════════════════════════ -->
     <header id="topnav" class="topnav">
-      <a href="#home" class="topnav-brand" data-nav="home" aria-label="Synfluencers home">
+      <!-- Clicking the logo always returns to the landing (#home) -->
+      <a href="#home" class="topnav-brand" data-nav="home" aria-label="Synfluencers — back to landing">
         <img src="/assets/sinfluencer-icon.png" alt="" class="topnav-logo" />
         <span class="topnav-wordmark font-display font-black italic">
           SYN<span class="text-blood">FLUENCERS</span>
         </span>
       </a>
 
+      <!-- Inline search (k.b. shortcut: /). Visual only for now,
+           wired to the in-app search dropdown. -->
+      <label class="topnav-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" id="topnavSearch" placeholder="Search Synfluencers" autocomplete="off" />
+        <kbd>/</kbd>
+      </label>
+
       <nav id="navLinks" class="nav-links" aria-label="Primary">
-        <a href="#home"     class="nav-link active" data-nav="home">Home</a>
-        <a href="#services" class="nav-link"        data-nav="services">Services</a>
-        <a href="#feed"     class="nav-link"        data-nav="feed">Feed</a>
-        <a href="#profile"  class="nav-link"        data-nav="profile">Profile</a>
-        <a href="#messages" class="nav-link"        data-nav="messages">Messages</a>
-        <a href="#contact"  class="nav-link"        data-nav="contact">Contact</a>
+        <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
+        <a href="#home"     class="nav-link" data-nav="home" data-scroll="servicesAnchor">Services</a>
+        <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
+        <a href="#messages" class="nav-link" data-nav="messages">Messages</a>
+        <a href="#profile"  class="nav-link" data-nav="profile">Profile</a>
+        <a href="#contact"  class="nav-link" data-nav="contact">Contact</a>
       </nav>
 
       <div class="topnav-right">
-        <a href="#feed" class="nav-cta cta-glow" data-nav="feed">
-          <span>Enter the App</span>
+        <!-- Notification bell with dropdown -->
+        <button id="bellBtn" class="topnav-bell" aria-label="Notifications" aria-expanded="false">
+          <i class="fa-regular fa-bell"></i>
+          <span id="bellDot" class="topnav-bell-dot" aria-hidden="true"></span>
+        </button>
+        <div id="bellDropdown" class="bell-dropdown hidden" role="menu" aria-label="Notifications">
+          <header class="bell-dropdown-head">
+            <span>Notifications</span>
+            <button id="bellMarkRead" class="bell-mark-read">Mark all read</button>
+          </header>
+          <ul id="bellList" class="bell-list"></ul>
+          <footer class="bell-dropdown-foot">
+            <a href="#feed" data-nav="feed">Open the feed →</a>
+          </footer>
+        </div>
+
+        <a href="#home" class="nav-cta cta-glow" data-open-modal>
+          <span>Join Waitlist</span>
           <i class="fa-solid fa-arrow-right"></i>
         </a>
         <button id="navToggle" class="nav-toggle" aria-label="Menu" aria-expanded="false">
@@ -149,7 +174,8 @@
     <main id="views" class="views">
 
       <!-- ════════════════════════════════════════════════════════════
-           1) HOME  —  Waitlist hero. "Be First." + CTA + app badges.
+           1) HOME  —  Landing page (logo click returns here).
+           Hero with waitlist CTA + Services section anchored below.
            ═════════════════════════════════════════════════════════ -->
       <section id="view-home" class="view view-home active">
         <div class="home-hero">
@@ -165,10 +191,16 @@
             The operating system creators have been waiting for. Talent agency,
             brand deals, and the back-office — under one roof.
           </p>
-          <a href="#feed" class="cta-glow home-cta" data-nav="feed">
-            <span>Enter the App</span>
-            <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
-          </a>
+
+          <div class="home-cta-row">
+            <button class="cta-glow home-cta" data-open-modal>
+              <span>Join the Waitlist</span>
+              <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
+            </button>
+            <a href="#feed" class="home-cta-secondary" data-nav="feed">
+              Explore the app <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </a>
+          </div>
 
           <div class="app-badges mt-12" aria-label="Download the app">
             <div class="app-badges-divider">
@@ -196,13 +228,10 @@
 
           <p class="home-tagline">Invite-only · Spots are limited</p>
         </div>
-      </section>
 
-      <!-- ════════════════════════════════════════════════════════════
-           2) SERVICES  —  Premium numbered cards.
-           ═════════════════════════════════════════════════════════ -->
-      <section id="view-services" class="view view-services">
-        <div class="container">
+        <!-- Services section anchored on the landing page. The "Services"
+             nav link scrolls here via #servicesAnchor. -->
+        <section id="servicesAnchor" class="home-services container">
           <header class="view-head">
             <p class="view-eyebrow">✦ The Arsenal · Six Services · One Agency ✦</p>
             <h2 class="view-title font-display font-black italic">
@@ -216,55 +245,37 @@
 
           <div class="services-grid">
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">01</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">01</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-handshake-angle"></i></div>
               <h3 class="feature-title">Talent Agency</h3>
               <p class="feature-desc">Brand deals, 9–5 placements, part-time gigs — we pitch you, negotiate the bag, you pick what to take.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">02</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">02</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
               <h3 class="feature-title">Brand-Match AI</h3>
               <p class="feature-desc">Algorithmic pairing with brands hungry for your specific audience. No cold DMs, ever.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">03</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">03</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
               <h3 class="feature-title">Pulse Analytics</h3>
               <p class="feature-desc">Real-time influence metrics across every platform. See every spike the second it happens.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">04</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">04</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-fire"></i></div>
               <h3 class="feature-title">Viral Rooms</h3>
               <p class="feature-desc">Curated drop rooms with vetted creators. Coordinated launches that bend the algorithm.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">05</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">05</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-file-signature"></i></div>
               <h3 class="feature-title">Contract Engine</h3>
               <p class="feature-desc">Lawyer-grade deals, auto-drafted from your brand history. Sign in thirty seconds.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-card-head">
-                <span class="feature-num">06</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
+              <div class="feature-card-head"><span class="feature-num">06</span><i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i></div>
               <div class="feature-icon"><i class="fa-solid fa-money-bill-trend-up"></i></div>
               <h3 class="feature-title">Instant Payouts</h3>
               <p class="feature-desc">No 30-day waits, no escrow theatre. Money the moment a deal closes.</p>
@@ -277,7 +288,7 @@
               <i class="fa-solid fa-arrow-right"></i>
             </a>
           </div>
-        </div>
+        </section>
       </section>
 
       <!-- ════════════════════════════════════════════════════════════
@@ -305,8 +316,15 @@
 
           <!-- Center column -->
           <div class="feed-center">
-            <!-- Post list — empty by default. Populated only by posts the
-                 user themselves creates. State persists in localStorage. -->
+            <!-- Filter pills -->
+            <div class="feed-tabs">
+              <button class="feed-tab active" data-feed-tab="foryou">For you</button>
+              <button class="feed-tab" data-feed-tab="following">Following</button>
+              <button class="feed-tab" data-feed-tab="trending">Trending</button>
+            </div>
+
+            <!-- Post list. Sample posts (modest, realistic) live in JS as
+                 SEED_POSTS and merge with the user's own localStorage posts. -->
             <div class="feed-list" id="feedList"></div>
 
             <template id="postTpl">
@@ -348,6 +366,22 @@
               <span class="dot"></span> end of your feed
             </div>
           </div>
+
+          <!-- Right rail — only visible ≥ 1150 px wide. Suggested creators
+               + trending topics. Sample data lives in JS (SEED_SUGGESTED,
+               SEED_TRENDING) and is mixed with anything the user has
+               followed (followedHandles in localStorage). -->
+          <aside class="feed-rail-right">
+            <div class="side-card">
+              <header class="side-head"><span>Suggested for you</span><a href="#" class="side-link">See all</a></header>
+              <ul class="suggest-list" id="suggestList"></ul>
+            </div>
+            <div class="side-card">
+              <header class="side-head"><span>Trending</span><a href="#" class="side-link">See all</a></header>
+              <ul class="trend-list" id="trendList"></ul>
+            </div>
+            <p class="side-foot">© Synfluencers · <a href="#contact" data-nav="contact">Contact</a> · <a href="#home" data-nav="home">About</a></p>
+          </aside>
         </div>
 
         <!-- Floating create button (mobile) -->
@@ -385,8 +419,34 @@
             </div>
           </div>
 
+          <!-- Link Tree / Link in Bio — premium card with editable links -->
+          <section class="link-tree" aria-label="Link tree">
+            <header class="link-tree-head">
+              <div>
+                <p class="link-tree-eyebrow">Link in bio</p>
+                <h3 class="link-tree-title">My links</h3>
+              </div>
+              <div class="link-tree-actions">
+                <button id="copyLinkTree" class="link-tree-secondary" aria-label="Copy shareable link">
+                  <i class="fa-solid fa-link"></i><span>Share</span>
+                </button>
+                <button id="editLinkTree" class="link-tree-primary">
+                  <i class="fa-solid fa-pen"></i><span>Edit</span>
+                </button>
+              </div>
+            </header>
+            <ul id="linkTreeList" class="link-tree-list"></ul>
+            <div id="linkTreeEmpty" class="link-tree-empty hidden">
+              <p>Your link tree is empty.</p>
+              <button id="linkTreeAddFirst" class="link-tree-primary">
+                <i class="fa-solid fa-plus"></i><span>Add your first link</span>
+              </button>
+            </div>
+          </section>
+
           <nav class="profile-tabs" id="profileTabs">
             <button class="profile-tab active" data-profile-tab="posts">Posts</button>
+            <button class="profile-tab" data-profile-tab="threads">Threads</button>
             <button class="profile-tab" data-profile-tab="replies">Replies</button>
             <button class="profile-tab" data-profile-tab="media">Media</button>
             <button class="profile-tab" data-profile-tab="liked">Liked</button>
@@ -395,6 +455,9 @@
           <div id="profilePosts" class="profile-pane active">
             <div class="profile-grid" id="profileGrid"></div>
           </div>
+          <div id="profileThreads" class="profile-pane">
+            <div id="profileThreadList" class="thread-list"></div>
+          </div>
           <div id="profileReplies" class="profile-pane">
             <div class="profile-empty">No replies yet.</div>
           </div>
@@ -402,8 +465,56 @@
             <div class="profile-grid" id="profileMediaGrid"></div>
           </div>
           <div id="profileLiked" class="profile-pane">
-            <div class="profile-empty">Liked posts you save will show up here.</div>
+            <div id="profileLikedGrid" class="profile-grid"></div>
+            <div id="profileLikedEmpty" class="profile-empty hidden">Liked posts will show up here.</div>
           </div>
+        </div>
+      </section>
+
+      <!-- ════════════════════════════════════════════════════════════
+           THREADS  —  Instagram-Threads-style focused conversation feed.
+           Vertical list of short thread starters, each with inline reply
+           thread, like + repost. New threads compose at the top.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-threads" class="view view-threads">
+        <div class="threads-shell">
+          <header class="threads-head">
+            <h2 class="font-display font-black italic text-3xl md:text-4xl">Threads</h2>
+            <p class="threads-lede">Quick takes, longer conversations. Reply to anyone.</p>
+          </header>
+
+          <!-- Compose -->
+          <form id="composeThreadForm" class="thread-compose" novalidate>
+            <span class="thread-compose-avatar" id="threadComposeAvatar">Y</span>
+            <div class="thread-compose-body">
+              <textarea
+                id="composeThreadText"
+                placeholder="Start a thread…"
+                maxlength="500"
+                rows="2"></textarea>
+              <footer class="thread-compose-foot">
+                <span id="composeThreadCount" class="thread-compose-count">500</span>
+                <button type="submit" class="thread-compose-post">Post</button>
+              </footer>
+            </div>
+          </form>
+
+          <!-- Thread list — populated by JS (sample + user-created) -->
+          <div id="threadList" class="thread-list"></div>
+
+          <!-- Reply template (cloned per reply for any thread) -->
+          <template id="replyTpl">
+            <div class="thread-reply">
+              <span class="thread-avatar"></span>
+              <div class="thread-reply-body">
+                <header>
+                  <span class="thread-reply-name"></span>
+                  <span class="thread-reply-time"></span>
+                </header>
+                <p class="thread-reply-text"></p>
+              </div>
+            </div>
+          </template>
         </div>
       </section>
 
@@ -528,6 +639,84 @@
       </section>
 
     </main>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         WAITLIST MODAL  —  opened by the nav "Join Waitlist" CTA and
+         every [data-open-modal] trigger. Submits to /api/waitlist.
+         ════════════════════════════════════════════════════════════ -->
+    <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div id="modalBackdrop" class="absolute inset-0 bg-ink/80 backdrop-blur-md"></div>
+      <div id="modalCard" class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-8 shadow-blood">
+        <div class="absolute -top-24 -right-24 h-60 w-60 rounded-full bg-blood/40 blur-3xl"></div>
+        <button id="modalClose" class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 transition hover:bg-white/5 hover:text-white" aria-label="Close">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div id="modalForm">
+          <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blood/40 bg-blood/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-blood">
+            <i class="fa-solid fa-bolt"></i> Founders Cohort
+          </div>
+          <h2 class="font-display text-3xl font-black leading-tight">
+            Be first to <span class="italic text-blood">Synfluencers.</span>
+          </h2>
+          <p class="mt-2 text-sm text-bone/60">Early access for creators &amp; influencers who want to dominate.</p>
+          <form id="waitlistForm" class="mt-6 space-y-3">
+            <input id="wlName"   type="text"  placeholder="Full name"               autocomplete="name"  class="modal-input" />
+            <input id="wlEmail"  type="email" placeholder="Email address" required  autocomplete="email" class="modal-input" />
+            <input id="wlHandle" type="text"  placeholder="@instagram or @tiktok"   autocomplete="off"   class="modal-input" />
+            <div class="pt-1">
+              <div class="mb-2 text-[10px] uppercase tracking-[0.25em] text-bone/40">I'm a…</div>
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <button type="button" data-role="creator"    class="role-pill role-active"><i class="fa-solid fa-fire"></i> Creator</button>
+                <button type="button" data-role="influencer" class="role-pill"><i class="fa-solid fa-bolt"></i> Influencer</button>
+                <button type="button" data-role="brand"      class="role-pill"><i class="fa-solid fa-briefcase"></i> Brand</button>
+                <button type="button" data-role="fan"        class="role-pill"><i class="fa-solid fa-heart"></i> Fan</button>
+              </div>
+            </div>
+            <button type="submit" id="wlSubmit" class="cta-glow group mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white">
+              <span>Submit</span>
+              <i class="fa-solid fa-arrow-right transition group-hover:translate-x-0.5"></i>
+            </button>
+          </form>
+          <p class="mt-4 text-center text-[10px] text-bone/35">No spam. Ever. <span class="text-bone/25">·</span> Unsubscribe anytime.</p>
+        </div>
+        <div id="modalSuccess" class="hidden text-center">
+          <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blood/15 ring-1 ring-blood/40">
+            <i class="fa-solid fa-check text-2xl text-blood"></i>
+          </div>
+          <h2 class="font-display text-3xl font-black italic leading-tight">You're in.</h2>
+          <p class="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-bone/60">
+            We'll send your founding key the moment a slot opens up. Check your inbox.
+          </p>
+          <button id="modalCloseSuccess" class="mt-7 rounded-full border border-bone/20 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-bone/80 transition hover:border-blood hover:text-blood">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         LINK-TREE MODAL  —  add / edit / remove links on the profile.
+         ════════════════════════════════════════════════════════════ -->
+    <div id="linkTreeModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div class="absolute inset-0 bg-ink/80 backdrop-blur-md" data-close-link-modal></div>
+      <div class="relative w-full max-w-lg overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+        <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:bg-white/5 hover:text-white" aria-label="Close" data-close-link-modal>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 class="font-display text-2xl font-black italic mb-1">Your link tree</h3>
+        <p class="text-sm text-bone/55 mb-5">Add, reorder, and edit the links that appear on your profile.</p>
+
+        <form id="addLinkForm" class="link-tree-form">
+          <input id="linkLabel" class="auth-input" placeholder="Label · e.g. Shop, Newsletter, YouTube" required />
+          <input id="linkUrl"   class="auth-input" placeholder="https://…" type="url" required />
+          <button type="submit" class="link-tree-primary">
+            <i class="fa-solid fa-plus"></i><span>Add link</span>
+          </button>
+        </form>
+
+        <ul id="linkTreeEditList" class="link-tree-edit-list"></ul>
+      </div>
+    </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          CREATE-POST MODAL  —  used by Feed
