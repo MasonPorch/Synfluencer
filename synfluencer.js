@@ -55,7 +55,7 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'feed', 'profile', 'messages', 'contact'];
+  const VIEWS = ['home', 'services', 'feed', 'threads', 'profile', 'messages', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
@@ -809,91 +809,9 @@
   }
   window.showToast = showToast;
 
-  // ╔══════════════════════════════════════════════════════════════╗
-  // ║ MODEST SEED DATA  (realistic — small, plausible, humble)       ║
-  // ║                                                                ║
-  // ║ These constants ship with the page so the app feels populated  ║
-  // ║ without inflated stats or fake brand deals. Nothing here       ║
-  // ║ claims "1M followers" or "$50k deal closed". Everything reads  ║
-  // ║ like a small social app in its first few weeks.                ║
-  // ║                                                                ║
-  // ║ User-created content (posts, threads, link tree entries) is    ║
-  // ║ persisted to localStorage and rendered alongside the seeds.    ║
-  // ╚══════════════════════════════════════════════════════════════╝
-  const SEED_POSTS = [
-    { id: 'seed_p1', author: { name: 'Elena Park',  handle: 'elena',  letter: 'E' },
-      text: 'first post — testing this out. anyone else just join?',
-      image: null, createdAt: Date.now() - 3 * 3600_000,
-      tintIdx: 0, likes: 3,  comments: [
-        { author: 'kai_w', text: 'welcome 👋', at: Date.now() - 2 * 3600_000 },
-      ] },
-    { id: 'seed_p2', author: { name: 'Marcus Lee', handle: 'mar',    letter: 'M' },
-      text: 'sunset over the bay tonight. felt like ending the day right.',
-      image: null, createdAt: Date.now() - 8 * 3600_000,
-      tintIdx: 4, likes: 12, comments: [] },
-    { id: 'seed_p3', author: { name: 'Kai Wong',   handle: 'kai_w',  letter: 'K' },
-      text: 'morning coffee + reading the same chapter for the third time.',
-      image: null, createdAt: Date.now() - 14 * 3600_000,
-      tintIdx: 1, likes: 7,  comments: [] },
-    { id: 'seed_p4', author: { name: 'Omari Reyes', handle: 'omari', letter: 'O' },
-      text: 'just shipped a tiny thing i\'ve been sitting on for months. relieved.',
-      image: null, createdAt: Date.now() - 26 * 3600_000,
-      tintIdx: 2, likes: 23, comments: [
-        { author: 'elena', text: 'congrats! link?', at: Date.now() - 22 * 3600_000 },
-      ] },
-    { id: 'seed_p5', author: { name: 'Jules R.',   handle: 'jules',  letter: 'J' },
-      text: 'weekend run was rough but clean. logged eight, walked one.',
-      image: null, createdAt: Date.now() - 48 * 3600_000,
-      tintIdx: 3, likes: 5,  comments: [] },
-  ];
-
-  const SEED_THREADS = [
-    { id: 'seed_t1', author: { name: 'Elena Park', handle: 'elena', letter: 'E', tintIdx: 0 },
-      text: 'anyone else use threads for actual thinking, not posting?',
-      createdAt: Date.now() - 2 * 3600_000, likes: 6, reposts: 1, replies: [
-        { author: { name: 'Kai Wong',   handle: 'kai_w', letter: 'K', tintIdx: 1 },
-          text: 'every day. it\'s the only place i can be wrong out loud.',
-          at: Date.now() - 1.5 * 3600_000 },
-        { author: { name: 'Marcus Lee', handle: 'mar',   letter: 'M', tintIdx: 4 },
-          text: 'same. quieter than the feed somehow.',
-          at: Date.now() - 1 * 3600_000 },
-      ] },
-    { id: 'seed_t2', author: { name: 'Omari Reyes', handle: 'omari', letter: 'O', tintIdx: 2 },
-      text: 'what\'s everyone reading right now? rec me something short.',
-      createdAt: Date.now() - 9 * 3600_000, likes: 11, reposts: 0, replies: [
-        { author: { name: 'Jules R.', handle: 'jules', letter: 'J', tintIdx: 3 },
-          text: '"On Writing Well" — Zinsser. you finish it in two sittings.',
-          at: Date.now() - 8 * 3600_000 },
-      ] },
-    { id: 'seed_t3', author: { name: 'Jules R.', handle: 'jules', letter: 'J', tintIdx: 3 },
-      text: 'small art update: started a sketch journal. one page a day, no skipping.',
-      createdAt: Date.now() - 26 * 3600_000, likes: 4, reposts: 0, replies: [] },
-    { id: 'seed_t4', author: { name: 'Marcus Lee', handle: 'mar', letter: 'M', tintIdx: 4 },
-      text: 'took an unplanned phone-free week. i recommend it more than i\'d expected to.',
-      createdAt: Date.now() - 70 * 3600_000, likes: 18, reposts: 2, replies: [
-        { author: { name: 'Elena Park', handle: 'elena', letter: 'E', tintIdx: 0 },
-          text: 'did anything change? curious how the re-entry felt.',
-          at: Date.now() - 68 * 3600_000 },
-      ] },
-  ];
-
-  const SEED_SUGGESTED = [
-    { name: 'Elena Park',  handle: 'elena',  letter: 'E', tintIdx: 0 },
-    { name: 'Marcus Lee',  handle: 'mar',    letter: 'M', tintIdx: 4 },
-    { name: 'Kai Wong',    handle: 'kai_w',  letter: 'K', tintIdx: 1 },
-    { name: 'Omari Reyes', handle: 'omari',  letter: 'O', tintIdx: 2 },
-  ];
-  const SEED_TRENDING = [
-    { tag: '#firstposts',  stat: 'New on Synfluencers' },
-    { tag: '#lowkey',      stat: 'Quietly active'    },
-    { tag: '#whatsnext',   stat: 'Discussion'        },
-    { tag: '#sketchbook',  stat: 'Creators sharing'  },
-  ];
-  const SEED_NOTIFS = [
-    { id: 'n1', text: '<strong>Elena Park</strong> followed you', time: '2h', unread: true },
-    { id: 'n2', text: '<strong>Omari Reyes</strong> liked your post', time: '6h', unread: true },
-    { id: 'n3', text: '<strong>Welcome</strong> — your account is ready', time: '1d', unread: false },
-  ];
+  // No seed data. The app ships empty. Every post / thread / link tree
+  // entry / notification you see is real (something you or another real
+  // user has created and persisted to localStorage / the API).
 
   // ╔══════════════════════════════════════════════════════════════╗
   // ║ WAITLIST MODAL  (opens from nav "Join Waitlist" + home CTA) ║
@@ -972,135 +890,17 @@
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
-  // ║ FEED — restore seed posts alongside the user's own            ║
-  // ╚══════════════════════════════════════════════════════════════╝
-  // Override the empty-state-only renderFeed from earlier so seeds
-  // appear too. User-created posts always rank above seeds, sorted by
-  // createdAt desc. Both kinds support like / save / comment / share.
-  (function injectSeedPostsIntoFeed() {
-    const origRender = renderFeed;
-    renderFeed = function () {
-      const host = $('#feedList');
-      const end  = $('#feedEnd');
-      if (!host) return;
-      host.innerHTML = '';
-      // Combine: user posts first, then seeds. (Sort within each group
-      // by createdAt desc so newer always rises.)
-      const userPosts = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const merged   = [...userPosts, ...SEED_POSTS];
-      if (!merged.length) {
-        renderEmptyFeed();
-        end?.classList.add('hidden');
-        return;
-      }
-      merged.forEach((p, i) => {
-        const node = renderPostUniversal(p, i);
-        if (node) host.appendChild(node);
-      });
-      end?.classList.remove('hidden');
-    };
-  })();
-
-  // Unified post renderer — handles both seeded posts (with .author) and
-  // user-created posts (which use the live profile() helpers). Either way
-  // we produce the same card structure so interactions all work.
-  function renderPostUniversal(p, idx) {
-    const tpl = $('#postTpl');
-    if (!tpl) return null;
-    const node = tpl.content.firstElementChild.cloneNode(true);
-    node.dataset.postId = p.id;
-    const tint = TINTS[(p.tintIdx ?? idx) % TINTS.length];
-
-    const av = node.querySelector('.post-avatar');
-    av.style.background = tint;
-    if (p.author) {
-      av.textContent = p.author.letter || p.author.name.charAt(0).toUpperCase();
-      node.querySelector('.post-name').textContent = p.author.name;
-      node.querySelector('.post-handle').textContent = '@' + p.author.handle;
-      node.querySelector('.post-caption-name').textContent = p.author.name;
-    } else {
-      av.textContent = profileLetter();
-      node.querySelector('.post-name').textContent = profileName();
-      node.querySelector('.post-handle').textContent = profileHandle();
-      node.querySelector('.post-caption-name').textContent = profileName();
-    }
-    node.querySelector('.post-time').textContent = relTime(p.createdAt || Date.now());
-
-    const media = node.querySelector('.post-media');
-    if (p.image) {
-      media.style.background = '#050505';
-      const img = document.createElement('img');
-      img.src = p.image; img.alt = '';
-      media.insertBefore(img, media.firstChild);
-      node.querySelector('.post-media-label').style.display = 'none';
-    } else {
-      media.style.background = tint;
-      node.querySelector('.post-media-label').textContent = p.text || '';
-    }
-
-    const nums = node.querySelectorAll('.num');
-    nums[0].textContent = fmtCount(p.likes || 0);
-    nums[1].textContent = fmtCount((p.comments || []).length);
-    if (p.liked) {
-      const lb = node.querySelector('.post-action.like');
-      lb.classList.add('liked');
-      lb.querySelector('i').className = 'fa-solid fa-heart';
-    }
-    if (p.saved) {
-      const sb = node.querySelector('.post-action.save');
-      sb.classList.add('saved');
-      sb.querySelector('i').className = 'fa-solid fa-bookmark';
-    }
-    node.querySelector('.post-caption-text').textContent = ' ' + (p.text || '');
-
-    const list = node.querySelector('.comment-list');
-    list.innerHTML = '';
-    (p.comments || []).forEach((c) => list.appendChild(makeCommentLi(c)));
-    return node;
-  }
-
-  // findPost needs to look in both user and seeded posts
-  const _origFindPost = findPost;
-  // eslint-disable-next-line no-func-assign
-  findPost = function (id) {
-    return _origFindPost(id) || SEED_POSTS.find((p) => p.id === id);
-  };
-
-  // ╔══════════════════════════════════════════════════════════════╗
   // ║ FEED — right rail (Suggested + Trending)                      ║
+  // ║ Honest empty states — no fake users, no fake "trending" tags. ║
   // ╚══════════════════════════════════════════════════════════════╝
   (function feedRightRail() {
     const sList = $('#suggestList');
     const tList = $('#trendList');
     if (sList) {
-      SEED_SUGGESTED.forEach((u) => {
-        const li = document.createElement('li');
-        li.innerHTML = `
-          <span class="s-avatar" style="background: ${TINTS[u.tintIdx]}">${u.letter}</span>
-          <span class="s-meta">
-            <span class="s-name">${u.name}</span>
-            <span class="s-handle">@${u.handle}</span>
-          </span>
-          <button class="s-cta">Follow</button>`;
-        sList.appendChild(li);
-        li.querySelector('.s-cta').addEventListener('click', (e) => {
-          const b = e.currentTarget;
-          const following = b.classList.toggle('following');
-          b.textContent = following ? 'Following' : 'Follow';
-        });
-      });
+      sList.innerHTML = '<li class="side-empty">As you follow people, suggestions will appear here.</li>';
     }
     if (tList) {
-      SEED_TRENDING.forEach((t) => {
-        const li = document.createElement('li');
-        li.innerHTML = `
-          <span class="s-avatar" style="background: linear-gradient(135deg, rgba(255,0,51,0.25), rgba(122,0,25,0.1)); color:#ff0033; font-family:'JetBrains Mono', monospace; font-size:14px;">#</span>
-          <span class="s-meta">
-            <span class="s-name">${t.tag}</span>
-            <span class="s-stat">${t.stat}</span>
-          </span>`;
-        tList.appendChild(li);
-      });
+      tList.innerHTML = '<li class="side-empty">Trending topics surface once there\'s activity to track.</li>';
     }
   })();
 
@@ -1127,7 +927,7 @@
   let userThreads = loadUserThreads();
 
   function findThread(id) {
-    return userThreads.find((t) => t.id === id) || SEED_THREADS.find((t) => t.id === id);
+    return userThreads.find((t) => t.id === id);
   }
 
   function renderThreadCard(t, idx) {
@@ -1198,12 +998,18 @@
     const host = $('#threadList');
     if (!host) return;
     host.innerHTML = '';
-    const all = [
-      ...userThreads.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
-      ...SEED_THREADS,
-    ];
-    all.forEach((t, i) => host.appendChild(renderThreadCard(t, i)));
-    // Also render the user's own threads in the profile tab
+    const mine = userThreads.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (!mine.length) {
+      host.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon"><i class="fa-regular fa-comments"></i></div>
+          <h3>No threads yet.</h3>
+          <p>Use the composer above to start one. Your threads will live here.</p>
+        </div>`;
+    } else {
+      mine.forEach((t, i) => host.appendChild(renderThreadCard(t, i)));
+    }
+    // Mirror on the Profile → Threads tab
     renderProfileThreads();
   }
   function renderProfileThreads() {
@@ -1475,15 +1281,21 @@
   function loadNotifs() {
     try {
       const raw = localStorage.getItem(NOTIFS_KEY);
-      const arr = raw ? JSON.parse(raw) : null;
-      // First visit: seed with the sample notifs so the bell isn't empty
-      return Array.isArray(arr) ? arr : SEED_NOTIFS.slice();
-    } catch (_) { return SEED_NOTIFS.slice(); }
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
   }
   function saveNotifs(arr) {
     try { localStorage.setItem(NOTIFS_KEY, JSON.stringify(arr)); } catch (_) {}
   }
   let notifs = loadNotifs();
+  // One-time scrub: if a previous build seeded fake notifications into
+  // localStorage, drop them so the bell starts empty. The seeded items
+  // were the only ones with id 'n1' / 'n2' / 'n3'.
+  if (notifs.some((n) => n && typeof n.id === 'string' && /^n[123]$/.test(n.id))) {
+    notifs = notifs.filter((n) => !(n && typeof n.id === 'string' && /^n[123]$/.test(n.id)));
+    try { localStorage.setItem(NOTIFS_KEY, JSON.stringify(notifs)); } catch (_) {}
+  }
 
   function renderNotifs() {
     const host = $('#bellList');
