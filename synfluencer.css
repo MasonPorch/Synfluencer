@@ -682,6 +682,6 @@ html, body {
   .hero-tagline, .hero-topbar, .scroll-cue, .scroll-reveal {
     opacity: 1 !important; transform: none !important;
   }
-  /* Floating embers stop drifting */
-  .bg-particles span { display: none !important; }
+  /* Aurora blobs freeze in place (still visible, just don't drift) */
+  .aurora { animation: none !important; }
 }
