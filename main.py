@@ -1553,28 +1553,74 @@ def _add_to_waitlist_silent(email: str, source: str, request: Request,
 @app.post("/api/register", status_code=201)
 def register(req: RegisterReq, request: Request, background: BackgroundTasks,
              db: Session = Depends(get_db)):
-    """Public registration is closed during the Founders Cohort.
-    We don't 410 — instead we silently add the email to the waitlist (so
-    we capture intent) and return 202 with a friendly message. Admins
-    seeded in the DB still log in via /api/login normally."""
-    # same per-IP rate limit (prevents bot floods)
+    """Open registration — creates an active User and returns a JWT.
+    Same security envelope as /api/login: per-IP rate limit, password
+    policy + 72-byte cap, username sanitisation, uniqueness checks. The
+    waitlist still captures the email as a side-effect so we keep the
+    marketing list growing alongside real accounts."""
     rate_limit("register", client_ip(request), max_hits=8, window_s=3600)
-    added = _add_to_waitlist_silent(
-        email=req.email or "",
-        source="register",
-        name=(req.display_name or req.username or "")[:120],
-        request=request, background=background, db=db,
+
+    email = (req.email or "").lower().strip()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Invalid email")
+
+    # Pull the requested username; fall back to the local-part of the
+    # email if the client didn't send one, then sanitise.
+    raw_username = (req.username or email.split("@")[0]).strip()
+    try:
+        validate_username(raw_username)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(400, f"Invalid username: {e}")
+    username = raw_username
+
+    # Enforce password policy (length, classes, ban-list, etc.)
+    try:
+        validate_password(req.password or "")
+    except HTTPException:
+        raise
+
+    # Uniqueness — return 409 on collision so the client can show a
+    # specific error instead of the generic 422 from a DB constraint.
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(409, "An account with that email already exists")
+    if db.query(User).filter(User.username == username).first():
+        raise HTTPException(409, "That username is taken")
+
+    user = User(
+        email=email,
+        username=username,
+        display_name=(req.display_name or username)[:120],
+        hashed_pw=hash_pw(req.password),
+        is_active=True,
+        is_admin=(email in ADMIN_EMAILS),  # bootstrap seeded admins
+        age=req.age or 0,
+        bio=(req.bio or "")[:280],
+        interests=(req.interests or "")[:500],
     )
-    return JSONResponse(
-        status_code=202,
-        content={
-            "ok": True,
-            "registration_open": False,
-            "added_to_waitlist": added,
-            "message": ("You're on the Founders Cohort waitlist. We're letting "
-                        "creators in a few thousand at a time. Check your email."),
-        },
-    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    # Side-effect: drop the email on the waitlist too so marketing has it.
+    # Best-effort — never let it block the registration response.
+    try:
+        _add_to_waitlist_silent(
+            email=email, source="register",
+            name=user.display_name or username,
+            request=request, background=background, db=db,
+        )
+    except Exception:
+        pass
+
+    return {
+        "access_token": make_token(user.id),
+        "user_id": user.id, "id": user.id,
+        "username": user.username, "display_name": user.display_name,
+        "avatar_color": user.avatar_color, "tier": user.tier,
+        "influence_score": user.influence_score, "is_admin": user.is_admin,
+    }
 
 
 @app.post("/api/login")
@@ -1600,24 +1646,17 @@ def login(req: LoginReq, request: Request, background: BackgroundTasks,
     # time uniform so attackers can't enumerate accounts via timing.
     pw_ok = verify_pw(req.password, user.hashed_pw if user else _DUMMY_PW_HASH)
 
-    # Existing admin account → real login. Everyone else (no account, or
-    # an account that's been parked while we ramp the cohort) gets routed
-    # to the waitlist as a side-effect.
-    if user and pw_ok and user.is_active and user.is_admin:
+    # Login is open to any active user (not just admins). Admins still
+    # get auto-promoted via ensure_admin() if their email is in the
+    # seeded ADMIN_EMAILS set.
+    if user and pw_ok and user.is_active:
         reset_login_failures(ip, mail)
-        ensure_admin(user, db)
+        if user.email in ADMIN_EMAILS:
+            ensure_admin(user, db)
         return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
                 "username": user.username, "display_name": user.display_name,
                 "avatar_color": user.avatar_color, "tier": user.tier,
-                "influence_score": user.influence_score, "is_admin": True}
-
-    # Quietly capture the email on the waitlist so anyone who tried to log
-    # in still gets a confirmation email + ends up on the list. Doesn't
-    # leak whether the email had an account (timing + response shape stay
-    # uniform — same 401 either way).
-    if mail and "@" in mail:
-        _add_to_waitlist_silent(email=mail, source="login",
-                                request=request, background=background, db=db)
+                "influence_score": user.influence_score, "is_admin": user.is_admin}
 
     record_login_failure(ip, mail)
     raise HTTPException(401, "Invalid email or password")

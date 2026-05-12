@@ -80,126 +80,143 @@
           SYN<span class="text-blood">FLUENCERS</span>
         </span>
       </a>
-      <a href="#" class="topnav-login" id="loginLink">
-        Login
-      </a>
+      <!-- No "Login" link on this header — the page IS the login. -->
     </header>
 
     <!-- ══════════════════════════════════════════════════════════════
-         CINEMATIC LOADER  (~4 s, then fades out into the page below)
+         AUTH PAGE  —  login / register tabs in a centered card.
+         No more loader on this page (auth needs to feel instant). The
+         bg-fx + topnav above stay. After successful sign-in or sign-up,
+         JS redirects to /portal (the feed).
          ════════════════════════════════════════════════════════════ -->
-    <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
-      <div class="loader-scanline pointer-events-none absolute inset-x-0"></div>
-
-      <div class="loader-stage relative flex h-[300px] w-[300px] items-center justify-center md:h-[360px] md:w-[360px]">
-        <span class="loader-pulse" style="animation-delay:0s"></span>
-        <span class="loader-pulse" style="animation-delay:0.9s"></span>
-        <span class="loader-pulse" style="animation-delay:1.8s"></span>
-
-        <div class="loader-particles">
-          <span style="--a:15deg;  --r:140px; --d:0.10s; --s:1.6s"></span>
-          <span style="--a:65deg;  --r:130px; --d:0.25s; --s:1.9s"></span>
-          <span style="--a:120deg; --r:140px; --d:0.50s; --s:2.1s"></span>
-          <span style="--a:165deg; --r:125px; --d:0.40s; --s:1.7s"></span>
-          <span style="--a:215deg; --r:135px; --d:0.70s; --s:2.3s"></span>
-          <span style="--a:260deg; --r:130px; --d:0.20s; --s:1.8s"></span>
-          <span style="--a:305deg; --r:140px; --d:0.55s; --s:2.0s"></span>
-          <span style="--a:345deg; --r:125px; --d:0.80s; --s:1.7s"></span>
-        </div>
-
-        <svg class="loader-rings absolute inset-0 -rotate-90" viewBox="0 0 360 360" aria-hidden="true">
-          <defs>
-            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%"   stop-color="#ff0033"/>
-              <stop offset="55%"  stop-color="#ff1744"/>
-              <stop offset="100%" stop-color="#5a0014"/>
-            </linearGradient>
-            <filter id="ringGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3.2"/>
-              <feMerge>
-                <feMergeNode/>
-                <feMergeNode in="SourceGraphic"/>
-              </feMerge>
-            </filter>
-          </defs>
-          <circle cx="180" cy="180" r="165" fill="none"
-                  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-          <g stroke="rgba(255,0,51,0.30)" stroke-width="1.2" stroke-linecap="round">
-            <line x1="180" y1="6"   x2="180" y2="14"/>
-            <line x1="180" y1="346" x2="180" y2="354"/>
-            <line x1="6"   y1="180" x2="14"  y2="180"/>
-            <line x1="346" y1="180" x2="354" y2="180"/>
-          </g>
-          <circle id="loaderRing" cx="180" cy="180" r="165" fill="none"
-                  stroke="url(#ringGrad)" stroke-width="2" stroke-linecap="round"
-                  filter="url(#ringGlow)"
-                  stroke-dasharray="1036.726" stroke-dashoffset="1036.726"/>
-        </svg>
-
-        <div class="relative z-10 text-center">
-          <h1 class="loader-logo font-display text-[clamp(1.5rem,5vw,2.4rem)] font-black italic tracking-[0.22em]">
-            SYN<span class="text-blood">FLUENCERS</span>
+    <main class="auth-page">
+      <div class="auth-wrap">
+        <!-- Welcome line above the card -->
+        <header class="auth-welcome">
+          <p class="auth-eyebrow">
+            <i class="fa-solid fa-bolt text-[8px]"></i>
+            Founders Cohort · Now Open
+          </p>
+          <h1 class="auth-title font-display font-black italic">
+            Welcome to <span class="text-blood">Synfluencers</span>.
           </h1>
-        </div>
-      </div>
+          <p class="auth-sub">
+            Sign in to your feed. Or create an account in 30 seconds.
+          </p>
+        </header>
 
-      <div class="loader-bar mt-12 h-px w-64 overflow-hidden rounded-full bg-bone/10 md:mt-14 md:w-80">
-        <div id="loaderFill" class="loader-fill h-full" style="width:0%"></div>
-      </div>
+        <!-- Auth card -->
+        <section class="auth-card">
+          <!-- Tabs -->
+          <div class="auth-tabs" role="tablist">
+            <button
+              type="button"
+              class="auth-tab active"
+              data-tab="login"
+              role="tab"
+              aria-selected="true"
+            >Sign in</button>
+            <button
+              type="button"
+              class="auth-tab"
+              data-tab="register"
+              role="tab"
+              aria-selected="false"
+            >Create account</button>
+            <span class="auth-tab-indicator" aria-hidden="true"></span>
+          </div>
 
-      <div class="loader-pct mt-4 flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/45">
-        <span id="loaderPct">0%</span>
-        <span class="text-bone/20">/</span>
-        <span class="text-bone/35">Initialising</span>
-      </div>
+          <!-- LOGIN form -->
+          <form id="loginForm" class="auth-form" novalidate>
+            <label class="auth-field">
+              <span class="auth-label">Email</span>
+              <input
+                type="email"
+                name="email"
+                autocomplete="email"
+                required
+                placeholder="you@domain.com"
+                class="auth-input"
+              />
+            </label>
+            <label class="auth-field">
+              <span class="auth-label">Password</span>
+              <input
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                required
+                placeholder="••••••••"
+                class="auth-input"
+              />
+            </label>
 
-      <div class="loader-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/35 md:mt-20 md:text-[11px]">
-        Sync. Influence. Dominate.
-      </div>
-    </div>
+            <div class="auth-row">
+              <a href="#" class="auth-link auth-forgot">Forgot password?</a>
+            </div>
 
-    <!-- ══════════════════════════════════════════════════════════════
-         PAGE — scrollable wrapper. Hero, services, footer-CTA, footer.
-         Hidden under the loader on first paint; fades + scales in once
-         JS adds .reveal.
-         ════════════════════════════════════════════════════════════ -->
-    <div id="page" class="page relative z-0">
+            <button type="submit" class="auth-submit cta-glow" id="loginBtn">
+              <span>Sign in</span>
+              <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
+            </button>
 
-      <!-- HERO ─────────────────────────────────────────────────── -->
-      <section class="hero relative flex min-h-dvh flex-col items-center justify-center px-6 pt-28 pb-16 text-center">
-        <!-- Radial glow behind the headline -->
-        <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
+            <p class="auth-error" id="loginError" hidden></p>
+          </form>
 
-        <!-- Pre-title chip -->
-        <div class="hero-chip inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
-          <i class="fa-solid fa-bolt text-[9px]"></i>
-          Founders Cohort · Early Access
-        </div>
+          <!-- REGISTER form -->
+          <form id="registerForm" class="auth-form hidden" novalidate>
+            <label class="auth-field">
+              <span class="auth-label">Full name</span>
+              <input
+                type="text"
+                name="display_name"
+                autocomplete="name"
+                required
+                placeholder="Mason Porch"
+                class="auth-input"
+              />
+            </label>
+            <label class="auth-field">
+              <span class="auth-label">Email</span>
+              <input
+                type="email"
+                name="email"
+                autocomplete="email"
+                required
+                placeholder="you@domain.com"
+                class="auth-input"
+              />
+            </label>
+            <label class="auth-field">
+              <span class="auth-label">Password</span>
+              <input
+                type="password"
+                name="password"
+                autocomplete="new-password"
+                required
+                minlength="8"
+                placeholder="8+ characters, with a number"
+                class="auth-input"
+              />
+              <span class="auth-hint">At least 8 characters and a number.</span>
+            </label>
 
-        <!-- Hairline red accent under the chip (editorial touch) -->
-        <span aria-hidden="true" class="hero-accent block h-px w-12 bg-blood/70 mb-5 mt-6"></span>
+            <button type="submit" class="auth-submit cta-glow" id="registerBtn">
+              <span>Create account</span>
+              <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
+            </button>
 
-        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(4rem,14vw,10rem)]">
-          Be <span class="hero-first text-blood">First</span>.
-        </h1>
+            <p class="auth-terms">
+              By creating an account you agree to our
+              <a href="#" class="auth-link">Terms</a> &amp;
+              <a href="#" class="auth-link">Privacy</a>.
+            </p>
+            <p class="auth-error" id="registerError" hidden></p>
+          </form>
+        </section>
 
-        <p class="hero-sub mt-6 max-w-lg text-base leading-relaxed text-bone/60 md:text-lg">
-          Join the waitlist for early access to Synfluencers.<br />
-          Talent agency, brand deals, and the back-office — all in one place.
-        </p>
-
-        <button
-          id="ctaBtn"
-          data-open-modal
-          class="cta-glow group mt-10 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
-        >
-          <span>Join the influencer empire</span>
-          <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
-        </button>
-
-        <!-- App store / Play store badges. Hrefs are placeholders until
-             the app ships — easy swap. -->
-        <div class="app-badges mt-12" aria-label="Download the app">
+        <!-- App store / Play store badges below the card -->
+        <div class="app-badges" aria-label="Download the app">
           <div class="app-badges-divider">
             <span class="line"></span>
             <span class="label">Or grab the app</span>
@@ -223,258 +240,11 @@
           </div>
         </div>
 
-        <p class="hero-tagline mt-12 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
-          Sync · Influence · Dominate
-        </p>
-
-        <!-- Scroll cue -->
-        <a href="#services" class="scroll-cue absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-bone/30 transition hover:text-bone/60">
-          <span class="font-mono text-[9px] uppercase tracking-[0.5em]">Scroll</span>
-          <i class="fa-solid fa-chevron-down text-[10px]"></i>
-        </a>
-      </section>
-
-      <!-- MARQUEE — scrolling agency ticker between hero and services -->
-      <div class="marquee-strip" aria-hidden="true">
-        <div class="marquee-track">
-          <span>✦ Talent Agency</span>
-          <span>✦ Brand Deals</span>
-          <span>✦ 9–5 Placements</span>
-          <span>✦ Part-Time Gigs</span>
-          <span>✦ Viral Rooms</span>
-          <span>✦ Pulse Analytics</span>
-          <span>✦ Instant Payouts</span>
-          <span>✦ Contract Engine</span>
-          <!-- duplicate set for seamless loop (translate -50%) -->
-          <span>✦ Talent Agency</span>
-          <span>✦ Brand Deals</span>
-          <span>✦ 9–5 Placements</span>
-          <span>✦ Part-Time Gigs</span>
-          <span>✦ Viral Rooms</span>
-          <span>✦ Pulse Analytics</span>
-          <span>✦ Instant Payouts</span>
-          <span>✦ Contract Engine</span>
-        </div>
+        <footer class="auth-foot">
+          © Synfluencers · <a href="#" class="auth-link">Terms</a> · <a href="#" class="auth-link">Privacy</a>
+        </footer>
       </div>
-
-      <!-- SERVICES — "Every weapon. One platform." ──────────────── -->
-      <section id="services" class="services relative px-6 py-24 md:px-10 md:py-32">
-        <div class="mx-auto max-w-6xl">
-          <div class="scroll-reveal mx-auto max-w-2xl text-center">
-            <p class="mb-3 font-mono text-[10px] uppercase tracking-[0.5em] text-blood/80 md:text-[11px]">
-              ✦ Six Services · One Agency ✦
-            </p>
-            <h2 class="font-display text-[clamp(2rem,6vw,3.75rem)] font-black italic leading-[0.95] tracking-tight">
-              Every weapon. <span class="text-blood">One platform.</span>
-            </h2>
-            <p class="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-bone/55 md:text-base">
-              An operating system for creators. Talent representation, brand pairing, analytics,
-              and the back-office plumbing that usually takes a whole team — under one roof.
-            </p>
-          </div>
-
-          <div class="mt-14 grid grid-cols-1 gap-3 md:mt-20 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-
-            <!-- 01 · Talent Agency  (full-spectrum: brand deals + jobs + gigs) -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0s">
-              <div class="feature-card-head">
-                <span class="feature-num">01</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-handshake-angle"></i></div>
-              <h3 class="feature-title">Talent Agency</h3>
-              <p class="feature-desc">Brand deals, 9–5 placements, part-time gigs — we pitch you for the work, negotiate the bag, you pick what to take.</p>
-            </article>
-
-            <!-- 02 · Brand-Match AI -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0.07s">
-              <div class="feature-card-head">
-                <span class="feature-num">02</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
-              <h3 class="feature-title">Brand-Match AI</h3>
-              <p class="feature-desc">Algorithmic pairing with brands hungry for your specific audience. No cold DMs, ever.</p>
-            </article>
-
-            <!-- 03 · Pulse Analytics -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0.14s">
-              <div class="feature-card-head">
-                <span class="feature-num">03</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
-              <h3 class="feature-title">Pulse Analytics</h3>
-              <p class="feature-desc">Real-time influence metrics across every platform. See every spike the second it happens.</p>
-            </article>
-
-            <!-- 04 · Viral Rooms -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0.21s">
-              <div class="feature-card-head">
-                <span class="feature-num">04</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-fire"></i></div>
-              <h3 class="feature-title">Viral Rooms</h3>
-              <p class="feature-desc">Curated drop rooms with vetted creators. Coordinated launches that bend the algorithm.</p>
-            </article>
-
-            <!-- 05 · Contract Engine -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0.28s">
-              <div class="feature-card-head">
-                <span class="feature-num">05</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-file-signature"></i></div>
-              <h3 class="feature-title">Contract Engine</h3>
-              <p class="feature-desc">Lawyer-grade deals, auto-drafted from your brand history. Sign in thirty seconds.</p>
-            </article>
-
-            <!-- 06 · Instant Payouts -->
-            <article class="scroll-reveal feature-card" style="--reveal-delay:0.35s">
-              <div class="feature-card-head">
-                <span class="feature-num">06</span>
-                <i class="feature-arrow fa-solid fa-arrow-up-right-from-square"></i>
-              </div>
-              <div class="feature-icon"><i class="fa-solid fa-money-bill-trend-up"></i></div>
-              <h3 class="feature-title">Instant Payouts</h3>
-              <p class="feature-desc">No 30-day waits, no escrow theatre. Money the moment a deal closes.</p>
-            </article>
-
-          </div>
-        </div>
-      </section>
-
-      <!-- FOOTER CTA — "doors close soon" ──────────────────────── -->
-      <section class="footer-cta relative px-6 py-20 text-center md:py-32">
-        <div class="scroll-reveal mx-auto max-w-2xl">
-          <p class="mb-3 font-mono text-[10px] uppercase tracking-[0.5em] text-blood/70 md:text-[11px]">
-            ✦ Limited Seats ✦
-          </p>
-          <h2 class="font-display text-[clamp(1.85rem,5.5vw,3.25rem)] font-black italic leading-[1] tracking-tight">
-            The doors close <span class="text-blood">soon.</span>
-          </h2>
-          <p class="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-bone/55 md:text-base">
-            Founders Cohort is capped. Slot in now or watch the launch from the outside.
-          </p>
-          <button
-            data-open-modal
-            class="cta-glow group mt-9 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
-          >
-            <span>Join the Waitlist</span>
-            <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
-          </button>
-        </div>
-      </section>
-
-      <!-- FOOTER ──────────────────────────────────────────────── -->
-      <footer class="relative border-t border-bone/5 px-6 py-8 text-center">
-        <p class="font-mono text-[9px] uppercase tracking-[0.4em] text-bone/30 md:text-[10px]">
-          © Synfluencers · Sync. Influence. Dominate.
-        </p>
-      </footer>
-    </div>
-
-    <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
-    <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
-      <div id="modalBackdrop" class="absolute inset-0 bg-ink/80 backdrop-blur-md"></div>
-
-      <div id="modalCard" class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-8 shadow-blood">
-        <div class="absolute -top-24 -right-24 h-60 w-60 rounded-full bg-blood/40 blur-3xl"></div>
-
-        <button id="modalClose" class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 transition hover:bg-white/5 hover:text-white" aria-label="Close">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-
-        <!-- Form view -->
-        <div id="modalForm">
-          <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blood/40 bg-blood/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-blood">
-            <i class="fa-solid fa-bolt"></i> Founders cohort
-          </div>
-
-          <h2 class="font-display text-3xl font-black leading-tight">
-            Be first to <span class="italic text-blood">Synfluencers.</span>
-          </h2>
-          <p class="mt-2 text-sm text-bone/60">
-            Early access for creators &amp; influencers who want to dominate.
-          </p>
-
-          <form id="waitlistForm" class="mt-6 space-y-3">
-            <input
-              id="wlName"
-              type="text"
-              placeholder="Full name"
-              autocomplete="name"
-              class="modal-input"
-            />
-            <input
-              id="wlEmail"
-              type="email"
-              required
-              placeholder="Email address"
-              autocomplete="email"
-              class="modal-input"
-            />
-            <input
-              id="wlHandle"
-              type="text"
-              placeholder="@instagram or @tiktok"
-              autocomplete="off"
-              class="modal-input"
-            />
-
-            <!-- Role selector -->
-            <div class="pt-1">
-              <div class="mb-2 text-[10px] uppercase tracking-[0.25em] text-bone/40">I'm a…</div>
-              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-                <button type="button" data-role="creator" class="role-pill role-active">
-                  <i class="fa-solid fa-fire"></i> Creator
-                </button>
-                <button type="button" data-role="influencer" class="role-pill">
-                  <i class="fa-solid fa-bolt"></i> Influencer
-                </button>
-                <button type="button" data-role="brand" class="role-pill">
-                  <i class="fa-solid fa-briefcase"></i> Brand
-                </button>
-                <button type="button" data-role="fan" class="role-pill">
-                  <i class="fa-solid fa-heart"></i> Fan
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              id="wlSubmit"
-              class="cta-glow group mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white"
-            >
-              <span>Submit</span>
-              <i class="fa-solid fa-arrow-right transition group-hover:translate-x-0.5"></i>
-            </button>
-          </form>
-
-          <p class="mt-4 text-center text-[10px] text-bone/35">
-            No spam. Ever. <span class="text-bone/25">·</span> Unsubscribe anytime.
-          </p>
-        </div>
-
-        <!-- Success view (revealed after submit) -->
-        <div id="modalSuccess" class="hidden text-center">
-          <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blood/15 ring-1 ring-blood/40">
-            <i class="fa-solid fa-check text-2xl text-blood"></i>
-          </div>
-          <h2 class="font-display text-3xl font-black italic leading-tight">You're in.</h2>
-          <p class="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-bone/60">
-            We'll send your founding-key the moment a slot opens up. Check your inbox for confirmation.
-          </p>
-          <button
-            id="modalCloseSuccess"
-            class="mt-7 rounded-full border border-bone/20 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-bone/80 transition hover:border-blood hover:text-blood"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </main>
 
     <!-- ── MOBILE APP INSTALL BANNER ─────────────────────────────────
          Sticky bottom card shown only on mobile viewports. Dismissible

@@ -352,6 +352,39 @@
       (function () {
         'use strict';
 
+        // ── AUTH GATE ──────────────────────────────────────
+        // No token → kick back to the login page. Verifies the token is
+        // still valid by hitting /api/me; if 401, clear it + redirect.
+        const TOKEN_KEY = 'synfluencer:access_token';
+        const ME_KEY    = 'synfluencer:me';
+        function authToken() {
+          try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; }
+        }
+        function bounceToLogin() {
+          try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ME_KEY); } catch (_) {}
+          window.location.replace('/');
+        }
+        const _tok = authToken();
+        if (!_tok) { bounceToLogin(); return; }
+        // Validate in the background — don't block initial paint
+        fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + _tok } })
+          .then((r) => {
+            if (r.status === 401) bounceToLogin();
+            else if (r.ok) r.json().then((me) => {
+              try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (_) {}
+              // Personalise the avatar bubbles with the user's first letter
+              const letter = (me.display_name || me.username || '?').trim().charAt(0).toUpperCase();
+              document.querySelectorAll('.portal-avatar-bubble').forEach((el) => {
+                if (!el.querySelector('i')) el.textContent = letter;
+              });
+              const sideName = document.querySelector('.portal-side-name');
+              const sideHandle = document.querySelector('.portal-side-handle');
+              if (sideName)   sideName.textContent   = me.display_name || me.username || 'Synfluencer';
+              if (sideHandle) sideHandle.textContent = '@' + (me.username || 'you');
+            });
+          })
+          .catch(() => { /* offline — let the page render with whatever's cached */ });
+
         const STORIES = [
           { name: 'aria.rose', letter: 'A', tint: 'rgba(255,0,51,0.6)' },
           { name: 'jaden',     letter: 'J', tint: 'rgba(122,0,25,0.6)' },
