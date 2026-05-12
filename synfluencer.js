@@ -127,8 +127,26 @@
   });
 
   // ──────────────────────────────────────────────────────────
-  // 3. FEED  (sample posts + interactions)
+  // 3. FEED  —  user-owned, localStorage-backed.
+  //
+  //   No sample posts. No fake suggested users. No fake trending.
+  //   The only content that appears here is content the user
+  //   themselves has created via the "Create post" modal. State
+  //   lives in localStorage so it survives reloads.
+  //
+  //   Posts are stored under POSTS_KEY as an array of:
+  //     { id, text, image, createdAt, liked, saved, likes, comments }
+  //   where `comments` is an array of { author, text, at }.
   // ──────────────────────────────────────────────────────────
+  const POSTS_KEY   = 'synfluencer:posts';
+  const PROFILE_KEY = 'synfluencer:profile';
+
+  const DEFAULT_PROFILE = {
+    name:   '',                 // shown above posts; falls back to 'You'
+    handle: '',                 // shown as @handle; falls back to '@you'
+    bio:    '',                 // shown on profile view
+  };
+
   const TINTS = [
     'linear-gradient(135deg, #ff0033 0%, #5a0014 100%)',
     'linear-gradient(160deg, #1a1a1a 0%, #ff0033 100%)',
@@ -138,140 +156,47 @@
     'linear-gradient(135deg, #050505 0%, #7a0019 100%)',
   ];
 
-  const STORIES = [
-    { name: 'aria',     letter: 'A' }, { name: 'jaden',    letter: 'J' },
-    { name: 'luna',     letter: 'L' }, { name: 'kayo',     letter: 'K' },
-    { name: 'reyna',    letter: 'R' }, { name: 'theo',     letter: 'T' },
-    { name: 'sade',     letter: 'S' }, { name: 'kai',      letter: 'K' },
-  ];
+  function loadPosts() {
+    try {
+      const raw = localStorage.getItem(POSTS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function savePosts(arr) {
+    try { localStorage.setItem(POSTS_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      return Object.assign({}, DEFAULT_PROFILE, raw ? JSON.parse(raw) : {});
+    } catch (_) { return { ...DEFAULT_PROFILE }; }
+  }
+  function saveProfile(p) {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (_) {}
+  }
 
-  // Sample posts — realistic content, no fake brand-deal claims or inflated stats
-  const SAMPLE_POSTS = [
-    { id: 'p1', name: 'aria.rose',   handle: '@aria.rose',   time: '14m', tintIdx: 0,
-      label: 'Mood board · this week',
-      likes: 124, comments: 8,
-      caption: 'tested every red lipstick i own. the right one changes everything.',
-      seedComments: [
-        { name: 'kayo.fits', text: 'need the shade names' },
-        { name: 'jaden',     text: 'this color combo is unreal' },
-      ] },
-    { id: 'p2', name: 'jaden.codes', handle: '@jaden.codes', time: '32m', tintIdx: 1,
-      label: 'going full-time · what I wish I knew',
-      likes: 56, comments: 4,
-      caption: 'three things I would do differently. thread in the comments.',
-      seedComments: [
-        { name: 'luna', text: 'saving for later' },
-      ] },
-    { id: 'p3', name: 'luna.dnb',    handle: '@luna.dnb',    time: '1h',  tintIdx: 2,
-      label: 'studio session — track preview',
-      likes: 287, comments: 21,
-      caption: 'late nights are paying off. preview in stories.',
-      seedComments: [
-        { name: 'theo',  text: 'this slaps' },
-        { name: 'reyna', text: 'when does it drop' },
-      ] },
-    { id: 'p4', name: 'kayo.fits',   handle: '@kayo.fits',   time: '2h',  tintIdx: 3,
-      label: 'Outfit dump · week 3',
-      likes: 92, comments: 6,
-      caption: '#3 was a steal — full sources in bio.',
-      seedComments: [] },
-    { id: 'p5', name: 'reyna',       handle: '@reyna',       time: '3h',  tintIdx: 4,
-      label: 'Sketchbook page #214',
-      likes: 41, comments: 3,
-      caption: 'experimenting with red ink and patience.',
-      seedComments: [] },
-    { id: 'p6', name: 'theo',        handle: '@theo',        time: '5h',  tintIdx: 5,
-      label: 'Quiet morning routine',
-      likes: 33, comments: 2,
-      caption: 'simpler than you think. promise.',
-      seedComments: [] },
-  ];
+  // App state lives in module scope so the render functions can read it
+  let posts   = loadPosts();
+  let profile = loadProfile();
 
-  const SUGGESTED = [
-    { name: 'sade',    handle: '@sade',     letter: 'S' },
-    { name: 'kai',     handle: '@kai',      letter: 'K' },
-    { name: 'imani',   handle: '@imani.s',  letter: 'I' },
-    { name: 'noah',    handle: '@noah.r',   letter: 'N' },
-  ];
-  const TRENDING = [
-    { tag: '#brandmatch',    stat: '482 posts today' },
-    { tag: '#talentagency',  stat: '361 posts today' },
-    { tag: '#viralrooms',    stat: '289 posts today' },
-    { tag: '#instantpayouts',stat: '174 posts today' },
-  ];
+  function profileName()   { return (profile.name   || '').trim() || 'You'; }
+  function profileHandle() { return '@' + ((profile.handle || '').trim() || 'you'); }
+  function profileLetter() { return profileName().charAt(0).toUpperCase(); }
 
-  // ── Feed render ───────────────────────────────────────────
   function fmtCount(n) {
     if (n < 1000) return String(n);
     if (n < 10000) return (n / 1000).toFixed(1) + 'k';
     if (n < 1_000_000) return Math.round(n / 1000) + 'k';
     return (n / 1_000_000).toFixed(1) + 'M';
   }
-
-  function renderStories() {
-    const host = $('#feedStories');
-    if (!host) return;
-    STORIES.forEach((s) => {
-      const a = document.createElement('a');
-      a.href = '#feed';
-      a.className = 'story';
-      a.innerHTML = `
-        <span class="story-ring">
-          <span class="story-bubble" style="background: linear-gradient(135deg, rgba(255,0,51,0.6), rgba(5,5,5,0.85))">${s.letter}</span>
-        </span>
-        <span class="story-name">${s.name}</span>`;
-      host.appendChild(a);
-    });
-  }
-
-  // Each post owns a mutable state (liked, saved, comments) in this map
-  const postState = {};
-  SAMPLE_POSTS.forEach((p) => {
-    postState[p.id] = {
-      liked: false, saved: false,
-      likes: p.likes, commentsOpen: false,
-      comments: [...(p.seedComments || [])],
-    };
-  });
-
-  function renderPost(p) {
-    const tpl = $('#postTpl');
-    if (!tpl) return null;
-    const node = tpl.content.firstElementChild.cloneNode(true);
-    node.dataset.postId = p.id;
-    const tint = TINTS[p.tintIdx % TINTS.length];
-
-    const av = node.querySelector('.post-avatar');
-    av.textContent = (p.name || '?').charAt(0).toUpperCase();
-    av.style.background = tint;
-
-    node.querySelector('.post-name').textContent = p.name;
-    node.querySelector('.post-handle').textContent = p.handle;
-    node.querySelector('.post-time').textContent = p.time;
-
-    const media = node.querySelector('.post-media');
-    media.style.background = tint;
-    node.querySelector('.post-media-label').textContent = p.label;
-
-    const st = postState[p.id];
-    const nums = node.querySelectorAll('.num');
-    nums[0].textContent = fmtCount(st.likes);
-    nums[1].textContent = fmtCount(st.comments.length);
-
-    node.querySelector('.post-caption-name').textContent = p.name;
-    node.querySelector('.post-caption-text').textContent = ' ' + p.caption;
-
-    // Pre-fill comments
-    const list = node.querySelector('.comment-list');
-    list.innerHTML = '';
-    st.comments.forEach((c) => list.appendChild(makeCommentLi(c)));
-    return node;
-  }
-
-  function makeCommentLi(c) {
-    const li = document.createElement('li');
-    li.innerHTML = `<strong>${escapeHtml(c.name)}</strong>${escapeHtml(c.text)}`;
-    return li;
+  function relTime(ms) {
+    const diff = Date.now() - ms;
+    if (diff < 60_000)      return 'now';
+    if (diff < 3_600_000)   return Math.floor(diff / 60_000) + 'm';
+    if (diff < 86_400_000)  return Math.floor(diff / 3_600_000) + 'h';
+    if (diff < 604_800_000) return Math.floor(diff / 86_400_000) + 'd';
+    return new Date(ms).toLocaleDateString();
   }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (m) => ({
@@ -279,108 +204,180 @@
     }[m]));
   }
 
-  function renderFeed() {
+  function makeCommentLi(c) {
+    const li = document.createElement('li');
+    li.innerHTML = `<strong>${escapeHtml(c.author || profileName())}</strong>${escapeHtml(' ' + c.text)}`;
+    return li;
+  }
+
+  // Build a single post card from a post object
+  function renderPost(p, idx) {
+    const tpl = $('#postTpl');
+    if (!tpl) return null;
+    const node = tpl.content.firstElementChild.cloneNode(true);
+    node.dataset.postId = p.id;
+    const tint = TINTS[idx % TINTS.length];
+
+    const av = node.querySelector('.post-avatar');
+    av.textContent = profileLetter();
+    av.style.background = tint;
+
+    node.querySelector('.post-name').textContent   = profileName();
+    node.querySelector('.post-handle').textContent = profileHandle();
+    node.querySelector('.post-time').textContent   = relTime(p.createdAt || Date.now());
+
+    const media = node.querySelector('.post-media');
+    if (p.image) {
+      media.style.background = '#050505';
+      const img = document.createElement('img');
+      img.src = p.image;
+      img.alt = '';
+      media.insertBefore(img, media.firstChild);
+      // Hide the gradient label when there's a real image
+      node.querySelector('.post-media-label').style.display = 'none';
+    } else {
+      media.style.background = tint;
+      node.querySelector('.post-media-label').textContent = p.text || '';
+    }
+
+    const nums = node.querySelectorAll('.num');
+    nums[0].textContent = fmtCount(p.likes || 0);
+    nums[1].textContent = fmtCount((p.comments || []).length);
+    if (p.liked) {
+      const lb = node.querySelector('.post-action.like');
+      lb.classList.add('liked');
+      lb.querySelector('i').className = 'fa-solid fa-heart';
+    }
+    if (p.saved) {
+      const sb = node.querySelector('.post-action.save');
+      sb.classList.add('saved');
+      sb.querySelector('i').className = 'fa-solid fa-bookmark';
+    }
+
+    node.querySelector('.post-caption-name').textContent = profileName();
+    node.querySelector('.post-caption-text').textContent = ' ' + (p.text || '');
+
+    const list = node.querySelector('.comment-list');
+    list.innerHTML = '';
+    (p.comments || []).forEach((c) => list.appendChild(makeCommentLi(c)));
+    return node;
+  }
+
+  function renderEmptyFeed() {
     const host = $('#feedList');
     if (!host) return;
-    SAMPLE_POSTS.forEach((p) => {
-      const node = renderPost(p);
-      if (node) host.appendChild(node);
-    });
+    host.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fa-regular fa-image"></i></div>
+        <h3>Your feed is quiet.</h3>
+        <p>Share your first post — text, photo, or both. It'll live here on your device.</p>
+        <button class="cta-glow" data-action="create-post">
+          <i class="fa-solid fa-plus"></i>
+          <span>Create a post</span>
+        </button>
+      </div>`;
   }
 
-  function renderSuggested() {
-    const host = $('#suggestList');
+  function renderFeed() {
+    const host = $('#feedList');
+    const end  = $('#feedEnd');
     if (!host) return;
-    SUGGESTED.forEach((u, i) => {
-      const li = document.createElement('li');
-      li.innerHTML = `
-        <span class="s-avatar" style="background: ${TINTS[(i + 1) % TINTS.length]}">${u.letter}</span>
-        <span class="s-meta">
-          <span class="s-name">${u.name}</span>
-          <span class="s-handle">${u.handle}</span>
-        </span>
-        <button class="s-cta">Follow</button>`;
-      host.appendChild(li);
-      li.querySelector('.s-cta').addEventListener('click', (e) => {
-        const b = e.currentTarget;
-        const following = b.classList.toggle('following');
-        b.textContent = following ? 'Following' : 'Follow';
+    host.innerHTML = '';
+    if (!posts.length) {
+      renderEmptyFeed();
+      end?.classList.add('hidden');
+      return;
+    }
+    // Newest first
+    posts
+      .slice()
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .forEach((p, i) => {
+        const node = renderPost(p, i);
+        if (node) host.appendChild(node);
       });
-    });
-  }
-  function renderTrending() {
-    const host = $('#trendList');
-    if (!host) return;
-    TRENDING.forEach((t) => {
-      const li = document.createElement('li');
-      li.innerHTML = `
-        <span class="s-avatar" style="background: linear-gradient(135deg, rgba(255,0,51,0.25), rgba(122,0,25,0.1)); color:#ff0033; font-family: 'JetBrains Mono', monospace; font-size: 14px;">#</span>
-        <span class="s-meta">
-          <span class="s-name">${t.tag}</span>
-          <span class="s-stat">${t.stat}</span>
-        </span>`;
-      host.appendChild(li);
-    });
+    end?.classList.remove('hidden');
   }
 
-  // ── Feed interactions: like / save / comment / double-tap ─
+  function findPost(id) { return posts.find((p) => p.id === id); }
+
+  // ── Feed interactions: like / save / comment / share / double-tap
   (function feedInteractions() {
     const list = $('#feedList');
     if (!list) return;
 
     list.addEventListener('click', (e) => {
+      // Empty-state "Create a post" button
+      const createTrigger = e.target.closest('[data-action="create-post"]');
+      if (createTrigger) {
+        e.preventDefault();
+        openCreatePost();
+        return;
+      }
+
       const article = e.target.closest('.post');
       if (!article) return;
       const id = article.dataset.postId;
-      const st = postState[id];
-      if (!st) return;
+      const p = findPost(id);
+      if (!p) return;
 
       const likeBtn = e.target.closest('.post-action.like');
       if (likeBtn) {
-        st.liked = !st.liked;
-        st.likes += st.liked ? 1 : -1;
-        likeBtn.classList.toggle('liked', st.liked);
-        likeBtn.querySelector('i').className = st.liked ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
-        likeBtn.querySelector('.num').textContent = fmtCount(st.likes);
+        p.liked = !p.liked;
+        p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1));
+        likeBtn.classList.toggle('liked', p.liked);
+        likeBtn.querySelector('i').className = p.liked ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+        likeBtn.querySelector('.num').textContent = fmtCount(p.likes);
+        savePosts(posts);
         return;
       }
       const saveBtn = e.target.closest('.post-action.save');
       if (saveBtn) {
-        st.saved = !st.saved;
-        saveBtn.classList.toggle('saved', st.saved);
-        saveBtn.querySelector('i').className = st.saved ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark';
+        p.saved = !p.saved;
+        saveBtn.classList.toggle('saved', p.saved);
+        saveBtn.querySelector('i').className = p.saved ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark';
+        savePosts(posts);
         return;
       }
       const commentBtn = e.target.closest('.post-action.comment');
       if (commentBtn) {
         const panel = article.querySelector('.post-comments');
         const opening = panel.classList.toggle('hidden') === false;
-        if (opening) {
-          panel.querySelector('.comment-input')?.focus();
-        }
+        if (opening) panel.querySelector('.comment-input')?.focus();
         return;
       }
       const shareBtn = e.target.closest('.post-action.share');
       if (shareBtn) {
-        // Lightweight share: copy a fake URL to clipboard if supported
-        const url = location.origin + '/feed/' + id;
+        const url = location.origin + '/#feed';
         if (navigator.clipboard?.writeText) {
           navigator.clipboard.writeText(url).then(() => showToast('Link copied'));
         } else {
           showToast('Share link: ' + url);
         }
+        return;
+      }
+      const moreBtn = e.target.closest('.post-more');
+      if (moreBtn) {
+        // Lightweight options: delete your own post
+        if (confirm('Delete this post?')) {
+          posts = posts.filter((x) => x.id !== id);
+          savePosts(posts);
+          renderFeed();
+          updateProfileStats();
+          showToast('Post deleted');
+        }
+        return;
       }
     });
 
-    // Double-tap to like (works on touch + desktop dblclick)
+    // Double-tap to like
     list.addEventListener('dblclick', (e) => {
       const media = e.target.closest('.post-media');
       if (!media) return;
       const article = media.closest('.post');
-      const id = article.dataset.postId;
-      const st = postState[id];
+      const p = findPost(article.dataset.postId);
       const likeBtn = article.querySelector('.post-action.like');
-      if (!st.liked && likeBtn) likeBtn.click();
+      if (p && !p.liked && likeBtn) likeBtn.click();
       const h = document.createElement('i');
       h.className = 'fa-solid fa-heart';
       h.style.cssText = 'position:absolute;inset:0;margin:auto;width:100px;height:100px;display:flex;align-items:center;justify-content:center;color:#ff0033;font-size:100px;opacity:0;filter:drop-shadow(0 0 32px rgba(255,0,51,0.8));animation:dblHeart 0.9s ease both;';
@@ -394,20 +391,21 @@
       if (!form) return;
       e.preventDefault();
       const article = form.closest('.post');
-      const id = article.dataset.postId;
-      const st = postState[id];
+      const p = findPost(article.dataset.postId);
+      if (!p) return;
       const input = form.querySelector('.comment-input');
       const text = input.value.trim();
       if (!text) return;
-      const c = { name: 'you', text };
-      st.comments.push(c);
+      const c = { author: profileName(), text, at: Date.now() };
+      (p.comments ||= []).push(c);
+      savePosts(posts);
       form.parentElement.querySelector('.comment-list').appendChild(makeCommentLi(c));
-      article.querySelector('.post-action.comment .num').textContent = fmtCount(st.comments.length);
+      article.querySelector('.post-action.comment .num').textContent = fmtCount(p.comments.length);
       input.value = '';
     });
 
-    // Feed tabs (mock — visual only)
-    $$('.feed-tab, .feed-nav-item').forEach((btn) => btn.addEventListener('click', (e) => {
+    // Feed tabs (visual only — only home has content today)
+    $$('.feed-tab, .feed-nav-item').forEach((btn) => btn.addEventListener('click', () => {
       const group = btn.classList.contains('feed-tab') ? '.feed-tab' : '.feed-nav-item';
       $$(group).forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
@@ -423,7 +421,27 @@
     document.head.appendChild(s);
   })();
 
-  // ── Create-post modal ────────────────────────────────────
+  // ── Create-post modal (writes to localStorage) ──────────
+  function openCreatePost() {
+    const modal = $('#postModal');
+    if (!modal) return;
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('#postText')?.focus(), 80);
+  }
+  function closeCreatePost() {
+    const modal = $('#postModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    $('#createPostForm')?.reset();
+    $('#postPreview')?.classList.add('hidden');
+    const img = $('#postPreviewImg');
+    if (img) img.src = '';
+  }
+
   (function createPostModal() {
     const modal = $('#postModal');
     if (!modal) return;
@@ -433,24 +451,10 @@
     const prev  = $('#postPreview');
     const prevImg = $('#postPreviewImg');
     const prevClr = $('#postPreviewClear');
-    function open() {
-      modal.classList.add('open');
-      modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-      setTimeout(() => text?.focus(), 80);
-    }
-    function close() {
-      modal.classList.remove('open');
-      modal.classList.add('hidden');
-      document.body.style.overflow = '';
-      form.reset();
-      prev.classList.add('hidden');
-      prevImg.src = '';
-    }
-    $('#openCreatePost')?.addEventListener('click', open);
-    $('#openCreatePost2')?.addEventListener('click', open);
-    $('#fabCreatePost')?.addEventListener('click', open);
-    $$('[data-close-post-modal]').forEach((b) => b.addEventListener('click', close));
+
+    $('#openCreatePost')?.addEventListener('click', openCreatePost);
+    $('#fabCreatePost')?.addEventListener('click', openCreatePost);
+    $$('[data-close-post-modal]').forEach((b) => b.addEventListener('click', closeCreatePost));
 
     file?.addEventListener('change', (e) => {
       const f = e.target.files?.[0];
@@ -470,58 +474,121 @@
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const txt = text.value.trim();
-      if (!txt) return;
-      const newId = 'pNew' + Date.now();
-      const tintIdx = Math.floor(Math.random() * TINTS.length);
-      const post = {
-        id: newId, name: 'you', handle: '@you', time: 'now',
-        tintIdx, label: txt.slice(0, 80),
-        likes: 0, comments: 0,
-        caption: txt, seedComments: [],
-      };
-      postState[newId] = { liked: false, saved: false, likes: 0, comments: [], commentsOpen: false };
-      // Override the media background with the uploaded image if present
-      const node = renderPost(post);
-      if (prevImg.src) {
-        const m = node.querySelector('.post-media');
-        m.style.background = '#050505';
-        const img = document.createElement('img');
-        img.src = prevImg.src;
-        img.alt = '';
-        m.insertBefore(img, m.firstChild);
-        node.querySelector('.post-media-label').style.display = 'none';
+      if (!txt && !prevImg.src) {
+        showToast('Add a thought or a photo first');
+        return;
       }
-      $('#feedList').prepend(node);
-      close();
+      const newPost = {
+        id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text: txt,
+        image: prevImg.src || null,
+        createdAt: Date.now(),
+        liked: false, saved: false,
+        likes: 0,
+        comments: [],
+      };
+      posts.unshift(newPost);
+      savePosts(posts);
+      renderFeed();
+      updateProfileStats();
+      renderProfileGrid();
+      closeCreatePost();
       showToast('Posted ✦');
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && modal.classList.contains('open')) close();
+      if (e.key === 'Escape' && modal.classList.contains('open')) closeCreatePost();
     });
   })();
 
   // ──────────────────────────────────────────────────────────
-  // 4. PROFILE  (sample tiles + tabs + edit modal)
+  // 4. PROFILE  —  real (you own this).
+  //
+  //   Identity: name / handle / bio from localStorage (set via Edit).
+  //   Stats: 0 followers + 0 following stay 0 until there are actual
+  //          other users on the platform. Posts count is computed
+  //          live from posts.length — no fake numbers.
+  //   Tabs: Posts grid (real posts), Replies (empty), Media (real
+  //         posts that have images), Liked (posts the user liked).
   // ──────────────────────────────────────────────────────────
-  (function profile() {
-    const grid = $('#profileGrid');
+
+  function applyProfileToDom() {
+    $('#profileName')   && ($('#profileName').textContent   = profileName());
+    $('#profileHandle') && ($('#profileHandle').textContent = profileHandle());
+    $('#profileBio')    && ($('#profileBio').textContent    = (profile.bio || '').trim() || 'Tap "Edit profile" to introduce yourself.');
+    $('#profileLetter') && ($('#profileLetter').textContent = profileLetter());
+  }
+  function updateProfileStats() {
+    $('#statPosts')     && ($('#statPosts').textContent     = String(posts.length));
+    $('#statFollowers') && ($('#statFollowers').textContent = '0');
+    $('#statFollowing') && ($('#statFollowing').textContent = '0');
+  }
+
+  function renderProfileGrid() {
+    const grid      = $('#profileGrid');
     const mediaGrid = $('#profileMediaGrid');
     if (grid) {
-      for (let i = 0; i < 9; i++) {
-        const t = document.createElement('div');
-        t.className = 'profile-tile';
-        t.style.background = TINTS[i % TINTS.length];
-        grid.appendChild(t);
+      grid.innerHTML = '';
+      const owned = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!owned.length) {
+        grid.outerHTML = `<div class="profile-empty profile-empty-cta">
+          <p>You haven't posted yet.</p>
+          <button class="cta-glow" data-action="create-post" style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:white;">
+            <i class="fa-solid fa-plus"></i><span>Create a post</span>
+          </button>
+        </div>`;
+      } else {
+        owned.forEach((p, i) => {
+          const t = document.createElement('div');
+          t.className = 'profile-tile';
+          if (p.image) {
+            t.style.background = '#050505';
+            const img = document.createElement('img');
+            img.src = p.image;
+            img.alt = '';
+            img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+            t.appendChild(img);
+          } else {
+            t.style.background = TINTS[i % TINTS.length];
+            const label = document.createElement('span');
+            label.style.cssText = 'position:absolute;inset:auto 10px 10px;padding:6px 10px;border-radius:8px;background:rgba(5,5,5,0.6);color:#f5f5f5;font-size:11px;line-height:1.3;font-weight:600;';
+            label.textContent = (p.text || '').slice(0, 60);
+            t.style.position = 'relative';
+            t.appendChild(label);
+          }
+          grid.appendChild(t);
+        });
       }
     }
     if (mediaGrid) {
-      for (let i = 0; i < 6; i++) {
-        const t = document.createElement('div');
-        t.className = 'profile-tile';
-        t.style.background = TINTS[(i + 2) % TINTS.length];
-        mediaGrid.appendChild(t);
+      mediaGrid.innerHTML = '';
+      const onlyMedia = posts.filter((p) => p.image).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!onlyMedia.length) {
+        const empty = document.createElement('div');
+        empty.className = 'profile-empty';
+        empty.textContent = 'No photos yet.';
+        mediaGrid.parentElement.insertBefore(empty, mediaGrid);
+        mediaGrid.remove();
+      } else {
+        onlyMedia.forEach((p) => {
+          const t = document.createElement('div');
+          t.className = 'profile-tile';
+          t.style.background = '#050505';
+          const img = document.createElement('img');
+          img.src = p.image;
+          img.alt = '';
+          img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+          t.appendChild(img);
+          mediaGrid.appendChild(t);
+        });
       }
     }
+  }
+
+  (function profile() {
+    applyProfileToDom();
+    updateProfileStats();
+    renderProfileGrid();
+
     // Tabs
     $$('.profile-tab').forEach((tab) => tab.addEventListener('click', () => {
       const which = tab.dataset.profileTab;
@@ -537,16 +604,16 @@
       if (id) $('#' + id).classList.add('active');
     }));
 
-    // Edit modal
+    // Edit modal — wired to profile object + localStorage
     const editModal = $('#editModal');
     const editForm  = $('#editProfileForm');
     const editName  = $('#editName');
     const editHandle= $('#editHandle');
     const editBio   = $('#editBio');
     function openEdit() {
-      editName.value   = $('#profileName').textContent.trim();
-      editHandle.value = $('#profileHandle').textContent.trim().replace(/^@/, '');
-      editBio.value    = $('#profileBio').textContent.trim();
+      editName.value   = profile.name   || '';
+      editHandle.value = profile.handle || '';
+      editBio.value    = profile.bio    || '';
       editModal.classList.add('open');
       editModal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
@@ -561,16 +628,17 @@
     $$('[data-close-edit-modal]').forEach((b) => b.addEventListener('click', closeEdit));
     editForm?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = editName.value.trim();
-      const handle = editHandle.value.trim().replace(/^@/, '');
-      const bio  = editBio.value.trim();
-      if (!name || !handle) return;
-      $('#profileName').textContent = name;
-      $('#profileHandle').textContent = '@' + handle;
-      $('#profileBio').textContent = bio;
-      $('#profileLetter').textContent = name.charAt(0).toUpperCase();
+      const name   = editName.value.trim();
+      const handle = editHandle.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+      const bio    = editBio.value.trim();
+      profile = { name, handle, bio };
+      saveProfile(profile);
+      applyProfileToDom();
+      // Avatar in feed posts also reflects the new name → re-render
+      renderFeed();
+      renderProfileGrid();
       closeEdit();
-      showToast('Profile updated ✦');
+      showToast('Profile saved ✦');
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && editModal?.classList.contains('open')) closeEdit();
@@ -578,151 +646,44 @@
   })();
 
   // ──────────────────────────────────────────────────────────
-  // 5. MESSAGES  (sample threads + in-memory send)
+  // 5. MESSAGES — honest empty state.
+  //
+  //   No fabricated conversations. Once Synfluencers has real users,
+  //   threads from /api/dm/* would render in #msgListItems and the
+  //   right pane would mount the active conversation. Until then,
+  //   the UI shows a clean empty state and a disabled send box.
   // ──────────────────────────────────────────────────────────
-  const THREADS = [
-    { id: 't1', name: 'aria.rose',   letter: 'A', tintIdx: 0, time: '12m', unread: 2,
-      preview: 'are you in for the drop friday?',
-      msgs: [
-        { from: 'them', text: 'hey! you free this friday?', day: 'today' },
-        { from: 'them', text: "we're doing a coordinated drop in a viral room" },
-        { from: 'them', text: 'are you in for the drop friday?' },
-      ] },
-    { id: 't2', name: 'jaden.codes', letter: 'J', tintIdx: 1, time: '1h',  unread: 0,
-      preview: 'sent the contract for review',
-      msgs: [
-        { from: 'them', text: 'sent the contract for review' },
-        { from: 'me',   text: 'thanks — looking at it tonight' },
-      ] },
-    { id: 't3', name: 'luna.dnb',    letter: 'L', tintIdx: 2, time: '3h',  unread: 1,
-      preview: 'the track is finished, want a listen?',
-      msgs: [
-        { from: 'them', text: 'the track is finished, want a listen?' },
-      ] },
-    { id: 't4', name: 'kayo.fits',   letter: 'K', tintIdx: 3, time: 'yesterday', unread: 0,
-      preview: 'pulled the analytics — up 24%',
-      msgs: [
-        { from: 'them', text: 'pulled the analytics — up 24%' },
-        { from: 'me',   text: 'big' },
-      ] },
-    { id: 't5', name: 'reyna',       letter: 'R', tintIdx: 4, time: '2d',  unread: 0,
-      preview: 'see you at the meetup',
-      msgs: [
-        { from: 'them', text: 'see you at the meetup' },
-      ] },
-  ];
-
-  let activeThread = null;
-
-  function renderThreadList() {
-    const host = $('#msgListItems');
-    if (!host) return;
-    host.innerHTML = '';
-    THREADS.forEach((t) => {
-      const li = document.createElement('li');
-      li.className = 'msg-item';
-      li.dataset.threadId = t.id;
-      li.innerHTML = `
-        <span class="msg-item-avatar" style="background: ${TINTS[t.tintIdx]}">${t.letter}</span>
-        <div class="msg-item-meta">
-          <div class="msg-item-name">${t.name}</div>
-          <div class="msg-item-preview">${escapeHtml(t.preview)}</div>
-        </div>
-        <div class="msg-item-side">
-          <span class="msg-item-time">${t.time}</span>
-          ${t.unread ? `<span class="msg-item-badge">${t.unread}</span>` : ''}
-        </div>`;
-      li.addEventListener('click', () => selectThread(t.id));
-      host.appendChild(li);
-    });
-  }
-
-  function selectThread(id) {
-    const t = THREADS.find((x) => x.id === id);
-    if (!t) return;
-    activeThread = t;
-    $$('.msg-item').forEach((el) => el.classList.toggle('active', el.dataset.threadId === id));
-    // Clear unread badge on select
-    t.unread = 0;
-    renderThreadList();
-    $$('.msg-item').forEach((el) => el.classList.toggle('active', el.dataset.threadId === id));
-    // Update header
-    const head = $('#msgThreadHead');
-    head.innerHTML = `
-      <span class="msg-thread-avatar" style="background: ${TINTS[t.tintIdx]}">${t.letter}</span>
-      <div class="msg-thread-meta">
-        <span class="msg-thread-name">${t.name}</span>
-        <span class="msg-thread-status">active recently</span>
-      </div>`;
-    // Render messages
-    const body = $('#msgThreadBody');
-    body.innerHTML = '';
-    let lastDay = null;
-    t.msgs.forEach((m) => {
-      if (m.day && m.day !== lastDay) {
-        lastDay = m.day;
-        const div = document.createElement('div');
-        div.className = 'msg-day-divider';
-        div.textContent = m.day;
-        body.appendChild(div);
-      }
-      const b = document.createElement('div');
-      b.className = 'msg-bubble ' + (m.from === 'me' ? 'from-me' : 'from-them');
-      b.textContent = m.text;
-      body.appendChild(b);
-    });
-    // Scroll to bottom
-    body.scrollTop = body.scrollHeight;
-    setTimeout(() => $('#msgSendInput')?.focus(), 80);
-  }
-
   (function messages() {
-    const form  = $('#msgSendForm');
-    const input = $('#msgSendInput');
-    if (!form) return;
-    renderThreadList();
-    selectThread('t1');
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text || !activeThread) return;
-      activeThread.msgs.push({ from: 'me', text });
-      activeThread.preview = text;
-      activeThread.time = 'now';
-      const body = $('#msgThreadBody');
-      const b = document.createElement('div');
-      b.className = 'msg-bubble from-me';
-      b.textContent = text;
-      body.appendChild(b);
-      body.scrollTop = body.scrollHeight;
-      input.value = '';
-      // Lightweight auto-reply ~1s later
-      setTimeout(() => {
-        const reply = pickReply();
-        activeThread.msgs.push({ from: 'them', text: reply });
-        activeThread.preview = reply;
-        const r = document.createElement('div');
-        r.className = 'msg-bubble from-them';
-        r.textContent = reply;
-        body.appendChild(r);
-        body.scrollTop = body.scrollHeight;
-        renderThreadList();
-        $$('.msg-item').forEach((el) => el.classList.toggle('active', el.dataset.threadId === activeThread.id));
-      }, 900 + Math.random() * 700);
-    });
-  })();
+    const listHost = $('#msgListItems');
+    const head     = $('#msgThreadHead');
+    const body     = $('#msgThreadBody');
+    const form     = $('#msgSendForm');
+    const input    = $('#msgSendInput');
+    if (!listHost || !body || !form || !input) return;
 
-  function pickReply() {
-    const replies = [
-      'on it ✦',
-      'noted — let me think',
-      'love that',
-      'send me a time',
-      'going to call you in a sec',
-      'sounds good',
-    ];
-    return replies[Math.floor(Math.random() * replies.length)];
-  }
+    listHost.innerHTML = `
+      <li class="msg-empty-card">
+        <div class="empty-icon" style="margin: 0 auto 12px;"><i class="fa-regular fa-comments"></i></div>
+        <strong>No conversations yet</strong>
+        <p>Direct messages unlock once you're connected with other creators.</p>
+      </li>`;
+
+    head.innerHTML = `
+      <span class="msg-thread-avatar" style="background: #0a0a0a; border: 1px dashed rgba(255,0,51,0.3); color: #ff0033;"><i class="fa-regular fa-comments"></i></span>
+      <div class="msg-thread-meta">
+        <span class="msg-thread-name">Inbox</span>
+        <span class="msg-thread-status">No conversations</span>
+      </div>`;
+
+    body.innerHTML = `
+      <div class="msg-empty">
+        Direct messages will appear here once you're connected with someone.
+      </div>`;
+
+    input.disabled = true;
+    input.placeholder = 'No conversation selected';
+    form.addEventListener('submit', (e) => e.preventDefault());
+  })();
 
   // ──────────────────────────────────────────────────────────
   // 6. CONTACT FORM
@@ -835,10 +796,10 @@
   window.showToast = showToast;
 
   // ──────────────────────────────────────────────────────────
-  // 10. INITIAL DATA RENDER
+  // 10. INITIAL RENDER  (no sample data — read from localStorage)
   // ──────────────────────────────────────────────────────────
-  renderStories();
   renderFeed();
-  renderSuggested();
-  renderTrending();
+  applyProfileToDom();
+  updateProfileStats();
+  renderProfileGrid();
 })();

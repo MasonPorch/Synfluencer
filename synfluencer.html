@@ -305,76 +305,49 @@
 
           <!-- Center column -->
           <div class="feed-center">
-            <!-- Stories rail -->
-            <div class="feed-stories" id="feedStories">
-              <button class="story story-mine" id="openCreatePost2">
-                <span class="story-ring story-ring-mine"><span class="story-bubble"><i class="fa-solid fa-plus"></i></span></span>
-                <span class="story-name">Your story</span>
-              </button>
-              <!-- JS fills the rest -->
-            </div>
+            <!-- Post list — empty by default. Populated only by posts the
+                 user themselves creates. State persists in localStorage. -->
+            <div class="feed-list" id="feedList"></div>
 
-            <!-- Tabs (mobile) -->
-            <div class="feed-tabs">
-              <button class="feed-tab active" data-feed-tab="home">For you</button>
-              <button class="feed-tab" data-feed-tab="following">Following</button>
-              <button class="feed-tab" data-feed-tab="live"><span class="live-dot"></span>Live</button>
-            </div>
+            <template id="postTpl">
+              <article class="post" data-post-id="">
+                <header class="post-head">
+                  <span class="post-avatar"></span>
+                  <span class="post-meta">
+                    <span class="post-name"></span>
+                    <span class="post-handle"></span>
+                  </span>
+                  <span class="post-time"></span>
+                  <button class="post-more" aria-label="Post options"><i class="fa-solid fa-ellipsis"></i></button>
+                </header>
+                <div class="post-media">
+                  <div class="post-media-label"></div>
+                </div>
+                <div class="post-actions">
+                  <button class="post-action like"><i class="fa-regular fa-heart"></i><span class="num"></span></button>
+                  <button class="post-action comment"><i class="fa-regular fa-comment"></i><span class="num"></span></button>
+                  <button class="post-action share"><i class="fa-regular fa-paper-plane"></i></button>
+                  <button class="post-action save ml-auto"><i class="fa-regular fa-bookmark"></i></button>
+                </div>
+                <div class="post-caption">
+                  <span class="post-caption-name"></span>
+                  <span class="post-caption-text"></span>
+                </div>
+                <div class="post-comments hidden">
+                  <ul class="comment-list"></ul>
+                  <form class="comment-form">
+                    <input type="text" placeholder="Add a comment…" class="comment-input" maxlength="240" />
+                    <button type="submit" class="comment-post">Post</button>
+                  </form>
+                </div>
+              </article>
+            </template>
 
-            <!-- Post list — populated by JS from SAMPLE_POSTS -->
-            <div class="feed-list" id="feedList">
-              <template id="postTpl">
-                <article class="post" data-post-id="">
-                  <header class="post-head">
-                    <span class="post-avatar"></span>
-                    <span class="post-meta">
-                      <span class="post-name"></span>
-                      <span class="post-handle"></span>
-                    </span>
-                    <span class="post-time"></span>
-                    <button class="post-more" aria-label="More"><i class="fa-solid fa-ellipsis"></i></button>
-                  </header>
-                  <div class="post-media">
-                    <div class="post-media-label"></div>
-                  </div>
-                  <div class="post-actions">
-                    <button class="post-action like"><i class="fa-regular fa-heart"></i><span class="num"></span></button>
-                    <button class="post-action comment"><i class="fa-regular fa-comment"></i><span class="num"></span></button>
-                    <button class="post-action share"><i class="fa-regular fa-paper-plane"></i></button>
-                    <button class="post-action save ml-auto"><i class="fa-regular fa-bookmark"></i></button>
-                  </div>
-                  <div class="post-caption">
-                    <span class="post-caption-name"></span>
-                    <span class="post-caption-text"></span>
-                  </div>
-                  <div class="post-comments hidden">
-                    <ul class="comment-list"></ul>
-                    <form class="comment-form">
-                      <input type="text" placeholder="Add a comment…" class="comment-input" maxlength="240" />
-                      <button type="submit" class="comment-post">Post</button>
-                    </form>
-                  </div>
-                </article>
-              </template>
-            </div>
-
-            <div class="feed-end">
-              <span class="dot"></span> you're all caught up
+            <!-- Optional end-of-feed cue, only rendered when posts exist -->
+            <div id="feedEnd" class="feed-end hidden">
+              <span class="dot"></span> end of your feed
             </div>
           </div>
-
-          <!-- Right rail (desktop only) -->
-          <aside class="feed-rail-right">
-            <div class="side-card">
-              <header class="side-head"><span>Suggested</span><a href="#" class="side-link">See all</a></header>
-              <ul class="suggest-list" id="suggestList"></ul>
-            </div>
-            <div class="side-card">
-              <header class="side-head"><span>Trending</span><a href="#" class="side-link">See all</a></header>
-              <ul class="trend-list" id="trendList"></ul>
-            </div>
-            <p class="side-foot">© Synfluencers · <a href="#contact" data-nav="contact">Contact</a></p>
-          </aside>
         </div>
 
         <!-- Floating create button (mobile) -->
