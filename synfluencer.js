@@ -92,18 +92,14 @@
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'home';
     $$('.view').forEach((v) => v.classList.remove('active'));
-    const target = $(`#view-${name}`);
-    if (target) {
-      target.classList.add('active');
-      // Re-trigger the entrance animation
-      target.style.animation = 'none';
-      // eslint-disable-next-line no-unused-expressions
-      target.offsetHeight;
-      target.style.animation = '';
-    }
-    $$('.nav-link').forEach((l) => l.classList.toggle('active', l.dataset.nav === name));
-    $$('[data-nav]').forEach((el) => el.classList.toggle('active', el.dataset.nav === name));
-    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    const target = document.getElementById('view-' + name);
+    if (target) target.classList.add('active');
+    // Highlight the matching nav link (top nav + any sidebar)
+    $$('.nav-link').forEach((l) => {
+      l.classList.toggle('active', l.dataset.nav === name);
+    });
+    // Always scroll to top — feels like a real page transition
+    window.scrollTo(0, 0);
   }
 
   function routeFromHash() {
@@ -115,99 +111,20 @@
   if (!location.hash) location.replace('#home');
   routeFromHash();
 
-  // Smoothly route from any [data-nav] click (sidebar items in feed etc.)
+  // Any element with [data-nav="..."] is a navigation trigger.
   document.addEventListener('click', (e) => {
     const link = e.target.closest('[data-nav]');
     if (!link) return;
     const target = link.dataset.nav;
-    if (!target) return;
+    if (!target || !VIEWS.includes(target)) return;
     e.preventDefault();
-    if (location.hash.replace(/^#/, '') !== target) {
-      location.hash = '#' + target;
+    if (location.hash.replace(/^#/, '') === target) {
+      // Already on this view — re-show + scroll up
+      showView(target);
     } else {
-      // Already on it — still scroll up
-      window.scrollTo({ top: 0 });
+      location.hash = '#' + target;
     }
   });
-
-  // ──────────────────────────────────────────────────────────
-  // 2. WAITLIST MODAL
-  // ──────────────────────────────────────────────────────────
-  (function waitlistModal() {
-    const modal       = $('#modal');
-    const backdrop    = $('#modalBackdrop');
-    const closeBtn    = $('#modalClose');
-    const closeSucc   = $('#modalCloseSuccess');
-    const formView    = $('#modalForm');
-    const successView = $('#modalSuccess');
-    const form        = $('#waitlistForm');
-    if (!modal || !form) return;
-
-    function open() {
-      modal.classList.add('open');
-      modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-      formView.classList.remove('hidden');
-      successView.classList.add('hidden');
-      setTimeout(() => $('#wlEmail')?.focus(), 80);
-    }
-    function close() {
-      modal.classList.remove('open');
-      modal.classList.add('hidden');
-      document.body.style.overflow = '';
-    }
-    $$('[data-open-modal]').forEach((b) => b.addEventListener('click', open));
-    backdrop?.addEventListener('click', close);
-    closeBtn?.addEventListener('click', close);
-    closeSucc?.addEventListener('click', close);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && modal.classList.contains('open')) close();
-    });
-
-    // Role pills — only one active
-    const rolePills = $$('[data-role]');
-    rolePills.forEach((p) => p.addEventListener('click', () => {
-      rolePills.forEach((q) => q.classList.remove('role-active'));
-      p.classList.add('role-active');
-    }));
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const submitBtn = $('#wlSubmit');
-      const email  = $('#wlEmail').value.trim();
-      const name   = $('#wlName').value.trim();
-      const handle = $('#wlHandle').value.trim().replace(/^@+/, '');
-      const role   = $$('[data-role].role-active')[0]?.dataset.role || 'creator';
-      if (!email || !email.includes('@')) return showToast("That doesn't look like a valid email");
-
-      const orig = submitBtn?.innerHTML;
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Sending';
-      }
-      const ok = await submitWaitlist({ email, name, handle, interests: [role], source: 'modal' });
-      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = orig; }
-      if (!ok) return showToast("Couldn't send — try again in a beat");
-      formView.classList.add('hidden');
-      successView.classList.remove('hidden');
-      showToast("You're on the list ✦");
-    });
-  })();
-
-  async function submitWaitlist(payload) {
-    try {
-      const r = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!r.ok) {
-        if (r.status === 429) showToast('Slow down — too many tries');
-        return false;
-      }
-      return true;
-    } catch (_) { return false; }
-  }
 
   // ──────────────────────────────────────────────────────────
   // 3. FEED  (sample posts + interactions)

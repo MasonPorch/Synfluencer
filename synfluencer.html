@@ -110,7 +110,7 @@
 
     <!-- ══════════════════════════════════════════════════════════════
          FIXED TOP NAVIGATION  —  always visible, glassy.
-         Brand left, primary links center, "Join the Waitlist" CTA right.
+         Brand left, primary links center, "Enter the App" CTA right.
          Active link tracks the current view via .active. Mobile collapses
          the link strip behind a hamburger.
          ════════════════════════════════════════════════════════════ -->
@@ -132,10 +132,10 @@
       </nav>
 
       <div class="topnav-right">
-        <button class="nav-cta cta-glow" data-open-modal>
-          <span>Join Waitlist</span>
+        <a href="#feed" class="nav-cta cta-glow" data-nav="feed">
+          <span>Enter the App</span>
           <i class="fa-solid fa-arrow-right"></i>
-        </button>
+        </a>
         <button id="navToggle" class="nav-toggle" aria-label="Menu" aria-expanded="false">
           <i class="fa-solid fa-bars"></i>
         </button>
@@ -165,10 +165,10 @@
             The operating system creators have been waiting for. Talent agency,
             brand deals, and the back-office — under one roof.
           </p>
-          <button class="cta-glow home-cta" data-open-modal>
-            <span>Join the Waitlist</span>
+          <a href="#feed" class="cta-glow home-cta" data-nav="feed">
+            <span>Enter the App</span>
             <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
-          </button>
+          </a>
 
           <div class="app-badges mt-12" aria-label="Download the app">
             <div class="app-badges-divider">
@@ -272,10 +272,10 @@
           </div>
 
           <div class="services-cta">
-            <button class="cta-glow" data-open-modal>
-              <span>Get on the list</span>
+            <a href="#feed" class="cta-glow" data-nav="feed">
+              <span>See it in action</span>
               <i class="fa-solid fa-arrow-right"></i>
-            </button>
+            </a>
           </div>
         </div>
       </section>
@@ -555,59 +555,6 @@
       </section>
 
     </main>
-
-    <!-- ══════════════════════════════════════════════════════════════
-         WAITLIST MODAL  —  POSTs to /api/waitlist
-         ════════════════════════════════════════════════════════════ -->
-    <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
-      <div id="modalBackdrop" class="absolute inset-0 bg-ink/80 backdrop-blur-md"></div>
-      <div id="modalCard" class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-8 shadow-blood">
-        <div class="absolute -top-24 -right-24 h-60 w-60 rounded-full bg-blood/40 blur-3xl"></div>
-        <button id="modalClose" class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 transition hover:bg-white/5 hover:text-white" aria-label="Close">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-        <div id="modalForm">
-          <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blood/40 bg-blood/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-blood">
-            <i class="fa-solid fa-bolt"></i> Founders Cohort
-          </div>
-          <h2 class="font-display text-3xl font-black leading-tight">
-            Be first to <span class="italic text-blood">Synfluencers.</span>
-          </h2>
-          <p class="mt-2 text-sm text-bone/60">Early access for creators &amp; influencers who want to dominate.</p>
-          <form id="waitlistForm" class="mt-6 space-y-3">
-            <input id="wlName"   type="text"  placeholder="Full name"               autocomplete="name"  class="modal-input" />
-            <input id="wlEmail"  type="email" placeholder="Email address" required  autocomplete="email" class="modal-input" />
-            <input id="wlHandle" type="text"  placeholder="@instagram or @tiktok"   autocomplete="off"   class="modal-input" />
-            <div class="pt-1">
-              <div class="mb-2 text-[10px] uppercase tracking-[0.25em] text-bone/40">I'm a…</div>
-              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-                <button type="button" data-role="creator"    class="role-pill role-active"><i class="fa-solid fa-fire"></i> Creator</button>
-                <button type="button" data-role="influencer" class="role-pill"><i class="fa-solid fa-bolt"></i> Influencer</button>
-                <button type="button" data-role="brand"      class="role-pill"><i class="fa-solid fa-briefcase"></i> Brand</button>
-                <button type="button" data-role="fan"        class="role-pill"><i class="fa-solid fa-heart"></i> Fan</button>
-              </div>
-            </div>
-            <button type="submit" id="wlSubmit" class="cta-glow group mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white">
-              <span>Submit</span>
-              <i class="fa-solid fa-arrow-right transition group-hover:translate-x-0.5"></i>
-            </button>
-          </form>
-          <p class="mt-4 text-center text-[10px] text-bone/35">No spam. Ever. <span class="text-bone/25">·</span> Unsubscribe anytime.</p>
-        </div>
-        <div id="modalSuccess" class="hidden text-center">
-          <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blood/15 ring-1 ring-blood/40">
-            <i class="fa-solid fa-check text-2xl text-blood"></i>
-          </div>
-          <h2 class="font-display text-3xl font-black italic leading-tight">You're in.</h2>
-          <p class="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-bone/60">
-            We'll send your founding key the moment a slot opens up. Check your inbox.
-          </p>
-          <button id="modalCloseSuccess" class="mt-7 rounded-full border border-bone/20 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-bone/80 transition hover:border-blood hover:text-blood">
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          CREATE-POST MODAL  —  used by Feed
