@@ -89,6 +89,58 @@
   })();
 
   /* ─────────────────────────────────────────────────────────
+     0.  MOBILE APP-INSTALL BANNER
+         Show on small viewports unless the user has dismissed it
+         before. Auto-targets the right store based on UA. We don't
+         have live store listings yet, so the CTA points at #waitlist
+         (opens the waitlist modal) for now — swap the URLs once the
+         app actually ships.
+  ──────────────────────────────────────────────────────── */
+  (function appBanner() {
+    const banner = $('#appBanner');
+    if (!banner) return;
+    const closeBtn = $('#appBannerClose');
+    const cta      = $('#appBannerCta');
+
+    // Has the user already dismissed this? Don't nag.
+    try {
+      if (localStorage.getItem('app-banner-dismissed') === '1') return;
+    } catch (_) { /* private mode, sessionStorage absent — show anyway */ }
+
+    // Detect platform — sets the cta href + icon
+    const ua = navigator.userAgent || '';
+    const isAndroid = /android/i.test(ua);
+    const isIOS     = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (cta) {
+      const icon = cta.querySelector('i');
+      if (isAndroid) {
+        cta.href = 'https://play.google.com/store/apps/details?id=app.synfluencers';
+        if (icon) icon.className = 'fa-brands fa-google-play';
+      } else if (isIOS) {
+        cta.href = 'https://apps.apple.com/app/synfluencers/id000000000';
+        if (icon) icon.className = 'fa-brands fa-apple';
+      } else {
+        // Desktop reaches here but won't actually see the banner
+        // (media-query hides it). Still set a sensible default.
+        cta.href = '#waitlist';
+        cta.addEventListener('click', (e) => {
+          e.preventDefault();
+          $('#ctaBtn')?.click();
+        });
+      }
+    }
+
+    // Slide in once everything else has settled (≈hero reveal end)
+    setTimeout(() => banner.classList.add('show'), 1800);
+
+    closeBtn?.addEventListener('click', () => {
+      banner.classList.remove('show');
+      try { localStorage.setItem('app-banner-dismissed', '1'); } catch (_) {}
+    });
+  })();
+
+  /* ─────────────────────────────────────────────────────────
      1a. AURORA PARALLAX  (the cool premium thing)
          Tracks cursor → writes --px / --py CSS vars on <html>.
          CSS uses them to offset the aurora orbs' anchor points,
