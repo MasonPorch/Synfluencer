@@ -89,6 +89,10 @@
     });
   })();
 
+  // `pendingScroll` lets the click handler hand off "scroll to this anchor
+  // once the new view is active" to showView, so we don't get a jarring
+  // scroll-to-top-then-down flash for things like the Services nav link.
+  let pendingScroll = null;
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'home';
     $$('.view').forEach((v) => v.classList.remove('active'));
@@ -98,8 +102,16 @@
     $$('.nav-link').forEach((l) => {
       l.classList.toggle('active', l.dataset.nav === name);
     });
-    // Always scroll to top — feels like a real page transition
-    window.scrollTo(0, 0);
+    // Honour pendingScroll → scroll into that anchor instead of top.
+    if (pendingScroll) {
+      const anchor = pendingScroll;
+      pendingScroll = null;
+      setTimeout(() => {
+        document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      window.scrollTo(0, 0);
+    }
   }
 
   function routeFromHash() {
@@ -112,17 +124,19 @@
   routeFromHash();
 
   // Any element with [data-nav="..."] is a navigation trigger.
+  // If the link also has [data-scroll="anchorId"], we'll smooth-scroll to
+  // that anchor inside the new view (used by the "Services" nav link).
   document.addEventListener('click', (e) => {
     const link = e.target.closest('[data-nav]');
     if (!link) return;
     const target = link.dataset.nav;
     if (!target || !VIEWS.includes(target)) return;
     e.preventDefault();
+    pendingScroll = link.dataset.scroll || null;
     if (location.hash.replace(/^#/, '') === target) {
-      // Already on this view — re-show + scroll up
-      showView(target);
+      showView(target);   // already on the view — just (re-)render + scroll
     } else {
-      location.hash = '#' + target;
+      location.hash = '#' + target;  // hashchange → showView
     }
   });
 
@@ -795,11 +809,768 @@
   }
   window.showToast = showToast;
 
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ MODEST SEED DATA  (realistic — small, plausible, humble)       ║
+  // ║                                                                ║
+  // ║ These constants ship with the page so the app feels populated  ║
+  // ║ without inflated stats or fake brand deals. Nothing here       ║
+  // ║ claims "1M followers" or "$50k deal closed". Everything reads  ║
+  // ║ like a small social app in its first few weeks.                ║
+  // ║                                                                ║
+  // ║ User-created content (posts, threads, link tree entries) is    ║
+  // ║ persisted to localStorage and rendered alongside the seeds.    ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const SEED_POSTS = [
+    { id: 'seed_p1', author: { name: 'Elena Park',  handle: 'elena',  letter: 'E' },
+      text: 'first post — testing this out. anyone else just join?',
+      image: null, createdAt: Date.now() - 3 * 3600_000,
+      tintIdx: 0, likes: 3,  comments: [
+        { author: 'kai_w', text: 'welcome 👋', at: Date.now() - 2 * 3600_000 },
+      ] },
+    { id: 'seed_p2', author: { name: 'Marcus Lee', handle: 'mar',    letter: 'M' },
+      text: 'sunset over the bay tonight. felt like ending the day right.',
+      image: null, createdAt: Date.now() - 8 * 3600_000,
+      tintIdx: 4, likes: 12, comments: [] },
+    { id: 'seed_p3', author: { name: 'Kai Wong',   handle: 'kai_w',  letter: 'K' },
+      text: 'morning coffee + reading the same chapter for the third time.',
+      image: null, createdAt: Date.now() - 14 * 3600_000,
+      tintIdx: 1, likes: 7,  comments: [] },
+    { id: 'seed_p4', author: { name: 'Omari Reyes', handle: 'omari', letter: 'O' },
+      text: 'just shipped a tiny thing i\'ve been sitting on for months. relieved.',
+      image: null, createdAt: Date.now() - 26 * 3600_000,
+      tintIdx: 2, likes: 23, comments: [
+        { author: 'elena', text: 'congrats! link?', at: Date.now() - 22 * 3600_000 },
+      ] },
+    { id: 'seed_p5', author: { name: 'Jules R.',   handle: 'jules',  letter: 'J' },
+      text: 'weekend run was rough but clean. logged eight, walked one.',
+      image: null, createdAt: Date.now() - 48 * 3600_000,
+      tintIdx: 3, likes: 5,  comments: [] },
+  ];
+
+  const SEED_THREADS = [
+    { id: 'seed_t1', author: { name: 'Elena Park', handle: 'elena', letter: 'E', tintIdx: 0 },
+      text: 'anyone else use threads for actual thinking, not posting?',
+      createdAt: Date.now() - 2 * 3600_000, likes: 6, reposts: 1, replies: [
+        { author: { name: 'Kai Wong',   handle: 'kai_w', letter: 'K', tintIdx: 1 },
+          text: 'every day. it\'s the only place i can be wrong out loud.',
+          at: Date.now() - 1.5 * 3600_000 },
+        { author: { name: 'Marcus Lee', handle: 'mar',   letter: 'M', tintIdx: 4 },
+          text: 'same. quieter than the feed somehow.',
+          at: Date.now() - 1 * 3600_000 },
+      ] },
+    { id: 'seed_t2', author: { name: 'Omari Reyes', handle: 'omari', letter: 'O', tintIdx: 2 },
+      text: 'what\'s everyone reading right now? rec me something short.',
+      createdAt: Date.now() - 9 * 3600_000, likes: 11, reposts: 0, replies: [
+        { author: { name: 'Jules R.', handle: 'jules', letter: 'J', tintIdx: 3 },
+          text: '"On Writing Well" — Zinsser. you finish it in two sittings.',
+          at: Date.now() - 8 * 3600_000 },
+      ] },
+    { id: 'seed_t3', author: { name: 'Jules R.', handle: 'jules', letter: 'J', tintIdx: 3 },
+      text: 'small art update: started a sketch journal. one page a day, no skipping.',
+      createdAt: Date.now() - 26 * 3600_000, likes: 4, reposts: 0, replies: [] },
+    { id: 'seed_t4', author: { name: 'Marcus Lee', handle: 'mar', letter: 'M', tintIdx: 4 },
+      text: 'took an unplanned phone-free week. i recommend it more than i\'d expected to.',
+      createdAt: Date.now() - 70 * 3600_000, likes: 18, reposts: 2, replies: [
+        { author: { name: 'Elena Park', handle: 'elena', letter: 'E', tintIdx: 0 },
+          text: 'did anything change? curious how the re-entry felt.',
+          at: Date.now() - 68 * 3600_000 },
+      ] },
+  ];
+
+  const SEED_SUGGESTED = [
+    { name: 'Elena Park',  handle: 'elena',  letter: 'E', tintIdx: 0 },
+    { name: 'Marcus Lee',  handle: 'mar',    letter: 'M', tintIdx: 4 },
+    { name: 'Kai Wong',    handle: 'kai_w',  letter: 'K', tintIdx: 1 },
+    { name: 'Omari Reyes', handle: 'omari',  letter: 'O', tintIdx: 2 },
+  ];
+  const SEED_TRENDING = [
+    { tag: '#firstposts',  stat: 'New on Synfluencers' },
+    { tag: '#lowkey',      stat: 'Quietly active'    },
+    { tag: '#whatsnext',   stat: 'Discussion'        },
+    { tag: '#sketchbook',  stat: 'Creators sharing'  },
+  ];
+  const SEED_NOTIFS = [
+    { id: 'n1', text: '<strong>Elena Park</strong> followed you', time: '2h', unread: true },
+    { id: 'n2', text: '<strong>Omari Reyes</strong> liked your post', time: '6h', unread: true },
+    { id: 'n3', text: '<strong>Welcome</strong> — your account is ready', time: '1d', unread: false },
+  ];
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ WAITLIST MODAL  (opens from nav "Join Waitlist" + home CTA) ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function waitlistModal() {
+    const modal       = $('#modal');
+    const backdrop    = $('#modalBackdrop');
+    const closeBtn    = $('#modalClose');
+    const closeSucc   = $('#modalCloseSuccess');
+    const formView    = $('#modalForm');
+    const successView = $('#modalSuccess');
+    const form        = $('#waitlistForm');
+    if (!modal || !form) return;
+
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      formView.classList.remove('hidden');
+      successView.classList.add('hidden');
+      setTimeout(() => $('#wlEmail')?.focus(), 80);
+    }
+    function close() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    $$('[data-open-modal]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault(); open();
+    }));
+    backdrop?.addEventListener('click', close);
+    closeBtn?.addEventListener('click', close);
+    closeSucc?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) close();
+    });
+
+    const rolePills = $$('[data-role]');
+    rolePills.forEach((p) => p.addEventListener('click', () => {
+      rolePills.forEach((q) => q.classList.remove('role-active'));
+      p.classList.add('role-active');
+    }));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn  = $('#wlSubmit');
+      const email  = $('#wlEmail').value.trim();
+      const name   = $('#wlName').value.trim();
+      const handle = $('#wlHandle').value.trim().replace(/^@+/, '');
+      const role   = $$('[data-role].role-active')[0]?.dataset.role || 'creator';
+      if (!email || !email.includes('@')) return showToast("That doesn't look like a valid email");
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Sending';
+      try {
+        const r = await fetch('/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ email, name, handle, interests: [role], source: 'modal' }),
+        });
+        if (!r.ok) {
+          if (r.status === 429) showToast('Slow down — too many tries');
+          else showToast("Couldn't send — try again in a beat");
+          return;
+        }
+        formView.classList.add('hidden');
+        successView.classList.remove('hidden');
+        showToast("You're on the list ✦");
+      } catch (_) {
+        showToast("Network hiccup. Try again.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ FEED — restore seed posts alongside the user's own            ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  // Override the empty-state-only renderFeed from earlier so seeds
+  // appear too. User-created posts always rank above seeds, sorted by
+  // createdAt desc. Both kinds support like / save / comment / share.
+  (function injectSeedPostsIntoFeed() {
+    const origRender = renderFeed;
+    renderFeed = function () {
+      const host = $('#feedList');
+      const end  = $('#feedEnd');
+      if (!host) return;
+      host.innerHTML = '';
+      // Combine: user posts first, then seeds. (Sort within each group
+      // by createdAt desc so newer always rises.)
+      const userPosts = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const merged   = [...userPosts, ...SEED_POSTS];
+      if (!merged.length) {
+        renderEmptyFeed();
+        end?.classList.add('hidden');
+        return;
+      }
+      merged.forEach((p, i) => {
+        const node = renderPostUniversal(p, i);
+        if (node) host.appendChild(node);
+      });
+      end?.classList.remove('hidden');
+    };
+  })();
+
+  // Unified post renderer — handles both seeded posts (with .author) and
+  // user-created posts (which use the live profile() helpers). Either way
+  // we produce the same card structure so interactions all work.
+  function renderPostUniversal(p, idx) {
+    const tpl = $('#postTpl');
+    if (!tpl) return null;
+    const node = tpl.content.firstElementChild.cloneNode(true);
+    node.dataset.postId = p.id;
+    const tint = TINTS[(p.tintIdx ?? idx) % TINTS.length];
+
+    const av = node.querySelector('.post-avatar');
+    av.style.background = tint;
+    if (p.author) {
+      av.textContent = p.author.letter || p.author.name.charAt(0).toUpperCase();
+      node.querySelector('.post-name').textContent = p.author.name;
+      node.querySelector('.post-handle').textContent = '@' + p.author.handle;
+      node.querySelector('.post-caption-name').textContent = p.author.name;
+    } else {
+      av.textContent = profileLetter();
+      node.querySelector('.post-name').textContent = profileName();
+      node.querySelector('.post-handle').textContent = profileHandle();
+      node.querySelector('.post-caption-name').textContent = profileName();
+    }
+    node.querySelector('.post-time').textContent = relTime(p.createdAt || Date.now());
+
+    const media = node.querySelector('.post-media');
+    if (p.image) {
+      media.style.background = '#050505';
+      const img = document.createElement('img');
+      img.src = p.image; img.alt = '';
+      media.insertBefore(img, media.firstChild);
+      node.querySelector('.post-media-label').style.display = 'none';
+    } else {
+      media.style.background = tint;
+      node.querySelector('.post-media-label').textContent = p.text || '';
+    }
+
+    const nums = node.querySelectorAll('.num');
+    nums[0].textContent = fmtCount(p.likes || 0);
+    nums[1].textContent = fmtCount((p.comments || []).length);
+    if (p.liked) {
+      const lb = node.querySelector('.post-action.like');
+      lb.classList.add('liked');
+      lb.querySelector('i').className = 'fa-solid fa-heart';
+    }
+    if (p.saved) {
+      const sb = node.querySelector('.post-action.save');
+      sb.classList.add('saved');
+      sb.querySelector('i').className = 'fa-solid fa-bookmark';
+    }
+    node.querySelector('.post-caption-text').textContent = ' ' + (p.text || '');
+
+    const list = node.querySelector('.comment-list');
+    list.innerHTML = '';
+    (p.comments || []).forEach((c) => list.appendChild(makeCommentLi(c)));
+    return node;
+  }
+
+  // findPost needs to look in both user and seeded posts
+  const _origFindPost = findPost;
+  // eslint-disable-next-line no-func-assign
+  findPost = function (id) {
+    return _origFindPost(id) || SEED_POSTS.find((p) => p.id === id);
+  };
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ FEED — right rail (Suggested + Trending)                      ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function feedRightRail() {
+    const sList = $('#suggestList');
+    const tList = $('#trendList');
+    if (sList) {
+      SEED_SUGGESTED.forEach((u) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span class="s-avatar" style="background: ${TINTS[u.tintIdx]}">${u.letter}</span>
+          <span class="s-meta">
+            <span class="s-name">${u.name}</span>
+            <span class="s-handle">@${u.handle}</span>
+          </span>
+          <button class="s-cta">Follow</button>`;
+        sList.appendChild(li);
+        li.querySelector('.s-cta').addEventListener('click', (e) => {
+          const b = e.currentTarget;
+          const following = b.classList.toggle('following');
+          b.textContent = following ? 'Following' : 'Follow';
+        });
+      });
+    }
+    if (tList) {
+      SEED_TRENDING.forEach((t) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span class="s-avatar" style="background: linear-gradient(135deg, rgba(255,0,51,0.25), rgba(122,0,25,0.1)); color:#ff0033; font-family:'JetBrains Mono', monospace; font-size:14px;">#</span>
+          <span class="s-meta">
+            <span class="s-name">${t.tag}</span>
+            <span class="s-stat">${t.stat}</span>
+          </span>`;
+        tList.appendChild(li);
+      });
+    }
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ THREADS  (Instagram-Threads-style — short take + replies)     ║
+  // ║                                                                ║
+  // ║ Storage:                                                       ║
+  // ║   synfluencer:threads  → user-created threads                  ║
+  // ║   thread state (likes / replies on seeds) is merged in-place   ║
+  // ║   on the seed array; only user-created threads persist.        ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const THREADS_KEY = 'synfluencer:threads';
+
+  function loadUserThreads() {
+    try {
+      const raw = localStorage.getItem(THREADS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function saveUserThreads(arr) {
+    try { localStorage.setItem(THREADS_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  let userThreads = loadUserThreads();
+
+  function findThread(id) {
+    return userThreads.find((t) => t.id === id) || SEED_THREADS.find((t) => t.id === id);
+  }
+
+  function renderThreadCard(t, idx) {
+    const tint = TINTS[(t.author?.tintIdx ?? idx) % TINTS.length];
+    const article = document.createElement('article');
+    article.className = 'thread';
+    article.dataset.threadId = t.id;
+    article.innerHTML = `
+      <div class="thread-row">
+        <span class="thread-avatar" style="background:${tint}">${t.author?.letter || t.author?.name?.charAt(0).toUpperCase() || 'Y'}</span>
+        <div class="thread-body">
+          <header class="thread-head">
+            <span class="thread-name">${escapeHtml(t.author?.name || 'You')}</span>
+            <span class="thread-handle">@${escapeHtml(t.author?.handle || 'you')}</span>
+            <span class="thread-time">${relTime(t.createdAt || Date.now())}</span>
+          </header>
+          <p class="thread-text"></p>
+          <div class="thread-actions">
+            <button class="thread-action like ${t.liked ? 'liked' : ''}">
+              <i class="${t.liked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+              <span class="num">${fmtCount(t.likes || 0)}</span>
+            </button>
+            <button class="thread-action reply">
+              <i class="fa-regular fa-comment"></i>
+              <span class="num">${fmtCount((t.replies || []).length)}</span>
+            </button>
+            <button class="thread-action repost ${t.reposted ? 'liked' : ''}">
+              <i class="fa-solid fa-retweet"></i>
+              <span class="num">${fmtCount(t.reposts || 0)}</span>
+            </button>
+            <button class="thread-action share" aria-label="Share">
+              <i class="fa-regular fa-paper-plane"></i>
+            </button>
+          </div>
+          <div class="thread-replies" data-replies></div>
+        </div>
+      </div>`;
+    // textContent (so links / scripts inside copy don't render)
+    article.querySelector('.thread-text').textContent = t.text || '';
+
+    const repliesPanel = article.querySelector('[data-replies]');
+    repliesPanel.innerHTML = '';
+    (t.replies || []).forEach((r) => repliesPanel.appendChild(renderReplyNode(r)));
+    const replyForm = document.createElement('form');
+    replyForm.className = 'thread-reply-form';
+    replyForm.innerHTML = `
+      <input type="text" class="thread-reply-input" placeholder="Reply…" maxlength="280" />
+      <button type="submit" class="thread-reply-post">Reply</button>`;
+    repliesPanel.appendChild(replyForm);
+    return article;
+  }
+
+  function renderReplyNode(r) {
+    const tpl = $('#replyTpl');
+    if (!tpl) return document.createTextNode('');
+    const node = tpl.content.firstElementChild.cloneNode(true);
+    const tint = TINTS[(r.author?.tintIdx ?? 1) % TINTS.length];
+    const av = node.querySelector('.thread-avatar');
+    av.style.background = tint;
+    av.textContent = r.author?.letter || r.author?.name?.charAt(0).toUpperCase() || 'Y';
+    node.querySelector('.thread-reply-name').textContent = r.author?.name || 'You';
+    node.querySelector('.thread-reply-time').textContent = relTime(r.at || Date.now());
+    node.querySelector('.thread-reply-text').textContent = r.text;
+    return node;
+  }
+
+  function renderThreads() {
+    const host = $('#threadList');
+    if (!host) return;
+    host.innerHTML = '';
+    const all = [
+      ...userThreads.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
+      ...SEED_THREADS,
+    ];
+    all.forEach((t, i) => host.appendChild(renderThreadCard(t, i)));
+    // Also render the user's own threads in the profile tab
+    renderProfileThreads();
+  }
+  function renderProfileThreads() {
+    const host = $('#profileThreadList');
+    if (!host) return;
+    host.innerHTML = '';
+    const mine = userThreads.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (!mine.length) {
+      host.innerHTML = '<div class="profile-empty">No threads yet. Start one on the Threads page.</div>';
+      return;
+    }
+    mine.forEach((t, i) => host.appendChild(renderThreadCard(t, i)));
+  }
+
+  (function threads() {
+    const composeForm  = $('#composeThreadForm');
+    const composeText  = $('#composeThreadText');
+    const composeCount = $('#composeThreadCount');
+    const composeAv    = $('#threadComposeAvatar');
+    if (!composeForm || !composeText) return;
+
+    composeAv.textContent = profileLetter();
+
+    // Live char counter
+    composeText.addEventListener('input', () => {
+      const remaining = 500 - composeText.value.length;
+      composeCount.textContent = remaining;
+      composeCount.classList.toggle('low', remaining < 50);
+    });
+
+    // Submit a new thread → persist + re-render
+    composeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = composeText.value.trim();
+      if (!text) { showToast('Type something first'); return; }
+      const t = {
+        id: 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        author: {
+          name: profileName(), handle: (profile.handle || 'you'), letter: profileLetter(), tintIdx: 0,
+        },
+        text,
+        createdAt: Date.now(),
+        likes: 0, reposts: 0, replies: [],
+        liked: false, reposted: false,
+      };
+      userThreads.unshift(t);
+      saveUserThreads(userThreads);
+      renderThreads();
+      composeText.value = '';
+      composeCount.textContent = '500';
+      composeCount.classList.remove('low');
+      showToast('Posted to Threads ✦');
+    });
+
+    // Single delegated listener — like, reply-open, repost, share, reply submit
+    const host = $('#threadList');
+    if (!host) return;
+    host.addEventListener('click', (e) => {
+      const article = e.target.closest('.thread');
+      if (!article) return;
+      const id = article.dataset.threadId;
+      const t = findThread(id);
+      if (!t) return;
+
+      const like = e.target.closest('.thread-action.like');
+      if (like) {
+        t.liked = !t.liked;
+        t.likes = Math.max(0, (t.likes || 0) + (t.liked ? 1 : -1));
+        like.classList.toggle('liked', t.liked);
+        like.querySelector('i').className = (t.liked ? 'fa-solid' : 'fa-regular') + ' fa-heart';
+        like.querySelector('.num').textContent = fmtCount(t.likes);
+        if (userThreads.includes(t)) saveUserThreads(userThreads);
+        return;
+      }
+      const repost = e.target.closest('.thread-action.repost');
+      if (repost) {
+        t.reposted = !t.reposted;
+        t.reposts = Math.max(0, (t.reposts || 0) + (t.reposted ? 1 : -1));
+        repost.classList.toggle('liked', t.reposted);
+        repost.querySelector('.num').textContent = fmtCount(t.reposts);
+        if (userThreads.includes(t)) saveUserThreads(userThreads);
+        showToast(t.reposted ? 'Reposted' : 'Repost removed');
+        return;
+      }
+      const replyBtn = e.target.closest('.thread-action.reply');
+      if (replyBtn) {
+        const panel = article.querySelector('.thread-replies');
+        const opening = panel.classList.toggle('open');
+        if (opening) panel.querySelector('.thread-reply-input')?.focus();
+        return;
+      }
+      const shareBtn = e.target.closest('.thread-action.share');
+      if (shareBtn) {
+        const url = location.origin + '/#threads';
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast('Link copied'));
+        } else { showToast('Share link: ' + url); }
+      }
+    });
+    host.addEventListener('submit', (e) => {
+      const form = e.target.closest('.thread-reply-form');
+      if (!form) return;
+      e.preventDefault();
+      const article = form.closest('.thread');
+      const id = article.dataset.threadId;
+      const t = findThread(id);
+      if (!t) return;
+      const input = form.querySelector('.thread-reply-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const reply = {
+        author: { name: profileName(), handle: (profile.handle || 'you'), letter: profileLetter(), tintIdx: 0 },
+        text,
+        at: Date.now(),
+      };
+      (t.replies ||= []).push(reply);
+      if (userThreads.includes(t)) saveUserThreads(userThreads);
+      const panel = article.querySelector('.thread-replies');
+      panel.insertBefore(renderReplyNode(reply), form);
+      article.querySelector('.thread-action.reply .num').textContent = fmtCount(t.replies.length);
+      input.value = '';
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ LINK TREE  (profile · localStorage-backed)                    ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const LINKS_KEY = 'synfluencer:links';
+  function loadLinks() {
+    try {
+      const raw = localStorage.getItem(LINKS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function saveLinks(arr) {
+    try { localStorage.setItem(LINKS_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  let links = loadLinks();
+
+  // Pick a sensible Font Awesome icon for a given URL host
+  function pickIconForUrl(url) {
+    const host = (url || '').toLowerCase();
+    if (/instagram/.test(host))                return 'fa-brands fa-instagram';
+    if (/tiktok/.test(host))                   return 'fa-brands fa-tiktok';
+    if (/youtube|youtu\.be/.test(host))        return 'fa-brands fa-youtube';
+    if (/(twitter|x\.com)/.test(host))         return 'fa-brands fa-x-twitter';
+    if (/spotify/.test(host))                  return 'fa-brands fa-spotify';
+    if (/github/.test(host))                   return 'fa-brands fa-github';
+    if (/linkedin/.test(host))                 return 'fa-brands fa-linkedin-in';
+    if (/(shop|store|gumroad|stripe)/.test(host)) return 'fa-solid fa-bag-shopping';
+    if (/(substack|newsletter|medium)/.test(host)) return 'fa-solid fa-newspaper';
+    return 'fa-solid fa-link';
+  }
+
+  function renderLinkTree() {
+    const list  = $('#linkTreeList');
+    const empty = $('#linkTreeEmpty');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!links.length) {
+      empty?.classList.remove('hidden');
+      list.style.display = 'none';
+    } else {
+      empty?.classList.add('hidden');
+      list.style.display = '';
+      links.forEach((lk) => {
+        const li = document.createElement('li');
+        const a  = document.createElement('a');
+        a.className = 'link-tree-link';
+        a.href = lk.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.innerHTML = `
+          <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
+          <span class="link-label">${escapeHtml(lk.label)}</span>
+          <i class="fa-solid fa-arrow-up-right-from-square link-arrow"></i>`;
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    }
+    renderLinkTreeEditList();
+  }
+
+  function renderLinkTreeEditList() {
+    const host = $('#linkTreeEditList');
+    if (!host) return;
+    host.innerHTML = '';
+    links.forEach((lk, idx) => {
+      const li = document.createElement('li');
+      li.className = 'link-tree-edit-row';
+      li.innerHTML = `
+        <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
+        <div class="meta">
+          <strong>${escapeHtml(lk.label)}</strong>
+          <span>${escapeHtml(lk.url)}</span>
+        </div>
+        <button type="button" class="delete" aria-label="Remove">
+          <i class="fa-solid fa-xmark"></i>
+        </button>`;
+      li.querySelector('.delete').addEventListener('click', () => {
+        links.splice(idx, 1);
+        saveLinks(links);
+        renderLinkTree();
+      });
+      host.appendChild(li);
+    });
+  }
+
+  (function linkTreeModal() {
+    const modal     = $('#linkTreeModal');
+    const editBtn   = $('#editLinkTree');
+    const copyBtn   = $('#copyLinkTree');
+    const addFirst  = $('#linkTreeAddFirst');
+    const form      = $('#addLinkForm');
+    const labelIn   = $('#linkLabel');
+    const urlIn     = $('#linkUrl');
+    if (!modal) return;
+
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      renderLinkTreeEditList();
+      setTimeout(() => labelIn?.focus(), 80);
+    }
+    function close() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    editBtn?.addEventListener('click', open);
+    addFirst?.addEventListener('click', open);
+    $$('[data-close-link-modal]').forEach((b) => b.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) close();
+    });
+
+    // Add new link → save + re-render
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const label = labelIn.value.trim().slice(0, 40);
+      let url   = urlIn.value.trim();
+      if (!label || !url) { showToast('Label and URL required'); return; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      links.push({ label, url });
+      saveLinks(links);
+      renderLinkTree();
+      form.reset();
+      labelIn.focus();
+      showToast('Link added ✦');
+    });
+
+    // Share — copy the current page URL (the profile #profile)
+    copyBtn?.addEventListener('click', () => {
+      const url = location.origin + '/#profile';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('Profile link copied'));
+      } else {
+        showToast('Share: ' + url);
+      }
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ NOTIFICATIONS BELL                                            ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const NOTIFS_KEY = 'synfluencer:notifs';
+  function loadNotifs() {
+    try {
+      const raw = localStorage.getItem(NOTIFS_KEY);
+      const arr = raw ? JSON.parse(raw) : null;
+      // First visit: seed with the sample notifs so the bell isn't empty
+      return Array.isArray(arr) ? arr : SEED_NOTIFS.slice();
+    } catch (_) { return SEED_NOTIFS.slice(); }
+  }
+  function saveNotifs(arr) {
+    try { localStorage.setItem(NOTIFS_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  let notifs = loadNotifs();
+
+  function renderNotifs() {
+    const host = $('#bellList');
+    const dot  = $('#bellDot');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!notifs.length) {
+      host.innerHTML = '<li class="bell-item" style="justify-content:center;color:rgba(245,245,245,0.4);font-size:12px;padding:20px;">All caught up.</li>';
+    } else {
+      notifs.forEach((n) => {
+        const li = document.createElement('li');
+        li.className = 'bell-item' + (n.unread ? ' unread' : '');
+        li.innerHTML = `
+          <span class="bell-item-dot"></span>
+          <div class="bell-item-body">
+            <div class="bell-item-text">${n.text}</div>
+            <div class="bell-item-time">${escapeHtml(n.time || '')}</div>
+          </div>`;
+        host.appendChild(li);
+      });
+    }
+    const unreadCount = notifs.filter((n) => n.unread).length;
+    if (dot) dot.classList.toggle('show', unreadCount > 0);
+  }
+
+  (function bell() {
+    const btn = $('#bellBtn');
+    const dd  = $('#bellDropdown');
+    const mark= $('#bellMarkRead');
+    if (!btn || !dd) return;
+
+    function close() {
+      dd.classList.add('hidden');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = dd.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!dd.classList.contains('hidden') && !e.target.closest('.bell-dropdown') && !e.target.closest('#bellBtn')) {
+        close();
+      }
+    });
+    mark?.addEventListener('click', () => {
+      notifs = notifs.map((n) => ({ ...n, unread: false }));
+      saveNotifs(notifs);
+      renderNotifs();
+    });
+    renderNotifs();
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ SEARCH  (top-nav input + keyboard shortcut `/`)               ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function search() {
+    const input = $('#topnavSearch');
+    if (!input) return;
+    document.addEventListener('keydown', (e) => {
+      // Hotkey: `/` focuses search (when not typing in another field)
+      const t = e.target;
+      const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (e.key === '/' && !inField) {
+        e.preventDefault();
+        input.focus();
+      }
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        showToast(`Searching "${q}" — coming soon`);
+      } else if (e.key === 'Escape') {
+        input.blur();
+      }
+    });
+  })();
+
   // ──────────────────────────────────────────────────────────
-  // 10. INITIAL RENDER  (no sample data — read from localStorage)
+  // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────
   renderFeed();
   applyProfileToDom();
   updateProfileStats();
   renderProfileGrid();
+  renderThreads();
+  renderLinkTree();
 })();
