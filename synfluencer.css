@@ -192,11 +192,16 @@ html, body {
 }
 
 /* ==========================================================================
-   ANIMATED PAGE BACKGROUND
-   Fixed full-viewport, behind every other layer. Three stacked elements:
-     - .page-bg::before  three red radial glows on a black canvas
-     - .page-bg::after   faint red 1px grid, masked with a radial fade
-     - .bg-particles     12 floating embers drifting bottom → top
+   ANIMATED PAGE BACKGROUND  —  premium, restrained
+   Layers (back → front):
+     - aurora blobs   3 huge soft red orbs, heavily blurred, drifting on
+                      30–45 s loops. Reads as ambient atmospheric light,
+                      not particles. This is the main "expensive" feel.
+     - .grain         SVG fractal noise overlay at low opacity, blended
+                      with overlay. Gives the page an analog/film texture
+                      so it doesn't feel like a flat CSS template.
+     - .vignette      radial darken that pulls the eye toward the center
+                      and keeps the corners quiet.
    ========================================================================== */
 .page-bg {
   position: fixed;
@@ -206,55 +211,80 @@ html, body {
   overflow: hidden;
   background: #050505;
 }
-.page-bg::before {
-  content: '';
+
+/* Aurora — large soft orbs of red light drifting around */
+.aurora {
   position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 80vw 70vh at 50% 18%, rgba(255, 0, 51, 0.13) 0%, transparent 55%),
-    radial-gradient(ellipse 60vw 50vh at 20% 75%, rgba(255, 0, 51, 0.08) 0%, transparent 50%),
-    radial-gradient(ellipse 55vw 50vh at 90% 50%, rgba(255, 0, 51, 0.07) 0%, transparent 45%);
-  animation: bgBreathe 9s ease-in-out infinite;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  will-change: transform;
+  mix-blend-mode: screen;
 }
-@keyframes bgBreathe {
-  0%, 100% { opacity: 0.85; }
-  50%      { opacity: 1; }
+.aurora-1 {
+  width: 65vw;
+  height: 65vw;
+  max-width: 900px;
+  max-height: 900px;
+  background: radial-gradient(circle, rgba(255, 0, 51, 0.55) 0%, rgba(255, 0, 51, 0) 60%);
+  top: -25%;
+  left: -15%;
+  animation: aurora1 32s ease-in-out infinite;
 }
-.page-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 0, 51, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 0, 51, 0.05) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse at center, black 5%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 5%, transparent 75%);
-  opacity: 0.45;
+.aurora-2 {
+  width: 55vw;
+  height: 55vw;
+  max-width: 800px;
+  max-height: 800px;
+  background: radial-gradient(circle, rgba(255, 23, 68, 0.42) 0%, rgba(255, 0, 51, 0) 60%);
+  bottom: -20%;
+  right: -15%;
+  animation: aurora2 38s ease-in-out infinite;
+}
+.aurora-3 {
+  width: 45vw;
+  height: 45vw;
+  max-width: 700px;
+  max-height: 700px;
+  background: radial-gradient(circle, rgba(122, 0, 25, 0.55) 0%, rgba(122, 0, 25, 0) 60%);
+  top: 35%;
+  left: 35%;
+  animation: aurora3 44s ease-in-out infinite;
+}
+@keyframes aurora1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(22vw, 12vh, 0) scale(1.08); }
+  66%      { transform: translate3d(-8vw, 24vh, 0) scale(0.94); }
+}
+@keyframes aurora2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  30%      { transform: translate3d(-18vw, -16vh, 0) scale(0.96); }
+  70%      { transform: translate3d(8vw, -28vh, 0) scale(1.10); }
+}
+@keyframes aurora3 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  40%      { transform: translate3d(-22vw, 14vh, 0) scale(1.06); }
+  80%      { transform: translate3d(18vw, -12vh, 0) scale(0.92); }
 }
 
-/* Floating red embers — each <span> sized to vh so they drift past the full page */
-.bg-particles {
+/* Film grain — SVG fractal noise inline, blended with the page */
+.grain {
   position: absolute;
   inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>");
+  background-size: 240px 240px;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
 }
-.bg-particles span {
+
+/* Vignette — soft radial dim of the corners */
+.vignette {
   position: absolute;
-  bottom: -30px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #ff0033;
-  box-shadow: 0 0 8px rgba(255, 0, 51, 0.7), 0 0 18px rgba(255, 0, 51, 0.3);
-  opacity: 0;
-  animation: bgFloat linear infinite;
-}
-@keyframes bgFloat {
-  0%   { transform: translateY(0)       translateX(0);    opacity: 0; }
-  8%   { opacity: 0.7; }
-  50%  { transform: translateY(-50vh)   translateX(12px); }
-  92%  { opacity: 0.7; }
-  100% { transform: translateY(-110vh)  translateX(-8px); opacity: 0; }
+  inset: 0;
+  background: radial-gradient(ellipse at center,
+    transparent 35%,
+    rgba(5, 5, 5, 0.65) 90%,
+    rgba(5, 5, 5, 0.9) 100%);
 }
 
 /* ==========================================================================
@@ -340,83 +370,147 @@ html, body {
 }
 
 /* ==========================================================================
-   FEATURE CARDS — "Every weapon. One platform."
-   Glassy dark cards with a red gradient wash, lift + neon glow on hover.
+   FEATURE CARDS  —  numbered premium tiles
+   01 ↗   ←  meta row: number left, arrow right
+   [icon]
+   TALENT AGENCY
+   We pitch you to brands, negotiate the bag…
    ========================================================================== */
 .feature-card {
   position: relative;
-  padding: 1.6rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem 1.5rem 1.6rem;
+  min-height: 220px;
   border-radius: 1.25rem;
   border: 1px solid rgba(255, 255, 255, 0.06);
   background:
-    linear-gradient(180deg, rgba(255, 0, 51, 0.05) 0%, transparent 100%),
-    rgba(10, 10, 10, 0.55);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+    linear-gradient(180deg, rgba(255, 0, 51, 0.04) 0%, transparent 70%),
+    rgba(10, 10, 10, 0.45);
+  backdrop-filter: blur(10px) saturate(110%);
+  -webkit-backdrop-filter: blur(10px) saturate(110%);
   transition:
-    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.35s ease;
+    border-color 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.4s ease;
   overflow: hidden;
 }
+/* Hairline red top accent — barely visible at rest, glows on hover */
 .feature-card::before {
-  /* hairline red top border accent that brightens on hover */
   content: '';
   position: absolute;
   top: 0;
-  left: 12%;
-  right: 12%;
+  left: 18%;
+  right: 18%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 0, 51, 0.55), transparent);
-  opacity: 0.6;
-  transition: opacity 0.35s ease, left 0.35s ease, right 0.35s ease;
+  background: linear-gradient(90deg, transparent, rgba(255, 0, 51, 0.45), transparent);
+  opacity: 0.5;
+  transition: opacity 0.4s ease, left 0.4s ease, right 0.4s ease;
+}
+/* Soft red wash that pours up from the bottom on hover */
+.feature-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 110%,
+    rgba(255, 0, 51, 0.18) 0%, transparent 65%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
 }
 .feature-card:hover {
-  border-color: rgba(255, 0, 51, 0.4);
-  transform: translateY(-5px);
+  border-color: rgba(255, 0, 51, 0.32);
+  transform: translateY(-4px);
   box-shadow:
-    0 22px 56px -22px rgba(255, 0, 51, 0.5),
-    0 0 0 1px rgba(255, 0, 51, 0.10) inset;
+    0 24px 50px -24px rgba(255, 0, 51, 0.45),
+    0 0 0 1px rgba(255, 0, 51, 0.08) inset;
 }
 .feature-card:hover::before {
   opacity: 1;
-  left: 4%;
-  right: 4%;
+  left: 6%;
+  right: 6%;
 }
+.feature-card:hover::after { opacity: 1; }
+
+/* Meta row — 01 ↗ */
+.feature-card-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.4rem;
+}
+.feature-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  color: rgba(255, 0, 51, 0.65);
+}
+.feature-arrow {
+  font-size: 11px;
+  color: rgba(245, 245, 245, 0.18);
+  transition: color 0.4s ease, transform 0.4s ease;
+}
+.feature-card:hover .feature-arrow {
+  color: #ff0033;
+  transform: translate(3px, -3px);
+}
+
+/* Icon plate — restrained, more graphite than neon */
 .feature-icon {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(255, 0, 51, 0.18), rgba(255, 0, 51, 0.04));
-  border: 1px solid rgba(255, 0, 51, 0.3);
+  background: linear-gradient(135deg,
+    rgba(255, 0, 51, 0.14) 0%,
+    rgba(255, 0, 51, 0.02) 100%);
+  border: 1px solid rgba(255, 0, 51, 0.22);
   color: #ff0033;
   font-size: 16px;
-  margin-bottom: 0.85rem;
-  box-shadow: 0 0 22px -8px rgba(255, 0, 51, 0.6) inset;
+  margin-bottom: 1rem;
+  box-shadow:
+    0 0 22px -6px rgba(255, 0, 51, 0.35) inset,
+    0 8px 18px -10px rgba(255, 0, 51, 0.25);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
+.feature-card:hover .feature-icon {
+  border-color: rgba(255, 0, 51, 0.4);
+  box-shadow:
+    0 0 28px -4px rgba(255, 0, 51, 0.5) inset,
+    0 12px 26px -10px rgba(255, 0, 51, 0.45);
+}
+
 .feature-title {
+  position: relative;
+  z-index: 1;
   font-family: 'Inter', sans-serif;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #f5f5f5;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.55rem;
 }
 .feature-desc {
-  font-size: 12px;
-  line-height: 1.55;
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  line-height: 1.6;
   color: rgba(245, 245, 245, 0.55);
 }
 @media (min-width: 768px) {
-  .feature-card { padding: 1.9rem 1.5rem; }
+  .feature-card  { padding: 2rem 1.75rem 1.85rem; min-height: 240px; }
+  .feature-icon  { width: 48px; height: 48px; font-size: 17px; }
   .feature-title { font-size: 14px; }
-  .feature-desc { font-size: 13px; }
-  .feature-icon { width: 46px; height: 46px; font-size: 17px; }
+  .feature-desc  { font-size: 13.5px; }
 }
 
 /* ==========================================================================
