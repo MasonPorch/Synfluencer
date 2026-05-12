@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Synfluencer — minimal video-first landing page
+   Synfluencer — cinematic loader → waitlist landing.
    Black + blood-red, ultra-clean. Tailwind handles utility styling via CDN;
-   this file holds the keyframes, modal, and button glow.
+   this file holds the keyframes, loader machinery, modal, and button glow.
    ========================================================================== */
 
 :root { color-scheme: dark; }
@@ -27,188 +27,246 @@ html, body {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .brand-mark:hover { transform: scale(1.06) rotate(-2deg); }
-.brand-mark img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }
 
-/* ── Top bar (logo + tagline + Login) ────────────────────────────
-   Fades in just after the page mounts so the brand reads before the
-   video gets going. The `.ready` class is set by JS on DOMContentLoaded. */
-.topbar {
-  opacity: 0;
-  transform: translateY(-6px);
-  transition:
-    opacity 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    transform 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
-  will-change: opacity, transform;
-}
-.topbar.ready {
+/* ==========================================================================
+   LOADER  (~4 s cinematic intro)
+   ─────────────────────────────────────────────────────────────────────────
+   Layered, from background to foreground:
+     - .loader-scanline      one-shot horizontal sweep that "scans" the page
+     - .loader-pulse         expanding concentric rings (3, staggered)
+     - .loader-particles     orbital dots positioned by --a (angle) and --r
+     - .loader-rings  (SVG)  faint track + tick marks + animated progress arc
+     - .loader-logo          centered SYNFLUENCER wordmark with neon glow
+     - .loader-bar           thin progress bar below, fed by JS
+   The whole stage fades out when JS adds .done.
+   ========================================================================== */
+
+.loader {
+  background:
+    radial-gradient(ellipse at center,
+      rgba(255, 0, 51, 0.08) 0%,
+      rgba(5, 5, 5, 0.5) 35%,
+      #050505 75%),
+    #050505;
   opacity: 1;
-  transform: translateY(0);
-}
-
-/* ── Centered vignette ───────────────────────────────────────────
-   Off during playback; fades in once the morph completes so the button
-   sits cleanly against whatever the video is frozen on. */
-.cta-vignette {
-  background: radial-gradient(
-    ellipse at center,
-    rgba(5, 5, 5, 0.55) 0%,
-    rgba(5, 5, 5, 0.25) 30%,
-    rgba(5, 5, 5, 0) 65%
-  );
-  opacity: 0;
-  transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
-}
-.cta-vignette.show { opacity: 1; }
-
-/* ── Morphing CTA  (progress bar → centered button) ──────────────
-   One element. While the video plays it lives as a 3-px-tall neon bar
-   pinned to the very top edge of the viewport, with #progressFill
-   filling left-to-right in sync with video.currentTime. When the video
-   ends, JS adds .complete and the bar re-shapes — drops to center, fans
-   out into a pill, glows, and the label fades up. Pure CSS transitions,
-   no FLIP, no two-element crossfade. */
-.morph-cta {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 3px;
-  z-index: 40;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.05);
-  color: transparent;
-  overflow: hidden;
-  cursor: default;
-  pointer-events: none;
-  outline: none;
-  /* Stagger: position/shape morph first, glow + colour pour in slightly later */
   transition:
-    top 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    left 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    width 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    height 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    transform 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    border-radius 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
-    background 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.5s,
-    border-color 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.5s,
-    box-shadow 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.5s;
-  will-change: top, left, width, height, transform, border-radius;
+    opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 1.1s;
+  will-change: opacity;
+}
+.loader.done {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }
 
-/* The fill — sized by JS via inline width: NN%. It's the visible neon
-   gradient that moves left → right as the video plays through. */
-.morph-fill {
-  position: absolute;
+/* Stage = the 300×300 / 360×360 centered area that holds rings + logo */
+.loader-stage {
+  animation: loaderStageIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes loaderStageIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* One-shot scan line — a thin red glow that sweeps top to bottom */
+.loader-scanline {
   top: 0;
-  left: 0;
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 0, 51, 0.85) 0%,
-    #ff1744 50%,
-    #ff0033 100%
-  );
-  box-shadow: 0 0 14px rgba(255, 0, 51, 0.65);
-  transition: width 0.18s linear, opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.55s;
-  will-change: width, opacity;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 51, 0.85) 50%, transparent 100%);
+  box-shadow: 0 0 28px rgba(255, 0, 51, 0.6), 0 0 80px rgba(255, 0, 51, 0.35);
+  opacity: 0;
+  animation: scan 3.4s cubic-bezier(0.55, 0, 0.45, 1) 0.15s 1;
+}
+@keyframes scan {
+  0%   { top: 0;    opacity: 0; }
+  6%   { opacity: 0.9; }
+  50%  { top: 50vh; opacity: 1; }
+  94%  { opacity: 0.5; }
+  100% { top: 100vh; opacity: 0; }
 }
 
-/* The label — invisible while we're in bar mode; flies in after the
-   shape morph settles. */
-.morph-label {
+/* Expanding pulse rings (3 of them, staggered) — pure CSS */
+.loader-pulse {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 0, 51, 0.35);
+  box-shadow: 0 0 24px rgba(255, 0, 51, 0.25) inset;
+  opacity: 0;
+  animation: pulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@media (min-width: 768px) {
+  .loader-pulse { width: 260px; height: 260px; }
+}
+@keyframes pulseRing {
+  0%   { transform: scale(0.5); opacity: 0; }
+  18%  { opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* Orbital particles — each <span> placed at --a / --r, fades in then twinkles */
+.loader-particles {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  color: #ffffff;
-  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0;
-  transform: scale(0.95);
-  transition:
-    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.6s,
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.6s;
   pointer-events: none;
 }
-.morph-label i {
-  font-size: 11px;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Final state — centered pill button */
-.morph-cta.complete {
+.loader-particles span {
+  position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(280px, 36vw, 380px);
-  height: clamp(56px, 7vw, 68px);
-  transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 0, 51, 0.55);
-  background: linear-gradient(135deg, #ff0033 0%, #c2001f 45%, #5a0014 100%);
-  cursor: pointer;
-  pointer-events: auto;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
-    0 28px 70px -18px rgba(255, 0, 51, 0.9),
-    0 0 100px -10px rgba(255, 0, 51, 0.55);
-  animation: ctaPulseGlow 3.6s ease-in-out 1.4s infinite;
-}
-.morph-cta.complete .morph-fill {
-  width: 100%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #ff0033;
+  box-shadow: 0 0 10px rgba(255, 0, 51, 0.9), 0 0 20px rgba(255, 0, 51, 0.5);
+  transform:
+    rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a)));
   opacity: 0;
+  animation:
+    particleAppear 0.6s ease var(--d, 0s) both,
+    particleTwinkle var(--s, 2s) ease-in-out var(--d, 0s) infinite;
 }
-.morph-cta.complete .morph-label {
-  opacity: 1;
-  transform: scale(1);
+@keyframes particleAppear {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
-.morph-cta.complete:hover {
-  transform: translate(-50%, calc(-50% - 2px)) scale(1.025);
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.morph-cta.complete:active {
-  transform: translate(-50%, -50%) scale(0.97);
-  transition-duration: 0.1s;
-}
-.morph-cta.complete:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 3px rgba(255, 0, 51, 0.45),
-    0 28px 70px -18px rgba(255, 0, 51, 0.9);
+@keyframes particleTwinkle {
+  0%, 100% { opacity: 1;   box-shadow: 0 0 10px rgba(255, 0, 51, 0.9), 0 0 20px rgba(255, 0, 51, 0.5); }
+  50%      { opacity: 0.25; box-shadow: 0 0 4px  rgba(255, 0, 51, 0.4); }
 }
 
-@keyframes ctaPulseGlow {
+/* SVG rings — sized to the stage by `inset:0` */
+.loader-rings { width: 100%; height: 100%; }
+#loaderRing {
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+/* Centered logo — neon-red text-shadow + a slow breathing glow */
+.loader-logo {
+  color: #f5f5f5;
+  text-shadow:
+    0 0 14px rgba(255, 0, 51, 0.7),
+    0 0 32px rgba(255, 0, 51, 0.45),
+    0 0 64px rgba(255, 0, 51, 0.30);
+  animation: logoGlow 2.4s ease-in-out infinite, fadeIn 0.7s ease 0.15s both;
+}
+@keyframes logoGlow {
   0%, 100% {
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.06) inset,
-      0 28px 70px -18px rgba(255, 0, 51, 0.9),
-      0 0 100px -10px rgba(255, 0, 51, 0.55);
+    text-shadow:
+      0 0 14px rgba(255, 0, 51, 0.7),
+      0 0 32px rgba(255, 0, 51, 0.45),
+      0 0 64px rgba(255, 0, 51, 0.30);
   }
   50% {
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.10) inset,
-      0 34px 92px -10px rgba(255, 0, 51, 1),
-      0 0 140px 0 rgba(255, 0, 51, 0.85);
+    text-shadow:
+      0 0 22px rgba(255, 0, 51, 0.95),
+      0 0 50px rgba(255, 0, 51, 0.65),
+      0 0 100px rgba(255, 0, 51, 0.45);
   }
 }
 
-/* ── CTA button glow ──────────────────────────────────────
-   The signature red→black gradient with a slow ember halo. */
+/* Progress bar (filled by JS via width: NN%) */
+.loader-bar {
+  animation: fadeIn 0.8s ease 0.45s both;
+}
+.loader-fill {
+  background: linear-gradient(90deg, rgba(255,0,51,0.7) 0%, #ff1744 50%, #ff0033 100%);
+  box-shadow: 0 0 12px rgba(255, 0, 51, 0.75);
+  transition: width 0.12s linear;
+}
+.loader-pct {
+  animation: fadeIn 0.8s ease 0.45s both;
+}
+.loader-tagline {
+  animation: fadeInUp 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both;
+}
+
+@keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   HERO — the actual waitlist landing.
+   Hidden behind the loader on first paint, fades + scales in once JS adds
+   the .reveal class.
+   ========================================================================== */
+
+.hero {
+  background: #050505;
+  opacity: 0;
+  transform: scale(0.965);
+  filter: blur(8px);
+  transition:
+    opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s,
+    transform 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.15s,
+    filter 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+  pointer-events: none;
+  will-change: opacity, transform, filter;
+}
+.hero.reveal {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  pointer-events: auto;
+}
+
+/* Subtle radial glow behind the headline */
+.hero-glow {
+  background:
+    radial-gradient(ellipse 60vw 50vh at 50% 50%,
+      rgba(255, 0, 51, 0.10) 0%,
+      rgba(255, 0, 51, 0.04) 25%,
+      transparent 65%);
+}
+
+/* Stagger child fades a bit so it doesn't all hit at once */
+.hero-chip,
+.hero-headline,
+.hero-sub,
+#ctaBtn,
+.hero-tagline,
+.hero-topbar {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero.reveal .hero-topbar  { opacity: 1; transform: none; transition-delay: 0.05s; }
+.hero.reveal .hero-chip    { opacity: 1; transform: none; transition-delay: 0.35s; }
+.hero.reveal .hero-headline{ opacity: 1; transform: none; transition-delay: 0.55s; }
+.hero.reveal .hero-sub     { opacity: 1; transform: none; transition-delay: 0.85s; }
+.hero.reveal #ctaBtn       { opacity: 1; transform: none; transition-delay: 1.05s; }
+.hero.reveal .hero-tagline { opacity: 1; transform: none; transition-delay: 1.30s; }
+
+/* "First" gets a slow ember glow */
+.hero-first {
+  text-shadow:
+    0 0 30px rgba(255, 0, 51, 0.55),
+    0 0 70px rgba(255, 0, 51, 0.35);
+  animation: firstPulse 4s ease-in-out 1.6s infinite;
+}
+@keyframes firstPulse {
+  0%, 100% {
+    text-shadow:
+      0 0 30px rgba(255, 0, 51, 0.55),
+      0 0 70px rgba(255, 0, 51, 0.35);
+  }
+  50% {
+    text-shadow:
+      0 0 42px rgba(255, 0, 51, 0.85),
+      0 0 90px rgba(255, 0, 51, 0.55);
+  }
+}
+
+/* ── CTA button glow — used by hero CTA AND modal submit ───────────
+   Signature red→black gradient with a slow ember halo + shimmer sweep. */
 .cta-glow {
   position: relative;
   background: linear-gradient(135deg, #ff0033 0%, #c2001f 40%, #5a0014 100%);
@@ -240,6 +298,11 @@ html, body {
     0 0 0 3px rgba(255, 0, 51, 0.45),
     0 22px 60px -18px rgba(255, 0, 51, 0.85);
 }
+
+/* When the hero is revealed, kick the CTA into a slow ember pulse */
+.hero.reveal #ctaBtn {
+  animation: ctaPulse 3.6s ease-in-out 2.2s infinite;
+}
 @keyframes ctaPulse {
   0%, 100% {
     box-shadow:
@@ -257,9 +320,9 @@ html, body {
 
 /* ── Modal ──────────────────────────────────────────────── */
 #modal.open { display: flex; }
-#modalCard { animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+#modalCard { animation: modalIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes modalIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
   to   { opacity: 1; transform: translateY(0)    scale(1); }
 }
 
@@ -309,6 +372,16 @@ html, body {
 }
 .role-pill.role-active i { color: #ff0033; }
 
+/* Modal success-state animation — checkmark pops with a halo */
+#modalSuccess > div:first-child {
+  animation: successPop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes successPop {
+  0%   { transform: scale(0.4); opacity: 0; box-shadow: 0 0 0 0 rgba(255,0,51,0.6); }
+  60%  { transform: scale(1.08); opacity: 1; box-shadow: 0 0 0 18px rgba(255,0,51,0); }
+  100% { transform: scale(1);   opacity: 1; box-shadow: 0 0 0 0 rgba(255,0,51,0); }
+}
+
 /* shadow utility used by the modal card */
 .shadow-blood {
   box-shadow:
@@ -332,9 +405,16 @@ html, body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* Skip the cinematic morph — render the button in its final state.
-     Top bar and vignette show immediately too. */
-  .topbar { opacity: 1 !important; transform: none !important; }
-  .cta-vignette.show { opacity: 1 !important; }
-  .morph-cta.complete .morph-label { opacity: 1 !important; transform: none !important; }
+  /* Skip the cinematic loader entirely — JS still trips .done so this just
+     means the fade-out happens instantly. Hero shows immediately. */
+  .loader { display: none !important; }
+  .hero {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    pointer-events: auto !important;
+  }
+  .hero-chip, .hero-headline, .hero-sub, #ctaBtn, .hero-tagline, .hero-topbar {
+    opacity: 1 !important; transform: none !important;
+  }
 }

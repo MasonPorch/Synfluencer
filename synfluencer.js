@@ -1,9 +1,10 @@
 /* ==========================================================================
-   Synfluencer — minimal landing page (video → button → modal)
-   - autoplay intro video
-   - on 'ended' (or autoplay-blocked safety net), reveal the post-roll CTA
-   - modal: open / close (Esc + backdrop click), role pills, form submit
-   - waitlist API client with single-flight + spinner
+   Synfluencer — cinematic loader → waitlist landing
+   1. Loader: drives SVG progress ring + thin progress bar + counter for
+      DURATION_MS, with an ease-out curve so the last 20% feels deliberate.
+   2. Transition: when the loader hits 100% it gets a brief "settle" beat,
+      then JS adds .done to fade it out and .reveal to fade the hero in.
+   3. Modal: open/close, role pills, submit → /api/waitlist, success state.
    ========================================================================== */
 (function () {
   'use strict';
@@ -12,84 +13,79 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
   /* ─────────────────────────────────────────────────────────
-     1.  VIDEO  →  PROGRESS BAR  →  MORPHED CTA BUTTON
+     1.  LOADER  →  HERO
   ──────────────────────────────────────────────────────── */
-  (function videoFlow() {
-    const video    = $('#introVideo');
-    const morph    = $('#morphCTA');
-    const fill     = $('#progressFill');
-    const vignette = $('#ctaVignette');
-    const topbar   = $('#topbar');
+  (function loaderFlow() {
+    const loader = $('#loader');
+    const hero   = $('#hero');
+    const ring   = $('#loaderRing');
+    const fill   = $('#loaderFill');
+    const pct    = $('#loaderPct');
 
-    // Fade the top bar in just after the page is interactive so the
-    // brand reads while the video gets going.
-    topbar && requestAnimationFrame(() => topbar.classList.add('ready'));
-
-    if (!morph) return;
-
-    let completed = false;
-    const complete = () => {
-      if (completed) return;
-      completed = true;
-      // 1) snap progress to 100% before the shape morph kicks in — feels
-      //    like the bar "filled up" rather than "moved while half empty"
-      if (fill) fill.style.width = '100%';
-      // 2) a tiny beat, then trigger the morph
-      setTimeout(() => {
-        morph.classList.add('complete');
-        morph.setAttribute('aria-label', 'Join the Waitlist');
-        morph.setAttribute('tabindex', '0');
-        vignette && vignette.classList.add('show');
-      }, 260);
-    };
-
-    if (!video) { complete(); return; }
-
-    // No looping — the video plays once and the browser leaves the last
-    // frame on screen (default <video> behaviour with loop=false).
-    video.loop = false;
-
-    // Smooth progress bar — rAF beats `timeupdate` (which only fires
-    // ~4× per second). We tick every frame for buttery fill.
-    let rafId = 0;
-    const tick = () => {
-      if (completed) return;
-      const d = video.duration;
-      if (d && isFinite(d) && d > 0) {
-        const pct = Math.min(100, (video.currentTime / d) * 100);
-        if (fill) fill.style.width = pct + '%';
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-    video.addEventListener('play',  () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(tick); });
-    video.addEventListener('pause', () => cancelAnimationFrame(rafId));
-
-    // Primary trigger — video finished playing through
-    video.addEventListener('ended', complete);
-
-    // Belt-and-suspenders safety net. Keyed off video duration when we
-    // have it (gives us the exact playtime + a small buffer), otherwise
-    // falls back to a sane upper bound. So autoplay-blocked / decode-error
-    // sessions still see the CTA.
-    let safetyTimeout;
-    const armSafety = (ms) => {
-      clearTimeout(safetyTimeout);
-      safetyTimeout = setTimeout(complete, ms);
-    };
-    armSafety(15000);
-    video.addEventListener('loadedmetadata', () => {
-      if (video.duration && isFinite(video.duration)) {
-        armSafety((video.duration + 2) * 1000);
-      }
-    });
-    video.addEventListener('error', () => { clearTimeout(safetyTimeout); complete(); });
-    video.addEventListener('ended', () => clearTimeout(safetyTimeout));
-
-    // Kick off autoplay. If blocked, gracefully fall through to the CTA.
-    const playP = video.play && video.play();
-    if (playP && typeof playP.catch === 'function') {
-      playP.catch(() => { clearTimeout(safetyTimeout); complete(); });
+    // If anything's missing, just reveal the hero straight away — never
+    // strand the user on a half-built page.
+    if (!loader || !hero) {
+      hero && hero.classList.add('reveal');
+      return;
     }
+
+    const DURATION_MS  = 4000;            // total loader run-time
+    const SETTLE_MS    = 280;             // beat after hitting 100%
+    const FADE_OUT_MS  = 1100;            // matches .loader transition
+    // SVG ring circumference = 2π × r,  r = 165  →  ≈ 1036.726
+    const RING_LEN     = 1036.726;
+
+    let started = performance.now();
+    let rafId   = 0;
+
+    function update() {
+      const now = performance.now();
+      const t   = Math.min(1, (now - started) / DURATION_MS);
+      // Cubic ease-out: snappy at the start, drifts in at the end
+      const eased = 1 - Math.pow(1 - t, 3);
+      const percent = Math.round(eased * 100);
+
+      if (fill) fill.style.width = percent + '%';
+      if (pct)  pct.textContent  = percent + '%';
+      if (ring) ring.style.strokeDashoffset = String(RING_LEN * (1 - eased));
+
+      if (t < 1) {
+        rafId = requestAnimationFrame(update);
+      } else {
+        finish();
+      }
+    }
+
+    function finish() {
+      cancelAnimationFrame(rafId);
+      // Lock the bar at exactly 100% so the visible state matches the label
+      if (fill) fill.style.width = '100%';
+      if (pct)  pct.textContent  = '100%';
+      if (ring) ring.style.strokeDashoffset = '0';
+
+      // Brief "settle" before the cross-fade — feels deliberate, not abrupt
+      setTimeout(() => {
+        loader.classList.add('done');
+        hero.classList.add('reveal');
+        // After the fade transition completes, fully unmount the loader so
+        // it stops painting / consuming compositor frames.
+        setTimeout(() => { loader.remove(); }, FADE_OUT_MS);
+      }, SETTLE_MS);
+    }
+
+    // Honour reduced-motion: skip the animation entirely.
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finish();
+    } else {
+      rafId = requestAnimationFrame(update);
+    }
+
+    // Failsafe: if for any reason the rAF loop dies (tab background, etc.),
+    // make sure the hero still reveals within ~6 s.
+    setTimeout(() => {
+      if (!hero.classList.contains('reveal')) finish();
+    }, DURATION_MS + SETTLE_MS + 1500);
   })();
 
   /* ─────────────────────────────────────────────────────────
