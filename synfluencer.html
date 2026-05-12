@@ -55,23 +55,35 @@
     <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
     <meta name="theme-color" content="#050505" />
   </head>
-  <body class="bg-ink text-bone antialiased">
+  <body class="text-bone antialiased">
     <!-- ══════════════════════════════════════════════════════════════
-         ANIMATED PAGE BACKGROUND  (premium, restrained)
-         Fixed behind everything else. Layers, back to front:
-           - aurora blobs:  3 huge soft red orbs drifting on long loops
-           - grain:         SVG fractal-noise overlay at low opacity for
-                            an analog/film texture
-           - vignette:      radial darken so the corners recede and focus
-                            stays in the center
+         BACKGROUND  —  fixed full-viewport gradient + film grain.
+         Implemented as a single .bg-fx layer (NOT body::before — easier
+         to debug, no stacking-context surprises). Sits at the bottom of
+         the stack so everything else paints above it naturally.
          ════════════════════════════════════════════════════════════ -->
-    <div class="page-bg" aria-hidden="true">
-      <div class="aurora aurora-1"></div>
-      <div class="aurora aurora-2"></div>
-      <div class="aurora aurora-3"></div>
-      <div class="grain"></div>
-      <div class="vignette"></div>
+    <div class="bg-fx" aria-hidden="true">
+      <div class="bg-fx-glow"></div>
+      <div class="bg-fx-grain"></div>
     </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         FIXED TOP NAV  —  always visible while scrolling.
+         Glassy black bar; logo + brand left, Login right. Adds a thin
+         red hairline at the bottom edge once you've scrolled away from
+         the top (JS toggles .scrolled on this element).
+         ════════════════════════════════════════════════════════════ -->
+    <header id="topnav" class="topnav">
+      <a href="/" class="topnav-brand" aria-label="Synfluencers home">
+        <img src="/assets/sinfluencer-icon.png" alt="" class="topnav-logo" />
+        <span class="topnav-wordmark font-display font-black italic">
+          SYN<span class="text-blood">FLUENCERS</span>
+        </span>
+      </a>
+      <a href="#" class="topnav-login" id="loginLink">
+        Login
+      </a>
+    </header>
 
     <!-- ══════════════════════════════════════════════════════════════
          CINEMATIC LOADER  (~4 s, then fades out into the page below)
@@ -154,39 +166,12 @@
     <div id="page" class="page relative z-0">
 
       <!-- HERO ─────────────────────────────────────────────────── -->
-      <section class="hero relative flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <!-- Top bar: wordmark left, logo PNG right -->
-        <header class="hero-topbar absolute inset-x-0 top-5 z-10 flex items-center justify-between px-6 md:top-7 md:px-10">
-          <span class="font-display text-sm font-black italic tracking-[0.18em] text-bone md:text-base">
-            SYN<span class="text-blood">FLUENCERS</span>
-          </span>
-          <a href="#" class="block transition hover:scale-105" aria-label="Synfluencers">
-            <img
-              src="/assets/sinfluencer-icon.png"
-              alt="Synfluencers"
-              class="h-9 w-auto md:h-11 drop-shadow-[0_4px_18px_rgba(255,0,51,0.5)]"
-            />
-          </a>
-        </header>
-
-        <!-- Radial glow centered behind the headline -->
+      <section class="hero relative flex min-h-dvh flex-col items-center justify-center px-6 pt-28 pb-16 text-center">
+        <!-- Radial glow behind the headline -->
         <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
 
-        <!-- Big brand mark — logo PNG + wordmark side-by-side, the
-             centerpiece of the page. -->
-        <div class="hero-brand">
-          <img
-            src="/assets/sinfluencer-logo.png"
-            alt="Synfluencers logo"
-            class="hero-logo"
-          />
-          <span class="hero-wordmark font-display font-black italic">
-            SYN<span class="text-blood">FLUENCERS</span>
-          </span>
-        </div>
-
         <!-- Pre-title chip -->
-        <div class="hero-chip mt-8 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
+        <div class="hero-chip inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
           <i class="fa-solid fa-bolt text-[9px]"></i>
           Founders Cohort · Early Access
         </div>
@@ -194,12 +179,13 @@
         <!-- Hairline red accent under the chip (editorial touch) -->
         <span aria-hidden="true" class="hero-accent block h-px w-12 bg-blood/70 mb-5 mt-6"></span>
 
-        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(3rem,10vw,7rem)]">
+        <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(4rem,14vw,10rem)]">
           Be <span class="hero-first text-blood">First</span>.
         </h1>
 
-        <p class="hero-sub mt-5 max-w-md text-sm leading-relaxed text-bone/55 md:text-base">
-          Join the waitlist for early access to Synfluencers.
+        <p class="hero-sub mt-6 max-w-lg text-base leading-relaxed text-bone/60 md:text-lg">
+          Join the waitlist for early access to Synfluencers.<br />
+          Talent agency, brand deals, and the back-office — all in one place.
         </p>
 
         <button
@@ -211,7 +197,33 @@
           <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
         </button>
 
-        <p class="hero-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
+        <!-- App store / Play store badges. Hrefs are placeholders until
+             the app ships — easy swap. -->
+        <div class="app-badges mt-12" aria-label="Download the app">
+          <div class="app-badges-divider">
+            <span class="line"></span>
+            <span class="label">Or grab the app</span>
+            <span class="line"></span>
+          </div>
+          <div class="app-badges-row">
+            <a href="#" class="app-badge" aria-label="Download on the App Store">
+              <i class="fa-brands fa-apple"></i>
+              <span class="app-badge-meta">
+                <span class="app-badge-tiny">Download on the</span>
+                <span class="app-badge-big">App Store</span>
+              </span>
+            </a>
+            <a href="#" class="app-badge" aria-label="Get it on Google Play">
+              <i class="fa-brands fa-google-play"></i>
+              <span class="app-badge-meta">
+                <span class="app-badge-tiny">Get it on</span>
+                <span class="app-badge-big">Google Play</span>
+              </span>
+            </a>
+          </div>
+        </div>
+
+        <p class="hero-tagline mt-12 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
           Sync · Influence · Dominate
         </p>
 

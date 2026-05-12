@@ -89,6 +89,26 @@
   })();
 
   /* ─────────────────────────────────────────────────────────
+     -1. STICKY TOP NAV
+         Adds .scrolled to #topnav once the user has scrolled away
+         from the very top, so the nav can tighten + show its red
+         hairline divider. rAF-throttled.
+  ──────────────────────────────────────────────────────── */
+  (function topnavScroll() {
+    const nav = $('#topnav');
+    if (!nav) return;
+    let pending = false;
+    function update() {
+      pending = false;
+      nav.classList.toggle('scrolled', window.scrollY > 12);
+    }
+    window.addEventListener('scroll', () => {
+      if (!pending) { pending = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    update();
+  })();
+
+  /* ─────────────────────────────────────────────────────────
      0.  MOBILE APP-INSTALL BANNER
          Show on small viewports unless the user has dismissed it
          before. Auto-targets the right store based on UA. We don't
