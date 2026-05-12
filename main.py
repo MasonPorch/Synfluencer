@@ -695,31 +695,121 @@ def fmt_message(m: DMMessage) -> dict:
             "created_at": m.created_at.isoformat()}
 
 # ══════════════════════════════════════════════
-# EMAIL  (stdlib smtplib — no extra deps required)
+# EMAIL
 # ══════════════════════════════════════════════
-# Configure these env vars in your deploy (Railway, .env, etc.):
-#   SMTP_HOST           e.g. smtp.gmail.com / smtp.sendgrid.net / smtp.resend.com
-#   SMTP_PORT           587 (STARTTLS) or 465 (SSL). default 587.
-#   SMTP_USER           login (often the same as the from address; "apikey" for SendGrid)
-#   SMTP_PASS           app password / API key
-#   SMTP_FROM           visible from address (e.g. hi@synfluencer.app)
-#   SMTP_FROM_NAME      visible from name (default "Synfluencer")
-#   NOTIFY_EMAIL        comma-separated list to ping when someone signs up
+# Two backends, picked at runtime:
+#
+#   1. Resend HTTPS API  (preferred — set  RESEND_API_KEY=re_xxx)
+#      Uses httpx to POST https://api.resend.com/emails. Goes over 443,
+#      never blocked by cloud egress firewalls. Gives clear JSON errors.
+#      This is what we recommend on Railway / Render / Fly / Vercel.
+#
+#   2. Generic SMTP  (fallback — set SMTP_HOST + SMTP_USER + SMTP_PASS)
+#      Works with any provider (Resend, SendGrid, Gmail, Mailgun, ...).
+#      Some hosts get flaky on outbound 587/465; the API path above
+#      avoids that whole class of problem.
+#
+# Common env vars (both backends):
+#   SMTP_FROM           visible from address  ("info@synfluencer.org")
+#   SMTP_FROM_NAME      visible from name      (default "Synfluencer")
+#   NOTIFY_EMAIL        comma-separated list to ping on every signup
 #                       (defaults to SMTP_FROM if unset)
-# If SMTP_HOST is empty, email sending is silently disabled — the API still
-# saves the signup so you don't lose anyone while the SMTP is being wired.
+#
+# If neither backend is configured, send_email() is a no-op that logs a
+# warning — the signup still saves to the DB so we don't lose anyone.
 import smtplib, ssl, logging, html as html_mod
 from email.message import EmailMessage
 
-SMTP_HOST      = os.environ.get("SMTP_HOST", "")
+# ── Resend HTTPS API ─────────────────────────────────────────────
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+RESEND_API_URL = "https://api.resend.com/emails"
+
+# ── SMTP fallback ────────────────────────────────────────────────
+SMTP_HOST      = os.environ.get("SMTP_HOST", "").strip()
 SMTP_PORT      = int(os.environ.get("SMTP_PORT", "587"))
-SMTP_USER      = os.environ.get("SMTP_USER", "")
-SMTP_PASS      = os.environ.get("SMTP_PASS", "")
-SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER)
-SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Sinfluencers")
-NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM)
+SMTP_USER      = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASS      = os.environ.get("SMTP_PASS", "").strip()
+
+# ── Sender identity (both backends) ──────────────────────────────
+SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER or "").strip()
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencer").strip()
+NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM).strip()
 
 email_log = logging.getLogger("synfluencer.email")
+# Make sure our logger emits at INFO even when the root logger is set higher.
+# This is what makes the structured per-send log lines actually show up on
+# Railway / stdout — otherwise FastAPI's default config suppresses them.
+if not email_log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s [%(name)s] %(levelname)s: %(message)s"))
+    email_log.addHandler(_h)
+email_log.setLevel(logging.INFO)
+email_log.propagate = False
+
+
+def _email_backend() -> str:
+    """Pick the backend at call time, not at import time, so an admin
+    rotating env vars without a restart still works."""
+    if RESEND_API_KEY:
+        return "resend_http"
+    if SMTP_HOST and SMTP_USER and SMTP_PASS:
+        return "smtp"
+    return "disabled"
+
+
+def _format_from() -> str:
+    """RFC-5322 `Name <addr>` header. Required by Resend."""
+    if not SMTP_FROM:
+        return ""
+    return f"{SMTP_FROM_NAME} <{SMTP_FROM}>" if SMTP_FROM_NAME else SMTP_FROM
+
+
+def _send_via_resend_api(to: str, subject: str, html_body: str, text_body: str) -> dict:
+    """POST to Resend's HTTPS API. Returns a structured result dict —
+    ALWAYS, even on failure. Caller logs it. We don't raise."""
+    if not SMTP_FROM:
+        return {"ok": False, "backend": "resend_http",
+                "error": "SMTP_FROM (sender address) not configured"}
+    payload = {
+        "from": _format_from(),
+        "to": [to],
+        "subject": subject,
+        "html": html_body,
+    }
+    if text_body:
+        payload["text"] = text_body
+    headers = {
+        "Authorization": f"Bearer {RESEND_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    try:
+        with httpx.Client(timeout=15.0) as c:
+            r = c.post(RESEND_API_URL, headers=headers, json=payload)
+        # Resend returns 200 + {"id": "..."} on success.
+        # On error: 4xx/5xx + {"statusCode": NNN, "name": "...", "message": "..."}
+        if r.status_code // 100 == 2:
+            try:
+                data = r.json()
+            except Exception:
+                data = {}
+            return {"ok": True, "backend": "resend_http",
+                    "provider_id": data.get("id", ""),
+                    "status": r.status_code}
+        # Try to surface the provider's error message
+        try:
+            body = r.json()
+            msg = body.get("message") or body.get("name") or r.text[:200]
+        except Exception:
+            msg = r.text[:200]
+        return {"ok": False, "backend": "resend_http",
+                "status": r.status_code, "error": msg}
+    except httpx.RequestError as e:
+        return {"ok": False, "backend": "resend_http",
+                "error": f"network: {type(e).__name__}: {e}"}
+    except Exception as e:
+        return {"ok": False, "backend": "resend_http",
+                "error": f"{type(e).__name__}: {e}"}
+
 
 def _smtp_connect():
     """Open an SMTP connection — STARTTLS on 587, SMTPS on 465."""
@@ -735,24 +825,110 @@ def _smtp_connect():
         s.login(SMTP_USER, SMTP_PASS)
     return s
 
-def send_email(to: str, subject: str, html_body: str, text_body: str = "") -> bool:
-    """Send an HTML email (with text fallback). Returns True on success."""
+
+def _send_via_smtp(to: str, subject: str, html_body: str, text_body: str) -> dict:
+    """Send via stdlib smtplib. Returns same shape as _send_via_resend_api."""
     if not SMTP_HOST or not SMTP_FROM:
-        email_log.warning("SMTP not configured; skipping send to %s", to)
-        return False
+        return {"ok": False, "backend": "smtp",
+                "error": "SMTP_HOST and/or SMTP_FROM not configured"}
     msg = EmailMessage()
-    msg["From"]    = f"{SMTP_FROM_NAME} <{SMTP_FROM}>"
+    msg["From"]    = _format_from()
     msg["To"]      = to
     msg["Subject"] = subject
-    msg.set_content(text_body or "Open this email in an HTML-capable client to view it.")
+    msg.set_content(text_body or "Open this email in an HTML-capable client.")
     msg.add_alternative(html_body, subtype="html")
     try:
         with _smtp_connect() as s:
             s.send_message(msg)
-        return True
+        return {"ok": True, "backend": "smtp"}
+    except smtplib.SMTPAuthenticationError as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"auth: {e.smtp_code} {e.smtp_error!r}"}
+    except smtplib.SMTPSenderRefused as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"sender refused (domain not verified?): {e.smtp_code} {e.smtp_error!r}"}
+    except smtplib.SMTPRecipientsRefused as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"recipient refused: {e.recipients!r}"}
+    except smtplib.SMTPResponseException as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"smtp {e.smtp_code}: {e.smtp_error!r}"}
+    except (TimeoutError, OSError) as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"network: {type(e).__name__}: {e}"}
     except Exception as e:
-        email_log.exception("send_email failed for %s: %s", to, e)
+        return {"ok": False, "backend": "smtp",
+                "error": f"{type(e).__name__}: {e}"}
+
+
+def send_email(to: str, subject: str, html_body: str, text_body: str = "") -> bool:
+    """Send an HTML email. Tries Resend HTTPS API first, falls back to SMTP.
+
+    Returns True if any backend accepted the message. Logs a structured
+    one-liner with the backend used and outcome so Railway logs make the
+    failure mode obvious. Never raises."""
+    backend = _email_backend()
+    if backend == "disabled":
+        email_log.warning("send_email skip to=%s reason=no_backend_configured "
+                          "(set RESEND_API_KEY or SMTP_HOST+USER+PASS)", to)
         return False
+
+    # Primary path
+    if backend == "resend_http":
+        result = _send_via_resend_api(to, subject, html_body, text_body)
+        if result.get("ok"):
+            email_log.info("send_email ok to=%s backend=resend_http id=%s",
+                           to, result.get("provider_id", ""))
+            return True
+        # Fall back to SMTP if it's set up — sometimes the API key is wrong
+        # but the SMTP creds aren't, or vice versa.
+        if SMTP_HOST and SMTP_USER and SMTP_PASS:
+            email_log.warning("send_email fallback to=%s resend_http_err=%s",
+                              to, result.get("error"))
+            smtp_result = _send_via_smtp(to, subject, html_body, text_body)
+            if smtp_result.get("ok"):
+                email_log.info("send_email ok to=%s backend=smtp (fallback)", to)
+                return True
+            email_log.error("send_email FAIL to=%s resend_http=%s smtp=%s",
+                            to, result.get("error"), smtp_result.get("error"))
+            return False
+        email_log.error("send_email FAIL to=%s backend=resend_http error=%s",
+                        to, result.get("error"))
+        return False
+
+    # SMTP-only path
+    result = _send_via_smtp(to, subject, html_body, text_body)
+    if result.get("ok"):
+        email_log.info("send_email ok to=%s backend=smtp", to)
+        return True
+    email_log.error("send_email FAIL to=%s backend=smtp error=%s",
+                    to, result.get("error"))
+    return False
+
+
+def email_status() -> dict:
+    """Inspectable snapshot of the email config — used by /api/admin/email/diag.
+    Never returns secrets, just whether they're present."""
+    def mask(v: str, keep: int = 4) -> str:
+        if not v:
+            return ""
+        if len(v) <= keep:
+            return "*" * len(v)
+        return v[:keep] + "*" * (len(v) - keep)
+    return {
+        "backend": _email_backend(),
+        "from_address": SMTP_FROM,
+        "from_name": SMTP_FROM_NAME,
+        "from_header": _format_from(),
+        "notify_targets": [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()],
+        "resend_api_key_present": bool(RESEND_API_KEY),
+        "resend_api_key_preview": mask(RESEND_API_KEY, 6) if RESEND_API_KEY else "",
+        "smtp_host": SMTP_HOST,
+        "smtp_port": SMTP_PORT,
+        "smtp_user": SMTP_USER,
+        "smtp_pass_present": bool(SMTP_PASS),
+        "smtp_pass_len": len(SMTP_PASS),
+    }
 
 def _confirmation_html(name: str) -> str:
     """Stylish dark/red HTML confirmation matching the landing page."""
@@ -855,6 +1031,21 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 @app.on_event("startup")
 def startup():
+    # Log email config the moment we boot so Railway startup logs make
+    # any misconfiguration obvious. No secrets — just presence flags.
+    _es = email_status()
+    email_log.info(
+        "boot email_config backend=%s from=%r notify=%s resend_key=%s "
+        "smtp_host=%s smtp_port=%s smtp_user=%r smtp_pass_len=%s",
+        _es["backend"], _es["from_header"] or "(none)", _es["notify_targets"],
+        "set" if _es["resend_api_key_present"] else "MISSING",
+        _es["smtp_host"] or "(none)", _es["smtp_port"],
+        _es["smtp_user"] or "(none)", _es["smtp_pass_len"],
+    )
+    if _es["backend"] == "disabled":
+        email_log.warning("boot email_config NO BACKEND — signups will save "
+                          "to DB but no emails will be sent. Set RESEND_API_KEY.")
+
     # Create any brand-new tables
     Base.metadata.create_all(bind=engine)
 
@@ -1241,6 +1432,89 @@ def waitlist_admin_stats(request: Request, db: Session = Depends(get_db)):
         "last_7d":  last_7d,
         "by_source": {k: v for k, v in by_source.items()},
     }
+
+
+# ══════════════════════════════════════════════
+# EMAIL ADMIN  (diag + test-send)
+# ══════════════════════════════════════════════
+# These let you debug a busted email pipeline from outside the box —
+# no need to ssh into Railway / read live logs.
+#
+#   GET  /api/admin/email/diag        — what's configured (no secrets)
+#   POST /api/admin/email/test        — body: {"to": "you@gmail.com"}
+#                                        triggers a real send, returns
+#                                        backend + provider response
+#
+# Both honour ADMIN_TOKEN exactly like the other /api/admin/* endpoints.
+
+@app.get("/api/admin/email/diag")
+def email_diag(request: Request):
+    """What's wired up right now? Returns presence flags, not secrets."""
+    _check_admin_token(request)
+    s = email_status()
+    # quick hints — surfaces the obvious misconfigs as a friendly checklist
+    hints = []
+    if s["backend"] == "disabled":
+        hints.append("No backend configured. Set RESEND_API_KEY (preferred) "
+                     "OR all of SMTP_HOST + SMTP_USER + SMTP_PASS.")
+    if not s["from_address"]:
+        hints.append("SMTP_FROM is empty — set it to a verified sender "
+                     "(e.g. info@synfluencer.org).")
+    if s["backend"] == "resend_http" and s["from_address"]:
+        domain = s["from_address"].split("@")[-1] if "@" in s["from_address"] else ""
+        if domain:
+            hints.append(f"Verify the sending domain '{domain}' in Resend → "
+                         "Domains. Unverified domains get 403 on every send.")
+    if s["backend"] == "smtp" and s["smtp_user"] and s["smtp_user"].lower() not in ("apikey", "resend") and "@" not in s["smtp_user"]:
+        hints.append("SMTP_USER looks odd. For Resend it should be literally "
+                     "'resend'. For SendGrid it should be 'apikey'.")
+    return {**s, "hints": hints}
+
+
+class _EmailTestReq(BaseModel):
+    to: EmailStr
+
+
+@app.post("/api/admin/email/test")
+def email_test(req: _EmailTestReq, request: Request):
+    """Send a real email through the actual pipeline. Returns the same
+    structured result that send_email() logs. Use this to debug from
+    `curl` / Postman without poking at production data."""
+    _check_admin_token(request)
+    backend = _email_backend()
+    if backend == "disabled":
+        raise HTTPException(503, detail={
+            "ok": False,
+            "error": "no email backend configured",
+            "config": email_status(),
+        })
+    # Run the same code path send_email() uses, but capture the
+    # structured result for the HTTP response.
+    if backend == "resend_http":
+        result = _send_via_resend_api(
+            to=req.to, subject="Synfluencer email test ✦",
+            html_body="<p style='font:14px Inter,sans-serif'>If you can read this, "
+                     "<b>email is working end-to-end</b>. Backend: Resend HTTPS API.</p>",
+            text_body="If you can read this, email is working. Backend: Resend HTTPS API.",
+        )
+        # Fall back to SMTP if the API failed and SMTP is configured
+        if not result.get("ok") and SMTP_HOST and SMTP_USER and SMTP_PASS:
+            smtp_result = _send_via_smtp(
+                to=req.to, subject="Synfluencer email test ✦",
+                html_body="<p>email is working — via SMTP fallback.</p>",
+                text_body="email is working — via SMTP fallback.",
+            )
+            return {"primary": result, "fallback": smtp_result, "config": email_status()}
+        return {"primary": result, "fallback": None, "config": email_status()}
+    # SMTP-only path
+    result = _send_via_smtp(
+        to=req.to, subject="Synfluencer email test ✦",
+        html_body="<p style='font:14px Inter,sans-serif'>If you can read this, "
+                 "<b>email is working end-to-end</b>. Backend: SMTP.</p>",
+        text_body="If you can read this, email is working. Backend: SMTP.",
+    )
+    return {"primary": result, "fallback": None, "config": email_status()}
+
 
 # ══════════════════════════════════════════════
 # AUTH
