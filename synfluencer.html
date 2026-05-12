@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Synfluencers — Sync. Influence. Dominate.</title>
+    <title>Synfluencer — Sync. Influence. Dominate.</title>
     <meta
       name="description"
       content="The social platform for creators, influencers, and the communities behind them."
@@ -56,70 +56,153 @@
     <meta name="theme-color" content="#050505" />
   </head>
   <body class="bg-ink text-bone antialiased overflow-x-hidden">
-    <!-- ── MORPHING CTA ───────────────────────────────────────────────
-         Starts life as a thin neon-red progress bar pinned to the top
-         edge, filling in sync with the video. When the video ends, the
-         element MORPHS in place — drops to the center of the screen and
-         re-shapes into the premium "Join the waitlist" button. One DOM
-         node, one continuous transition, no crossfade. ──────────────── -->
-    <button
-      id="morphCTA"
-      class="morph-cta group"
-      data-open-modal
-      aria-label="Loading"
-      tabindex="-1"
-    >
-      <span id="progressFill" class="morph-fill"></span>
-      <span class="morph-label">
-        <span>Join the Waitlist</span>
-        <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
-      </span>
-    </button>
+    <!-- ══════════════════════════════════════════════════════════════
+         CINEMATIC LOADER  (~4 s, then fades out into the hero below)
+         Layers, back to front:
+           1. faint background grid + scanline sweep
+           2. orbital particle ring around the logo
+           3. SVG progress ring that fills from 0% → 100% as JS ticks
+           4. concentric pulse rings expanding outward
+           5. SYNFLUENCER wordmark with neon red text-shadow + pulse
+           6. progress bar + counter below
+           7. tagline fades in last
+         ════════════════════════════════════════════════════════════ -->
+    <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
+      <!-- Background scanline (sweeps top to bottom once on mount) -->
+      <div class="loader-scanline pointer-events-none absolute inset-x-0"></div>
 
-    <!-- ── HEADER: centered SYNFLUENCER wordmark + tagline; tiny Login
-         pinned top-right. Minimal, fades in just after the page mounts. -->
-    <header id="topbar" class="topbar fixed inset-x-0 top-5 z-30 px-6 md:top-7 md:px-10">
-      <div class="relative mx-auto flex max-w-7xl items-start justify-center">
-        <a href="#" class="flex flex-col items-center text-center" aria-label="Synfluencer home">
-          <span class="font-display text-xl font-black italic leading-none tracking-[0.18em] text-bone drop-shadow-[0_2px_18px_rgba(0,0,0,0.85)] md:text-2xl">
+      <!-- Stage: rings + particles + logo all centered on one another -->
+      <div class="loader-stage relative flex h-[300px] w-[300px] items-center justify-center md:h-[360px] md:w-[360px]">
+
+        <!-- Expanding pulse rings (CSS) -->
+        <span class="loader-pulse" style="animation-delay:0s"></span>
+        <span class="loader-pulse" style="animation-delay:0.9s"></span>
+        <span class="loader-pulse" style="animation-delay:1.8s"></span>
+
+        <!-- Orbital particles — small dots positioned by --angle / --r -->
+        <div class="loader-particles">
+          <span style="--a:15deg;  --r:140px; --d:0.10s; --s:1.6s"></span>
+          <span style="--a:65deg;  --r:130px; --d:0.25s; --s:1.9s"></span>
+          <span style="--a:120deg; --r:140px; --d:0.50s; --s:2.1s"></span>
+          <span style="--a:165deg; --r:125px; --d:0.40s; --s:1.7s"></span>
+          <span style="--a:215deg; --r:135px; --d:0.70s; --s:2.3s"></span>
+          <span style="--a:260deg; --r:130px; --d:0.20s; --s:1.8s"></span>
+          <span style="--a:305deg; --r:140px; --d:0.55s; --s:2.0s"></span>
+          <span style="--a:345deg; --r:125px; --d:0.80s; --s:1.7s"></span>
+        </div>
+
+        <!-- SVG rings: faint background + animated progress arc + glow -->
+        <svg class="loader-rings absolute inset-0 -rotate-90" viewBox="0 0 360 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%"   stop-color="#ff0033"/>
+              <stop offset="55%"  stop-color="#ff1744"/>
+              <stop offset="100%" stop-color="#5a0014"/>
+            </linearGradient>
+            <filter id="ringGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="3.2"/>
+              <feMerge>
+                <feMergeNode/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Faint track -->
+          <circle cx="180" cy="180" r="165" fill="none"
+                  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+          <!-- Tick marks every 30° -->
+          <g stroke="rgba(255,0,51,0.30)" stroke-width="1.2" stroke-linecap="round">
+            <line x1="180" y1="6"   x2="180" y2="14"/>
+            <line x1="180" y1="346" x2="180" y2="354"/>
+            <line x1="6"   y1="180" x2="14"  y2="180"/>
+            <line x1="346" y1="180" x2="354" y2="180"/>
+          </g>
+          <!-- Progress arc — circumference = 2π·165 ≈ 1036.726 -->
+          <circle id="loaderRing" cx="180" cy="180" r="165" fill="none"
+                  stroke="url(#ringGrad)" stroke-width="2" stroke-linecap="round"
+                  filter="url(#ringGlow)"
+                  stroke-dasharray="1036.726" stroke-dashoffset="1036.726"/>
+        </svg>
+
+        <!-- Logo (always above everything in the stage) -->
+        <div class="relative z-10 text-center">
+          <h1 class="loader-logo font-display text-[clamp(1.6rem,5.5vw,2.5rem)] font-black italic tracking-[0.22em]">
             SYN<span class="text-blood">FLUENCER</span>
-          </span>
-          <span class="mt-2 font-mono text-[9px] uppercase tracking-[0.45em] text-bone/45 md:text-[10px]">
-            Sync. Influence. Dominate.
-          </span>
-        </a>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="loader-bar mt-12 h-px w-64 overflow-hidden rounded-full bg-bone/10 md:mt-14 md:w-80">
+        <div id="loaderFill" class="loader-fill h-full" style="width:0%"></div>
+      </div>
+
+      <!-- Counter -->
+      <div class="loader-pct mt-4 flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/45">
+        <span id="loaderPct">0%</span>
+        <span class="text-bone/20">/</span>
+        <span class="text-bone/35">Initialising</span>
+      </div>
+
+      <!-- Tagline (fades in around 1.4 s in) -->
+      <div class="loader-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/35 md:mt-20 md:text-[11px]">
+        Sync. Influence. Dominate.
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         HERO — the actual waitlist landing.
+         Hidden under the loader on first paint, fades + scales in once
+         the loader signals .reveal.
+         ════════════════════════════════════════════════════════════ -->
+    <main id="hero" class="hero fixed inset-0 z-0 flex flex-col items-center justify-center px-6 text-center">
+      <!-- Top bar: brand + Login -->
+      <header class="hero-topbar absolute inset-x-0 top-5 z-10 flex items-center justify-between px-6 md:top-7 md:px-10">
+        <span class="font-display text-sm font-black italic tracking-[0.18em] text-bone md:text-base">
+          SYN<span class="text-blood">FLUENCER</span>
+        </span>
         <a
           href="#"
           id="loginLink"
-          class="absolute right-0 top-0.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-bone/55 transition hover:text-blood md:text-[11px]"
+          class="text-[10px] font-semibold uppercase tracking-[0.3em] text-bone/55 transition hover:text-blood md:text-[11px]"
         >
           Login
         </a>
+      </header>
+
+      <!-- Subtle radial backdrop glow behind the headline -->
+      <div aria-hidden="true" class="hero-glow pointer-events-none absolute inset-0"></div>
+
+      <!-- Pre-title chip -->
+      <div class="hero-chip mb-7 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/5 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-blood">
+        <i class="fa-solid fa-bolt text-[9px]"></i>
+        Founders Cohort · Early Access
       </div>
-    </header>
 
-    <!-- ── HERO: full-screen autoplay video. Plays once and freezes on
-         the last frame — no loop, no jarring black flash. ─────────── -->
-    <main class="relative min-h-dvh overflow-hidden bg-ink">
-      <video
-        id="introVideo"
-        class="absolute inset-0 h-full w-full object-contain"
-        autoplay
-        muted
-        playsinline
-        preload="auto"
+      <!-- Headline -->
+      <h1 class="hero-headline font-display font-black italic leading-[0.85] tracking-tight text-[clamp(5rem,17vw,11.5rem)]">
+        Be <span class="hero-first text-blood">First</span>.
+      </h1>
+
+      <!-- Sub -->
+      <p class="hero-sub mt-6 max-w-md text-base leading-relaxed text-bone/55 md:text-lg">
+        Join the waitlist for early access to Synfluencer.
+      </p>
+
+      <!-- CTA -->
+      <button
+        id="ctaBtn"
+        data-open-modal
+        class="cta-glow group mt-10 inline-flex items-center gap-3 rounded-full px-10 py-5 text-sm font-semibold uppercase tracking-[0.22em] text-white"
       >
-        <source src="/assets/intro.mp4" type="video/mp4" />
-        Your browser doesn't support HTML5 video.
-      </video>
+        <span>Join the Waitlist</span>
+        <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i>
+      </button>
 
-      <!-- Soft vignette anchored at the center — only fades in after the
-           video ends, so the morphed button reads against any frame. -->
-      <div
-        id="ctaVignette"
-        aria-hidden="true"
-        class="cta-vignette pointer-events-none absolute inset-0"
-      ></div>
+      <!-- Bottom tagline -->
+      <p class="hero-tagline mt-14 font-mono text-[10px] uppercase tracking-[0.5em] text-bone/30 md:text-[11px]">
+        Sync · Influence · Dominate
+      </p>
     </main>
 
     <!-- ── WAITLIST MODAL ───────────────────────────────────────────── -->
@@ -150,7 +233,7 @@
             <input
               id="wlName"
               type="text"
-              placeholder="Your name"
+              placeholder="Full name"
               autocomplete="name"
               class="modal-input"
             />
@@ -165,7 +248,7 @@
             <input
               id="wlHandle"
               type="text"
-              placeholder="@instagram or @tiktok (optional)"
+              placeholder="@instagram or @tiktok"
               autocomplete="off"
               class="modal-input"
             />
@@ -194,7 +277,7 @@
               id="wlSubmit"
               class="cta-glow group mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white"
             >
-              <span>Join the waitlist</span>
+              <span>Submit</span>
               <i class="fa-solid fa-arrow-right transition group-hover:translate-x-0.5"></i>
             </button>
           </form>
