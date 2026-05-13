@@ -156,9 +156,13 @@
   const PROFILE_KEY = 'synfluencer:profile';
 
   const DEFAULT_PROFILE = {
-    name:   '',                 // shown above posts; falls back to 'You'
-    handle: '',                 // shown as @handle; falls back to '@you'
-    bio:    '',                 // shown on profile view
+    name:     '',  // shown above posts; falls back to 'You'
+    handle:   '',  // shown as @handle; falls back to '@you'
+    bio:      '',  // shown on profile view
+    location: '',  // optional, e.g. "Miami, FL"
+    website:  '',  // optional URL; rendered as a link
+    avatar:   '',  // DataURL or empty (falls back to gradient + letter)
+    cover:    '',  // DataURL or empty (falls back to red gradient cover)
   };
 
   const TINTS = [
@@ -174,7 +178,16 @@
     try {
       const raw = localStorage.getItem(POSTS_KEY);
       const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
+      if (!Array.isArray(arr)) return [];
+      // Migration: pre-carousel posts had `image: 'data:...'`. Convert
+      // to the new media[] shape so a single render path handles both.
+      return arr.map((p) => {
+        if (Array.isArray(p.media)) return p;
+        const media = [];
+        if (p.image) media.push({ type: 'image', src: p.image });
+        const { image, ...rest } = p;
+        return { ...rest, media, reposted: !!p.reposted, reposts: p.reposts || 0 };
+      });
     } catch (_) { return []; }
   }
   function savePosts(arr) {
@@ -224,7 +237,10 @@
     return li;
   }
 
-  // Build a single post card from a post object
+  // Build a single post card. Handles:
+  //   - posts with 0 media (text-only)         → .post-media-text
+  //   - posts with 1+ images / 1 video         → .post-carousel
+  //   - liked / saved / reposted UI state
   function renderPost(p, idx) {
     const tpl = $('#postTpl');
     if (!tpl) return null;
@@ -233,30 +249,44 @@
     const tint = TINTS[idx % TINTS.length];
 
     const av = node.querySelector('.post-avatar');
-    av.textContent = profileLetter();
-    av.style.background = tint;
+    if (profile.avatar) {
+      av.textContent = '';
+      av.style.backgroundImage = `url(${profile.avatar})`;
+      av.style.backgroundSize = 'cover';
+      av.style.backgroundPosition = 'center';
+    } else {
+      av.textContent = profileLetter();
+      av.style.background = tint;
+    }
 
     node.querySelector('.post-name').textContent   = profileName();
     node.querySelector('.post-handle').textContent = profileHandle();
     node.querySelector('.post-time').textContent   = relTime(p.createdAt || Date.now());
 
-    const media = node.querySelector('.post-media');
-    if (p.image) {
-      media.style.background = '#050505';
-      const img = document.createElement('img');
-      img.src = p.image;
-      img.alt = '';
-      media.insertBefore(img, media.firstChild);
-      // Hide the gradient label when there's a real image
-      node.querySelector('.post-media-label').style.display = 'none';
+    // Build carousel OR text-only body
+    const carousel = node.querySelector('.post-carousel');
+    const textBody = node.querySelector('.post-media-text');
+    const media    = Array.isArray(p.media) ? p.media : [];
+    if (media.length) {
+      textBody.classList.add('hidden');
+      carousel.classList.remove('hidden');
+      buildCarousel(carousel, media);
     } else {
-      media.style.background = tint;
-      node.querySelector('.post-media-label').textContent = p.text || '';
+      // Text-only post — hide the carousel area, show the body text
+      carousel.classList.add('hidden');
+      textBody.classList.remove('hidden');
+      textBody.textContent = p.text || '';
+      // Caption row would be redundant for text-only — hide it.
+      node.querySelector('.post-caption').classList.add('hidden');
     }
 
+    // Counts
     const nums = node.querySelectorAll('.num');
     nums[0].textContent = fmtCount(p.likes || 0);
     nums[1].textContent = fmtCount((p.comments || []).length);
+    nums[2].textContent = fmtCount(p.reposts || 0);
+
+    // Active states
     if (p.liked) {
       const lb = node.querySelector('.post-action.like');
       lb.classList.add('liked');
@@ -267,14 +297,79 @@
       sb.classList.add('saved');
       sb.querySelector('i').className = 'fa-solid fa-bookmark';
     }
+    if (p.reposted) {
+      node.querySelector('.post-action.repost').classList.add('reposted');
+    }
 
     node.querySelector('.post-caption-name').textContent = profileName();
-    node.querySelector('.post-caption-text').textContent = ' ' + (p.text || '');
+    node.querySelector('.post-caption-text').textContent = media.length ? (' ' + (p.text || '')) : '';
 
     const list = node.querySelector('.comment-list');
     list.innerHTML = '';
     (p.comments || []).forEach((c) => list.appendChild(makeCommentLi(c)));
     return node;
+  }
+
+  // Build the carousel for a post — fills slides + dots + arrow visibility.
+  function buildCarousel(carouselEl, media) {
+    const track = carouselEl.querySelector('.post-carousel-track');
+    const dots  = carouselEl.querySelector('.post-carousel-dots');
+    const prev  = carouselEl.querySelector('.post-carousel-arrow.prev');
+    const next  = carouselEl.querySelector('.post-carousel-arrow.next');
+    const count = carouselEl.querySelector('.post-carousel-count');
+    track.innerHTML = '';
+    dots.innerHTML  = '';
+    media.forEach((m, i) => {
+      const slide = document.createElement('div');
+      slide.className = 'post-carousel-slide';
+      if (m.type === 'video') {
+        const v = document.createElement('video');
+        v.src = m.src;
+        v.controls = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        slide.appendChild(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = m.src; img.alt = '';
+        img.loading = 'lazy';
+        slide.appendChild(img);
+      }
+      track.appendChild(slide);
+
+      const dot = document.createElement('span');
+      dot.className = 'dot' + (i === 0 ? ' active' : '');
+      dots.appendChild(dot);
+    });
+    // Arrows + count only show for multi-item carousels
+    if (media.length <= 1) {
+      prev.classList.add('hidden');
+      next.classList.add('hidden');
+      count.classList.add('hidden');
+      dots.style.display = 'none';
+    } else {
+      prev.classList.remove('hidden');
+      next.classList.remove('hidden');
+      count.classList.remove('hidden');
+      count.textContent = `1 / ${media.length}`;
+      dots.style.display = '';
+    }
+    carouselEl.dataset.idx = '0';
+    carouselEl.dataset.len = String(media.length);
+  }
+  // Snap carousel to a given index (0-based)
+  function carouselGoto(carouselEl, idx) {
+    const len  = parseInt(carouselEl.dataset.len, 10) || 0;
+    if (!len) return;
+    const i = Math.max(0, Math.min(len - 1, idx));
+    carouselEl.dataset.idx = String(i);
+    const track = carouselEl.querySelector('.post-carousel-track');
+    track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
+    carouselEl.querySelectorAll('.post-carousel-dots .dot').forEach((d, j) => {
+      d.classList.toggle('active', j === i);
+    });
+    const count = carouselEl.querySelector('.post-carousel-count');
+    if (count) count.textContent = `${i + 1} / ${len}`;
   }
 
   function renderEmptyFeed() {
@@ -372,14 +467,35 @@
       }
       const moreBtn = e.target.closest('.post-more');
       if (moreBtn) {
-        // Lightweight options: delete your own post
         if (confirm('Delete this post?')) {
           posts = posts.filter((x) => x.id !== id);
           savePosts(posts);
           renderFeed();
           updateProfileStats();
+          renderProfileGrid();
           showToast('Post deleted');
         }
+        return;
+      }
+
+      const repostBtn = e.target.closest('.post-action.repost');
+      if (repostBtn) {
+        p.reposted = !p.reposted;
+        p.reposts  = Math.max(0, (p.reposts || 0) + (p.reposted ? 1 : -1));
+        repostBtn.classList.toggle('reposted', p.reposted);
+        repostBtn.querySelector('.num').textContent = fmtCount(p.reposts);
+        savePosts(posts);
+        showToast(p.reposted ? 'Reposted' : 'Repost removed');
+        return;
+      }
+
+      // Carousel navigation arrows
+      const arrowPrev = e.target.closest('.post-carousel-arrow.prev');
+      const arrowNext = e.target.closest('.post-carousel-arrow.next');
+      if (arrowPrev || arrowNext) {
+        const carousel = (arrowPrev || arrowNext).closest('.post-carousel');
+        const cur = parseInt(carousel.dataset.idx || '0', 10);
+        carouselGoto(carousel, cur + (arrowNext ? 1 : -1));
         return;
       }
     });
@@ -524,7 +640,14 @@
     document.head.appendChild(s);
   })();
 
-  // ── Create-post modal (writes to localStorage) ──────────
+  // ── Create-post modal: text + up to 8 images + 1 video ──
+  //   Photos are accepted as image/* and stored as DataURLs.
+  //   Video is accepted as video/* but capped at ~10 MB to keep
+  //   localStorage from blowing past its quota.
+  const MAX_PHOTOS    = 8;
+  const VIDEO_MAX_MB  = 10;
+  let pendingMedia = []; // { type: 'image'|'video', src: 'data:...' }
+
   function openCreatePost() {
     const modal = $('#postModal');
     if (!modal) return;
@@ -540,58 +663,132 @@
     modal.classList.add('hidden');
     document.body.style.overflow = '';
     $('#createPostForm')?.reset();
-    $('#postPreview')?.classList.add('hidden');
-    const img = $('#postPreviewImg');
-    if (img) img.src = '';
+    pendingMedia = [];
+    renderCreatePreview();
+  }
+  function renderCreatePreview() {
+    const host = $('#postPreview');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!pendingMedia.length) {
+      host.classList.add('hidden');
+      return;
+    }
+    host.classList.remove('hidden');
+    pendingMedia.forEach((m, i) => {
+      const tile = document.createElement('div');
+      tile.className = 'post-preview-tile';
+      if (m.type === 'video') {
+        const v = document.createElement('video');
+        v.src = m.src; v.muted = true; v.playsInline = true;
+        tile.appendChild(v);
+        const badge = document.createElement('span');
+        badge.className = 'video-badge';
+        badge.innerHTML = '<i class="fa-solid fa-play"></i>';
+        tile.appendChild(badge);
+      } else {
+        const img = document.createElement('img');
+        img.src = m.src; img.alt = '';
+        tile.appendChild(img);
+      }
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'Remove');
+      rm.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      rm.addEventListener('click', () => {
+        pendingMedia.splice(i, 1);
+        renderCreatePreview();
+      });
+      tile.appendChild(rm);
+      host.appendChild(tile);
+    });
+  }
+
+  function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload  = () => resolve(String(r.result));
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
   }
 
   (function createPostModal() {
     const modal = $('#postModal');
     if (!modal) return;
-    const form  = $('#createPostForm');
-    const text  = $('#postText');
-    const file  = $('#postImage');
-    const prev  = $('#postPreview');
-    const prevImg = $('#postPreviewImg');
-    const prevClr = $('#postPreviewClear');
+    const form    = $('#createPostForm');
+    const text    = $('#postText');
+    const photos  = $('#postImages');
+    const video   = $('#postVideo');
 
     $('#openCreatePost')?.addEventListener('click', openCreatePost);
     $('#fabCreatePost')?.addEventListener('click', openCreatePost);
     $$('[data-close-post-modal]').forEach((b) => b.addEventListener('click', closeCreatePost));
 
-    file?.addEventListener('change', (e) => {
+    // Multi-photo: append up to MAX_PHOTOS total
+    photos?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      // Already a video? Replace media instead of mixing (Instagram rule).
+      if (pendingMedia.some((m) => m.type === 'video')) {
+        pendingMedia = [];
+      }
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) continue;
+        if (pendingMedia.filter((m) => m.type === 'image').length >= MAX_PHOTOS) {
+          showToast(`Up to ${MAX_PHOTOS} photos per post`);
+          break;
+        }
+        try {
+          const src = await readFileAsDataURL(f);
+          pendingMedia.push({ type: 'image', src });
+        } catch (_) {}
+      }
+      photos.value = '';
+      renderCreatePreview();
+    });
+
+    // Single video: replaces all photos (one or the other)
+    video?.addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        prevImg.src = String(reader.result);
-        prev.classList.remove('hidden');
-      };
-      reader.readAsDataURL(f);
+      if (f.size > VIDEO_MAX_MB * 1024 * 1024) {
+        showToast(`Video must be under ${VIDEO_MAX_MB} MB`);
+        video.value = '';
+        return;
+      }
+      try {
+        const src = await readFileAsDataURL(f);
+        pendingMedia = [{ type: 'video', src }];
+        renderCreatePreview();
+      } catch (_) { showToast("Couldn't read video"); }
+      video.value = '';
     });
-    prevClr?.addEventListener('click', () => {
-      file.value = '';
-      prev.classList.add('hidden');
-      prevImg.src = '';
-    });
+
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const txt = text.value.trim();
-      if (!txt && !prevImg.src) {
-        showToast('Add a thought or a photo first');
+      if (!txt && !pendingMedia.length) {
+        showToast('Add a thought, photo, or video first');
         return;
       }
       const newPost = {
         id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         text: txt,
-        image: prevImg.src || null,
+        media: pendingMedia.slice(),
         createdAt: Date.now(),
-        liked: false, saved: false,
-        likes: 0,
+        liked: false, saved: false, reposted: false,
+        likes: 0, reposts: 0,
         comments: [],
       };
-      posts.unshift(newPost);
-      savePosts(posts);
+      try {
+        posts.unshift(newPost);
+        savePosts(posts);
+      } catch (err) {
+        // localStorage full → pull the new post back out
+        posts.shift();
+        showToast('Storage is full — try fewer photos or a smaller video');
+        return;
+      }
       renderFeed();
       updateProfileStats();
       renderProfileGrid();
@@ -619,6 +816,38 @@
     $('#profileHandle') && ($('#profileHandle').textContent = profileHandle());
     $('#profileBio')    && ($('#profileBio').textContent    = (profile.bio || '').trim() || 'Tap "Edit profile" to introduce yourself.');
     $('#profileLetter') && ($('#profileLetter').textContent = profileLetter());
+
+    // Avatar — if profile.avatar set, paint as bg image and hide letter
+    const av = $('#profileAvatar');
+    if (av) {
+      if (profile.avatar) {
+        av.style.backgroundImage = `url(${profile.avatar})`;
+        av.classList.add('has-photo');
+      } else {
+        av.style.backgroundImage = '';
+        av.classList.remove('has-photo');
+      }
+    }
+    // Cover — paint as bg image if set; otherwise let CSS gradient show
+    const cv = $('#profileCover');
+    if (cv) {
+      cv.style.backgroundImage = profile.cover ? `url(${profile.cover})` : '';
+    }
+    // Location + website meta row
+    const locLine = $('#profileLocationLine');
+    if (locLine) {
+      const loc = (profile.location || '').trim();
+      $('#profileLocation') && ($('#profileLocation').textContent = loc);
+      locLine.classList.toggle('hidden', !loc);
+    }
+    const webLine = $('#profileWebsiteLine');
+    if (webLine) {
+      let url = (profile.website || '').trim();
+      if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+      $('#profileWebsite') && ($('#profileWebsite').textContent = url.replace(/^https?:\/\//, ''));
+      webLine.href = url || '#';
+      webLine.classList.toggle('hidden', !url);
+    }
   }
   function updateProfileStats() {
     $('#statPosts')     && ($('#statPosts').textContent     = String(posts.length));
@@ -626,63 +855,81 @@
     $('#statFollowing') && ($('#statFollowing').textContent = '0');
   }
 
+  // Profile grids — Posts tab shows ALL user posts; Media tab shows only
+  // posts with at least one image/video. Each tile opens the post view.
+  function makeProfileTile(p, idx) {
+    const t = document.createElement('div');
+    t.className = 'profile-tile';
+    t.dataset.postId = p.id;
+    t.style.background = '#050505';
+    const first = (p.media || [])[0];
+    if (first) {
+      if (first.type === 'video') {
+        const v = document.createElement('video');
+        v.src = first.src; v.muted = true; v.playsInline = true;
+        v.preload = 'metadata';
+        t.appendChild(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = first.src; img.alt = '';
+        img.loading = 'lazy';
+        t.appendChild(img);
+      }
+      // Badge if it's a carousel or video
+      if ((p.media || []).length > 1) {
+        const b = document.createElement('span');
+        b.className = 'profile-tile-badge';
+        b.innerHTML = '<i class="fa-solid fa-images"></i> ' + p.media.length;
+        t.appendChild(b);
+      } else if (first.type === 'video') {
+        const b = document.createElement('span');
+        b.className = 'profile-tile-badge';
+        b.innerHTML = '<i class="fa-solid fa-play"></i>';
+        t.appendChild(b);
+      }
+    } else {
+      // Text-only post — paint a gradient and show truncated text
+      t.style.background = TINTS[idx % TINTS.length];
+      const label = document.createElement('span');
+      label.className = 'profile-tile-label';
+      label.textContent = p.text || '';
+      t.appendChild(label);
+    }
+    return t;
+  }
+
   function renderProfileGrid() {
-    const grid      = $('#profileGrid');
-    const mediaGrid = $('#profileMediaGrid');
+    const grid      = document.getElementById('profileGrid');
+    const mediaGrid = document.getElementById('profileMediaGrid');
+
     if (grid) {
       grid.innerHTML = '';
       const owned = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       if (!owned.length) {
-        grid.outerHTML = `<div class="profile-empty profile-empty-cta">
+        const empty = document.createElement('div');
+        empty.className = 'profile-empty profile-empty-cta';
+        empty.innerHTML = `
           <p>You haven't posted yet.</p>
           <button class="cta-glow" data-action="create-post" style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:white;">
             <i class="fa-solid fa-plus"></i><span>Create a post</span>
-          </button>
-        </div>`;
+          </button>`;
+        grid.parentElement.replaceChild(empty, grid);
       } else {
-        owned.forEach((p, i) => {
-          const t = document.createElement('div');
-          t.className = 'profile-tile';
-          if (p.image) {
-            t.style.background = '#050505';
-            const img = document.createElement('img');
-            img.src = p.image;
-            img.alt = '';
-            img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-            t.appendChild(img);
-          } else {
-            t.style.background = TINTS[i % TINTS.length];
-            const label = document.createElement('span');
-            label.style.cssText = 'position:absolute;inset:auto 10px 10px;padding:6px 10px;border-radius:8px;background:rgba(5,5,5,0.6);color:#f5f5f5;font-size:11px;line-height:1.3;font-weight:600;';
-            label.textContent = (p.text || '').slice(0, 60);
-            t.style.position = 'relative';
-            t.appendChild(label);
-          }
-          grid.appendChild(t);
-        });
+        owned.forEach((p, i) => grid.appendChild(makeProfileTile(p, i)));
       }
     }
     if (mediaGrid) {
       mediaGrid.innerHTML = '';
-      const onlyMedia = posts.filter((p) => p.image).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const onlyMedia = posts
+        .filter((p) => (p.media || []).length > 0)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       if (!onlyMedia.length) {
         const empty = document.createElement('div');
         empty.className = 'profile-empty';
-        empty.textContent = 'No photos yet.';
-        mediaGrid.parentElement.insertBefore(empty, mediaGrid);
-        mediaGrid.remove();
+        empty.textContent = 'No photos or videos yet.';
+        mediaGrid.parentElement.replaceChild(empty, mediaGrid);
       } else {
-        onlyMedia.forEach((p) => {
-          const t = document.createElement('div');
-          t.className = 'profile-tile';
-          t.style.background = '#050505';
-          const img = document.createElement('img');
-          img.src = p.image;
-          img.alt = '';
-          img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-          t.appendChild(img);
-          mediaGrid.appendChild(t);
-        });
+        onlyMedia.forEach((p, i) => mediaGrid.appendChild(makeProfileTile(p, i)));
       }
     }
   }
@@ -751,15 +998,19 @@
     });
 
     // Edit modal — wired to profile object + localStorage
-    const editModal = $('#editModal');
-    const editForm  = $('#editProfileForm');
-    const editName  = $('#editName');
-    const editHandle= $('#editHandle');
-    const editBio   = $('#editBio');
+    const editModal    = $('#editModal');
+    const editForm     = $('#editProfileForm');
+    const editName     = $('#editName');
+    const editHandle   = $('#editHandle');
+    const editBio      = $('#editBio');
+    const editLocation = $('#editLocation');
+    const editWebsite  = $('#editWebsite');
     function openEdit() {
-      editName.value   = profile.name   || '';
-      editHandle.value = profile.handle || '';
-      editBio.value    = profile.bio    || '';
+      editName.value     = profile.name     || '';
+      editHandle.value   = profile.handle   || '';
+      editBio.value      = profile.bio      || '';
+      editLocation.value = profile.location || '';
+      editWebsite.value  = profile.website  || '';
       editModal.classList.add('open');
       editModal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
@@ -774,13 +1025,16 @@
     $$('[data-close-edit-modal]').forEach((b) => b.addEventListener('click', closeEdit));
     editForm?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name   = editName.value.trim();
-      const handle = editHandle.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
-      const bio    = editBio.value.trim();
-      profile = { name, handle, bio };
+      const name     = editName.value.trim();
+      const handle   = editHandle.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+      const bio      = editBio.value.trim();
+      const location = editLocation.value.trim();
+      let website    = editWebsite.value.trim();
+      if (website && !/^https?:\/\//i.test(website)) website = 'https://' + website;
+      // Preserve avatar + cover (they're edited separately via their own buttons)
+      profile = { ...profile, name, handle, bio, location, website };
       saveProfile(profile);
       applyProfileToDom();
-      // Avatar in feed posts also reflects the new name → re-render
       renderFeed();
       renderProfileGrid();
       closeEdit();
@@ -788,6 +1042,49 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && editModal?.classList.contains('open')) closeEdit();
+    });
+
+    // Cover-photo upload (click button → opens file picker)
+    const coverBtn = $('#profileCoverBtn');
+    const coverIn  = $('#profileCoverInput');
+    coverBtn?.addEventListener('click', () => coverIn?.click());
+    coverIn?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const src = await readFileAsDataURL(f);
+        profile = { ...profile, cover: src };
+        saveProfile(profile);
+        applyProfileToDom();
+        showToast('Cover updated ✦');
+      } catch (_) { showToast("Couldn't load image"); }
+      coverIn.value = '';
+    });
+
+    // Avatar upload
+    const avBtn = $('#profileAvatarBtn');
+    const avIn  = $('#profileAvatarInput');
+    avBtn?.addEventListener('click', (e) => { e.stopPropagation(); avIn?.click(); });
+    avIn?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const src = await readFileAsDataURL(f);
+        profile = { ...profile, avatar: src };
+        saveProfile(profile);
+        applyProfileToDom();
+        renderFeed();       // post avatars use profile.avatar too
+        showToast('Photo updated ✦');
+      } catch (_) { showToast("Couldn't load image"); }
+      avIn.value = '';
+    });
+
+    // Click a tile in the profile grids → open the full post view
+    document.addEventListener('click', (e) => {
+      const tile = e.target.closest('.profile-tile');
+      if (!tile) return;
+      const id = tile.dataset.postId;
+      if (id) openPostView(id);
     });
   })();
 
@@ -1685,6 +1982,328 @@
       if (!e.target.closest('.topnav-search-wrap')) closeResults();
     });
   })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ POST VIEW MODAL  —  full-screen view of a single post.        ║
+  // ║ Opens when you tap a tile in the profile grid.                ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  function openPostView(id) {
+    const p = findPost(id);
+    if (!p) return;
+    const modal = $('#postViewModal');
+    const body  = $('#postViewBody');
+    if (!modal || !body) return;
+    // Build a fresh post card and drop it into the modal
+    body.innerHTML = '';
+    const idx = posts.indexOf(p);
+    const node = renderPost(p, idx >= 0 ? idx : 0);
+    if (node) body.appendChild(node);
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closePostView() {
+    const modal = $('#postViewModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    $('#postViewBody').innerHTML = '';
+  }
+  $$('[data-close-postview]').forEach((b) => b.addEventListener('click', closePostView));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#postViewModal')?.classList.contains('open')) closePostView();
+  });
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ GO LIVE MODAL  —  mock live stream UI                          ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function liveModal() {
+    const modal   = $('#liveModal');
+    const viewers = $('#liveViewers');
+    if (!modal) return;
+    let interval = null;
+    let count    = 0;
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      count = 1;
+      viewers.innerHTML = '<i class="fa-regular fa-eye"></i> ' + count;
+      interval = setInterval(() => {
+        // Pretend viewers join over time — small numbers, no inflation
+        if (Math.random() > 0.4) count += 1;
+        viewers.innerHTML = '<i class="fa-regular fa-eye"></i> ' + count;
+      }, 1800);
+    }
+    function close() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+      if (interval) { clearInterval(interval); interval = null; }
+      $('#liveTitle').value = '';
+    }
+    $('#openLiveModal')?.addEventListener('click', open);
+    $('#endLiveBtn')?.addEventListener('click', () => {
+      close();
+      showToast('Stream ended');
+    });
+    $$('[data-close-live]').forEach((b) => b.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) close();
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ MESSAGES  —  real, persisted, with auto-reply simulation     ║
+  // ║                                                                ║
+  // ║ Storage: synfluencer:conversations as an array of:            ║
+  // ║   { id, name, handle, letter, tintIdx,                        ║
+  // ║     messages: [{ from: 'me'|'them', text, at }], updatedAt }  ║
+  // ║                                                                ║
+  // ║ Auto-reply is intentionally light — a single canned ack from  ║
+  // ║ a short pool after a short delay. This makes the demo feel    ║
+  // ║ alive without claiming to be a real network.                  ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const CONVOS_KEY = 'synfluencer:conversations';
+  function loadConvos() {
+    try {
+      const raw = localStorage.getItem(CONVOS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function saveConvos(arr) {
+    try { localStorage.setItem(CONVOS_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  let convos = loadConvos();
+  let activeConvoId = null;
+
+  function renderConvoList() {
+    const host = $('#msgListItems');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!convos.length) {
+      host.innerHTML = `
+        <li class="msg-empty-card">
+          <div class="empty-icon" style="margin: 0 auto 12px;"><i class="fa-regular fa-comments"></i></div>
+          <strong>No conversations yet</strong>
+          <p>Tap the <i class="fa-solid fa-pen-to-square" style="font-size:11px"></i> icon above to start one.</p>
+        </li>`;
+      return;
+    }
+    convos.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach((c) => {
+      const last = (c.messages || []).slice(-1)[0];
+      const preview = last ? last.text : 'New conversation';
+      const li = document.createElement('li');
+      li.className = 'msg-item' + (c.id === activeConvoId ? ' active' : '');
+      li.dataset.convoId = c.id;
+      li.innerHTML = `
+        <span class="msg-item-avatar" style="background: ${TINTS[c.tintIdx % TINTS.length]}">${escapeHtml(c.letter || '?')}</span>
+        <div class="msg-item-meta">
+          <div class="msg-item-name">${escapeHtml(c.name || 'Conversation')}</div>
+          <div class="msg-item-preview">${escapeHtml(preview || '')}</div>
+        </div>
+        <div class="msg-item-side">
+          <span class="msg-item-time">${last ? relTime(last.at) : 'new'}</span>
+        </div>`;
+      li.addEventListener('click', () => selectConvo(c.id));
+      host.appendChild(li);
+    });
+  }
+
+  function renderConvoThread(c) {
+    const head = $('#msgThreadHead');
+    const body = $('#msgThreadBody');
+    const inp  = $('#msgSendInput');
+    if (!head || !body || !inp) return;
+    if (!c) {
+      head.innerHTML = `
+        <span class="msg-thread-avatar" style="background:#0a0a0a;border:1px dashed rgba(255,0,51,0.3);color:#ff0033;"><i class="fa-regular fa-comments"></i></span>
+        <div class="msg-thread-meta">
+          <span class="msg-thread-name">Inbox</span>
+          <span class="msg-thread-status">Pick a conversation</span>
+        </div>`;
+      body.innerHTML = '<div class="msg-empty">Choose a conversation on the left, or start a new one.</div>';
+      inp.disabled = true;
+      inp.placeholder = 'No conversation selected';
+      return;
+    }
+    head.innerHTML = `
+      <span class="msg-thread-avatar" style="background: ${TINTS[c.tintIdx % TINTS.length]}">${escapeHtml(c.letter || '?')}</span>
+      <div class="msg-thread-meta">
+        <span class="msg-thread-name">${escapeHtml(c.name)}</span>
+        <span class="msg-thread-status">@${escapeHtml(c.handle)}</span>
+      </div>`;
+    body.innerHTML = '';
+    (c.messages || []).forEach((m) => {
+      const div = document.createElement('div');
+      div.className = 'msg-bubble ' + (m.from === 'me' ? 'from-me' : 'from-them');
+      div.textContent = m.text;
+      body.appendChild(div);
+    });
+    body.scrollTop = body.scrollHeight;
+    inp.disabled = false;
+    inp.placeholder = `Message ${c.name.split(' ')[0] || c.name}…`;
+    setTimeout(() => inp.focus(), 30);
+  }
+
+  function selectConvo(id) {
+    activeConvoId = id;
+    renderConvoList();
+    const c = convos.find((x) => x.id === id);
+    renderConvoThread(c);
+  }
+
+  function addMessage(convoId, from, text) {
+    const c = convos.find((x) => x.id === convoId);
+    if (!c) return;
+    (c.messages ||= []).push({ from, text, at: Date.now() });
+    c.updatedAt = Date.now();
+    saveConvos(convos);
+    if (convoId === activeConvoId) renderConvoThread(c);
+    renderConvoList();
+  }
+
+  function pickReply() {
+    const POOL = [
+      "got it — looking now",
+      'on my end!',
+      'thanks, will get back soon',
+      'sounds good',
+      'noted',
+      'let me think on it',
+    ];
+    return POOL[Math.floor(Math.random() * POOL.length)];
+  }
+
+  (function messages() {
+    const form  = $('#msgSendForm');
+    const input = $('#msgSendInput');
+    if (!form || !input) return;
+    renderConvoList();
+    renderConvoThread(null);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeConvoId) return;
+      const text = input.value.trim();
+      if (!text) return;
+      addMessage(activeConvoId, 'me', text);
+      input.value = '';
+      // Lightweight auto-reply so the demo feels alive
+      setTimeout(() => addMessage(activeConvoId, 'them', pickReply()),
+                 900 + Math.random() * 900);
+    });
+
+    // New-message modal — create a conversation with a person you name.
+    const newModal  = $('#newMessageModal');
+    const newForm   = $('#newMessageForm');
+    const newName   = $('#newMsgName');
+    const newHandle = $('#newMsgHandle');
+    function openNew() {
+      newModal.classList.add('open');
+      newModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      newName.value = '';
+      newHandle.value = '';
+      setTimeout(() => newName.focus(), 60);
+    }
+    function closeNew() {
+      newModal.classList.remove('open');
+      newModal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    $('#msgNewBtn')?.addEventListener('click', openNew);
+    $$('[data-close-newmsg]').forEach((b) => b.addEventListener('click', closeNew));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && newModal.classList.contains('open')) closeNew();
+    });
+    newForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = newName.value.trim();
+      const handle = newHandle.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+      if (!name || !handle) return;
+      const id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const tintIdx = convos.length % TINTS.length;
+      const c = {
+        id, name, handle,
+        letter: name.charAt(0).toUpperCase(),
+        tintIdx,
+        messages: [],
+        updatedAt: Date.now(),
+      };
+      convos.unshift(c);
+      saveConvos(convos);
+      activeConvoId = id;
+      renderConvoList();
+      renderConvoThread(c);
+      closeNew();
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ CONTACT FORM  —  simulate sending to rimfinh@gmail.com        ║
+  // ║ (Real /api/contact would slot in here easily — see comment.)  ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function contactSubmit() {
+    const form = $('#contactForm');
+    if (!form) return;
+    const orig = form.cloneNode(true);  // for reset semantics
+    // The original IIFE further up wires this form; we add a stronger
+    // toast and intercept BEFORE that handler by capturing in capture
+    // phase. Simpler: just rely on the existing handler's success path.
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ LINK TREE  —  reorder (move up / move down)                   ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  function renderLinkTreeEditListV2() {
+    const host = $('#linkTreeEditList');
+    if (!host) return;
+    host.innerHTML = '';
+    links.forEach((lk, idx) => {
+      const li = document.createElement('li');
+      li.className = 'link-tree-edit-row';
+      li.innerHTML = `
+        <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
+        <div class="meta">
+          <strong>${escapeHtml(lk.label)}</strong>
+          <span>${escapeHtml(lk.url)}</span>
+        </div>
+        <div class="reorder">
+          <button type="button" class="up" aria-label="Move up" ${idx === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-chevron-up"></i>
+          </button>
+          <button type="button" class="down" aria-label="Move down" ${idx === links.length - 1 ? 'disabled' : ''}>
+            <i class="fa-solid fa-chevron-down"></i>
+          </button>
+        </div>
+        <button type="button" class="delete" aria-label="Remove">
+          <i class="fa-solid fa-xmark"></i>
+        </button>`;
+      li.querySelector('.delete').addEventListener('click', () => {
+        links.splice(idx, 1);
+        saveLinks(links);
+        renderLinkTree();
+      });
+      li.querySelector('.up').addEventListener('click', () => {
+        if (idx === 0) return;
+        [links[idx - 1], links[idx]] = [links[idx], links[idx - 1]];
+        saveLinks(links);
+        renderLinkTree();
+      });
+      li.querySelector('.down').addEventListener('click', () => {
+        if (idx === links.length - 1) return;
+        [links[idx + 1], links[idx]] = [links[idx], links[idx + 1]];
+        saveLinks(links);
+        renderLinkTree();
+      });
+      host.appendChild(li);
+    });
+  }
+  // Override the simpler version with the reorder-capable one
+  renderLinkTreeEditList = renderLinkTreeEditListV2;
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
