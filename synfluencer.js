@@ -310,7 +310,18 @@
     return node;
   }
 
+  // Aspect-ratio clamps for single-image posts. Matches Instagram's
+  // official bounds: 4:5 (tallest portrait) → 1.91:1 (widest landscape).
+  // Single videos inherit the same clamps so portrait reels look right.
+  const IG_MIN_AR = 4 / 5;    // 0.80
+  const IG_MAX_AR = 1.91;     // 1.91:1
+
   // Build the carousel for a post — fills slides + dots + arrow visibility.
+  // For SINGLE-image posts we read the source's natural width/height
+  // and resize the carousel's aspect-ratio to match (clamped). This
+  // means landscape uploads stop getting brutally centre-cropped to
+  // a square / portrait window. Multi-media carousels stay square so
+  // every slide reads as the same shape.
   function buildCarousel(carouselEl, media) {
     const track = carouselEl.querySelector('.post-carousel-track');
     const dots  = carouselEl.querySelector('.post-carousel-dots');
@@ -319,6 +330,11 @@
     const count = carouselEl.querySelector('.post-carousel-count');
     track.innerHTML = '';
     dots.innerHTML  = '';
+
+    // Reset aspect ratio for each render — the CSS default (1:1) wins
+    // unless we explicitly set otherwise below.
+    carouselEl.style.aspectRatio = '';
+
     media.forEach((m, i) => {
       const slide = document.createElement('div');
       slide.className = 'post-carousel-slide';
@@ -329,11 +345,36 @@
         v.playsInline = true;
         v.preload = 'metadata';
         slide.appendChild(v);
+        // Single-video posts: sniff intrinsic ratio once metadata loads
+        if (media.length === 1) {
+          v.addEventListener('loadedmetadata', () => {
+            if (v.videoWidth && v.videoHeight) {
+              const r = clampAR(v.videoWidth / v.videoHeight);
+              carouselEl.style.aspectRatio = `${r}`;
+            }
+          }, { once: true });
+        }
       } else {
         const img = document.createElement('img');
-        img.src = m.src; img.alt = '';
+        img.src = m.src;
+        img.alt = '';
         img.loading = 'lazy';
+        img.decoding = 'async';
         slide.appendChild(img);
+        // Single-image posts: sniff intrinsic ratio once decoded
+        if (media.length === 1) {
+          img.addEventListener('load', () => {
+            if (img.naturalWidth && img.naturalHeight) {
+              const r = clampAR(img.naturalWidth / img.naturalHeight);
+              carouselEl.style.aspectRatio = `${r}`;
+            }
+          }, { once: true });
+          // If the image is cached, .load won't fire — handle that too.
+          if (img.complete && img.naturalWidth) {
+            const r = clampAR(img.naturalWidth / img.naturalHeight);
+            carouselEl.style.aspectRatio = `${r}`;
+          }
+        }
       }
       track.appendChild(slide);
 
@@ -341,6 +382,7 @@
       dot.className = 'dot' + (i === 0 ? ' active' : '');
       dots.appendChild(dot);
     });
+
     // Arrows + count only show for multi-item carousels
     if (media.length <= 1) {
       prev.classList.add('hidden');
@@ -356,6 +398,10 @@
     }
     carouselEl.dataset.idx = '0';
     carouselEl.dataset.len = String(media.length);
+  }
+  function clampAR(r) {
+    if (!isFinite(r) || r <= 0) return 1;
+    return Math.min(IG_MAX_AR, Math.max(IG_MIN_AR, r));
   }
   // Snap carousel to a given index (0-based)
   function carouselGoto(carouselEl, idx) {
@@ -1569,10 +1615,12 @@
       showToast('Posted to Threads ✦');
     });
 
-    // Single delegated listener — like, reply-open, repost, share, reply submit
-    const host = $('#threadList');
-    if (!host) return;
-    host.addEventListener('click', (e) => {
+    // Thread interactions — delegated at the DOCUMENT level so they
+    // work wherever a thread is rendered (the Threads view, the
+    // Profile → Threads tab, anywhere else that uses renderThreadCard
+    // in the future). Each handler bails early if the click didn't
+    // happen inside an .thread node.
+    document.addEventListener('click', (e) => {
       const article = e.target.closest('.thread');
       if (!article) return;
       const id = article.dataset.threadId;
@@ -1625,7 +1673,10 @@
         return;
       }
     });
-    host.addEventListener('submit', (e) => {
+
+    // Reply form submit (delegated at the document so it fires for any
+    // .thread-reply-form anywhere in the DOM)
+    document.addEventListener('submit', (e) => {
       const form = e.target.closest('.thread-reply-form');
       if (!form) return;
       e.preventDefault();
