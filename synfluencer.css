@@ -3302,6 +3302,15 @@ body {
 .thread-name { font-size: 14px; font-weight: 700; color: #f5f5f5; }
 .thread-handle { font-size: 12px; color: rgba(245, 245, 245, 0.45); }
 .thread-time { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: rgba(245, 245, 245, 0.4); margin-left: auto; }
+.thread-more {
+  width: 26px; height: 26px;
+  margin-left: 8px;
+  border-radius: 8px;
+  color: rgba(245, 245, 245, 0.45);
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.thread-more:hover { color: #ff0033; background: rgba(255, 0, 51, 0.08); }
 .thread-text {
   margin-top: 4px;
   font-size: 15px; line-height: 1.55;
@@ -3485,6 +3494,31 @@ body {
   border: 1px solid rgba(255, 0, 51, 0.3);
 }
 .link-tree-edit-row .delete:hover { background: rgba(255, 0, 51, 0.18); }
+.link-tree-edit-row .edit {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(245, 245, 245, 0.65);
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+}
+.link-tree-edit-row .edit:hover { color: #ff0033; border-color: rgba(255, 0, 51, 0.4); background: rgba(255, 0, 51, 0.06); }
+.link-tree-edit-row.editing {
+  background: rgba(255, 0, 51, 0.04);
+  border-color: rgba(255, 0, 51, 0.25);
+}
+.link-tree-edit-row .meta-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.link-tree-edit-row .meta-edit .auth-input {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
 
 /* Reorder buttons (up/down) sitting between the meta and delete */
 .link-tree-edit-row .reorder {

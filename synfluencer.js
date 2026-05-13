@@ -438,6 +438,8 @@
         likeBtn.querySelector('i').className = p.liked ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
         likeBtn.querySelector('.num').textContent = fmtCount(p.likes);
         savePosts(posts);
+        // Keep the profile Liked tab in sync with the heart state
+        renderProfileGrid();
         return;
       }
       const saveBtn = e.target.closest('.post-action.save');
@@ -906,38 +908,54 @@
     return t;
   }
 
+  // Render the four media-bearing profile panes (Posts, Media, Liked).
+  // Replies stays an honest empty state (no nested-reply data model yet).
+  //
+  // IMPORTANT: never replaceChild() the grid element when empty — keep
+  // it in the DOM and swap its inner content. Otherwise subsequent
+  // renders can't find the grid and new posts won't surface.
   function renderProfileGrid() {
-    const grid      = document.getElementById('profileGrid');
-    const mediaGrid = document.getElementById('profileMediaGrid');
+    const grid       = document.getElementById('profileGrid');
+    const mediaGrid  = document.getElementById('profileMediaGrid');
+    const likedGrid  = document.getElementById('profileLikedGrid');
+    const likedEmpty = document.getElementById('profileLikedEmpty');
+    const sorted     = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    if (grid) {
-      grid.innerHTML = '';
-      const owned = posts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (!owned.length) {
-        const empty = document.createElement('div');
-        empty.className = 'profile-empty profile-empty-cta';
-        empty.innerHTML = `
-          <p>You haven't posted yet.</p>
-          <button class="cta-glow" data-action="create-post" style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:white;">
-            <i class="fa-solid fa-plus"></i><span>Create a post</span>
-          </button>`;
-        grid.parentElement.replaceChild(empty, grid);
-      } else {
-        owned.forEach((p, i) => grid.appendChild(makeProfileTile(p, i)));
+    function fillGrid(container, list, emptyHTML) {
+      if (!container) return;
+      container.innerHTML = '';
+      if (!list.length) {
+        // Span the full row width for nicer empty-state framing
+        const wrap = document.createElement('div');
+        wrap.className = 'profile-empty';
+        wrap.style.gridColumn = '1 / -1';
+        wrap.innerHTML = emptyHTML;
+        container.appendChild(wrap);
+        return;
       }
+      list.forEach((p, i) => container.appendChild(makeProfileTile(p, i)));
     }
-    if (mediaGrid) {
-      mediaGrid.innerHTML = '';
-      const onlyMedia = posts
-        .filter((p) => (p.media || []).length > 0)
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (!onlyMedia.length) {
-        const empty = document.createElement('div');
-        empty.className = 'profile-empty';
-        empty.textContent = 'No photos or videos yet.';
-        mediaGrid.parentElement.replaceChild(empty, mediaGrid);
-      } else {
-        onlyMedia.forEach((p, i) => mediaGrid.appendChild(makeProfileTile(p, i)));
+
+    // Posts tab — every owned post
+    fillGrid(grid, sorted, `
+      <p style="margin-bottom:12px">You haven't posted yet.</p>
+      <button class="cta-glow" data-action="create-post"
+              style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:white;">
+        <i class="fa-solid fa-plus"></i><span>Create a post</span>
+      </button>`);
+
+    // Media tab — only posts with attached photo/video
+    const withMedia = sorted.filter((p) => (p.media || []).length > 0);
+    fillGrid(mediaGrid, withMedia, '<p>No photos or videos yet.</p>');
+
+    // Liked tab — posts where the user toggled the heart on
+    const liked = sorted.filter((p) => p.liked);
+    if (likedGrid) {
+      likedGrid.classList.toggle('hidden', !liked.length);
+      likedEmpty?.classList.toggle('hidden', !!liked.length);
+      if (liked.length) {
+        likedGrid.innerHTML = '';
+        liked.forEach((p, i) => likedGrid.appendChild(makeProfileTile(p, i)));
       }
     }
   }
@@ -1429,6 +1447,7 @@
             <span class="thread-name">${escapeHtml(t.author?.name || 'You')}</span>
             <span class="thread-handle">@${escapeHtml(t.author?.handle || 'you')}</span>
             <span class="thread-time">${relTime(t.createdAt || Date.now())}</span>
+            <button class="thread-more" aria-label="More"><i class="fa-solid fa-ellipsis"></i></button>
           </header>
           <p class="thread-text"></p>
           <div class="thread-actions">
@@ -1593,6 +1612,17 @@
         if (navigator.clipboard?.writeText) {
           navigator.clipboard.writeText(url).then(() => showToast('Link copied'));
         } else { showToast('Share link: ' + url); }
+        return;
+      }
+      const moreBtn = e.target.closest('.thread-more');
+      if (moreBtn) {
+        if (confirm('Delete this thread?')) {
+          userThreads = userThreads.filter((x) => x.id !== id);
+          saveUserThreads(userThreads);
+          renderThreads();
+          showToast('Thread deleted');
+        }
+        return;
       }
     });
     host.addEventListener('submit', (e) => {
@@ -2268,54 +2298,91 @@
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
-  // ║ LINK TREE  —  reorder (move up / move down)                   ║
+  // ║ LINK TREE  —  full row controls: edit-in-place, reorder, delete║
+  // ║                                                                ║
+  // ║ Each row has:                                                  ║
+  // ║   ↑ / ↓        move up / down (disabled at the ends)          ║
+  // ║   ✎ Edit       swap row into two text inputs + Save / Cancel  ║
+  // ║   ✕ Delete     confirm-less remove (persists immediately)     ║
   // ╚══════════════════════════════════════════════════════════════╝
-  function renderLinkTreeEditListV2() {
+  function renderLinkTreeEditListV2(editingIdx) {
     const host = $('#linkTreeEditList');
     if (!host) return;
     host.innerHTML = '';
     links.forEach((lk, idx) => {
       const li = document.createElement('li');
       li.className = 'link-tree-edit-row';
-      li.innerHTML = `
-        <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
-        <div class="meta">
-          <strong>${escapeHtml(lk.label)}</strong>
-          <span>${escapeHtml(lk.url)}</span>
-        </div>
-        <div class="reorder">
-          <button type="button" class="up" aria-label="Move up" ${idx === 0 ? 'disabled' : ''}>
-            <i class="fa-solid fa-chevron-up"></i>
+
+      if (idx === editingIdx) {
+        // EDIT MODE — swap row to two inputs + Save / Cancel.
+        li.classList.add('editing');
+        li.innerHTML = `
+          <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
+          <div class="meta meta-edit">
+            <input type="text" class="auth-input edit-label" value="${escapeHtml(lk.label)}" placeholder="Label" />
+            <input type="url"  class="auth-input edit-url"   value="${escapeHtml(lk.url)}"   placeholder="https://…" />
+          </div>
+          <button type="button" class="link-tree-primary edit-save" style="padding:8px 12px;">
+            <i class="fa-solid fa-check"></i><span>Save</span>
           </button>
-          <button type="button" class="down" aria-label="Move down" ${idx === links.length - 1 ? 'disabled' : ''}>
-            <i class="fa-solid fa-chevron-down"></i>
-          </button>
-        </div>
-        <button type="button" class="delete" aria-label="Remove">
-          <i class="fa-solid fa-xmark"></i>
-        </button>`;
-      li.querySelector('.delete').addEventListener('click', () => {
-        links.splice(idx, 1);
-        saveLinks(links);
-        renderLinkTree();
-      });
-      li.querySelector('.up').addEventListener('click', () => {
-        if (idx === 0) return;
-        [links[idx - 1], links[idx]] = [links[idx], links[idx - 1]];
-        saveLinks(links);
-        renderLinkTree();
-      });
-      li.querySelector('.down').addEventListener('click', () => {
-        if (idx === links.length - 1) return;
-        [links[idx + 1], links[idx]] = [links[idx], links[idx + 1]];
-        saveLinks(links);
-        renderLinkTree();
-      });
+          <button type="button" class="delete edit-cancel" aria-label="Cancel">
+            <i class="fa-solid fa-xmark"></i>
+          </button>`;
+        const labelIn = li.querySelector('.edit-label');
+        const urlIn   = li.querySelector('.edit-url');
+        li.querySelector('.edit-save').addEventListener('click', () => {
+          const lab = labelIn.value.trim().slice(0, 40);
+          let url = urlIn.value.trim();
+          if (!lab || !url) { showToast('Label and URL required'); return; }
+          if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+          links[idx] = { label: lab, url };
+          saveLinks(links);
+          renderLinkTree();
+        });
+        li.querySelector('.edit-cancel').addEventListener('click', () => {
+          renderLinkTreeEditList();  // re-render in read mode
+        });
+        setTimeout(() => labelIn.focus(), 20);
+      } else {
+        // READ MODE — icon + meta + reorder + edit + delete buttons.
+        li.innerHTML = `
+          <span class="link-icon"><i class="${pickIconForUrl(lk.url)}"></i></span>
+          <div class="meta">
+            <strong>${escapeHtml(lk.label)}</strong>
+            <span>${escapeHtml(lk.url)}</span>
+          </div>
+          <div class="reorder">
+            <button type="button" class="up"   aria-label="Move up"   ${idx === 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-up"></i></button>
+            <button type="button" class="down" aria-label="Move down" ${idx === links.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-down"></i></button>
+          </div>
+          <button type="button" class="edit"   aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="delete" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button>`;
+        li.querySelector('.delete').addEventListener('click', () => {
+          links.splice(idx, 1);
+          saveLinks(links);
+          renderLinkTree();
+        });
+        li.querySelector('.up').addEventListener('click', () => {
+          if (idx === 0) return;
+          [links[idx - 1], links[idx]] = [links[idx], links[idx - 1]];
+          saveLinks(links);
+          renderLinkTree();
+        });
+        li.querySelector('.down').addEventListener('click', () => {
+          if (idx === links.length - 1) return;
+          [links[idx + 1], links[idx]] = [links[idx], links[idx + 1]];
+          saveLinks(links);
+          renderLinkTree();
+        });
+        li.querySelector('.edit').addEventListener('click', () => {
+          renderLinkTreeEditListV2(idx);  // re-render with this row in edit mode
+        });
+      }
       host.appendChild(li);
     });
   }
-  // Override the simpler version with the reorder-capable one
-  renderLinkTreeEditList = renderLinkTreeEditListV2;
+  // Override the simpler version with the reorder + edit-capable one
+  renderLinkTreeEditList = () => renderLinkTreeEditListV2();
 
   // ╔══════════════════════════════════════════════════════════════╗
   // ║ SPOTLIGHT  —  duplicate the track so the marquee scrolls       ║
