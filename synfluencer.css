@@ -3614,10 +3614,17 @@ body {
    ╚══════════════════════════════════════════════════════════════════╝ */
 .post-upload-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-top: 12px;
 }
+.post-upload-live {
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.18) 0%, rgba(122, 0, 25, 0.05) 100%);
+  border: 1px dashed rgba(255, 0, 51, 0.5);
+  color: #ff0033;
+}
+.post-upload-live i { animation: livePulse 1.6s ease-in-out infinite; }
+.post-upload-live:hover { background: rgba(255, 0, 51, 0.22); }
 .post-upload-hint {
   margin-top: 8px;
   font-size: 11px;
@@ -3986,9 +3993,20 @@ body {
     0 0 0 1px rgba(255, 0, 51, 0.18) inset;
 }
 /* Real photo, when present, fills the frame */
-.spotlight-frame img {
+.spotlight-frame img,
+.spotlight-frame video {
   width: 100%; height: 100%;
   object-fit: cover;
+  display: block;
+}
+/* Inline SVG silhouette portrait placeholder — fills the frame
+   exactly, scales cleanly, and reads as intentional editorial art
+   rather than a "missing image" hole. */
+.spotlight-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 /* Cinematic bottom shade so any photo reads the name underneath */
