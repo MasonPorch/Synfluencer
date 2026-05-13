@@ -418,13 +418,102 @@
       input.value = '';
     });
 
-    // Feed tabs (visual only — only home has content today)
-    $$('.feed-tab, .feed-nav-item').forEach((btn) => btn.addEventListener('click', () => {
-      const group = btn.classList.contains('feed-tab') ? '.feed-tab' : '.feed-nav-item';
-      $$(group).forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-    }));
+    // Feed filter tabs (left rail nav + top pill tabs share one state).
+    // The pill tabs use slightly different labels than the rail, so we
+    // canonicalise them via normaliseFilter() before comparing.
+    $$('.feed-tab, .feed-nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = normaliseFilter(btn.dataset.feedTab || 'home');
+        setFeedFilter(key);
+      });
+    });
   })();
+
+  /* ─────────────────────────────────────────────────────────
+     FEED  FILTER  STATE
+     One canonical filter drives:
+       - the left rail nav   (data-feed-tab="home|explore|following|live|saved")
+       - the top pill tabs   (data-feed-tab="foryou|following|trending")
+     and renderFeed() reads it to decide what to show.
+  ──────────────────────────────────────────────────────── */
+  let feedFilter = 'home';
+  function normaliseFilter(key) {
+    // Pill tab labels → rail keys
+    if (key === 'foryou')    return 'home';
+    if (key === 'trending')  return 'explore';
+    return key;
+  }
+  function setFeedFilter(filter) {
+    feedFilter = filter;
+    // Sync active state on BOTH groups so they always agree.
+    $$('.feed-nav-item, .feed-tab').forEach((b) => {
+      b.classList.toggle('active', normaliseFilter(b.dataset.feedTab || '') === filter);
+    });
+    renderFeed();
+  }
+  // Reusable empty-state card for filter results
+  function showFilterEmpty(host, icon, title, msg) {
+    host.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fa-solid ${icon}"></i></div>
+        <h3>${title}</h3>
+        <p>${msg}</p>
+      </div>`;
+  }
+  // Re-bind renderFeed to honour the current filter. The original
+  // empty-state behaviour is preserved when no posts exist + filter=home.
+  const _renderFeedHome = renderFeed;
+  renderFeed = function () {
+    const host = $('#feedList');
+    const end  = $('#feedEnd');
+    if (!host) return;
+    host.innerHTML = '';
+    // Filters that don't exist on a single-user prototype get honest
+    // empty states — we don't have a follow graph or live streams yet.
+    if (feedFilter === 'following') {
+      end?.classList.add('hidden');
+      return showFilterEmpty(host,
+        'fa-user-group',
+        'No follows yet',
+        'Follow creators and their posts will appear here.');
+    }
+    if (feedFilter === 'live') {
+      end?.classList.add('hidden');
+      return showFilterEmpty(host,
+        'fa-tower-broadcast',
+        'No live streams',
+        'Lives surface here when creators go on the air.');
+    }
+    // home / explore / saved all draw from `posts` with different rules.
+    let list = posts.slice();
+    if (feedFilter === 'saved') {
+      list = list.filter((p) => p.saved);
+      if (!list.length) {
+        end?.classList.add('hidden');
+        return showFilterEmpty(host,
+          'fa-bookmark',
+          'No saved posts',
+          'Tap the bookmark on any post to keep it for later.');
+      }
+    } else if (feedFilter === 'explore') {
+      // "Explore" = ranked by engagement (likes desc, then newest)
+      list.sort((a, b) => (b.likes || 0) - (a.likes || 0) || (b.createdAt || 0) - (a.createdAt || 0));
+    } else {
+      // home / foryou — newest first
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+    if (!list.length) {
+      // Fall back to the original "share your first post" empty state
+      renderEmptyFeed();
+      end?.classList.add('hidden');
+      return;
+    }
+    list.forEach((p, i) => {
+      const node = renderPost(p, i);
+      if (node) host.appendChild(node);
+    });
+    end?.classList.remove('hidden');
+  };
 
   // double-tap heart keyframe (injected once, lives in synfluencer.css too)
   (function injectHeartKeyframe() {
@@ -603,20 +692,63 @@
     updateProfileStats();
     renderProfileGrid();
 
-    // Tabs
-    $$('.profile-tab').forEach((tab) => tab.addEventListener('click', () => {
-      const which = tab.dataset.profileTab;
-      $$('.profile-tab').forEach((t) => t.classList.remove('active'));
-      tab.classList.add('active');
+    // Tabs (added 'threads' to the map)
+    function switchProfileTab(which) {
+      $$('.profile-tab').forEach((t) => t.classList.toggle('active', t.dataset.profileTab === which));
       $$('.profile-pane').forEach((p) => p.classList.remove('active'));
       const id = ({
         posts:   'profilePosts',
+        threads: 'profileThreads',
         replies: 'profileReplies',
         media:   'profileMedia',
         liked:   'profileLiked',
       })[which];
       if (id) $('#' + id).classList.add('active');
+    }
+    $$('.profile-tab').forEach((tab) => tab.addEventListener('click', () => {
+      switchProfileTab(tab.dataset.profileTab);
     }));
+
+    // Stat buttons — Posts switches the tab; Followers / Following each
+    // open a list modal that's an honest "no one yet" empty state.
+    const listModal = $('#listModal');
+    const listTitle = $('#listModalTitle');
+    const listBody  = $('#listModalBody');
+    function openList(kind) {
+      if (!listModal) return;
+      const titles = { followers: 'Followers', following: 'Following' };
+      listTitle.textContent = titles[kind] || 'List';
+      listBody.textContent = kind === 'followers'
+        ? 'No one is following you yet. Share your profile to get started.'
+        : 'You are not following anyone yet.';
+      listModal.classList.add('open');
+      listModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeList() {
+      listModal?.classList.remove('open');
+      listModal?.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    $$('[data-stat]').forEach((btn) => btn.addEventListener('click', () => {
+      const kind = btn.dataset.stat;
+      if (kind === 'posts') switchProfileTab('posts');
+      else openList(kind);
+    }));
+    $$('[data-close-list-modal]').forEach((b) => b.addEventListener('click', closeList));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && listModal?.classList.contains('open')) closeList();
+    });
+
+    // Share-profile icon next to "Edit profile" — copies the profile URL.
+    $('.profile-share')?.addEventListener('click', () => {
+      const url = location.origin + '/#profile';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('Profile link copied'));
+      } else {
+        showToast('Share: ' + url);
+      }
+    });
 
     // Edit modal — wired to profile object + localStorage
     const editModal = $('#editModal');
@@ -697,6 +829,51 @@
     input.disabled = true;
     input.placeholder = 'No conversation selected';
     form.addEventListener('submit', (e) => e.preventDefault());
+
+    // "New message" pencil icon
+    $('.msg-new')?.addEventListener('click', () => {
+      showToast('Direct messages unlock as you connect with others');
+    });
+  })();
+
+  /* ─────────────────────────────────────────────────────────
+     SMALL DEAD-BUTTON SWEEP
+     Every remaining href="#" element gets either a real action
+     or a toast so nothing silently does nothing.
+  ──────────────────────────────────────────────────────── */
+  (function deadButtonSweep() {
+    // Contact view socials → toast (real links coming when launched)
+    $$('.contact-socials a').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const label = (a.getAttribute('aria-label') || 'Social').trim();
+        showToast(label + ' link coming with launch');
+      });
+    });
+    // App Store / Google Play badges on home → toast
+    $$('.app-badge').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        if (!a.getAttribute('href') || a.getAttribute('href') === '#') {
+          e.preventDefault();
+          showToast('App is in private beta — join the waitlist');
+        }
+      });
+    });
+    // Right rail "See all" links → toast
+    $$('.side-link').forEach((a) => {
+      if (a.getAttribute('href') === '#') {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          showToast('Full list coming soon');
+        });
+      }
+    });
+    // Footer of right rail "About" / "Contact" already use data-nav — skip.
+    // Forgot password link on auth (if present) → toast
+    $$('.auth-forgot').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('Password reset coming with launch');
+    }));
   })();
 
   // ──────────────────────────────────────────────────────────
@@ -1350,13 +1527,151 @@
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
-  // ║ SEARCH  (top-nav input + keyboard shortcut `/`)               ║
+  // ║ SEARCH  —  real, on your own data                             ║
+  // ║                                                                ║
+  // ║ Searches across the user's posts, threads, profile fields,    ║
+  // ║ and link-tree labels. Results render in a dropdown under the   ║
+  // ║ search input. Selecting a result navigates to the right view  ║
+  // ║ via the existing router. Hotkey: `/` focuses, `Escape` clears.║
   // ╚══════════════════════════════════════════════════════════════╝
   (function search() {
     const input = $('#topnavSearch');
-    if (!input) return;
+    const dd    = $('#searchResults');
+    if (!input || !dd) return;
+
+    function highlight(text, q) {
+      const i = (text || '').toLowerCase().indexOf(q.toLowerCase());
+      if (i < 0) return escapeHtml(text || '');
+      return (
+        escapeHtml(text.slice(0, i)) +
+        '<mark>' + escapeHtml(text.slice(i, i + q.length)) + '</mark>' +
+        escapeHtml(text.slice(i + q.length))
+      );
+    }
+
+    function buildResults(q) {
+      const Q = q.toLowerCase();
+      const out = [];
+      // Your posts
+      posts.forEach((p) => {
+        if ((p.text || '').toLowerCase().includes(Q)) {
+          out.push({ kind: 'Post', label: p.text.slice(0, 120), nav: 'feed', icon: 'fa-image' });
+        }
+      });
+      // Your threads
+      userThreads.forEach((t) => {
+        if ((t.text || '').toLowerCase().includes(Q)) {
+          out.push({ kind: 'Thread', label: t.text.slice(0, 120), nav: 'threads', icon: 'fa-comments' });
+        }
+      });
+      // Profile identity
+      const ident = ((profile.name || '') + ' ' + (profile.handle || '')).toLowerCase();
+      if (ident.includes(Q) && (profile.name || profile.handle)) {
+        out.push({
+          kind: 'Profile',
+          label: (profile.name || '') + (profile.handle ? ' · @' + profile.handle : ''),
+          nav: 'profile', icon: 'fa-user',
+        });
+      }
+      // Link tree
+      links.forEach((lk) => {
+        if ((lk.label || '').toLowerCase().includes(Q) || (lk.url || '').toLowerCase().includes(Q)) {
+          out.push({ kind: 'Link', label: lk.label, sub: lk.url, nav: 'profile', icon: 'fa-link', url: lk.url });
+        }
+      });
+      // Nav labels (Home, Services, Threads, Messages, Profile, Contact)
+      const NAV = [
+        { label: 'Home',     nav: 'home',     icon: 'fa-house' },
+        { label: 'Services', nav: 'home',     icon: 'fa-list', scroll: 'servicesAnchor' },
+        { label: 'Threads',  nav: 'threads',  icon: 'fa-comments' },
+        { label: 'Messages', nav: 'messages', icon: 'fa-envelope' },
+        { label: 'Profile',  nav: 'profile',  icon: 'fa-user' },
+        { label: 'Contact',  nav: 'contact',  icon: 'fa-envelope-open' },
+      ];
+      NAV.forEach((n) => {
+        if (n.label.toLowerCase().includes(Q)) {
+          out.push({ kind: 'Page', label: n.label, nav: n.nav, scroll: n.scroll, icon: n.icon });
+        }
+      });
+      return out;
+    }
+
+    function renderResults(q) {
+      const all = buildResults(q);
+      if (!all.length) {
+        dd.innerHTML = `
+          <div class="search-empty">
+            <i class="fa-regular fa-face-meh"></i>
+            <span>No matches for "${escapeHtml(q)}"</span>
+          </div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+      // Group by kind for tidy sections
+      const groups = {};
+      all.forEach((r) => { (groups[r.kind] ||= []).push(r); });
+      dd.innerHTML = Object.keys(groups).map((k) => `
+        <header class="search-group-head">${k}s</header>
+        <ul>${groups[k].map((r, i) => `
+          <li class="search-result" data-idx="${all.indexOf(r)}">
+            <span class="search-result-icon"><i class="fa-solid ${r.icon}"></i></span>
+            <span class="search-result-label">${highlight(r.label || '', q)}${r.sub ? '<span class="search-result-sub">' + escapeHtml(r.sub) + '</span>' : ''}</span>
+            <i class="fa-solid fa-arrow-right search-result-arrow"></i>
+          </li>`).join('')}</ul>`).join('');
+      dd.classList.remove('hidden');
+      dd._all = all;
+    }
+
+    function closeResults() {
+      dd.classList.add('hidden');
+      dd.innerHTML = '';
+      dd._all = null;
+    }
+
+    function activateResult(r) {
+      if (!r) return;
+      input.value = '';
+      closeResults();
+      if (r.url) {
+        window.open(r.url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      pendingScroll = r.scroll || null;
+      if (location.hash.replace(/^#/, '') === r.nav) showView(r.nav);
+      else location.hash = '#' + r.nav;
+    }
+
+    // Live results as the user types
+    let inputTimer;
+    input.addEventListener('input', () => {
+      clearTimeout(inputTimer);
+      const q = input.value.trim();
+      if (!q) return closeResults();
+      inputTimer = setTimeout(() => renderResults(q), 80);
+    });
+
+    // Click a result
+    dd.addEventListener('click', (e) => {
+      const li = e.target.closest('.search-result');
+      if (!li || !dd._all) return;
+      const idx = +li.dataset.idx;
+      activateResult(dd._all[idx]);
+    });
+
+    // Keyboard nav inside the input → activates first result on Enter
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        input.value = '';
+        closeResults();
+        input.blur();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (dd._all && dd._all.length) activateResult(dd._all[0]);
+      }
+    });
+
+    // `/` hotkey from anywhere → focus search
     document.addEventListener('keydown', (e) => {
-      // Hotkey: `/` focuses search (when not typing in another field)
       const t = e.target;
       const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
       if (e.key === '/' && !inField) {
@@ -1364,15 +1679,10 @@
         input.focus();
       }
     });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const q = input.value.trim();
-        if (!q) return;
-        showToast(`Searching "${q}" — coming soon`);
-      } else if (e.key === 'Escape') {
-        input.blur();
-      }
+
+    // Close on outside click
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.topnav-search-wrap')) closeResults();
     });
   })();
 
