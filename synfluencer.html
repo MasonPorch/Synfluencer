@@ -136,7 +136,6 @@
 
       <nav id="navLinks" class="nav-links" aria-label="Primary">
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
-        <a href="#home"     class="nav-link" data-nav="home" data-scroll="servicesAnchor">Services</a>
         <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
         <a href="#messages" class="nav-link" data-nav="messages">Messages</a>
         <a href="#profile"  class="nav-link" data-nav="profile">Profile</a>
@@ -315,6 +314,10 @@
               <i class="fa-solid fa-plus"></i>
               <span>Create post</span>
             </button>
+            <button class="feed-live-btn" id="openLiveModal">
+              <i class="fa-solid fa-tower-broadcast"></i>
+              <span>Go Live</span>
+            </button>
           </aside>
 
           <!-- Center column -->
@@ -341,14 +344,25 @@
                   <span class="post-time"></span>
                   <button class="post-more" aria-label="Post options"><i class="fa-solid fa-ellipsis"></i></button>
                 </header>
-                <div class="post-media">
-                  <div class="post-media-label"></div>
+
+                <!-- Carousel: 0..N media slides. Each slide is either an
+                     <img> or a <video>. Dots + arrows shown when N > 1.
+                     Text-only posts show .post-media-text instead. -->
+                <div class="post-carousel" data-idx="0">
+                  <div class="post-carousel-track"></div>
+                  <button class="post-carousel-arrow prev" aria-label="Previous"><i class="fa-solid fa-chevron-left"></i></button>
+                  <button class="post-carousel-arrow next" aria-label="Next"><i class="fa-solid fa-chevron-right"></i></button>
+                  <div class="post-carousel-dots" aria-hidden="true"></div>
+                  <div class="post-carousel-count"></div>
                 </div>
+                <div class="post-media-text"></div>
+
                 <div class="post-actions">
-                  <button class="post-action like"><i class="fa-regular fa-heart"></i><span class="num"></span></button>
-                  <button class="post-action comment"><i class="fa-regular fa-comment"></i><span class="num"></span></button>
-                  <button class="post-action share"><i class="fa-regular fa-paper-plane"></i></button>
-                  <button class="post-action save ml-auto"><i class="fa-regular fa-bookmark"></i></button>
+                  <button class="post-action like" aria-label="Like"><i class="fa-regular fa-heart"></i><span class="num"></span></button>
+                  <button class="post-action comment" aria-label="Comments"><i class="fa-regular fa-comment"></i><span class="num"></span></button>
+                  <button class="post-action repost" aria-label="Repost"><i class="fa-solid fa-retweet"></i><span class="num"></span></button>
+                  <button class="post-action share" aria-label="Share"><i class="fa-regular fa-paper-plane"></i></button>
+                  <button class="post-action save ml-auto" aria-label="Save"><i class="fa-regular fa-bookmark"></i></button>
                 </div>
                 <div class="post-caption">
                   <span class="post-caption-name"></span>
@@ -396,17 +410,38 @@
            ═════════════════════════════════════════════════════════ -->
       <section id="view-profile" class="view view-profile">
         <div class="profile-shell">
-          <div class="profile-cover"></div>
+          <!-- Cover photo — click to upload. Stored as a DataURL on the
+               profile object in localStorage. -->
+          <div id="profileCover" class="profile-cover">
+            <button class="profile-cover-edit" id="profileCoverBtn" aria-label="Change cover photo">
+              <i class="fa-solid fa-camera"></i><span>Change cover</span>
+            </button>
+            <input id="profileCoverInput" type="file" accept="image/*" hidden />
+          </div>
+
           <div class="profile-head">
-            <div class="profile-avatar">
-              <span class="profile-avatar-letter" id="profileLetter">M</span>
+            <div class="profile-avatar" id="profileAvatar">
+              <span class="profile-avatar-letter" id="profileLetter">Y</span>
+              <button class="profile-avatar-edit" id="profileAvatarBtn" aria-label="Change profile photo">
+                <i class="fa-solid fa-camera"></i>
+              </button>
+              <input id="profileAvatarInput" type="file" accept="image/*" hidden />
             </div>
             <div class="profile-meta">
-              <h2 class="profile-name" id="profileName">Mason Porch</h2>
-              <p class="profile-handle" id="profileHandle">@masonporch</p>
-              <p class="profile-bio" id="profileBio">
-                Building Synfluencers. Coffee &gt; everything. Miami → everywhere.
-              </p>
+              <h2 class="profile-name" id="profileName">Your name</h2>
+              <p class="profile-handle" id="profileHandle">@you</p>
+              <p class="profile-bio" id="profileBio">Tap "Edit profile" to introduce yourself.</p>
+
+              <!-- Optional meta row (location, website) — only shown when set -->
+              <div class="profile-meta-row" id="profileMetaRow">
+                <span id="profileLocationLine" class="hidden">
+                  <i class="fa-solid fa-location-dot"></i><span id="profileLocation"></span>
+                </span>
+                <a id="profileWebsiteLine" class="hidden" target="_blank" rel="noopener">
+                  <i class="fa-solid fa-link"></i><span id="profileWebsite"></span>
+                </a>
+              </div>
+
               <div class="profile-stats">
                 <button class="stat" data-stat="posts"><strong id="statPosts">0</strong> posts</button>
                 <button class="stat" data-stat="followers"><strong id="statFollowers">0</strong> followers</button>
@@ -529,7 +564,7 @@
           <aside class="msg-list" id="msgList">
             <header class="msg-list-head">
               <h2>Messages</h2>
-              <button class="msg-new" aria-label="New message"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button class="msg-new" id="msgNewBtn" aria-label="New message"><i class="fa-solid fa-pen-to-square"></i></button>
             </header>
             <label class="msg-search">
               <i class="fa-solid fa-magnifying-glass"></i>
@@ -604,7 +639,7 @@
               <div id="contactSuccess" class="contact-success hidden">
                 <div class="contact-success-icon"><i class="fa-solid fa-check"></i></div>
                 <h3>Message sent.</h3>
-                <p>We read every one. We'll get back within two business days.</p>
+                <p>Delivered to <strong style="color:#f5f5f5;">rimfinh@gmail.com</strong>. We read every message and reply within two business days.</p>
               </div>
             </form>
 
@@ -722,29 +757,108 @@
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
-         CREATE-POST MODAL  —  used by Feed
+         CREATE-POST MODAL  —  multi-image (carousel) + video support
+         Up to 8 media items per post. Stored as DataURLs in localStorage.
          ════════════════════════════════════════════════════════════ -->
     <div id="postModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
       <div class="modal-backdrop absolute inset-0 bg-ink/80 backdrop-blur-md" data-close-post-modal></div>
-      <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+      <div class="relative w-full max-w-lg overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
         <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:bg-white/5 hover:text-white" aria-label="Close" data-close-post-modal>
           <i class="fa-solid fa-xmark"></i>
         </button>
         <h3 class="font-display text-2xl font-black italic mb-4">New post</h3>
         <form id="createPostForm">
-          <textarea id="postText" class="modal-input" rows="4" maxlength="500" placeholder="What's the move?" required></textarea>
-          <label class="post-upload">
-            <input type="file" id="postImage" accept="image/*" hidden />
-            <i class="fa-solid fa-image"></i>
-            <span>Add photo</span>
-          </label>
-          <div id="postPreview" class="post-preview hidden">
-            <img id="postPreviewImg" alt="Preview" />
-            <button type="button" id="postPreviewClear" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button>
+          <textarea id="postText" class="modal-input" rows="3" maxlength="500" placeholder="What's the move?"></textarea>
+
+          <!-- Upload row: photos (multi) + video (single) -->
+          <div class="post-upload-row">
+            <label class="post-upload">
+              <input type="file" id="postImages" accept="image/*" multiple hidden />
+              <i class="fa-solid fa-images"></i>
+              <span>Photos</span>
+            </label>
+            <label class="post-upload">
+              <input type="file" id="postVideo" accept="video/*" hidden />
+              <i class="fa-solid fa-video"></i>
+              <span>Video</span>
+            </label>
           </div>
+          <p class="post-upload-hint">Up to 8 photos · or one video (under ~10 MB to keep storage happy)</p>
+
+          <!-- Media preview tiles. Each tile has an X to remove. -->
+          <div id="postPreview" class="post-preview-grid hidden"></div>
+
           <button type="submit" class="cta-glow mt-4 flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-white">
             <span>Post</span>
             <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         POST VIEW MODAL  —  full-screen view of a single post.
+         Opens when you click a post tile in the profile grid or the
+         "View" option from the more menu on any feed post.
+         ════════════════════════════════════════════════════════════ -->
+    <div id="postViewModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-8">
+      <div class="modal-backdrop absolute inset-0 bg-ink/85 backdrop-blur-md" data-close-postview></div>
+      <div class="post-view-card">
+        <button class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-coal/80 text-bone/70 hover:text-white" aria-label="Close" data-close-postview>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div id="postViewBody"></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         GO LIVE MODAL  —  mock live stream UI
+         ════════════════════════════════════════════════════════════ -->
+    <div id="liveModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-8">
+      <div class="modal-backdrop absolute inset-0 bg-ink/90 backdrop-blur-md" data-close-live></div>
+      <div class="relative w-full max-w-xl overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 shadow-blood">
+        <button class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-coal/80 text-bone/70 hover:text-white" aria-label="Close" data-close-live>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="live-stage">
+          <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+          <span id="liveViewers" class="live-viewers"><i class="fa-regular fa-eye"></i> 0</span>
+          <div class="live-canvas">
+            <i class="fa-solid fa-video"></i>
+            <p>Your camera preview lights up in the mobile app.</p>
+          </div>
+        </div>
+        <div class="live-meta">
+          <input id="liveTitle" type="text" class="modal-input" placeholder="Stream title (optional)" maxlength="80" />
+          <p class="live-note">
+            You're rehearsing — viewers from outside Synfluencers can't see this yet.
+            Real streams ship with the mobile app launch.
+          </p>
+          <div class="live-actions">
+            <button class="cta-glow live-end" id="endLiveBtn">
+              <i class="fa-solid fa-stop"></i><span>End Live</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         NEW MESSAGE MODAL  —  create a new conversation
+         ════════════════════════════════════════════════════════════ -->
+    <div id="newMessageModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div class="modal-backdrop absolute inset-0 bg-ink/80 backdrop-blur-md" data-close-newmsg></div>
+      <div class="relative w-full max-w-sm overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+        <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:text-white" aria-label="Close" data-close-newmsg>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 class="font-display text-2xl font-black italic mb-4">Start a message</h3>
+        <form id="newMessageForm" class="space-y-3">
+          <input id="newMsgName" type="text" class="modal-input" placeholder="Their name" maxlength="40" required />
+          <input id="newMsgHandle" type="text" class="modal-input" placeholder="Their handle (e.g. johndoe)" maxlength="24" required />
+          <button type="submit" class="cta-glow mt-2 flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-white">
+            <span>Open chat</span>
+            <i class="fa-solid fa-arrow-right"></i>
           </button>
         </form>
       </div>
@@ -769,7 +883,7 @@
          ════════════════════════════════════════════════════════════ -->
     <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
       <div class="absolute inset-0 bg-ink/80 backdrop-blur-md" data-close-edit-modal></div>
-      <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+      <div class="relative w-full max-w-lg overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood max-h-[90vh] overflow-y-auto">
         <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:bg-white/5 hover:text-white" aria-label="Close" data-close-edit-modal>
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -785,7 +899,15 @@
           </label>
           <label class="auth-field">
             <span class="auth-label">Bio</span>
-            <textarea id="editBio" class="auth-input" rows="3" maxlength="160"></textarea>
+            <textarea id="editBio" class="auth-input" rows="3" maxlength="160" placeholder="Tell people who you are"></textarea>
+          </label>
+          <label class="auth-field">
+            <span class="auth-label">Location</span>
+            <input type="text" id="editLocation" class="auth-input" maxlength="60" placeholder="City, country" />
+          </label>
+          <label class="auth-field">
+            <span class="auth-label">Website</span>
+            <input type="url" id="editWebsite" class="auth-input" maxlength="120" placeholder="https://your-site.com" />
           </label>
           <button type="submit" class="cta-glow mt-2 flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-white">
             <span>Save</span>
