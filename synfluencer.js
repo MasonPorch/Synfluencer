@@ -2305,6 +2305,24 @@
   // Override the simpler version with the reorder-capable one
   renderLinkTreeEditList = renderLinkTreeEditListV2;
 
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ SPOTLIGHT  —  duplicate the track so the marquee scrolls       ║
+  // ║ seamlessly. Only runs on fine-pointer devices (CSS gates the   ║
+  // ║ animation off for touch).                                      ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function spotlightLoop() {
+    const track = document.querySelector('#spotlightRail .spotlight-track');
+    if (!track) return;
+    // Skip dup on touch — those rails are manual-scroll
+    if (matchMedia('(pointer: coarse)').matches) return;
+    const clone = track.cloneNode(true);
+    // Mark the clone so the keyframe's -50% translate hits the seam
+    Array.from(clone.children).forEach((el) => el.setAttribute('aria-hidden', 'true'));
+    // Append every child of the clone into the original track so the
+    // marquee animates as one continuous strip.
+    while (clone.firstChild) track.appendChild(clone.firstChild);
+  })();
+
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────

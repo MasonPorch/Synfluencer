@@ -155,27 +155,45 @@ body {
   transition: stroke-dashoffset 0.1s linear;
 }
 
-/* Centered logo — neon-red text-shadow + a slow breathing glow */
+/* Big centered logo PNG above the wordmark — the brand moment */
+.loader-logo-img {
+  width: clamp(120px, 22vw, 200px);
+  height: auto;
+  margin-bottom: 14px;
+  filter:
+    drop-shadow(0 12px 36px rgba(255, 0, 51, 0.55))
+    drop-shadow(0 0 50px rgba(255, 0, 51, 0.30));
+  animation: loaderLogoFloat 4s ease-in-out infinite, fadeIn 0.6s ease both;
+}
+@keyframes loaderLogoFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* Unified red SYNFLUENCERS wordmark — no more SYN-white / FLUENCERS-red
+   split. Single colour with a layered neon glow that breathes. */
 .loader-logo {
-  color: #f5f5f5;
+  font-size: clamp(1.6rem, 6vw, 2.8rem);
+  letter-spacing: 0.16em;
+  color: #ff0033;
   text-shadow:
-    0 0 14px rgba(255, 0, 51, 0.7),
-    0 0 32px rgba(255, 0, 51, 0.45),
-    0 0 64px rgba(255, 0, 51, 0.30);
-  animation: logoGlow 2.4s ease-in-out infinite, fadeIn 0.7s ease 0.15s both;
+    0 0 18px rgba(255, 0, 51, 0.85),
+    0 0 42px rgba(255, 0, 51, 0.55),
+    0 0 80px rgba(255, 0, 51, 0.32);
+  animation: logoGlow 2.6s ease-in-out infinite, fadeIn 0.7s ease 0.15s both;
 }
 @keyframes logoGlow {
   0%, 100% {
     text-shadow:
-      0 0 14px rgba(255, 0, 51, 0.7),
-      0 0 32px rgba(255, 0, 51, 0.45),
-      0 0 64px rgba(255, 0, 51, 0.30);
+      0 0 18px rgba(255, 0, 51, 0.85),
+      0 0 42px rgba(255, 0, 51, 0.55),
+      0 0 80px rgba(255, 0, 51, 0.32);
   }
   50% {
     text-shadow:
-      0 0 22px rgba(255, 0, 51, 0.95),
-      0 0 50px rgba(255, 0, 51, 0.65),
-      0 0 100px rgba(255, 0, 51, 0.45);
+      0 0 28px rgba(255, 0, 51, 1),
+      0 0 64px rgba(255, 0, 51, 0.75),
+      0 0 120px rgba(255, 0, 51, 0.50);
   }
 }
 
@@ -378,13 +396,17 @@ body {
 @media (min-width: 768px) {
   .topnav-logo { width: 40px; height: 40px; }
 }
+/* Unified red wordmark — matches the loader's neon treatment, tuned
+   smaller for nav use so it sits next to the logo without shouting. */
 .topnav-wordmark {
   font-size: 13px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #f5f5f5;
+  color: #ff0033;
   white-space: nowrap;
-  text-shadow: 0 0 16px rgba(255, 0, 51, 0.35);
+  text-shadow:
+    0 0 10px rgba(255, 0, 51, 0.55),
+    0 0 22px rgba(255, 0, 51, 0.28);
 }
 @media (min-width: 768px) {
   .topnav-wordmark { font-size: 15px; }
@@ -3851,3 +3873,185 @@ body {
    ║ MESSAGES — chat list items (when conversations exist)             ║
    ╚══════════════════════════════════════════════════════════════════╝ */
 .msg-thread-input input:not(:disabled) { background: rgba(5, 5, 5, 0.7); }
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ SPOTLIGHT  —  examodels-style featured-creator carousel           ║
+   ║ Auto-scrolling on desktop, swipe-able on mobile. Cards are 3:4   ║
+   ║ portraits with a red gradient frame, monogram placeholder, and    ║
+   ║ a name/handle caption below. Pause on hover.                      ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.spotlight {
+  padding: 60px 16px 70px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.spotlight-head { text-align: center; max-width: 620px; margin: 0 auto 28px; }
+.spotlight-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.85);
+}
+.spotlight-title {
+  margin-top: 14px;
+  font-size: clamp(2rem, 5.5vw, 3.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: #f5f5f5;
+}
+.spotlight-title .text-blood {
+  text-shadow: 0 0 26px rgba(255, 0, 51, 0.45);
+}
+.spotlight-sub {
+  margin-top: 12px;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.45);
+}
+
+/* Rail: overflow-x scroll container; tracks the marquee animation on
+   desktop, accepts manual swipe on touch. Edge fades create the
+   cinematic "spotlight" feel. */
+.spotlight-rail {
+  position: relative;
+  margin-top: 32px;
+  overflow: hidden;
+  /* Edge masks so the marquee fades in and out at the sides */
+  mask-image: linear-gradient(90deg, transparent 0%, black 8%, black 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 8%, black 92%, transparent 100%);
+}
+.spotlight-track {
+  display: flex;
+  gap: 22px;
+  padding: 12px 8px;
+  /* Reserve the marquee duration for desktop; mobile gets free-scroll */
+  animation: spotlightScroll 36s linear infinite;
+  width: max-content;
+}
+.spotlight-rail:hover .spotlight-track { animation-play-state: paused; }
+@keyframes spotlightScroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+/* Touch devices: disable the auto-marquee, let the user swipe.
+   The rail itself becomes overflow-x:auto with scroll-snap. */
+@media (pointer: coarse) {
+  .spotlight-rail {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .spotlight-rail::-webkit-scrollbar { display: none; }
+  .spotlight-track { animation: none; width: auto; }
+  .spotlight-card { scroll-snap-align: center; }
+}
+
+.spotlight-card {
+  flex: 0 0 220px;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 768px) { .spotlight-card { flex: 0 0 260px; } }
+.spotlight-card:hover { transform: translateY(-8px); }
+
+/* Frame — vertical portrait card, red glow, gradient backdrop, optional
+   <img> child fills via object-fit: cover. */
+.spotlight-frame {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 30% 30%, rgba(255, 0, 51, 0.45) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 70%, rgba(122, 0, 25, 0.55) 0%, transparent 60%),
+    linear-gradient(135deg, #1a0008 0%, #050505 100%);
+  border: 1px solid rgba(255, 0, 51, 0.28);
+  box-shadow:
+    0 22px 50px -22px rgba(255, 0, 51, 0.55),
+    0 0 0 1px rgba(255, 0, 51, 0.08) inset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.35s, box-shadow 0.35s;
+}
+.spotlight-card:hover .spotlight-frame {
+  border-color: rgba(255, 0, 51, 0.55);
+  box-shadow:
+    0 32px 70px -22px rgba(255, 0, 51, 0.75),
+    0 0 0 1px rgba(255, 0, 51, 0.18) inset;
+}
+/* Real photo, when present, fills the frame */
+.spotlight-frame img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Cinematic bottom shade so any photo reads the name underneath */
+.spotlight-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top,
+    rgba(5, 5, 5, 0.75) 0%,
+    rgba(5, 5, 5, 0.05) 45%,
+    transparent 80%);
+  pointer-events: none;
+}
+/* Monogram placeholder (when no <img>) */
+.spotlight-monogram {
+  position: relative;
+  z-index: 1;
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(86px, 18vw, 130px);
+  letter-spacing: -0.04em;
+  color: #fff;
+  text-shadow:
+    0 0 26px rgba(255, 0, 51, 0.7),
+    0 0 60px rgba(255, 0, 51, 0.4);
+}
+/* "Reserved" empty-slot cards — softer, plus icon */
+.spotlight-card-empty .spotlight-frame {
+  background:
+    repeating-linear-gradient(135deg,
+      rgba(255, 0, 51, 0.06) 0, rgba(255, 0, 51, 0.06) 2px,
+      transparent 2px, transparent 9px),
+    linear-gradient(135deg, #0a0a0a 0%, #050505 100%);
+  border-style: dashed;
+}
+.spotlight-plus {
+  position: relative;
+  z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 0, 51, 0.45);
+  color: #ff0033;
+  font-size: 16px;
+}
+
+.spotlight-meta {
+  margin-top: 14px;
+  text-align: center;
+}
+.spotlight-name {
+  display: block;
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1.1;
+  color: #f5f5f5;
+}
+.spotlight-handle {
+  display: block;
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.55);
+}
+.spotlight-card-empty .spotlight-name { color: rgba(245, 245, 245, 0.5); }

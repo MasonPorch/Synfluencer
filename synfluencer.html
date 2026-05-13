@@ -94,9 +94,10 @@
                   filter="url(#ringGlow)"
                   stroke-dasharray="1036.726" stroke-dashoffset="1036.726"/>
         </svg>
-        <div class="relative z-10 text-center">
-          <h1 class="loader-logo font-display text-[clamp(1.5rem,5vw,2.4rem)] font-black italic tracking-[0.22em]">
-            SYN<span class="text-blood">FLUENCERS</span>
+        <div class="relative z-10 flex flex-col items-center text-center">
+          <img src="/assets/sinfluencer-logo.png" alt="" class="loader-logo-img" />
+          <h1 class="loader-logo font-display font-black italic">
+            SYNFLUENCERS
           </h1>
         </div>
       </div>
@@ -119,7 +120,7 @@
       <a href="#home" class="topnav-brand" data-nav="home" aria-label="Synfluencers — back to landing">
         <img src="/assets/sinfluencer-icon.png" alt="" class="topnav-logo" />
         <span class="topnav-wordmark font-display font-black italic">
-          SYN<span class="text-blood">FLUENCERS</span>
+          SYNFLUENCERS
         </span>
       </a>
 
@@ -230,6 +231,75 @@
 
           <p class="home-tagline">Invite-only · Spots are limited</p>
         </div>
+
+        <!-- ════════════════════════════════════════════════════════════
+             SPOTLIGHT  —  Featured creators (examodels-style spotlight).
+             Auto-scrolling marquee of premium portrait cards. Each
+             frame is currently a stylised monogram placeholder; swap
+             the inner <span> for an <img src="/assets/creators/zay.jpg">
+             once the real photos are in.
+             ═════════════════════════════════════════════════════════ -->
+        <section class="spotlight">
+          <header class="spotlight-head">
+            <p class="spotlight-eyebrow">✦ Spotlight ✦</p>
+            <h2 class="spotlight-title font-display font-black italic">
+              Elite creators. <span class="text-blood">Real influence.</span>
+            </h2>
+            <p class="spotlight-sub">Join the movement.</p>
+          </header>
+
+          <div class="spotlight-rail" id="spotlightRail">
+            <!-- track is duplicated mid-render so the scroll loops seamlessly -->
+            <div class="spotlight-track">
+
+              <!-- ZAY -->
+              <article class="spotlight-card">
+                <div class="spotlight-frame">
+                  <!-- swap for: <img src="/assets/creators/zay.jpg" alt="Zay" /> -->
+                  <span class="spotlight-monogram">Z</span>
+                </div>
+                <div class="spotlight-meta">
+                  <span class="spotlight-name">Zay</span>
+                  <span class="spotlight-handle">@zay</span>
+                </div>
+              </article>
+
+              <!-- ELLY -->
+              <article class="spotlight-card">
+                <div class="spotlight-frame">
+                  <!-- swap for: <img src="/assets/creators/elly.jpg" alt="Elly" /> -->
+                  <span class="spotlight-monogram">E</span>
+                </div>
+                <div class="spotlight-meta">
+                  <span class="spotlight-name">Elly</span>
+                  <span class="spotlight-handle">@elly</span>
+                </div>
+              </article>
+
+              <!-- Two more featured slots — fill with real creators
+                   when their photos drop. Until then they look like
+                   curated placeholders, not pretend creators. -->
+              <article class="spotlight-card spotlight-card-empty">
+                <div class="spotlight-frame">
+                  <span class="spotlight-plus" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
+                </div>
+                <div class="spotlight-meta">
+                  <span class="spotlight-name">Reserved</span>
+                  <span class="spotlight-handle">Coming soon</span>
+                </div>
+              </article>
+              <article class="spotlight-card spotlight-card-empty">
+                <div class="spotlight-frame">
+                  <span class="spotlight-plus" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
+                </div>
+                <div class="spotlight-meta">
+                  <span class="spotlight-name">Reserved</span>
+                  <span class="spotlight-handle">Coming soon</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
 
         <!-- Services section anchored on the landing page. The "Services"
              nav link scrolls here via #servicesAnchor. -->
