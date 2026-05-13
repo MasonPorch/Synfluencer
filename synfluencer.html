@@ -72,7 +72,7 @@
          ════════════════════════════════════════════════════════════ -->
     <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
       <div class="loader-scanline pointer-events-none absolute inset-x-0"></div>
-      <div class="loader-stage relative flex h-[280px] w-[280px] items-center justify-center md:h-[340px] md:w-[340px]">
+      <div class="loader-stage relative flex h-[340px] w-[340px] items-center justify-center md:h-[420px] md:w-[420px]">
         <span class="loader-pulse" style="animation-delay:0s"></span>
         <span class="loader-pulse" style="animation-delay:0.8s"></span>
         <span class="loader-pulse" style="animation-delay:1.6s"></span>
@@ -252,34 +252,43 @@
             <!-- track is duplicated mid-render so the scroll loops seamlessly -->
             <div class="spotlight-track">
 
-              <!-- ZAY -->
-              <article class="spotlight-card">
+              <!-- ZAY  —  click opens his Instagram profile in a new tab.
+                   Drop a real photo into /assets/creators/zay.jpg and
+                   swap the inner <span> for <img src="..." /> to ship. -->
+              <a class="spotlight-card"
+                 href="https://www.instagram.com/zayycamp/"
+                 target="_blank" rel="noopener noreferrer"
+                 aria-label="Zay on Instagram">
                 <div class="spotlight-frame">
-                  <!-- swap for: <img src="/assets/creators/zay.jpg" alt="Zay" /> -->
+                  <!-- <img src="/assets/creators/zay.jpg" alt="Zay" /> -->
                   <span class="spotlight-monogram">Z</span>
+                  <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @zayycamp</span>
                 </div>
                 <div class="spotlight-meta">
                   <span class="spotlight-name">Zay</span>
-                  <span class="spotlight-handle">@zay</span>
+                  <span class="spotlight-handle">View on Instagram →</span>
                 </div>
-              </article>
+              </a>
 
-              <!-- ELLY -->
-              <article class="spotlight-card">
+              <!-- ELLY  —  same pattern, links to her Instagram profile. -->
+              <a class="spotlight-card"
+                 href="https://www.instagram.com/ellys.beauty/"
+                 target="_blank" rel="noopener noreferrer"
+                 aria-label="Elly on Instagram">
                 <div class="spotlight-frame">
-                  <!-- swap for: <img src="/assets/creators/elly.jpg" alt="Elly" /> -->
+                  <!-- <img src="/assets/creators/elly.jpg" alt="Elly" /> -->
                   <span class="spotlight-monogram">E</span>
+                  <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @ellys.beauty</span>
                 </div>
                 <div class="spotlight-meta">
                   <span class="spotlight-name">Elly</span>
-                  <span class="spotlight-handle">@elly</span>
+                  <span class="spotlight-handle">View on Instagram →</span>
                 </div>
-              </article>
+              </a>
 
-              <!-- Two more featured slots — fill with real creators
-                   when their photos drop. Until then they look like
-                   curated placeholders, not pretend creators. -->
-              <article class="spotlight-card spotlight-card-empty">
+              <!-- Reserved slot — soft empty card. Replace by adding a
+                   new spotlight card above. -->
+              <div class="spotlight-card spotlight-card-empty">
                 <div class="spotlight-frame">
                   <span class="spotlight-plus" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
                 </div>
@@ -287,16 +296,7 @@
                   <span class="spotlight-name">Reserved</span>
                   <span class="spotlight-handle">Coming soon</span>
                 </div>
-              </article>
-              <article class="spotlight-card spotlight-card-empty">
-                <div class="spotlight-frame">
-                  <span class="spotlight-plus" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
-                </div>
-                <div class="spotlight-meta">
-                  <span class="spotlight-name">Reserved</span>
-                  <span class="spotlight-handle">Coming soon</span>
-                </div>
-              </article>
+              </div>
             </div>
           </div>
         </section>

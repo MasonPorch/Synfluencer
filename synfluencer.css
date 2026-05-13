@@ -155,14 +155,15 @@ body {
   transition: stroke-dashoffset 0.1s linear;
 }
 
-/* Big centered logo PNG above the wordmark — the brand moment */
+/* Big centered logo PNG above the wordmark — the brand moment.
+   Sized larger so it dominates the loading frame. */
 .loader-logo-img {
-  width: clamp(120px, 22vw, 200px);
+  width: clamp(180px, 30vw, 320px);
   height: auto;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   filter:
-    drop-shadow(0 12px 36px rgba(255, 0, 51, 0.55))
-    drop-shadow(0 0 50px rgba(255, 0, 51, 0.30));
+    drop-shadow(0 16px 50px rgba(255, 0, 51, 0.65))
+    drop-shadow(0 0 70px rgba(255, 0, 51, 0.35));
   animation: loaderLogoFloat 4s ease-in-out infinite, fadeIn 0.6s ease both;
 }
 @keyframes loaderLogoFloat {
@@ -170,16 +171,16 @@ body {
   50%      { transform: translateY(-4px); }
 }
 
-/* Unified red SYNFLUENCERS wordmark — no more SYN-white / FLUENCERS-red
-   split. Single colour with a layered neon glow that breathes. */
+/* Unified red SYNFLUENCERS wordmark — single colour, big and bold,
+   with a layered neon glow that breathes. */
 .loader-logo {
-  font-size: clamp(1.6rem, 6vw, 2.8rem);
-  letter-spacing: 0.16em;
+  font-size: clamp(2.2rem, 8vw, 4rem);
+  letter-spacing: 0.14em;
   color: #ff0033;
   text-shadow:
-    0 0 18px rgba(255, 0, 51, 0.85),
-    0 0 42px rgba(255, 0, 51, 0.55),
-    0 0 80px rgba(255, 0, 51, 0.32);
+    0 0 22px rgba(255, 0, 51, 0.9),
+    0 0 50px rgba(255, 0, 51, 0.6),
+    0 0 100px rgba(255, 0, 51, 0.38);
   animation: logoGlow 2.6s ease-in-out infinite, fadeIn 0.7s ease 0.15s both;
 }
 @keyframes logoGlow {
@@ -385,31 +386,31 @@ body {
   flex: none;
 }
 .topnav-logo {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
-  filter: drop-shadow(0 0 14px rgba(255, 0, 51, 0.55))
-          drop-shadow(0 0 28px rgba(255, 0, 51, 0.25));
+  filter: drop-shadow(0 0 18px rgba(255, 0, 51, 0.7))
+          drop-shadow(0 0 36px rgba(255, 0, 51, 0.35));
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .topnav-brand:hover .topnav-logo { transform: scale(1.07) rotate(-3deg); }
 @media (min-width: 768px) {
-  .topnav-logo { width: 40px; height: 40px; }
+  .topnav-logo { width: 56px; height: 56px; }
 }
-/* Unified red wordmark — matches the loader's neon treatment, tuned
-   smaller for nav use so it sits next to the logo without shouting. */
+/* Unified red wordmark — matches the loader's neon treatment, sized
+   confidently so the brand reads from across the room. */
 .topnav-wordmark {
-  font-size: 13px;
+  font-size: 16px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #ff0033;
   white-space: nowrap;
   text-shadow:
-    0 0 10px rgba(255, 0, 51, 0.55),
-    0 0 22px rgba(255, 0, 51, 0.28);
+    0 0 12px rgba(255, 0, 51, 0.65),
+    0 0 28px rgba(255, 0, 51, 0.32);
 }
 @media (min-width: 768px) {
-  .topnav-wordmark { font-size: 15px; }
+  .topnav-wordmark { font-size: 19px; letter-spacing: 0.2em; }
 }
 .topnav-login {
   font-size: 10px;
@@ -2170,7 +2171,7 @@ body {
 .views {
   position: relative;
   z-index: 10;
-  padding-top: 76px; /* topnav clearance */
+  padding-top: 92px; /* topnav clearance — bigger brand needs more headroom */
 }
 .view { display: none; }
 .view.active {
@@ -3949,11 +3950,14 @@ body {
 }
 
 .spotlight-card {
-  flex: 0 0 220px;
+  flex: 0 0 280px;
+  display: block;
+  color: inherit;
+  text-decoration: none;
   transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@media (min-width: 768px) { .spotlight-card { flex: 0 0 260px; } }
-.spotlight-card:hover { transform: translateY(-8px); }
+@media (min-width: 768px) { .spotlight-card { flex: 0 0 360px; } }
+.spotlight-card:hover { transform: translateY(-10px); }
 
 /* Frame — vertical portrait card, red glow, gradient backdrop, optional
    <img> child fills via object-fit: cover. */
@@ -4005,13 +4009,39 @@ body {
   font-family: 'Playfair Display', serif;
   font-style: italic;
   font-weight: 900;
-  font-size: clamp(86px, 18vw, 130px);
+  font-size: clamp(120px, 22vw, 180px);
   letter-spacing: -0.04em;
   color: #fff;
   text-shadow:
-    0 0 26px rgba(255, 0, 51, 0.7),
-    0 0 60px rgba(255, 0, 51, 0.4);
+    0 0 30px rgba(255, 0, 51, 0.75),
+    0 0 70px rgba(255, 0, 51, 0.45);
 }
+
+/* Instagram handle pill that floats on the photo frame — makes it
+   obvious the card links to a real Instagram. Shows on hover too. */
+.spotlight-ig-pill {
+  position: absolute;
+  bottom: 14px; left: 14px;
+  z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.7);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f5f5f5;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  transition: opacity 0.3s, background 0.3s;
+}
+.spotlight-ig-pill i { color: #ff0033; }
+.spotlight-card:hover .spotlight-ig-pill {
+  opacity: 1;
+  background: rgba(255, 0, 51, 0.85);
+}
+.spotlight-card:hover .spotlight-ig-pill i { color: white; }
 /* "Reserved" empty-slot cards — softer, plus icon */
 .spotlight-card-empty .spotlight-frame {
   background:
