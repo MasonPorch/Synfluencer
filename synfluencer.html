@@ -123,13 +123,16 @@
         </span>
       </a>
 
-      <!-- Inline search (k.b. shortcut: /). Visual only for now,
-           wired to the in-app search dropdown. -->
-      <label class="topnav-search">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="search" id="topnavSearch" placeholder="Search Synfluencers" autocomplete="off" />
-        <kbd>/</kbd>
-      </label>
+      <!-- Inline search. Hotkey "/" focuses it; results drop down below.
+           Searches across your posts, threads, profile, and link tree. -->
+      <div class="topnav-search-wrap">
+        <label class="topnav-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="topnavSearch" placeholder="Search your posts, threads, links…" autocomplete="off" />
+          <kbd>/</kbd>
+        </label>
+        <div id="searchResults" class="search-results hidden" role="listbox" aria-label="Search results"></div>
+      </div>
 
       <nav id="navLinks" class="nav-links" aria-label="Primary">
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
@@ -405,9 +408,9 @@
                 Building Synfluencers. Coffee &gt; everything. Miami → everywhere.
               </p>
               <div class="profile-stats">
-                <button class="stat" data-list="posts"><strong id="statPosts">24</strong> posts</button>
-                <button class="stat" data-list="followers"><strong id="statFollowers">312</strong> followers</button>
-                <button class="stat" data-list="following"><strong id="statFollowing">198</strong> following</button>
+                <button class="stat" data-stat="posts"><strong id="statPosts">0</strong> posts</button>
+                <button class="stat" data-stat="followers"><strong id="statFollowers">0</strong> followers</button>
+                <button class="stat" data-stat="following"><strong id="statFollowing">0</strong> following</button>
               </div>
             </div>
             <div class="profile-actions">
@@ -744,6 +747,20 @@
             <i class="fa-solid fa-paper-plane"></i>
           </button>
         </form>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         FOLLOWERS / FOLLOWING LIST MODAL  (profile stat click target)
+         ════════════════════════════════════════════════════════════ -->
+    <div id="listModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div class="absolute inset-0 bg-ink/80 backdrop-blur-md" data-close-list-modal></div>
+      <div class="relative w-full max-w-sm overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+        <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:bg-white/5 hover:text-white" aria-label="Close" data-close-list-modal>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 id="listModalTitle" class="font-display text-2xl font-black italic mb-4">Followers</h3>
+        <div id="listModalBody" class="profile-empty" style="padding: 22px 8px;"></div>
       </div>
     </div>
 
