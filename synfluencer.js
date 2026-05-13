@@ -725,6 +725,14 @@
     $('#fabCreatePost')?.addEventListener('click', openCreatePost);
     $$('[data-close-post-modal]').forEach((b) => b.addEventListener('click', closeCreatePost));
 
+    // Go Live shortcut inside the Create Post modal — close this modal,
+    // then open the Live one in the next tick so the transitions don't
+    // collide.
+    $('#postGoLive')?.addEventListener('click', () => {
+      closeCreatePost();
+      setTimeout(() => $('#openLiveModal')?.click(), 80);
+    });
+
     // Multi-photo: append up to MAX_PHOTOS total
     photos?.addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []);
@@ -934,7 +942,11 @@
     }
   }
 
-  (function profile() {
+  // IMPORTANT: this IIFE is intentionally anonymous. Earlier it was
+  // `(function profile() {})()` which created a read-only binding called
+  // `profile` shadowing the outer `let profile` — so `profile = ...`
+  // inside this scope threw "Assignment to constant variable."
+  (function () {
     applyProfileToDom();
     updateProfileStats();
     renderProfileGrid();

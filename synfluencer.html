@@ -252,16 +252,53 @@
             <!-- track is duplicated mid-render so the scroll loops seamlessly -->
             <div class="spotlight-track">
 
-              <!-- ZAY  —  click opens his Instagram profile in a new tab.
-                   Drop a real photo into /assets/creators/zay.jpg and
-                   swap the inner <span> for <img src="..." /> to ship. -->
+              <!-- ZAY  —  cinematic silhouette portrait until the real
+                   photo is dropped at /assets/creators/zay.jpg. To swap:
+                   replace the inline <svg class="spotlight-portrait">…
+                   block with <img src="/assets/creators/zay.jpg" alt="Zay" />.
+                   Card links to his Instagram profile. -->
               <a class="spotlight-card"
                  href="https://www.instagram.com/zayycamp/"
                  target="_blank" rel="noopener noreferrer"
                  aria-label="Zay on Instagram">
                 <div class="spotlight-frame">
-                  <!-- <img src="/assets/creators/zay.jpg" alt="Zay" /> -->
-                  <span class="spotlight-monogram">Z</span>
+                  <svg class="spotlight-portrait" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="rimZay" cx="65%" cy="30%" r="85%">
+                        <stop offset="0%"  stop-color="#ff0033" stop-opacity="0.55"/>
+                        <stop offset="40%" stop-color="#7a0019" stop-opacity="0.30"/>
+                        <stop offset="100%" stop-color="#050505" stop-opacity="0"/>
+                      </radialGradient>
+                      <linearGradient id="silZay" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%"  stop-color="#1a1a1a"/>
+                        <stop offset="60%" stop-color="#0a0a0a"/>
+                        <stop offset="100%" stop-color="#050505"/>
+                      </linearGradient>
+                      <filter id="rimGlowZ" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="2" result="b"/>
+                        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                      </filter>
+                    </defs>
+                    <!-- Backdrop wash -->
+                    <rect width="300" height="400" fill="url(#rimZay)"/>
+                    <!-- Subject silhouette: head + shoulders + torso -->
+                    <g fill="url(#silZay)" filter="url(#rimGlowZ)">
+                      <!-- shoulders & torso -->
+                      <path d="M 40 400 Q 60 280 110 240 L 190 240 Q 240 280 260 400 Z"/>
+                      <!-- neck -->
+                      <rect x="135" y="200" width="30" height="50" rx="8"/>
+                      <!-- head -->
+                      <ellipse cx="150" cy="160" rx="55" ry="68"/>
+                      <!-- subtle hair shape on top -->
+                      <path d="M 95 145 Q 100 95 150 88 Q 200 95 205 145 Q 200 110 150 105 Q 100 110 95 145 Z" opacity="0.75"/>
+                    </g>
+                    <!-- Red rim light along subject's right side -->
+                    <path d="M 200 110 Q 218 160 215 215 Q 240 280 245 360"
+                          stroke="#ff0033" stroke-width="2.4" fill="none" opacity="0.65" stroke-linecap="round"
+                          filter="url(#rimGlowZ)"/>
+                    <path d="M 88 235 Q 75 280 65 360"
+                          stroke="#ff0033" stroke-width="1.6" fill="none" opacity="0.35" stroke-linecap="round"/>
+                  </svg>
                   <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @zayycamp</span>
                 </div>
                 <div class="spotlight-meta">
@@ -270,14 +307,48 @@
                 </div>
               </a>
 
-              <!-- ELLY  —  same pattern, links to her Instagram profile. -->
+              <!-- ELLY  —  same silhouette treatment with subtly different
+                   pose / hair so the two cards don't read as twins. -->
               <a class="spotlight-card"
                  href="https://www.instagram.com/ellys.beauty/"
                  target="_blank" rel="noopener noreferrer"
                  aria-label="Elly on Instagram">
                 <div class="spotlight-frame">
-                  <!-- <img src="/assets/creators/elly.jpg" alt="Elly" /> -->
-                  <span class="spotlight-monogram">E</span>
+                  <svg class="spotlight-portrait" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="rimElly" cx="35%" cy="30%" r="85%">
+                        <stop offset="0%"  stop-color="#ff1744" stop-opacity="0.55"/>
+                        <stop offset="40%" stop-color="#7a0019" stop-opacity="0.30"/>
+                        <stop offset="100%" stop-color="#050505" stop-opacity="0"/>
+                      </radialGradient>
+                      <linearGradient id="silElly" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%"  stop-color="#1a1a1a"/>
+                        <stop offset="60%" stop-color="#0a0a0a"/>
+                        <stop offset="100%" stop-color="#050505"/>
+                      </linearGradient>
+                      <filter id="rimGlowE" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="2" result="b"/>
+                        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                      </filter>
+                    </defs>
+                    <rect width="300" height="400" fill="url(#rimElly)"/>
+                    <g fill="url(#silElly)" filter="url(#rimGlowE)">
+                      <!-- shoulders & torso -->
+                      <path d="M 35 400 Q 55 285 105 245 L 195 245 Q 245 285 265 400 Z"/>
+                      <!-- neck -->
+                      <rect x="138" y="205" width="24" height="50" rx="7"/>
+                      <!-- head — slightly slimmer than Zay's -->
+                      <ellipse cx="150" cy="160" rx="50" ry="64"/>
+                      <!-- long flowing hair down to the shoulders -->
+                      <path d="M 92 150 Q 80 220 90 280 Q 105 260 110 240 L 110 165 Q 110 100 150 88 Q 190 100 190 165 L 190 240 Q 195 260 210 280 Q 220 220 208 150 Q 200 100 150 90 Q 100 100 92 150 Z" opacity="0.78"/>
+                    </g>
+                    <!-- Red rim from the left side this time -->
+                    <path d="M 92 110 Q 78 160 85 215 Q 60 280 55 360"
+                          stroke="#ff0033" stroke-width="2.4" fill="none" opacity="0.65" stroke-linecap="round"
+                          filter="url(#rimGlowE)"/>
+                    <path d="M 212 240 Q 225 280 235 360"
+                          stroke="#ff0033" stroke-width="1.6" fill="none" opacity="0.35" stroke-linecap="round"/>
+                  </svg>
                   <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @ellys.beauty</span>
                 </div>
                 <div class="spotlight-meta">
@@ -840,7 +911,7 @@
         <form id="createPostForm">
           <textarea id="postText" class="modal-input" rows="3" maxlength="500" placeholder="What's the move?"></textarea>
 
-          <!-- Upload row: photos (multi) + video (single) -->
+          <!-- Upload row: photos (multi) + video (single) + go-live shortcut -->
           <div class="post-upload-row">
             <label class="post-upload">
               <input type="file" id="postImages" accept="image/*" multiple hidden />
@@ -852,8 +923,12 @@
               <i class="fa-solid fa-video"></i>
               <span>Video</span>
             </label>
+            <button type="button" class="post-upload post-upload-live" id="postGoLive">
+              <i class="fa-solid fa-tower-broadcast"></i>
+              <span>Go Live</span>
+            </button>
           </div>
-          <p class="post-upload-hint">Up to 8 photos · or one video (under ~10 MB to keep storage happy)</p>
+          <p class="post-upload-hint">Up to 8 photos · or one video (under ~10 MB) · or start a live stream</p>
 
           <!-- Media preview tiles. Each tile has an X to remove. -->
           <div id="postPreview" class="post-preview-grid hidden"></div>
