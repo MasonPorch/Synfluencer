@@ -18,6 +18,574 @@
   const $  = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ AUTH  +  MULTI-ACCOUNT  +  ROUTE GATING                       ║
+  // ║                                                                ║
+  // ║ This block ships AHEAD of every other module so:               ║
+  // ║   1. The active profile is mirrored into localStorage          ║
+  // ║      ('synfluencer:profile') BEFORE the rest of the app reads  ║
+  // ║      it — every existing module continues to "just work."      ║
+  // ║   2. Gated views (feed, profile, etc.) refuse to render        ║
+  // ║      without a session.                                        ║
+  // ║                                                                ║
+  // ║ Storage shape:                                                  ║
+  // ║   synfluencer:accounts  = [{ id, email, passwordHash,          ║
+  // ║                              displayName, handle, role,        ║
+  // ║                              verified, avatar, cover, bio,     ║
+  // ║                              createdAt, profile (snapshot) }]  ║
+  // ║   synfluencer:session   = { accountId, since }                 ║
+  // ║   synfluencer:profile   = profile of the currently-active acct ║
+  // ║                          (live working copy used by all other  ║
+  // ║                           modules — kept in sync by saveProfile)║
+  // ║                                                                ║
+  // ║ Passwords: SHA-256 hashed via SubtleCrypto. Pure-frontend auth ║
+  // ║ is best-effort — anyone with devtools wins. This is a UX       ║
+  // ║ feature, not a security boundary. Real boundary is the         ║
+  // ║ backend (BrandVerification, audit log, rate-limits).           ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const ACCOUNTS_KEY = 'synfluencer:accounts';
+  const SESSION_KEY  = 'synfluencer:session';
+  const PROFILE_KEY  = 'synfluencer:profile';
+  // Views that require a session. #signup is intentionally NOT here —
+  // it's the role-hub landing for picking creator / fan / brand / media,
+  // and we want anonymous visitors to see it. Real account creation
+  // goes through the auth modal regardless of where they land.
+  const PROTECTED_VIEWS = new Set([
+    'feed', 'threads', 'profile', 'messages', 'bookings', 'gigs', 'settings',
+  ]);
+
+  function loadAccounts() {
+    try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]'); }
+    catch (_) { return []; }
+  }
+  function saveAccountsList(list) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (_) {}
+  }
+  function loadSession() {
+    try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }
+    catch (_) { return null; }
+  }
+  function saveSession(s) {
+    try {
+      if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      else   localStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+  }
+  function activeAccount() {
+    const sess = loadSession();
+    if (!sess || !sess.accountId) return null;
+    return loadAccounts().find((a) => a.id === sess.accountId) || null;
+  }
+
+  async function hashPassword(plain) {
+    try {
+      const enc = new TextEncoder().encode(String(plain || ''));
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (_) {
+      // Fallback (subtleCrypto requires HTTPS in some browsers) — weak,
+      // but the threat model here is "stop trivial cleartext leak."
+      let h = 0;
+      for (const c of String(plain || '')) h = (h * 31 + c.charCodeAt(0)) | 0;
+      return 'fb_' + (h >>> 0).toString(16);
+    }
+  }
+
+  // Mirror the active account's profile into synfluencer:profile so the
+  // rest of the app reads it transparently. Called whenever the session
+  // changes OR an account's profile data is updated elsewhere.
+  function syncProfileFromActive() {
+    const a = activeAccount();
+    if (!a) {
+      // No session — write a neutral empty profile so views don't crash
+      // (the gates redirect users away before they'd see it anyway).
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify({})); } catch (_) {}
+      return;
+    }
+    const p = a.profile || {};
+    // Top-level convenience fields the existing app already reads
+    const merged = {
+      ...p,
+      name:    a.displayName || p.name || '',
+      handle:  a.handle || p.handle || '',
+      email:   a.email || p.email || '',
+      avatar:  a.avatar || p.avatar || '',
+      cover:   a.cover  || p.cover  || '',
+      bio:     a.bio    || p.bio    || '',
+      role:    a.role   || p.role   || '',
+      verified: !!a.verified,
+    };
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(merged)); } catch (_) {}
+  }
+
+  // Called when the user edits their profile elsewhere (Profile view).
+  // Writes the working-copy synfluencer:profile back to the active
+  // account so the data survives logout / switch.
+  function persistProfileToAccount() {
+    const sess = loadSession();
+    if (!sess) return;
+    const accounts = loadAccounts();
+    const idx = accounts.findIndex((a) => a.id === sess.accountId);
+    if (idx < 0) return;
+    let live = {};
+    try { live = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}'); } catch (_) {}
+    accounts[idx] = {
+      ...accounts[idx],
+      displayName: live.name   || accounts[idx].displayName,
+      handle:      live.handle || accounts[idx].handle,
+      email:       live.email  || accounts[idx].email,
+      avatar:      live.avatar || accounts[idx].avatar,
+      cover:       live.cover  || accounts[idx].cover,
+      bio:         live.bio    || accounts[idx].bio,
+      role:        live.role   || accounts[idx].role,
+      verified:    typeof live.verified === 'boolean' ? live.verified : accounts[idx].verified,
+      profile:     live,
+    };
+    saveAccountsList(accounts);
+  }
+  // Cross-tab session changes: if another tab logs in/out/switches
+  // accounts, re-sync THIS tab's working profile so the app reflects
+  // the new active account. We intentionally do NOT listen for
+  // PROFILE_KEY storage events — that could write the other tab's
+  // profile into this tab's account if the two tabs are signed in
+  // differently. Same-tab profile saves are caught by the setItem
+  // wrapper below; cross-tab profile edits are accepted as eventual.
+  window.addEventListener('storage', (e) => {
+    if (e.key === SESSION_KEY || e.key === ACCOUNTS_KEY) {
+      syncProfileFromActive();
+      try { renderAuthState && renderAuthState(); } catch (_) {}
+    }
+  });
+  // Monkey-patch setItem to auto-persist on PROFILE_KEY writes from the
+  // same tab. Wraps the native method so existing code keeps working.
+  const _setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) {
+    const r = _setItem.apply(this, arguments);
+    if (k === PROFILE_KEY) {
+      // Defer so the value is readable when we copy it.
+      setTimeout(persistProfileToAccount, 0);
+    }
+    return r;
+  };
+
+  // ── One-time migration: existing single-profile users get a free
+  //    "Guest" account so nothing in their saved data is lost.
+  (function migrate() {
+    const accounts = loadAccounts();
+    if (accounts.length) return;
+    let legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (_) {}
+    if (!legacy || (!legacy.name && !legacy.handle)) return;
+    // Build a passwordless guest account from whatever was there.
+    const id = 'acc_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    accounts.push({
+      id,
+      email:        legacy.email   || '',
+      passwordHash: '',  // empty = anyone on this device can resume
+      displayName:  legacy.name    || 'Guest',
+      handle:       (legacy.handle || 'guest').replace(/^@+/, ''),
+      role:         legacy.role    || 'creator',
+      verified:     !!legacy.verified,
+      avatar:       legacy.avatar  || '',
+      cover:        legacy.cover   || '',
+      bio:          legacy.bio     || '',
+      createdAt:    Date.now(),
+      profile:      legacy,
+      isGuest:      true,
+    });
+    saveAccountsList(accounts);
+    saveSession({ accountId: id, since: Date.now() });
+  })();
+
+  // ── Auth modal + topnav widget wiring ─────────────────────
+  function openAuth(tab) {
+    const modal = $('#authModal');
+    if (!modal) return;
+    switchAuthTab(tab || 'login');
+    renderSavedAccounts();
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => {
+      const focusEl = tab === 'signup'
+        ? modal.querySelector('#signupName')
+        : modal.querySelector('#loginEmail');
+      focusEl?.focus();
+    }, 50);
+  }
+  function closeAuth() {
+    const modal = $('#authModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    // Clear sensitive fields on close so they don't linger
+    ['#loginPassword', '#signupPassword'].forEach((s) => { const el = $(s); if (el) el.value = ''; });
+    $('#loginError')?.classList.add('hidden');
+    $('#signupError')?.classList.add('hidden');
+  }
+  function switchAuthTab(tab) {
+    const isLogin = tab === 'login';
+    $('#loginTab')?.classList.toggle('active', isLogin);
+    $('#signupTab')?.classList.toggle('active', !isLogin);
+    $('#loginForm')?.classList.toggle('active', isLogin);
+    $('#loginForm')?.classList.toggle('hidden', !isLogin);
+    $('#signupForm')?.classList.toggle('active', !isLogin);
+    $('#signupForm')?.classList.toggle('hidden', isLogin);
+    const sub = $('#authSub');
+    if (sub) sub.textContent = isLogin
+      ? 'Log in to keep posting, messaging, and collecting offers.'
+      : 'Pick your role on the way in. Brands get verified separately.';
+  }
+
+  function renderSavedAccounts() {
+    const list = $('#authSavedList');
+    const box  = $('#authSaved');
+    if (!list || !box) return;
+    const accounts = loadAccounts();
+    const sess = loadSession();
+    const others = accounts.filter((a) => !sess || a.id !== sess.accountId);
+    if (!others.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    list.innerHTML = '';
+    others.slice(0, 5).forEach((a) => {
+      const li = document.createElement('li');
+      const initial = (a.displayName || a.handle || '?').trim().charAt(0).toUpperCase();
+      li.innerHTML = `
+        <button class="auth-saved-item" data-acc="${a.id}">
+          <span class="account-avatar"${a.avatar ? ` style="background-image:url('${a.avatar}')"` : ''}>${a.avatar ? '' : initial}</span>
+          <span class="auth-saved-item-meta">
+            <strong>${escapeHtml(a.displayName || '—')}</strong>
+            <span>@${escapeHtml(a.handle || '—')}</span>
+          </span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      `;
+      li.querySelector('.auth-saved-item').addEventListener('click', () => beginSwitchTo(a.id));
+      list.appendChild(li);
+    });
+  }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  async function doSignup(payload) {
+    const accounts = loadAccounts();
+    const email  = (payload.email || '').toLowerCase().trim();
+    const handle = (payload.handle || '').replace(/^@+/, '').toLowerCase().trim();
+    if (!payload.name || !handle || !email || !payload.password) throw new Error('All fields required');
+    if (payload.password.length < 6) throw new Error('Password must be 6+ characters');
+    if (accounts.some((a) => (a.email || '').toLowerCase() === email)) throw new Error('Email already has an account on this device. Try logging in.');
+    if (accounts.some((a) => (a.handle || '').toLowerCase() === handle)) throw new Error('That @handle is already taken on this device.');
+    if (!payload.tcs) throw new Error('Please accept the Terms & Privacy Policy.');
+    const hash = await hashPassword(payload.password);
+    const id = 'acc_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    const acc = {
+      id, email, handle,
+      passwordHash: hash,
+      displayName:  payload.name.trim(),
+      role:         payload.role || 'creator',
+      verified:     false,    // visual badge stays OFF until user toggles it
+      avatar:       '',
+      cover:        '',
+      bio:          '',
+      createdAt:    Date.now(),
+      profile:      {
+        name:    payload.name.trim(),
+        handle:  handle,
+        email:   email,
+        role:    payload.role || 'creator',
+        verified: false,
+      },
+      isGuest: false,
+    };
+    accounts.push(acc);
+    saveAccountsList(accounts);
+    saveSession({ accountId: id, since: Date.now() });
+    syncProfileFromActive();
+    return acc;
+  }
+
+  async function doLogin(email, password) {
+    const accounts = loadAccounts();
+    const target = accounts.find((a) => (a.email || '').toLowerCase() === (email || '').toLowerCase().trim());
+    if (!target) throw new Error('No account on this device with that email.');
+    // Empty-password guest accounts (migration) accept any password to resume.
+    if (target.passwordHash) {
+      const hash = await hashPassword(password);
+      if (hash !== target.passwordHash) throw new Error('Incorrect password.');
+    }
+    saveSession({ accountId: target.id, since: Date.now() });
+    syncProfileFromActive();
+    return target;
+  }
+
+  function doLogout() {
+    saveSession(null);
+    syncProfileFromActive();
+    renderAuthState();
+    closeAccountMenu();
+    location.hash = '#home';
+  }
+
+  // ── Switch-account flow (saved-on-device prompt) ──
+  let pendingSwitchId = null;
+  function beginSwitchTo(accountId) {
+    const accounts = loadAccounts();
+    const target = accounts.find((a) => a.id === accountId);
+    if (!target) return;
+    if (!target.passwordHash) {
+      // No password set — switch directly
+      saveSession({ accountId: target.id, since: Date.now() });
+      syncProfileFromActive();
+      closeAuth();
+      closeAccountMenu();
+      renderAuthState();
+      showToast('Switched to @' + (target.handle || '—'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      return;
+    }
+    pendingSwitchId = accountId;
+    closeAuth();
+    closeAccountMenu();
+    const sw = $('#switchModal');
+    const avatar = $('#switchAvatar');
+    const sub = $('#switchSub');
+    if (avatar) {
+      const init = (target.displayName || target.handle || '?').trim().charAt(0).toUpperCase();
+      avatar.style.backgroundImage = target.avatar ? `url('${target.avatar}')` : '';
+      avatar.textContent = target.avatar ? '' : init;
+    }
+    if (sub) sub.textContent = 'Enter the password for ' + (target.displayName || '@' + target.handle) + '.';
+    sw.classList.add('open');
+    sw.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('#switchPassword')?.focus(), 50);
+  }
+  function closeSwitch() {
+    pendingSwitchId = null;
+    const sw = $('#switchModal');
+    sw?.classList.remove('open');
+    sw?.classList.add('hidden');
+    document.body.style.overflow = '';
+    const pw = $('#switchPassword'); if (pw) pw.value = '';
+    $('#switchError')?.classList.add('hidden');
+  }
+
+  // ── Topnav state renderer ─────────────────────────
+  function renderAuthState() {
+    const acc = activeAccount();
+    const buttons = $('#authButtons');
+    const widget  = $('#accountWidget');
+    if (!buttons || !widget) return;
+    if (!acc) {
+      buttons.classList.remove('hidden');
+      widget.classList.add('hidden');
+      return;
+    }
+    buttons.classList.add('hidden');
+    widget.classList.remove('hidden');
+
+    const initial = (acc.displayName || acc.handle || '?').trim().charAt(0).toUpperCase();
+    const setAvatar = (sel) => {
+      const el = $(sel); if (!el) return;
+      el.style.backgroundImage = acc.avatar ? `url('${acc.avatar}')` : '';
+      el.textContent = acc.avatar ? '' : initial;
+    };
+    setAvatar('#accountAvatar');
+    setAvatar('#accountAvatarLg');
+    $('#accountName') && ($('#accountName').textContent = acc.displayName || '@' + acc.handle);
+    $('#accountMenuName') && ($('#accountMenuName').textContent = acc.displayName || '—');
+    $('#accountMenuHandle') && ($('#accountMenuHandle').textContent = '@' + (acc.handle || '—'));
+    $('#accountMenuEmail') && ($('#accountMenuEmail').textContent = acc.email || '');
+
+    // Render saved-accounts list in dropdown
+    const list = $('#accountMenuList');
+    if (list) {
+      list.innerHTML = '';
+      const accounts = loadAccounts();
+      accounts.forEach((a) => {
+        const li = document.createElement('li');
+        const init = (a.displayName || a.handle || '?').trim().charAt(0).toUpperCase();
+        const isCurrent = a.id === acc.id;
+        li.innerHTML = `
+          <button class="account-menu-item ${isCurrent ? 'active' : ''}" data-acc="${a.id}" role="menuitem">
+            <span class="account-avatar"${a.avatar ? ` style="background-image:url('${a.avatar}')"` : ''}>${a.avatar ? '' : init}</span>
+            <span class="account-menu-item-meta">
+              <strong>${escapeHtml(a.displayName || '—')}</strong>
+              <span>@${escapeHtml(a.handle || '—')}</span>
+            </span>
+            ${isCurrent ? '<span class="account-current">Current</span>' : ''}
+          </button>
+        `;
+        li.querySelector('button').addEventListener('click', () => {
+          if (isCurrent) { closeAccountMenu(); return; }
+          beginSwitchTo(a.id);
+        });
+        list.appendChild(li);
+      });
+    }
+  }
+
+  function openAccountMenu() {
+    const m = $('#accountMenu');
+    if (!m) return;
+    m.classList.remove('hidden');
+    $('#accountTriggerBtn')?.setAttribute('aria-expanded', 'true');
+  }
+  function closeAccountMenu() {
+    const m = $('#accountMenu');
+    if (!m) return;
+    m.classList.add('hidden');
+    $('#accountTriggerBtn')?.setAttribute('aria-expanded', 'false');
+  }
+
+  // ── Route gating ──────────────────────────────────
+  function gateRoute() {
+    const raw = (location.hash || '#home').replace(/^#/, '').split('?')[0].toLowerCase();
+    if (!PROTECTED_VIEWS.has(raw)) return; // public route, allow
+    if (activeAccount()) return;           // signed in, allow
+    // Redirect to landing + open auth modal
+    history.replaceState(null, '', '#home');
+    setTimeout(() => openAuth('login'), 100);
+  }
+
+  // ── Wire DOM after the rest of the page has parsed ──
+  function wireAuthDom() {
+    // Topnav buttons
+    $('#openLoginBtn')?.addEventListener('click', () => openAuth('login'));
+    $('#openSignupBtn')?.addEventListener('click', () => openAuth('signup'));
+
+    // Modal close + tab buttons
+    $$('[data-close-auth]').forEach((el) => el.addEventListener('click', closeAuth));
+    $$('[data-auth-tab]').forEach((b) => b.addEventListener('click', () => switchAuthTab(b.dataset.authTab)));
+    $$('[data-switch-tab]').forEach((b) => b.addEventListener('click', () => switchAuthTab(b.dataset.switchTab)));
+    $$('[data-close-switch]').forEach((el) => el.addEventListener('click', closeSwitch));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if ($('#authModal')?.classList.contains('open')) closeAuth();
+      if ($('#switchModal')?.classList.contains('open')) closeSwitch();
+    });
+
+    // Login submit
+    $('#loginForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#loginError'); err?.classList.add('hidden');
+      try {
+        await doLogin($('#loginEmail').value, $('#loginPassword').value);
+        closeAuth();
+        renderAuthState();
+        showToast('Welcome back ✦');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } catch (ex) {
+        err.textContent = ex.message || 'Login failed';
+        err.classList.remove('hidden');
+      }
+    });
+    // Signup submit
+    $('#signupForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#signupError'); err?.classList.add('hidden');
+      try {
+        await doSignup({
+          name:     $('#signupName').value.trim(),
+          handle:   $('#signupHandle').value.trim(),
+          email:    $('#signupEmail').value.trim(),
+          password: $('#signupPassword').value,
+          role:     $('#signupRole').value,
+          tcs:      $('#signupTcs').checked,
+        });
+        closeAuth();
+        renderAuthState();
+        showToast('Account created ✦');
+        // Land them on the feed
+        location.hash = '#feed';
+      } catch (ex) {
+        err.textContent = ex.message || 'Signup failed';
+        err.classList.remove('hidden');
+      }
+    });
+    // Switch-account password submit
+    $('#switchForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#switchError'); err?.classList.add('hidden');
+      const id = pendingSwitchId;
+      if (!id) { closeSwitch(); return; }
+      const target = loadAccounts().find((a) => a.id === id);
+      if (!target) { err.textContent = 'Account no longer exists'; err.classList.remove('hidden'); return; }
+      const hash = await hashPassword($('#switchPassword').value);
+      if (hash !== target.passwordHash) {
+        err.textContent = 'Incorrect password';
+        err.classList.remove('hidden');
+        return;
+      }
+      saveSession({ accountId: id, since: Date.now() });
+      syncProfileFromActive();
+      closeSwitch();
+      renderAuthState();
+      showToast('Switched to @' + (target.handle || '—'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    // Account dropdown trigger
+    $('#accountTriggerBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const m = $('#accountMenu');
+      if (m?.classList.contains('hidden')) openAccountMenu();
+      else closeAccountMenu();
+    });
+    document.addEventListener('click', (e) => {
+      if (!$('#accountMenu') || $('#accountMenu').classList.contains('hidden')) return;
+      if (e.target.closest('#accountMenu') || e.target.closest('#accountTriggerBtn')) return;
+      closeAccountMenu();
+    });
+    // Account menu nav links should close the menu after clicking
+    $$('#accountMenu .account-menu-link[href]').forEach((a) => a.addEventListener('click', closeAccountMenu));
+    $('#addAccountBtn')?.addEventListener('click', () => { closeAccountMenu(); openAuth('signup'); });
+    $('#logoutBtn')?.addEventListener('click', doLogout);
+
+    // Gate on every hashchange + first paint
+    window.addEventListener('hashchange', gateRoute);
+    gateRoute();
+    renderAuthState();
+  }
+
+  // Defer until DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wireAuthDom);
+  } else {
+    wireAuthDom();
+  }
+
+  // Sync profile right now so downstream modules see the correct data
+  syncProfileFromActive();
+
+  // ── Wrap showView so EVERY path through the router is gated.
+  //    showView is a function declaration later in this IIFE; it's
+  //    already fully hoisted by the time this line runs, so we can
+  //    safely reassign the binding. routeFromHash calls showView by
+  //    name lookup each time, so it picks up the wrapped version.
+  const _origShowView = showView;
+  // eslint-disable-next-line no-func-assign
+  showView = function (name) {
+    if (PROTECTED_VIEWS.has(name) && !activeAccount()) {
+      _origShowView('home');
+      setTimeout(() => openAuth('login'), 50);
+      return;
+    }
+    return _origShowView(name);
+  };
+
+  // Expose for cross-module use
+  window.__activeAccount        = activeAccount;
+  window.__persistProfile       = persistProfileToAccount;
+  window.__openAuth             = openAuth;
+  window.__renderAuthState      = renderAuthState;
+
   // ──────────────────────────────────────────────────────────
   // 0. CINEMATIC LOADER  (≈2.5s, then fades)
   // ──────────────────────────────────────────────────────────
@@ -153,7 +721,7 @@
   //   where `comments` is an array of { author, text, at }.
   // ──────────────────────────────────────────────────────────
   const POSTS_KEY   = 'synfluencer:posts';
-  const PROFILE_KEY = 'synfluencer:profile';
+  // PROFILE_KEY already defined by the auth module at the top of this IIFE.
 
   const DEFAULT_PROFILE = {
     name:     '',  // shown above posts; falls back to 'You'
@@ -3891,10 +4459,40 @@
     function syncSettingsIdentity() {
       $('#settingsName')   && ($('#settingsName').textContent   = profileName());
       $('#settingsHandle') && ($('#settingsHandle').textContent = profileHandle());
+      // Role + verified badge controls
+      let live = {};
+      try { live = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}'); } catch (_) {}
+      const roleSel  = $('#settingsRole');
+      const roleLbl  = $('#settingsRoleLabel');
+      const verToggle= $('#settingsVerified');
+      const ROLE_LBL = { creator: 'Creator / Talent', fan: 'Fan', brand: 'Brand · Agency', media: 'Press · Media', model: 'Creator / Talent' };
+      const curRole = (live.role || 'creator');
+      if (roleSel) roleSel.value = curRole === 'model' ? 'creator' : curRole;
+      if (roleLbl) roleLbl.textContent = ROLE_LBL[curRole] || 'Creator / Talent';
+      if (verToggle) verToggle.checked = !!live.verified;
     }
     syncSettingsIdentity();
     // Re-sync whenever the route changes (cheap)
     window.addEventListener('hashchange', syncSettingsIdentity);
+
+    // Wire identity controls — write back to profile + account record
+    $('#settingsRole')?.addEventListener('change', (e) => {
+      let p = {}; try { p = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}'); } catch (_) {}
+      p.role = e.target.value;
+      localStorage.setItem('synfluencer:profile', JSON.stringify(p));
+      syncSettingsIdentity();
+      window.__renderBadges && window.__renderBadges();
+      showToast('Role updated');
+    });
+    $('#settingsVerified')?.addEventListener('change', (e) => {
+      let p = {}; try { p = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}'); } catch (_) {}
+      p.verified = !!e.target.checked;
+      localStorage.setItem('synfluencer:profile', JSON.stringify(p));
+      // Re-render badges + profile so the visual updates immediately
+      window.__renderBadges && window.__renderBadges();
+      try { applyProfileToDom && applyProfileToDom(); } catch (_) {}
+      showToast(p.verified ? 'Badge shown' : 'Badge hidden');
+    });
 
     // Danger zone: wipe everything
     $('#clearLocalData')?.addEventListener('click', () => {
@@ -3903,6 +4501,9 @@
        'synfluencer:links','synfluencer:notifs','synfluencer:conversations',
        'synfluencer:availability','synfluencer:settings','synfluencer:onboarded'
       ].forEach((k) => { try { localStorage.removeItem(k); } catch(_) {} });
+      // NOTE: synfluencer:accounts + synfluencer:session preserved so the
+      // user stays logged in across the wipe. To fully delete an account,
+      // use the account menu → log out, then admin tooling.
       showToast('All local data cleared. Reloading…');
       setTimeout(() => location.reload(), 700);
     });
@@ -4277,10 +4878,21 @@
       out.push({ cls: 'founding', icon: 'fa-solid fa-crown', label: 'Founding Member' });
     }
     if (role === 'brand') {
+      // Real, admin-reviewed verification — single source of truth for
+      // the green "Verified Brand" badge. The local toggle below does
+      // NOT affect this; brands can't self-verify.
       const status = window.__brandStatus && window.__brandStatus();
       if (status === 'verified') out.push({ cls: 'verified-brand', icon: 'fa-solid fa-shield-halved', label: 'Verified Brand' });
+    } else {
+      // Non-brand roles get the manual "Display creator badge" toggle
+      // from Settings → Identity. Visual only.
+      let live = {};
+      try { live = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}'); } catch (_) {}
+      if (live.verified) {
+        out.push({ cls: 'verified-talent', icon: 'fa-solid fa-bolt', label: 'Verified Creator' });
+      }
     }
-    if (role === 'model') {
+    if (role === 'model' || role === 'creator') {
       out.push({ cls: 'verified-talent', icon: 'fa-solid fa-bolt', label: 'On the Roster' });
     }
     if (posts >= 1)   out.push({ cls: 'first-post', icon: 'fa-solid fa-feather', label: 'First Post' });

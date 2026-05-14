@@ -193,10 +193,40 @@
           </footer>
         </div>
 
-        <a href="#home" class="nav-cta cta-glow" data-open-modal>
-          <span>Join Waitlist</span>
-          <i class="fa-solid fa-arrow-right"></i>
-        </a>
+        <!-- ───────────── AUTH WIDGET ─────────────
+             Shown when NOT signed in: two pill buttons (Log in / Sign up).
+             Shown when signed in: avatar pill that opens the account menu
+             (switch account · add account · settings · log out). JS
+             toggles which group is visible via .hidden. -->
+        <div id="authButtons" class="auth-buttons">
+          <button class="auth-btn auth-btn-ghost" id="openLoginBtn" type="button">Log in</button>
+          <button class="auth-btn auth-btn-primary" id="openSignupBtn" type="button">Sign up</button>
+        </div>
+        <div id="accountWidget" class="account-widget hidden">
+          <button class="account-trigger" id="accountTriggerBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="account-avatar" id="accountAvatar"></span>
+            <span class="account-name" id="accountName">—</span>
+            <i class="fa-solid fa-chevron-down"></i>
+          </button>
+          <div class="account-menu hidden" id="accountMenu" role="menu" aria-label="Account">
+            <header class="account-menu-head">
+              <span class="account-avatar account-avatar-lg" id="accountAvatarLg"></span>
+              <div class="account-menu-id">
+                <strong id="accountMenuName">—</strong>
+                <span id="accountMenuHandle">@—</span>
+                <span class="account-menu-email" id="accountMenuEmail"></span>
+              </div>
+            </header>
+            <a class="account-menu-link" href="#profile" data-nav="profile" role="menuitem"><i class="fa-regular fa-user"></i><span>Your profile</span></a>
+            <a class="account-menu-link" href="#settings" data-nav="settings" role="menuitem"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
+            <div class="account-menu-divider"></div>
+            <p class="account-menu-section-label">Switch account</p>
+            <ul class="account-menu-list" id="accountMenuList"></ul>
+            <button class="account-menu-link account-menu-add" id="addAccountBtn" type="button" role="menuitem"><i class="fa-solid fa-plus"></i><span>Add another account</span></button>
+            <div class="account-menu-divider"></div>
+            <button class="account-menu-link account-menu-logout" id="logoutBtn" type="button" role="menuitem"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Log out</span></button>
+          </div>
+        </div>
         <button id="navToggle" class="nav-toggle" aria-label="Menu" aria-expanded="false">
           <i class="fa-solid fa-bars"></i>
         </button>
@@ -1564,6 +1594,29 @@
             </section>
 
             <section class="settings-card">
+              <h3>Identity</h3>
+              <div class="settings-row">
+                <div>
+                  <strong>Account type</strong>
+                  <p id="settingsRoleLabel" class="settings-row-value">—</p>
+                </div>
+                <select id="settingsRole" class="settings-row-action" style="padding:8px 12px;border-radius:8px;background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.08);color:#f5f5f5;">
+                  <option value="creator">Creator / Talent</option>
+                  <option value="fan">Fan</option>
+                  <option value="brand">Brand · Agency</option>
+                  <option value="media">Press · Media</option>
+                </select>
+              </div>
+              <label class="settings-toggle">
+                <span>
+                  <strong>Display creator badge</strong>
+                  <p>Visual only. Real brand verification is reviewed separately on the <a href="#signup" data-nav="signup" class="bookings-empty-link">Sign Up</a> view.</p>
+                </span>
+                <input type="checkbox" id="settingsVerified" />
+              </label>
+            </section>
+
+            <section class="settings-card">
               <h3>Privacy</h3>
               <label class="settings-toggle">
                 <span>
@@ -1994,6 +2047,123 @@
           <i class="fa-brands fa-apple"></i>
           <span>Get</span>
         </a>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         AUTH MODAL  —  Login + Signup. Single shell, two tabs.
+         Multi-account on this device: every signup makes a new local
+         account; the account menu in the topnav lets you switch
+         between them. Passwords are SHA-256 hashed client-side
+         (not real security, but stops cleartext leak from devtools).
+         ═════════════════════════════════════════════════════════ -->
+    <div id="authModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="modal-backdrop" data-close-auth></div>
+      <div class="modal-card auth-card">
+        <button class="modal-close" aria-label="Close" data-close-auth><i class="fa-solid fa-xmark"></i></button>
+        <header class="auth-head">
+          <img src="/assets/sinfluencer-logo.png" alt="Synfluencers" class="auth-logo" />
+          <p class="modal-eyebrow">✦ Synfluencers ✦</p>
+          <h3 id="authTitle" class="modal-title font-display font-black italic">Welcome back.</h3>
+          <p class="auth-sub" id="authSub">Log in to keep posting, messaging, and collecting offers.</p>
+        </header>
+
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" role="tab" data-auth-tab="login" id="loginTab">Log in</button>
+          <button class="auth-tab" role="tab" data-auth-tab="signup" id="signupTab">Create account</button>
+        </div>
+
+        <!-- ─── LOGIN PANE ─── -->
+        <form id="loginForm" class="auth-pane active postgig-form" novalidate>
+          <label class="form-row">
+            <span>Email<em>*</em></span>
+            <input type="email" id="loginEmail" required maxlength="160" autocomplete="email" placeholder="you@example.com" />
+          </label>
+          <label class="form-row">
+            <span>Password<em>*</em></span>
+            <input type="password" id="loginPassword" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" />
+          </label>
+          <p class="auth-error hidden" id="loginError"></p>
+          <button type="submit" class="cta-glow auth-submit">
+            <span>Log in</span><i class="fa-solid fa-arrow-right"></i>
+          </button>
+          <p class="auth-foot">No account? <button type="button" class="auth-link" data-switch-tab="signup">Create one</button></p>
+        </form>
+
+        <!-- ─── SIGNUP PANE ─── -->
+        <form id="signupForm" class="auth-pane hidden postgig-form" novalidate>
+          <div class="form-row-grid">
+            <label class="form-row">
+              <span>Display name<em>*</em></span>
+              <input type="text" id="signupName" required maxlength="60" autocomplete="name" placeholder="Your name" />
+            </label>
+            <label class="form-row">
+              <span>@handle<em>*</em></span>
+              <input type="text" id="signupHandle" required maxlength="30" autocomplete="username" placeholder="yourhandle" />
+            </label>
+          </div>
+          <label class="form-row">
+            <span>Email<em>*</em></span>
+            <input type="email" id="signupEmail" required maxlength="160" autocomplete="email" placeholder="you@example.com" />
+          </label>
+          <label class="form-row">
+            <span>Password<em>*</em></span>
+            <input type="password" id="signupPassword" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
+          </label>
+          <label class="form-row">
+            <span>I'm joining as<em>*</em></span>
+            <select id="signupRole" required>
+              <option value="creator">Creator / Talent</option>
+              <option value="fan">Fan</option>
+              <option value="brand">Brand · Agency (verify later)</option>
+            </select>
+          </label>
+          <label class="auth-attest">
+            <input type="checkbox" id="signupTcs" required />
+            <span>I agree to the <a href="/legal/terms" target="_blank" rel="noopener">Terms</a> and <a href="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+          </label>
+          <p class="auth-error hidden" id="signupError"></p>
+          <button type="submit" class="cta-glow auth-submit">
+            <span>Create account</span><i class="fa-solid fa-arrow-right"></i>
+          </button>
+          <p class="auth-foot">Already have an account? <button type="button" class="auth-link" data-switch-tab="login">Log in</button></p>
+        </form>
+
+        <!-- ─── SAVED ACCOUNTS ─── one-tap switcher when accounts exist -->
+        <div class="auth-saved hidden" id="authSaved">
+          <p class="auth-saved-label">Recent on this device</p>
+          <ul id="authSavedList" class="auth-saved-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         QUICK-SWITCH PASSWORD PROMPT  —  Tiny modal that pops when
+         the user clicks a saved account they're not currently in.
+         Just a password check; no email re-entry needed.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="switchModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
+      <div class="modal-backdrop" data-close-switch></div>
+      <div class="modal-card switch-card">
+        <button class="modal-close" aria-label="Close" data-close-switch><i class="fa-solid fa-xmark"></i></button>
+        <header class="auth-head">
+          <span class="account-avatar account-avatar-xl" id="switchAvatar"></span>
+          <h3 id="switchTitle" class="modal-title font-display font-black italic" style="margin-top:14px;">Switch account.</h3>
+          <p class="auth-sub" id="switchSub">Enter the password for this account to switch.</p>
+        </header>
+        <form id="switchForm" class="postgig-form" novalidate>
+          <label class="form-row">
+            <span>Password<em>*</em></span>
+            <input type="password" id="switchPassword" required minlength="6" autocomplete="current-password" placeholder="Password" />
+          </label>
+          <p class="auth-error hidden" id="switchError"></p>
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" data-close-switch>Cancel</button>
+            <button type="submit" class="cta-glow modal-submit">
+              <i class="fa-solid fa-arrow-right-arrow-left"></i><span>Switch</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
