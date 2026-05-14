@@ -1,0 +1,31 @@
+{
+  "name": "Synfluencers",
+  "short_name": "Synfluencers",
+  "description": "The operating system for creators. Talent agency, brand deals, and the back-office — under one roof.",
+  "start_url": "/#feed",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "categories": ["social", "lifestyle", "entertainment"],
+  "icons": [
+    {
+      "src": "/assets/sinfluencer-favicon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/sinfluencer-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/sinfluencer-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

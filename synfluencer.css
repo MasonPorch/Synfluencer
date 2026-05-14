@@ -4148,3 +4148,441 @@ body {
   color: rgba(245, 245, 245, 0.55);
 }
 .spotlight-card-empty .spotlight-name { color: rgba(245, 245, 245, 0.5); }
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ STORIES RAIL  (feed view, above the post list)                    ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.stories-rail {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 4px 14px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.stories-rail::-webkit-scrollbar { display: none; }
+.stories-rail .story {
+  flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 70px;
+  background: none; border: 0; padding: 0;
+  cursor: pointer;
+}
+.stories-rail .story-ring {
+  width: 64px; height: 64px; padding: 2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff0033, #7a0019);
+  box-shadow: 0 0 14px -2px rgba(255, 0, 51, 0.5);
+}
+.stories-rail .story-ring-mine {
+  background: rgba(255, 0, 51, 0.08);
+  border: 1px dashed rgba(255, 0, 51, 0.4);
+  padding: 1px;
+}
+.stories-rail .story-bubble {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%; border-radius: 50%;
+  background: #0a0a0a;
+  color: #f5f5f5; font-weight: 800; font-size: 16px;
+  background-size: cover; background-position: center;
+}
+.stories-rail .story-mine .story-bubble {
+  background: rgba(255, 0, 51, 0.08);
+  color: #ff0033;
+}
+.stories-rail .story-name {
+  font-size: 10px;
+  color: rgba(245, 245, 245, 0.6);
+  letter-spacing: 0.04em;
+  max-width: 70px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ BOOKINGS  +  EARNINGS                                              ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.bookings-shell {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 18px 100px;
+}
+@media (min-width: 768px) { .bookings-shell { padding: 40px 24px 80px; } }
+
+.bookings-head { text-align: center; max-width: 620px; margin: 0 auto 30px; }
+.bookings-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.5em; text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.85);
+}
+.bookings-title {
+  margin-top: 12px;
+  font-size: clamp(2rem, 5.5vw, 3.4rem);
+  color: #f5f5f5;
+  letter-spacing: -0.01em;
+}
+.bookings-sub {
+  margin-top: 12px;
+  font-size: 14px; color: rgba(245, 245, 245, 0.55);
+}
+
+.earnings-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 12px 0 28px;
+}
+@media (min-width: 768px) { .earnings-tiles { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+.earnings-tile {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    linear-gradient(180deg, rgba(255, 0, 51, 0.05), transparent 60%),
+    rgba(17, 17, 17, 0.7);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.earnings-tile-label {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.8);
+}
+.earnings-tile-num {
+  font-family: 'Playfair Display', serif;
+  font-style: italic; font-weight: 900;
+  font-size: 30px; color: #f5f5f5;
+  line-height: 1.05;
+  text-shadow: 0 0 24px rgba(255, 0, 51, 0.2);
+}
+.earnings-tile-meta {
+  font-size: 11px; color: rgba(245, 245, 245, 0.5);
+}
+
+.bookings-tabs {
+  display: flex; gap: 6px; padding: 4px;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  width: max-content; margin: 0 auto 22px;
+}
+.bookings-tab {
+  padding: 8px 16px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.55);
+  transition: color 0.2s, background 0.2s;
+}
+.bookings-tab:hover { color: #f5f5f5; }
+.bookings-tab.active {
+  background: linear-gradient(135deg, #ff0033 0%, #c2001f 100%);
+  color: white;
+  box-shadow: 0 6px 18px -6px rgba(255, 0, 51, 0.6);
+}
+.bookings-pane { display: none; }
+.bookings-pane.active { display: block; }
+
+.bookings-empty {
+  text-align: center;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  border-radius: 22px;
+  border: 1px dashed rgba(255, 0, 51, 0.22);
+  background:
+    radial-gradient(ellipse at top, rgba(255, 0, 51, 0.06), transparent 60%),
+    rgba(17, 17, 17, 0.4);
+}
+.bookings-empty .empty-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 60px; height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.2), rgba(255, 0, 51, 0.04));
+  border: 1px solid rgba(255, 0, 51, 0.3);
+  color: #ff0033;
+  font-size: 22px; margin-bottom: 18px;
+}
+.bookings-empty h3 {
+  font-family: 'Playfair Display', serif;
+  font-style: italic; font-weight: 900;
+  font-size: 26px; color: #f5f5f5;
+}
+.bookings-empty p {
+  margin: 8px auto 18px;
+  font-size: 14px; line-height: 1.55;
+  color: rgba(245, 245, 245, 0.55);
+}
+.bookings-empty-link {
+  color: #ff0033;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bookings-set-availability {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 20px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: white;
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ SETTINGS                                                          ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-top: 28px;
+}
+.settings-card {
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background:
+    linear-gradient(180deg, rgba(255, 0, 51, 0.03), transparent 60%),
+    rgba(17, 17, 17, 0.6);
+}
+.settings-card h3 {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.85);
+  margin-bottom: 14px;
+}
+.settings-card.danger h3 { color: #ff5570; }
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+.settings-row:first-of-type { border-top: 0; }
+.settings-row strong {
+  display: block;
+  font-size: 13px; color: #f5f5f5;
+}
+.settings-row-value {
+  margin-top: 2px;
+  font-size: 12px; color: rgba(245, 245, 245, 0.5);
+}
+.settings-row-action {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.85);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 0, 51, 0.25);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.settings-row-action:hover { background: rgba(255, 0, 51, 0.08); color: #ff0033; }
+
+.settings-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+.settings-toggle:first-of-type { border-top: 0; }
+.settings-toggle strong { display: block; font-size: 13px; color: #f5f5f5; }
+.settings-toggle p { margin-top: 2px; font-size: 12px; color: rgba(245, 245, 245, 0.5); }
+/* Custom switch styled toggle */
+.settings-toggle input[type="checkbox"] {
+  appearance: none;
+  width: 40px; height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  position: relative;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.25s;
+}
+.settings-toggle input[type="checkbox"]::before {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #f5f5f5;
+  transition: left 0.2s;
+}
+.settings-toggle input[type="checkbox"]:checked {
+  background: linear-gradient(135deg, #ff0033, #c2001f);
+}
+.settings-toggle input[type="checkbox"]:checked::before {
+  left: 21px;
+  background: white;
+}
+
+.settings-danger {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: 999px;
+  background: rgba(255, 0, 51, 0.08);
+  border: 1px solid rgba(255, 0, 51, 0.35);
+  color: #ff5570;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.settings-danger:hover { background: rgba(255, 0, 51, 0.16); color: #ff0033; }
+.settings-danger-note { margin-top: 10px; font-size: 11px; color: rgba(245, 245, 245, 0.4); line-height: 1.5; }
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ MOBILE BOTTOM NAV                                                  ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; inset-inline: 0;
+  z-index: 30;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(5, 5, 5, 0.92);
+  backdrop-filter: blur(18px) saturate(120%);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  align-items: center;
+  justify-content: space-around;
+}
+@media (max-width: 768px) { .bottom-nav { display: flex; } }
+.bn-item {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.55);
+  transition: color 0.2s;
+}
+.bn-item i { font-size: 18px; }
+.bn-item.active { color: #ff0033; }
+.bn-create {
+  width: 48px; height: 48px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #ff0033 0%, #c2001f 100%);
+  color: white; font-size: 18px;
+  box-shadow: 0 12px 28px -8px rgba(255, 0, 51, 0.7);
+}
+/* Add bottom padding to .views on mobile so the bottom nav doesn't
+   cover the last bit of content. */
+@media (max-width: 768px) {
+  .views { padding-bottom: 80px; }
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ ONBOARDING WIZARD                                                  ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.onboard-progress {
+  display: flex; gap: 6px;
+  margin-bottom: 22px;
+}
+.onboard-step {
+  flex: 1; height: 3px; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: background 0.3s;
+}
+.onboard-step.active {
+  background: linear-gradient(90deg, #ff0033, #c2001f);
+  box-shadow: 0 0 10px rgba(255, 0, 51, 0.5);
+}
+.onboard-pane { display: none; }
+.onboard-pane.active { display: block; animation: fadeIn 0.3s ease both; }
+.onboard-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.35em; text-transform: uppercase;
+  color: rgba(255, 0, 51, 0.85);
+  margin-bottom: 10px;
+}
+.onboard-title {
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  color: #f5f5f5;
+  letter-spacing: -0.01em;
+}
+.onboard-sub {
+  margin-top: 8px; font-size: 13px; color: rgba(245, 245, 245, 0.55);
+}
+.onboard-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin-top: 18px;
+}
+.onboard-next, .onboard-finish {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 22px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: white;
+  margin-top: 14px;
+}
+.onboard-back {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 16px; border-radius: 999px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(245, 245, 245, 0.7);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.onboard-back:hover { color: #f5f5f5; border-color: rgba(255, 0, 51, 0.4); }
+.onboard-photo {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 0, 51, 0.3);
+  background: rgba(255, 0, 51, 0.03);
+  cursor: pointer;
+}
+.onboard-photo-preview {
+  width: 60px; height: 60px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.2), rgba(122, 0, 25, 0.05));
+  border: 1px solid rgba(255, 0, 51, 0.3);
+  color: #ff0033;
+  background-size: cover; background-position: center;
+}
+.onboard-photo-preview.has-photo i { display: none; }
+.onboard-photo-label {
+  font-size: 13px; color: rgba(245, 245, 245, 0.7);
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ HASHTAGS  +  @MENTIONS                                             ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.post-caption-text a.tag,
+.post-caption-text a.mention,
+.thread-text a.tag,
+.thread-text a.mention,
+.post-media-text a.tag,
+.post-media-text a.mention {
+  color: #ff0033;
+  text-decoration: none;
+  font-weight: 600;
+  transition: text-shadow 0.2s;
+}
+.post-caption-text a.tag:hover,
+.post-caption-text a.mention:hover,
+.thread-text a.tag:hover,
+.thread-text a.mention:hover,
+.post-media-text a.tag:hover,
+.post-media-text a.mention:hover {
+  text-shadow: 0 0 12px rgba(255, 0, 51, 0.55);
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ SKELETON LOADERS                                                   ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.skel {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 0, 51, 0.08) 50%,
+    rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  animation: skelShimmer 1.4s linear infinite;
+  border-radius: 8px;
+}
+@keyframes skelShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+.skel-post {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(17, 17, 17, 0.55);
+  padding: 14px;
+  display: flex; flex-direction: column; gap: 12px;
+  margin-bottom: 14px;
+}
+.skel-row { display: flex; align-items: center; gap: 10px; }
+.skel-circle { width: 36px; height: 36px; border-radius: 50%; }
+.skel-line { height: 12px; }
+.skel-line.short { width: 30%; }
+.skel-line.mid   { width: 60%; }
+.skel-line.long  { width: 90%; }
+.skel-media { width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; }

@@ -55,7 +55,7 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'feed', 'threads', 'profile', 'messages', 'contact'];
+  const VIEWS = ['home', 'services', 'feed', 'threads', 'bookings', 'profile', 'messages', 'settings', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
@@ -2475,6 +2475,380 @@
     // marquee animates as one continuous strip.
     while (clone.firstChild) track.appendChild(clone.firstChild);
   })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ MOBILE BOTTOM NAV  —  sync active state with the current view ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function bottomNav() {
+    // Update the .bn-item .active state every time hash routes
+    function syncActive() {
+      const v = (location.hash || '#feed').replace(/^#/, '');
+      $$('.bn-item').forEach((a) => a.classList.toggle('active', a.dataset.nav === v));
+    }
+    window.addEventListener('hashchange', syncActive);
+    syncActive();
+    // The big "+" create button on the bottom nav opens the post modal
+    $('#bnCreate')?.addEventListener('click', openCreatePost);
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ HASHTAG  +  @MENTION  LINKIFICATION                            ║
+  // ║                                                                ║
+  // ║ Turns #word and @handle in post / thread / reply text into     ║
+  // ║ clickable spans. Hashtag clicks toast (search by tag is wired  ║
+  // ║ in V2); @mentions go to a profile route (still single-user so   ║
+  // ║ they just toast for now).                                      ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  function linkifyTags(text) {
+    if (!text) return '';
+    // Escape first, then replace #/@ tokens with anchor markup.
+    const e = escapeHtml(text);
+    return e
+      .replace(/(^|\s)#([a-zA-Z0-9_]{2,30})/g,
+        '$1<a class="tag" data-tag="$2" href="#feed">#$2</a>')
+      .replace(/(^|\s)@([a-zA-Z0-9_.]{2,24})/g,
+        '$1<a class="mention" data-mention="$2" href="#profile">@$2</a>');
+  }
+  // Hook into the post / thread / reply renderers by patching the
+  // textContent assignments. Easiest path: walk the rendered DOM and
+  // replace recently-text-set elements. Instead, override the relevant
+  // text setters by replacing their .textContent with .innerHTML and
+  // linkifying — done by post-processing right before insertion.
+  //
+  // Implementation: a tiny helper that takes a node + text and sets
+  // its inner HTML to the linkified version. Used by renderPost,
+  // makeCommentLi, renderThreadCard, renderReplyNode.
+  function setLinkifiedText(el, text) {
+    if (!el) return;
+    el.innerHTML = linkifyTags(text);
+  }
+  // Click handler for hashtag / mention links — toast and gracefully
+  // route to feed / profile (deeper integration to come).
+  document.addEventListener('click', (e) => {
+    const tag = e.target.closest('a.tag');
+    if (tag) {
+      e.preventDefault();
+      showToast('Searching #' + tag.dataset.tag + ' — coming soon');
+      return;
+    }
+    const m = e.target.closest('a.mention');
+    if (m) {
+      e.preventDefault();
+      showToast('@' + m.dataset.mention + " — they'll have a profile soon");
+      return;
+    }
+  });
+
+  // Patch the makeCommentLi to use linkify
+  const _origMakeComment = makeCommentLi;
+  makeCommentLi = function (c) {
+    const li = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = c.author || profileName();
+    li.appendChild(strong);
+    li.appendChild(document.createTextNode(' '));
+    const span = document.createElement('span');
+    setLinkifiedText(span, c.text);
+    li.appendChild(span);
+    return li;
+  };
+
+  // Re-patch renderPost so the caption + media-text use linkify.
+  const _origRenderPost = renderPost;
+  renderPost = function (p, idx) {
+    const node = _origRenderPost(p, idx);
+    if (!node) return node;
+    const cap = node.querySelector('.post-caption-text');
+    if (cap) setLinkifiedText(cap, (p.media && p.media.length) ? (' ' + (p.text || '')) : '');
+    const mt = node.querySelector('.post-media-text');
+    if (mt && !mt.classList.contains('hidden')) setLinkifiedText(mt, p.text || '');
+    return node;
+  };
+
+  // Re-patch renderThreadCard so thread text + replies use linkify too.
+  const _origRenderThreadCard = renderThreadCard;
+  renderThreadCard = function (t, idx) {
+    const node = _origRenderThreadCard(t, idx);
+    if (!node) return node;
+    const txt = node.querySelector('.thread-text');
+    if (txt) setLinkifiedText(txt, t.text || '');
+    return node;
+  };
+  const _origRenderReplyNode = renderReplyNode;
+  renderReplyNode = function (r) {
+    const node = _origRenderReplyNode(r);
+    if (!node) return node;
+    const txt = node.querySelector('.thread-reply-text');
+    if (txt) setLinkifiedText(txt, r.text || '');
+    return node;
+  };
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ BOOKINGS  +  EARNINGS  +  AVAILABILITY                         ║
+  // ║                                                                ║
+  // ║ All zero by default. When real bookings exist they'll flow     ║
+  // ║ here from the API. Availability persists locally so the user   ║
+  // ║ profile data is complete.                                      ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const AVAIL_KEY = 'synfluencer:availability';
+  function loadAvail() {
+    try { return JSON.parse(localStorage.getItem(AVAIL_KEY) || 'null') || null; }
+    catch (_) { return null; }
+  }
+  function saveAvail(a) {
+    try { localStorage.setItem(AVAIL_KEY, JSON.stringify(a)); } catch (_) {}
+  }
+
+  (function bookings() {
+    // Bookings sub-tab switching
+    $$('.bookings-tab').forEach((btn) => btn.addEventListener('click', () => {
+      $$('.bookings-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const key = btn.dataset.bookingsTab;
+      $$('.bookings-pane').forEach((p) => p.classList.remove('active'));
+      const map = { briefs: 'bookingsBriefs', active: 'bookingsActive', past: 'bookingsPast' };
+      $('#' + map[key])?.classList.add('active');
+    }));
+
+    // Earnings tiles stay zero until real deal data flows through.
+    // (Numbers come from posts here as a tiny demo of dynamic tiles:
+    //  active deals defaults to 0, lifetime/this-month default to $0.)
+
+    // Availability modal
+    const modal = $('#availModal');
+    const form  = $('#availForm');
+    function openAvail() {
+      const a = loadAvail() || {};
+      $('#availRate').value         = a.rate         || '';
+      $('#availOpenTo').value       = a.openTo       || '';
+      $('#availDeliverables').value = a.deliverables || '';
+      $('#availNotes').value        = a.notes        || '';
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeAvail() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    $('#setAvailabilityBtn')?.addEventListener('click', openAvail);
+    $$('[data-close-avail]').forEach((b) => b.addEventListener('click', closeAvail));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) closeAvail();
+    });
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveAvail({
+        rate:         Number($('#availRate').value) || 0,
+        openTo:       $('#availOpenTo').value,
+        deliverables: $('#availDeliverables').value.trim(),
+        notes:        $('#availNotes').value.trim(),
+      });
+      closeAvail();
+      showToast('Availability saved ✦');
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ SETTINGS  —  syncs to localStorage + reads profile fields    ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const SETTINGS_KEY = 'synfluencer:settings';
+  function loadSettings() {
+    try {
+      return Object.assign(
+        { private: false, suggest: true, notifLikes: true, notifBriefs: true, notifDMs: true },
+        JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+      );
+    } catch (_) { return { private: false, suggest: true, notifLikes: true, notifBriefs: true, notifDMs: true }; }
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
+  }
+  (function settings() {
+    const s = loadSettings();
+    const fields = {
+      private:    $('#settingsPrivate'),
+      suggest:    $('#settingsSuggest'),
+      notifLikes: $('#notifLikes'),
+      notifBriefs:$('#notifBriefs'),
+      notifDMs:   $('#notifDMs'),
+    };
+    Object.keys(fields).forEach((k) => {
+      if (!fields[k]) return;
+      fields[k].checked = !!s[k];
+      fields[k].addEventListener('change', () => {
+        s[k] = fields[k].checked;
+        saveSettings(s);
+        showToast('Saved');
+      });
+    });
+    // Show the user's name + handle in the read-only rows
+    function syncSettingsIdentity() {
+      $('#settingsName')   && ($('#settingsName').textContent   = profileName());
+      $('#settingsHandle') && ($('#settingsHandle').textContent = profileHandle());
+    }
+    syncSettingsIdentity();
+    // Re-sync whenever the route changes (cheap)
+    window.addEventListener('hashchange', syncSettingsIdentity);
+
+    // Danger zone: wipe everything
+    $('#clearLocalData')?.addEventListener('click', () => {
+      if (!confirm('Wipe ALL your local data on this device? Posts, threads, messages, link tree, profile, availability — everything. Cannot be undone.')) return;
+      ['synfluencer:posts','synfluencer:threads','synfluencer:profile',
+       'synfluencer:links','synfluencer:notifs','synfluencer:conversations',
+       'synfluencer:availability','synfluencer:settings','synfluencer:onboarded'
+      ].forEach((k) => { try { localStorage.removeItem(k); } catch(_) {} });
+      showToast('All local data cleared. Reloading…');
+      setTimeout(() => location.reload(), 700);
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ REELS FILTER  —  reuses feedFilter; videos only                ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  // Extend renderFeed to recognise a 'reels' filter that shows only
+  // posts with a video.
+  const _origRenderFeed = renderFeed;
+  renderFeed = function () {
+    const host = $('#feedList');
+    if (!host) return;
+    if (feedFilter === 'reels') {
+      host.innerHTML = '';
+      const reels = posts.filter((p) =>
+        (p.media || []).some((m) => m.type === 'video')
+      ).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const end = $('#feedEnd');
+      if (!reels.length) {
+        end?.classList.add('hidden');
+        return showFilterEmpty(host,
+          'fa-clapperboard',
+          'No reels yet',
+          'Add a video to a post and it\'ll show up here.');
+      }
+      reels.forEach((p, i) => {
+        const node = renderPost(p, i);
+        if (node) host.appendChild(node);
+      });
+      end?.classList.remove('hidden');
+      return;
+    }
+    return _origRenderFeed.apply(this, arguments);
+  };
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ STORIES RAIL  —  empty by default; first item is your own.    ║
+  // ║ Tapping "Your story" opens the create-post modal.             ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function stories() {
+    $('#addStoryBtn')?.addEventListener('click', openCreatePost);
+    // Reflect the user's avatar on the "Your story" bubble when set
+    function syncStoryBubble() {
+      const btn = $('#addStoryBtn');
+      if (!btn) return;
+      const bubble = btn.querySelector('.story-bubble');
+      if (!bubble) return;
+      if (profile.avatar) {
+        bubble.style.backgroundImage = `url(${profile.avatar})`;
+        bubble.innerHTML = '';
+      }
+    }
+    syncStoryBubble();
+    window.addEventListener('hashchange', syncStoryBubble);
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ ONBOARDING WIZARD                                              ║
+  // ║                                                                ║
+  // ║ Fires once per browser on first visit. Three steps: name,     ║
+  // ║ handle, optional photo. Skipping or completing both set the   ║
+  // ║ "onboarded" flag so it doesn't run again.                     ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function onboarding() {
+    const ONBOARDED_KEY = 'synfluencer:onboarded';
+    let done = false;
+    try { done = localStorage.getItem(ONBOARDED_KEY) === '1'; } catch (_) {}
+    if (done) return;
+    // If the user already has a profile (from before), skip too.
+    if (profile.name && profile.handle) {
+      try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch (_) {}
+      return;
+    }
+
+    const modal = $('#onboardModal');
+    if (!modal) return;
+    const nameIn   = $('#onboardName');
+    const handleIn = $('#onboardHandle');
+    const photoIn  = $('#onboardPhoto');
+    const photoPrev= $('#onboardPhotoPreview');
+    let photoData  = '';
+
+    function show(stepNum) {
+      $$('.onboard-step').forEach((s) => s.classList.toggle('active', +s.dataset.step <= stepNum));
+      $$('.onboard-pane').forEach((p) => p.classList.toggle('active', +p.dataset.step === stepNum));
+      const active = $(`.onboard-pane[data-step="${stepNum}"]`);
+      active?.querySelector('input')?.focus();
+    }
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      show(1);
+    }
+    function close(saveSkip) {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+      if (saveSkip) {
+        try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch (_) {}
+      }
+    }
+
+    $$('.onboard-next').forEach((b) => b.addEventListener('click', () => {
+      const to = +b.dataset.go;
+      if (to === 2 && !nameIn.value.trim()) { showToast('Add a name to continue'); return; }
+      if (to === 3) {
+        const h = handleIn.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+        if (!h) { showToast('Pick a handle to continue'); return; }
+        handleIn.value = h;
+      }
+      show(to);
+    }));
+    $$('.onboard-back').forEach((b) => b.addEventListener('click', () => show(+b.dataset.go)));
+    $('#onboardSkip')?.addEventListener('click', () => close(true));
+
+    photoIn?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        photoData = await readFileAsDataURL(f);
+        photoPrev.style.backgroundImage = `url(${photoData})`;
+        photoPrev.classList.add('has-photo');
+      } catch (_) {}
+    });
+
+    $('#onboardFinish')?.addEventListener('click', () => {
+      const name   = nameIn.value.trim();
+      const handle = handleIn.value.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+      if (!name || !handle) { showToast('Name + handle required'); return; }
+      profile = { ...profile, name, handle };
+      if (photoData) profile.avatar = photoData;
+      saveProfile(profile);
+      applyProfileToDom();
+      renderFeed();
+      renderProfileGrid();
+      close(true);
+      showToast('Welcome to Synfluencers ✦');
+    });
+
+    // Fire after a small delay so the loader has time to fade
+    setTimeout(open, 2800);
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ Re-render feed + threads now that the renderers are patched   ║
+  // ║ (linkify + reels filter). Run after initial setup.            ║
+  // ╚══════════════════════════════════════════════════════════════╝
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER

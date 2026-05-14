@@ -49,11 +49,24 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/synfluencer.css" />
 
-    <!-- Favicons -->
+    <!-- Favicons + PWA manifest -->
     <link rel="icon" type="image/png" sizes="64x64" href="/assets/sinfluencer-favicon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/sinfluencer-icon.png" />
     <link rel="apple-touch-icon" href="/assets/sinfluencer-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#050505" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Synfluencers" />
+
+    <!-- Register the service worker (PWA / offline / installable) -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+        });
+      }
+    </script>
   </head>
   <body class="text-bone antialiased">
     <!-- ══════════════════════════════════════════════════════════════
@@ -138,6 +151,7 @@
       <nav id="navLinks" class="nav-links" aria-label="Primary">
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
         <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
+        <a href="#bookings" class="nav-link" data-nav="bookings">Bookings</a>
         <a href="#messages" class="nav-link" data-nav="messages">Messages</a>
         <a href="#profile"  class="nav-link" data-nav="profile">Profile</a>
         <a href="#contact"  class="nav-link" data-nav="contact">Contact</a>
@@ -463,10 +477,24 @@
 
           <!-- Center column -->
           <div class="feed-center">
+            <!-- Stories rail — horizontal scroll above the feed. Your
+                 story is always there; once other users exist, theirs
+                 show up here too. Tap any → opens a story viewer. -->
+            <div class="stories-rail" id="storiesRail">
+              <button class="story story-mine" id="addStoryBtn" aria-label="Add to your story">
+                <span class="story-ring story-ring-mine">
+                  <span class="story-bubble"><i class="fa-solid fa-plus"></i></span>
+                </span>
+                <span class="story-name">Your story</span>
+              </button>
+              <!-- More <button class="story"> nodes rendered by JS -->
+            </div>
+
             <!-- Filter pills -->
             <div class="feed-tabs">
               <button class="feed-tab active" data-feed-tab="foryou">For you</button>
               <button class="feed-tab" data-feed-tab="following">Following</button>
+              <button class="feed-tab" data-feed-tab="reels"><i class="fa-solid fa-clapperboard text-[10px]"></i> Reels</button>
               <button class="feed-tab" data-feed-tab="trending">Trending</button>
             </div>
 
@@ -817,7 +845,283 @@
         </div>
       </section>
 
+      <!-- ════════════════════════════════════════════════════════════
+           BOOKINGS  —  agency surface: brand briefs + active deals +
+           earnings. This is where the "talent agency" pitch lives in
+           the app (not just on the marketing landing).
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-bookings" class="view view-bookings">
+        <div class="bookings-shell">
+          <header class="bookings-head">
+            <p class="bookings-eyebrow">✦ Your Agency Dashboard ✦</p>
+            <h2 class="bookings-title font-display font-black italic">
+              Bookings &amp; <span class="text-blood">earnings.</span>
+            </h2>
+            <p class="bookings-sub">Briefs from brands, active deals, and what you've made.</p>
+          </header>
+
+          <!-- Earnings tiles — quick at-a-glance numbers. All zero until
+               real bookings flow through. No fake claims. -->
+          <div class="earnings-tiles">
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">This month</span>
+              <span class="earnings-tile-num" id="earnThisMonth">$0</span>
+              <span class="earnings-tile-meta">No bookings yet</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Pending payout</span>
+              <span class="earnings-tile-num" id="earnPending">$0</span>
+              <span class="earnings-tile-meta">Cleared instantly when closed</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Lifetime</span>
+              <span class="earnings-tile-num" id="earnLifetime">$0</span>
+              <span class="earnings-tile-meta">Across all deals</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Active deals</span>
+              <span class="earnings-tile-num" id="earnActive">0</span>
+              <span class="earnings-tile-meta">In progress</span>
+            </div>
+          </div>
+
+          <!-- Sub-tabs: Open briefs · Active · Past -->
+          <div class="bookings-tabs">
+            <button class="bookings-tab active" data-bookings-tab="briefs">Open briefs</button>
+            <button class="bookings-tab" data-bookings-tab="active">Active</button>
+            <button class="bookings-tab" data-bookings-tab="past">Past</button>
+          </div>
+
+          <!-- Tab panes — each gets an honest empty state for now -->
+          <div id="bookingsBriefs" class="bookings-pane active">
+            <div class="bookings-empty">
+              <div class="empty-icon"><i class="fa-solid fa-handshake-angle"></i></div>
+              <h3>No open briefs yet.</h3>
+              <p>Brand briefs land here as soon as we match you. Fill out your <a href="#profile" data-nav="profile" class="bookings-empty-link">talent profile</a> so we know what to pitch you for.</p>
+              <button class="cta-glow bookings-set-availability" id="setAvailabilityBtn">
+                <i class="fa-solid fa-calendar"></i><span>Set availability</span>
+              </button>
+            </div>
+          </div>
+          <div id="bookingsActive" class="bookings-pane">
+            <div class="bookings-empty">
+              <div class="empty-icon"><i class="fa-regular fa-folder-open"></i></div>
+              <h3>No active deals.</h3>
+              <p>When a brief becomes a booking, the contract, deliverables, and payout timeline show up here.</p>
+            </div>
+          </div>
+          <div id="bookingsPast" class="bookings-pane">
+            <div class="bookings-empty">
+              <div class="empty-icon"><i class="fa-regular fa-clock"></i></div>
+              <h3>No completed deals yet.</h3>
+              <p>Your booking history will live here. Each closed deal shows the brand, scope, and payout.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════════════════════════════════════════════════════════
+           SETTINGS  —  account / privacy / notifications / theme.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-settings" class="view view-settings">
+        <div class="container" style="max-width: 760px;">
+          <header class="view-head">
+            <p class="view-eyebrow">✦ Settings ✦</p>
+            <h2 class="view-title font-display font-black italic">Your account.</h2>
+          </header>
+          <div class="settings-grid">
+            <section class="settings-card">
+              <h3>Account</h3>
+              <div class="settings-row">
+                <div>
+                  <strong>Display name</strong>
+                  <p id="settingsName" class="settings-row-value">—</p>
+                </div>
+                <a href="#profile" data-nav="profile" class="settings-row-action">Edit</a>
+              </div>
+              <div class="settings-row">
+                <div>
+                  <strong>Handle</strong>
+                  <p id="settingsHandle" class="settings-row-value">—</p>
+                </div>
+                <a href="#profile" data-nav="profile" class="settings-row-action">Edit</a>
+              </div>
+              <div class="settings-row">
+                <div>
+                  <strong>Email</strong>
+                  <p class="settings-row-value">Not connected</p>
+                </div>
+                <button class="settings-row-action">Add</button>
+              </div>
+            </section>
+
+            <section class="settings-card">
+              <h3>Privacy</h3>
+              <label class="settings-toggle">
+                <span>
+                  <strong>Private profile</strong>
+                  <p>Only people you follow can see your posts.</p>
+                </span>
+                <input type="checkbox" id="settingsPrivate" />
+              </label>
+              <label class="settings-toggle">
+                <span>
+                  <strong>Show me in suggestions</strong>
+                  <p>Appear in "Suggested for you" rails to other creators.</p>
+                </span>
+                <input type="checkbox" id="settingsSuggest" checked />
+              </label>
+            </section>
+
+            <section class="settings-card">
+              <h3>Notifications</h3>
+              <label class="settings-toggle">
+                <span><strong>Likes &amp; comments</strong><p>Ping me when someone reacts to my posts.</p></span>
+                <input type="checkbox" id="notifLikes" checked />
+              </label>
+              <label class="settings-toggle">
+                <span><strong>New brand briefs</strong><p>Notify me the moment we land a matching brief.</p></span>
+                <input type="checkbox" id="notifBriefs" checked />
+              </label>
+              <label class="settings-toggle">
+                <span><strong>Direct messages</strong><p>Ping me on every new DM.</p></span>
+                <input type="checkbox" id="notifDMs" checked />
+              </label>
+            </section>
+
+            <section class="settings-card danger">
+              <h3>Danger zone</h3>
+              <button class="settings-danger" id="clearLocalData">
+                <i class="fa-solid fa-trash"></i><span>Clear all local data</span>
+              </button>
+              <p class="settings-danger-note">Wipes posts, threads, messages, link tree, and profile from this device. Cannot be undone.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
     </main>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         MOBILE BOTTOM NAV  —  five-icon bar on small viewports.
+         Hidden on desktop; the top nav handles those.
+         ════════════════════════════════════════════════════════════ -->
+    <nav id="bottomNav" class="bottom-nav" aria-label="Mobile primary">
+      <a href="#feed"     class="bn-item" data-nav="feed">
+        <i class="fa-solid fa-house"></i><span>Home</span>
+      </a>
+      <a href="#threads"  class="bn-item" data-nav="threads">
+        <i class="fa-solid fa-comments"></i><span>Threads</span>
+      </a>
+      <button class="bn-create" id="bnCreate" aria-label="Create post"><i class="fa-solid fa-plus"></i></button>
+      <a href="#messages" class="bn-item" data-nav="messages">
+        <i class="fa-regular fa-envelope"></i><span>Inbox</span>
+      </a>
+      <a href="#profile"  class="bn-item" data-nav="profile">
+        <i class="fa-regular fa-user"></i><span>You</span>
+      </a>
+    </nav>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         ONBOARDING WIZARD  —  shown to first-time visitors.
+         Three steps: pick a name, pick a handle, optional photo upload.
+         Persists via synfluencer:onboarded so it only fires once.
+         ════════════════════════════════════════════════════════════════ -->
+    <div id="onboardModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div class="absolute inset-0 bg-ink/85 backdrop-blur-md"></div>
+      <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+        <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:bg-white/5 hover:text-white" aria-label="Skip" id="onboardSkip">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="onboard-progress">
+          <span class="onboard-step active" data-step="1"></span>
+          <span class="onboard-step" data-step="2"></span>
+          <span class="onboard-step" data-step="3"></span>
+        </div>
+
+        <!-- Step 1: name -->
+        <div class="onboard-pane active" data-step="1">
+          <p class="onboard-eyebrow">Welcome</p>
+          <h3 class="onboard-title font-display font-black italic">What's your name?</h3>
+          <p class="onboard-sub">This is how creators and brands will see you.</p>
+          <input type="text" id="onboardName" class="auth-input mt-4" placeholder="Your name" maxlength="60" />
+          <button class="cta-glow onboard-next" data-go="2">
+            <span>Continue</span><i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <!-- Step 2: handle -->
+        <div class="onboard-pane" data-step="2">
+          <p class="onboard-eyebrow">Almost there</p>
+          <h3 class="onboard-title font-display font-black italic">Pick a handle.</h3>
+          <p class="onboard-sub">Letters, numbers, dots, and underscores only.</p>
+          <input type="text" id="onboardHandle" class="auth-input mt-4" placeholder="yourhandle" maxlength="24" />
+          <div class="onboard-row">
+            <button class="onboard-back" data-go="1"><i class="fa-solid fa-arrow-left"></i><span>Back</span></button>
+            <button class="cta-glow onboard-next" data-go="3"><span>Continue</span><i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+        </div>
+
+        <!-- Step 3: photo + finish -->
+        <div class="onboard-pane" data-step="3">
+          <p class="onboard-eyebrow">Last step</p>
+          <h3 class="onboard-title font-display font-black italic">Add a photo.</h3>
+          <p class="onboard-sub">Optional — you can always add one later.</p>
+          <label class="onboard-photo">
+            <input type="file" id="onboardPhoto" accept="image/*" hidden />
+            <span class="onboard-photo-preview" id="onboardPhotoPreview">
+              <i class="fa-solid fa-camera"></i>
+            </span>
+            <span class="onboard-photo-label">Choose a photo</span>
+          </label>
+          <div class="onboard-row">
+            <button class="onboard-back" data-go="2"><i class="fa-solid fa-arrow-left"></i><span>Back</span></button>
+            <button class="cta-glow onboard-finish" id="onboardFinish"><span>Get started</span><i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         AVAILABILITY MODAL  —  set what you're open to (used by Bookings)
+         ════════════════════════════════════════════════════════════════ -->
+    <div id="availModal" class="fixed inset-0 z-50 hidden items-center justify-center px-4 py-10">
+      <div class="absolute inset-0 bg-ink/85 backdrop-blur-md" data-close-avail></div>
+      <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-blood/30 bg-coal/95 p-7 shadow-blood">
+        <button class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-bone/60 hover:text-white" aria-label="Close" data-close-avail>
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 class="font-display text-2xl font-black italic mb-1">Your availability</h3>
+        <p class="text-sm text-bone/55 mb-5">We'll only pitch you for work that fits.</p>
+        <form id="availForm" class="space-y-3">
+          <label class="auth-field">
+            <span class="auth-label">Rate (USD per post / day)</span>
+            <input type="number" id="availRate" class="auth-input" placeholder="e.g. 750" min="0" />
+          </label>
+          <label class="auth-field">
+            <span class="auth-label">Open to</span>
+            <select id="availOpenTo" class="auth-input">
+              <option value="">Choose…</option>
+              <option>Brand deals</option>
+              <option>Full-time placements</option>
+              <option>Part-time / gigs</option>
+              <option>All of the above</option>
+            </select>
+          </label>
+          <label class="auth-field">
+            <span class="auth-label">Deliverables you'll take</span>
+            <input type="text" id="availDeliverables" class="auth-input" placeholder="UGC, IG reels, on-camera, voice…" maxlength="120" />
+          </label>
+          <label class="auth-field">
+            <span class="auth-label">Notes for our agents</span>
+            <textarea id="availNotes" class="auth-input" rows="3" maxlength="400" placeholder="Anything to keep in mind when we pitch you"></textarea>
+          </label>
+          <button type="submit" class="cta-glow w-full flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-white">
+            <span>Save</span><i class="fa-solid fa-check"></i>
+          </button>
+        </form>
+      </div>
+    </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          WAITLIST MODAL  —  opened by the nav "Join Waitlist" CTA and
