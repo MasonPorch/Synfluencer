@@ -55,7 +55,7 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'feed', 'threads', 'bookings', 'profile', 'messages', 'settings', 'contact'];
+  const VIEWS = ['home', 'services', 'feed', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
@@ -2648,6 +2648,451 @@
       closeAvail();
       showToast('Availability saved ✦');
     });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ GIGS  —  Temp services agency marketplace.                   ║
+  // ║                                                                ║
+  // ║ Businesses post short-term roles; creators browse, save,       ║
+  // ║ apply. ZERO seed data — the board is empty until real          ║
+  // ║ listings get posted by real people. Accepted gigs become       ║
+  // ║ Bookings (we're the employer of record on payroll + taxes).    ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const GIGS_KEY        = 'synfluencer:gigs';
+  const GIG_APPS_KEY    = 'synfluencer:gigApplications';
+  const GIG_SAVED_KEY   = 'synfluencer:savedGigs';
+
+  function loadGigs()  { try { return JSON.parse(localStorage.getItem(GIGS_KEY)      || '[]'); } catch (_) { return []; } }
+  function saveGigs(a) { try { localStorage.setItem(GIGS_KEY,      JSON.stringify(a)); } catch (_) {} }
+  function loadApps()  { try { return JSON.parse(localStorage.getItem(GIG_APPS_KEY)  || '[]'); } catch (_) { return []; } }
+  function saveApps(a) { try { localStorage.setItem(GIG_APPS_KEY,  JSON.stringify(a)); } catch (_) {} }
+  function loadSaved() { try { return JSON.parse(localStorage.getItem(GIG_SAVED_KEY) || '[]'); } catch (_) { return []; } }
+  function saveSaved(a){ try { localStorage.setItem(GIG_SAVED_KEY, JSON.stringify(a)); } catch (_) {} }
+
+  const GIG_CATEGORIES = {
+    brand:   'Brand deal',
+    event:   'Event',
+    model:   'Modeling',
+    host:    'Hosting',
+    content: 'Content',
+    photo:   'Photo · Video',
+    set:     'On-set crew',
+    other:   'Other',
+  };
+  const PAY_TYPE_LABEL = { flat: 'flat', daily: 'per day', hourly: '/hr', commission: 'commission' };
+  const PAY_TERMS_LABEL = {
+    'on-completion': 'On completion',
+    'net-7':         'Net 7',
+    'net-14':        'Net 14',
+    'net-30':        'Net 30',
+    '50-50':         '50% upfront / 50% on completion',
+  };
+
+  function fmtMoney(n) {
+    const x = Number(n) || 0;
+    return '$' + x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+  function timeAgo(ts) {
+    if (!ts) return '';
+    const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+    if (s < 60) return s + 's ago';
+    const m = Math.floor(s / 60); if (m < 60) return m + 'm ago';
+    const h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
+    const d = Math.floor(h / 24); if (d < 7)  return d + 'd ago';
+    return new Date(ts).toLocaleDateString();
+  }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  (function gigs() {
+    const browseList   = $('#gigList');
+    const appliedList  = $('#gigAppliedList');
+    const savedList    = $('#gigSavedList');
+    const postedList   = $('#gigPostedList');
+    if (!browseList) return; // view not present
+
+    const browseEmpty  = $('#gigsBrowseEmpty');
+    const appliedEmpty = $('#gigsAppliedEmpty');
+    const savedEmpty   = $('#gigsSavedEmpty');
+    const postedEmpty  = $('#gigsPostedEmpty');
+
+    let activeCat   = 'all';
+    let remoteOnly  = false;
+    let sortMode    = 'newest';
+
+    function statById(gigs, id) { return gigs.find((g) => g.id === id); }
+
+    function updateStats() {
+      const gigs = loadGigs();
+      const apps = loadApps();
+      const saved = loadSaved();
+      const open = gigs.filter((g) => g.status !== 'closed').length;
+      const posted = gigs.filter((g) => g.postedBy === 'self').length;
+      const active = apps.filter((a) => a.status === 'pending' || a.status === 'accepted').length;
+      $('#gigStatOpen')   && ($('#gigStatOpen').textContent   = open);
+      $('#gigStatApplied')&& ($('#gigStatApplied').textContent= active);
+      $('#gigStatSaved')  && ($('#gigStatSaved').textContent  = saved.length);
+      $('#gigStatPosted') && ($('#gigStatPosted').textContent = posted);
+    }
+
+    function sortGigs(list) {
+      const arr = list.slice();
+      if (sortMode === 'pay-high') {
+        arr.sort((a, b) => (Number(b.payAmount) || 0) - (Number(a.payAmount) || 0));
+      } else if (sortMode === 'starting') {
+        arr.sort((a, b) => {
+          const ax = a.startDate ? new Date(a.startDate).getTime() : Infinity;
+          const bx = b.startDate ? new Date(b.startDate).getTime() : Infinity;
+          return ax - bx;
+        });
+      } else {
+        arr.sort((a, b) => (b.postedAt || 0) - (a.postedAt || 0));
+      }
+      return arr;
+    }
+
+    function filterGigs(list) {
+      return list.filter((g) => {
+        if (g.status === 'closed') return false;
+        if (activeCat !== 'all' && g.category !== activeCat) return false;
+        if (remoteOnly && !g.remote) return false;
+        return true;
+      });
+    }
+
+    function renderGigCardLi(gig, ctx) {
+      const app = loadApps().find((a) => a.gigId === gig.id);
+      const isSaved = loadSaved().includes(gig.id);
+      const isMine = gig.postedBy === 'self';
+      const payLabel = gig.payType === 'commission'
+        ? 'Commission'
+        : `${fmtMoney(gig.payAmount)} ${PAY_TYPE_LABEL[gig.payType] || ''}`.trim();
+
+      const tags = [];
+      tags.push(`<span class="gig-tag">${escapeHtml(GIG_CATEGORIES[gig.category] || 'Gig')}</span>`);
+      if (gig.remote) tags.push(`<span class="gig-tag gig-tag-remote"><i class="fa-solid fa-globe"></i> Remote</span>`);
+      if (gig.duration) tags.push(`<span class="gig-tag">${escapeHtml(gig.duration)}</span>`);
+
+      const statusBadge = app
+        ? `<span class="gig-status gig-status-${app.status}">${app.status === 'pending' ? 'Applied' : app.status === 'accepted' ? 'Accepted' : app.status === 'rejected' ? 'Not selected' : 'Withdrawn'}</span>`
+        : '';
+
+      const li = document.createElement('li');
+      li.className = 'gig-card';
+      li.dataset.gigId = gig.id;
+      li.innerHTML = `
+        <button class="gig-card-main" data-action="open" aria-label="View gig">
+          <header class="gig-card-head">
+            <div class="gig-card-headline">
+              <h3 class="gig-card-title">${escapeHtml(gig.title)}</h3>
+              <p class="gig-card-company"><i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}</p>
+            </div>
+            <div class="gig-card-pay">
+              <span class="gig-card-pay-amount">${escapeHtml(payLabel)}</span>
+              ${gig.payTerms ? `<span class="gig-card-pay-terms">${escapeHtml(PAY_TERMS_LABEL[gig.payTerms] || gig.payTerms)}</span>` : ''}
+            </div>
+          </header>
+          <p class="gig-card-meta">
+            <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(gig.location || 'TBD')}</span>
+            ${gig.startDate ? `<span><i class="fa-regular fa-calendar"></i> ${escapeHtml(gig.startDate)}</span>` : ''}
+            <span><i class="fa-regular fa-clock"></i> ${escapeHtml(timeAgo(gig.postedAt))}</span>
+          </p>
+          <p class="gig-card-desc">${escapeHtml((gig.description || '').slice(0, 180))}${gig.description && gig.description.length > 180 ? '…' : ''}</p>
+          <div class="gig-card-tags">${tags.join('')}${statusBadge}</div>
+        </button>
+        <div class="gig-card-actions">
+          ${isMine
+            ? `<button class="gig-card-action" data-action="delete" aria-label="Delete gig"><i class="fa-regular fa-trash-can"></i></button>`
+            : `<button class="gig-card-action ${isSaved ? 'active' : ''}" data-action="save" aria-label="${isSaved ? 'Unsave' : 'Save'} gig"><i class="fa-${isSaved ? 'solid' : 'regular'} fa-bookmark"></i></button>`
+          }
+          ${!isMine && !app
+            ? `<button class="gig-card-action gig-card-apply" data-action="apply"><span>Apply</span><i class="fa-solid fa-arrow-right"></i></button>`
+            : app && app.status === 'pending'
+              ? `<button class="gig-card-action gig-card-withdraw" data-action="withdraw"><span>Withdraw</span></button>`
+              : ''
+          }
+        </div>
+      `;
+      return li;
+    }
+
+    function fillList(container, emptyNode, list, ctx) {
+      if (!container) return;
+      container.innerHTML = '';
+      if (!list.length) {
+        container.classList.add('hidden');
+        emptyNode && emptyNode.classList.remove('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+      emptyNode && emptyNode.classList.add('hidden');
+      list.forEach((g) => container.appendChild(renderGigCardLi(g, ctx)));
+    }
+
+    function renderAll() {
+      const gigs = loadGigs();
+      const apps = loadApps();
+      const saved = loadSaved();
+
+      fillList(browseList,  browseEmpty,  sortGigs(filterGigs(gigs)),                       'browse');
+      fillList(appliedList, appliedEmpty,
+        sortGigs(apps.map((a) => statById(gigs, a.gigId)).filter(Boolean)), 'applied');
+      fillList(savedList,   savedEmpty,
+        sortGigs(saved.map((id) => statById(gigs, id)).filter(Boolean)),    'saved');
+      fillList(postedList,  postedEmpty,
+        sortGigs(gigs.filter((g) => g.postedBy === 'self')),                'posted');
+
+      updateStats();
+    }
+
+    // ─── Tab switching ───────────────────────────────────────────
+    $$('.gigs-tabs .bookings-tab').forEach((btn) => btn.addEventListener('click', () => {
+      $$('.gigs-tabs .bookings-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const key = btn.dataset.gigsTab;
+      $$('.gigs-pane').forEach((p) => p.classList.remove('active'));
+      const map = { browse: 'gigsBrowse', applied: 'gigsApplied', saved: 'gigsSaved', posted: 'gigsPosted' };
+      $('#' + map[key])?.classList.add('active');
+    }));
+
+    // ─── Category chips ──────────────────────────────────────────
+    $$('.gigs-filters .gig-chip').forEach((chip) => chip.addEventListener('click', () => {
+      $$('.gigs-filters .gig-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      activeCat = chip.dataset.gigCat || 'all';
+      renderAll();
+    }));
+
+    $('#gigRemoteOnly')?.addEventListener('change', (e) => {
+      remoteOnly = !!e.target.checked;
+      renderAll();
+    });
+    $('#gigSort')?.addEventListener('change', (e) => {
+      sortMode = e.target.value;
+      renderAll();
+    });
+
+    // ─── Post Gig modal ──────────────────────────────────────────
+    const postModal = $('#postGigModal');
+    const postForm  = $('#postGigForm');
+    function openPost() {
+      if (!postModal) return;
+      postModal.classList.add('open');
+      postModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => $('#gigTitle')?.focus(), 50);
+    }
+    function closePost() {
+      if (!postModal) return;
+      postModal.classList.remove('open');
+      postModal.classList.add('hidden');
+      document.body.style.overflow = '';
+      postForm?.reset();
+    }
+    $('#postGigBtn')?.addEventListener('click', openPost);
+    $('#postGigEmptyBtn')?.addEventListener('click', openPost);
+    $('#postGigEmptyBtn2')?.addEventListener('click', openPost);
+    $$('[data-close-postgig]').forEach((el) => el.addEventListener('click', closePost));
+
+    postForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const gig = {
+        id:           'g_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+        title:        $('#gigTitle').value.trim(),
+        company:      $('#gigCompany').value.trim(),
+        category:     $('#gigCategory').value,
+        duration:     $('#gigDuration').value.trim(),
+        location:     $('#gigLocation').value.trim(),
+        remote:       $('#gigRemote').checked,
+        payAmount:    Number($('#gigPayAmount').value) || 0,
+        payType:      $('#gigPayType').value,
+        startDate:    $('#gigStartDate').value || '',
+        payTerms:     $('#gigPayTerms').value,
+        description:  $('#gigDescription').value.trim(),
+        requirements: $('#gigRequirements').value.trim(),
+        deliverables: $('#gigDeliverables').value.trim(),
+        postedAt:     Date.now(),
+        postedBy:     'self',
+        status:       'open',
+        applicants:   0,
+      };
+      if (!gig.title || !gig.company) return;
+      const all = loadGigs();
+      all.unshift(gig);
+      saveGigs(all);
+      closePost();
+      renderAll();
+      showToast('Gig posted ✦');
+    });
+
+    // ─── Gig detail / apply modal ────────────────────────────────
+    const viewModal = $('#gigViewModal');
+    const viewBody  = $('#gigViewBody');
+    let activeGigId = null;
+
+    function renderDetail(gig) {
+      const app = loadApps().find((a) => a.gigId === gig.id);
+      const isSaved = loadSaved().includes(gig.id);
+      const isMine = gig.postedBy === 'self';
+      const payLabel = gig.payType === 'commission'
+        ? 'Commission'
+        : `${fmtMoney(gig.payAmount)} ${PAY_TYPE_LABEL[gig.payType] || ''}`.trim();
+      viewBody.innerHTML = `
+        <header class="gigview-head">
+          <p class="gigview-eyebrow">${escapeHtml(GIG_CATEGORIES[gig.category] || 'Gig')}${gig.remote ? ' · Remote' : ''}</p>
+          <h3 class="gigview-title font-display font-black italic">${escapeHtml(gig.title)}</h3>
+          <p class="gigview-company"><i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}</p>
+        </header>
+        <div class="gigview-facts">
+          <div><span class="gigview-fact-label">Pay</span><span class="gigview-fact-value">${escapeHtml(payLabel)}</span></div>
+          <div><span class="gigview-fact-label">Terms</span><span class="gigview-fact-value">${escapeHtml(PAY_TERMS_LABEL[gig.payTerms] || '—')}</span></div>
+          <div><span class="gigview-fact-label">Duration</span><span class="gigview-fact-value">${escapeHtml(gig.duration || '—')}</span></div>
+          <div><span class="gigview-fact-label">Location</span><span class="gigview-fact-value">${escapeHtml(gig.location || '—')}</span></div>
+          ${gig.startDate ? `<div><span class="gigview-fact-label">Starts</span><span class="gigview-fact-value">${escapeHtml(gig.startDate)}</span></div>` : ''}
+          <div><span class="gigview-fact-label">Posted</span><span class="gigview-fact-value">${escapeHtml(timeAgo(gig.postedAt))}</span></div>
+        </div>
+        ${gig.description    ? `<section class="gigview-section"><h4>Description</h4><p>${escapeHtml(gig.description)}</p></section>` : ''}
+        ${gig.requirements   ? `<section class="gigview-section"><h4>Requirements</h4><p>${escapeHtml(gig.requirements)}</p></section>` : ''}
+        ${gig.deliverables   ? `<section class="gigview-section"><h4>Deliverables</h4><p>${escapeHtml(gig.deliverables)}</p></section>` : ''}
+        <footer class="gigview-foot">
+          ${isMine
+            ? `<button class="cta-glow gigview-action" data-gigview-action="delete"><i class="fa-regular fa-trash-can"></i><span>Delete listing</span></button>`
+            : app
+              ? (app.status === 'pending'
+                ? `<button class="cta-glow gigview-action" data-gigview-action="withdraw"><span>Withdraw application</span></button>`
+                : `<button class="cta-glow gigview-action" disabled><span>${app.status === 'accepted' ? 'You\'re in ✦' : app.status === 'rejected' ? 'Not selected' : 'Withdrawn'}</span></button>`)
+              : `<button class="cta-glow gigview-action" data-gigview-action="apply"><i class="fa-solid fa-paper-plane"></i><span>Apply for this gig</span></button>`
+          }
+          ${!isMine
+            ? `<button class="gigview-secondary" data-gigview-action="save"><i class="fa-${isSaved ? 'solid' : 'regular'} fa-bookmark"></i><span>${isSaved ? 'Saved' : 'Save for later'}</span></button>`
+            : ''
+          }
+        </footer>
+        <div id="gigApplyPane" class="gig-apply-pane hidden">
+          <h4>Your pitch</h4>
+          <textarea id="gigApplyMsg" rows="4" maxlength="800" placeholder="Why are you the right fit? Drop links, recent work, anything that closes it."></textarea>
+          <div class="gig-apply-actions">
+            <button class="gigview-secondary" data-gigview-action="cancel-apply">Cancel</button>
+            <button class="cta-glow gigview-action" data-gigview-action="confirm-apply">
+              <i class="fa-solid fa-check"></i><span>Send application</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function openView(id) {
+      const gig = statById(loadGigs(), id);
+      if (!gig || !viewModal) return;
+      activeGigId = id;
+      renderDetail(gig);
+      viewModal.classList.add('open');
+      viewModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeView() {
+      if (!viewModal) return;
+      activeGigId = null;
+      viewModal.classList.remove('open');
+      viewModal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    $$('[data-close-gigview]').forEach((el) => el.addEventListener('click', closeView));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && viewModal && viewModal.classList.contains('open')) closeView();
+      if (e.key === 'Escape' && postModal && postModal.classList.contains('open')) closePost();
+    });
+
+    // ─── Action handlers (delegated) ─────────────────────────────
+    function handleAction(action, gigId, fromDetail) {
+      const gigs = loadGigs();
+      const gig = statById(gigs, gigId);
+      if (!gig) return;
+
+      if (action === 'open') { openView(gigId); return; }
+
+      if (action === 'save') {
+        const saved = loadSaved();
+        const i = saved.indexOf(gigId);
+        if (i >= 0) { saved.splice(i, 1); saveSaved(saved); showToast('Removed from saved'); }
+        else        { saved.unshift(gigId); saveSaved(saved); showToast('Saved ✦'); }
+        if (fromDetail) renderDetail(gig);
+        renderAll();
+        return;
+      }
+
+      if (action === 'delete') {
+        if (!confirm('Delete this gig listing? This cannot be undone.')) return;
+        saveGigs(gigs.filter((g) => g.id !== gigId));
+        // Cascade: kill any apps tied to this gig
+        saveApps(loadApps().filter((a) => a.gigId !== gigId));
+        saveSaved(loadSaved().filter((id) => id !== gigId));
+        if (fromDetail) closeView();
+        renderAll();
+        showToast('Listing deleted');
+        return;
+      }
+
+      if (action === 'withdraw') {
+        const apps = loadApps().filter((a) => a.gigId !== gigId);
+        saveApps(apps);
+        if (fromDetail) renderDetail(gig);
+        renderAll();
+        showToast('Application withdrawn');
+        return;
+      }
+
+      if (action === 'apply') {
+        if (!fromDetail) { openView(gigId); }
+        $('#gigApplyPane')?.classList.remove('hidden');
+        setTimeout(() => $('#gigApplyMsg')?.focus(), 50);
+        return;
+      }
+
+      if (action === 'cancel-apply') {
+        $('#gigApplyPane')?.classList.add('hidden');
+        return;
+      }
+
+      if (action === 'confirm-apply') {
+        const msg = ($('#gigApplyMsg')?.value || '').trim();
+        const apps = loadApps();
+        apps.unshift({
+          id:        'app_' + Math.random().toString(36).slice(2, 10),
+          gigId:     gigId,
+          status:    'pending',
+          message:   msg,
+          appliedAt: Date.now(),
+        });
+        saveApps(apps);
+        renderDetail(gig);
+        renderAll();
+        showToast('Application sent ✦');
+        return;
+      }
+    }
+
+    // Click delegation for the four lists
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('.gig-card');
+      if (card && (browseList.contains(card) || appliedList.contains(card) || savedList.contains(card) || postedList.contains(card))) {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        e.preventDefault();
+        handleAction(btn.dataset.action, card.dataset.gigId, false);
+      }
+      const det = e.target.closest('[data-gigview-action]');
+      if (det && viewBody && viewBody.contains(det)) {
+        e.preventDefault();
+        handleAction(det.dataset.gigviewAction, activeGigId, true);
+      }
+    });
+
+    // Initial render — empty unless real data exists.
+    renderAll();
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
