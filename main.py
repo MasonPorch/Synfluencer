@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form, BackgroundTasks
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
 from sqlalchemy.ext.declarative import declarative_base
@@ -208,6 +208,34 @@ class WaitlistSignup(Base):
     confirmed  = Column(Boolean,     default=False,   index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
+
+class BrandVerification(Base):
+    """Brand verification submission. Admin reviews via the dashboard at
+    /admin/verifications (ADMIN_TOKEN-gated) and flips status to
+    'verified' or 'rejected'. The brand's browser polls the public
+    status endpoint by businessEmail to learn the outcome and update
+    locally — and approval also fires a confirmation email."""
+    __tablename__ = "syn_brand_verifications"
+    id              = Column(Integer, primary_key=True, index=True)
+    legal_name      = Column(String(120), nullable=False)
+    country         = Column(String(60),  default="")
+    tax_id          = Column(String(40),  default="")
+    website         = Column(String(240), default="", index=True)
+    business_email  = Column(String(160), nullable=False, index=True)
+    contact_name    = Column(String(80),  default="")
+    contact_title   = Column(String(80),  default="")
+    founded         = Column(String(8),   default="")
+    industry        = Column(String(60),  default="")
+    socials         = Column(String(240), default="")
+    notes           = Column(Text,        default="")
+    status          = Column(String(20),  default="pending", index=True)  # pending | verified | rejected
+    review_notes    = Column(Text,        default="")
+    submitted_ip    = Column(String(64),  default="")
+    submitted_ua    = Column(Text,        default="")
+    created_at      = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    reviewed_at     = Column(DateTime(timezone=True))
+
+
 # ══════════════════════════════════════════════
 # SCHEMAS
 # ══════════════════════════════════════════════
@@ -255,6 +283,19 @@ class BrandVerificationReq(BaseModel):
     industry:      Optional[str] = ""
     socials:       Optional[str] = ""
     notes:         Optional[str] = ""
+
+
+class BrandVerifyDecision(BaseModel):
+    """Admin approve/reject payload."""
+    notes: Optional[str] = ""
+
+
+class ContactReq(BaseModel):
+    """Generic contact-form / media-inquiry intake. Posts to NOTIFY_EMAIL."""
+    name:    str
+    email:   EmailStr
+    subject: Optional[str] = ""
+    message: str
 
 
 class ContactCreate(BaseModel):
@@ -1412,21 +1453,474 @@ def _send_brand_verification_email(req: BrandVerificationReq, ip: str, ua: str) 
 
 @app.post("/api/brand-verification", status_code=202)
 def brand_verification_submit(req: BrandVerificationReq, request: Request,
-                              background: BackgroundTasks):
-    """Brand verification intake. Frontend persists 'pending' status locally
-    the moment this returns 202; admin reviews via email and flips the brand
-    to 'verified' in their own dashboard. We don't store the submission in
-    the DB yet (no Brand table) — the email is the source of truth for the
-    review queue. Rate-limited at 3 submissions per IP per hour to prevent
-    abuse."""
+                              background: BackgroundTasks,
+                              db: Session = Depends(get_db)):
+    """Brand verification intake. Persists the submission in
+    syn_brand_verifications, emails the admin, and returns 202. The
+    frontend then polls /api/brand-verification/status?email=... to
+    learn when admin approves / rejects. Re-submitting the same
+    business_email overwrites the existing row's fields and resets
+    status back to 'pending' (if it was rejected). Rate-limited at
+    3 submissions per IP per hour to prevent abuse."""
     rate_limit("brand-verify", client_ip(request), max_hits=3, window_s=3600)
 
     fwd = request.headers.get("x-forwarded-for", "")
     ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
     ua  = (request.headers.get("user-agent") or "")[:500]
 
+    business_email = req.businessEmail.lower().strip()
+    existing = (
+        db.query(BrandVerification)
+        .filter(BrandVerification.business_email == business_email)
+        .order_by(BrandVerification.created_at.desc())
+        .first()
+    )
+    if existing and existing.status != "verified":
+        # Resubmit overwrites the pending/rejected row in place.
+        existing.legal_name     = req.legalName[:120]
+        existing.country        = (req.country or "")[:60]
+        existing.tax_id         = (req.taxId or "")[:40]
+        existing.website        = (req.website or "")[:240]
+        existing.contact_name   = (req.contactName or "")[:80]
+        existing.contact_title  = (req.contactTitle or "")[:80]
+        existing.founded        = (req.founded or "")[:8]
+        existing.industry       = (req.industry or "")[:60]
+        existing.socials        = (req.socials or "")[:240]
+        existing.notes          = (req.notes or "")
+        existing.status         = "pending"
+        existing.review_notes   = ""
+        existing.submitted_ip   = ip
+        existing.submitted_ua   = ua
+        existing.reviewed_at    = None
+        db.commit()
+        row_id = existing.id
+    elif existing and existing.status == "verified":
+        # Already verified — return their existing record, don't re-queue.
+        return {"ok": True, "status": "verified", "id": existing.id, "already_verified": True}
+    else:
+        row = BrandVerification(
+            legal_name     = req.legalName[:120],
+            country        = (req.country or "")[:60],
+            tax_id         = (req.taxId or "")[:40],
+            website        = (req.website or "")[:240],
+            business_email = business_email[:160],
+            contact_name   = (req.contactName or "")[:80],
+            contact_title  = (req.contactTitle or "")[:80],
+            founded        = (req.founded or "")[:8],
+            industry       = (req.industry or "")[:60],
+            socials        = (req.socials or "")[:240],
+            notes          = (req.notes or ""),
+            status         = "pending",
+            submitted_ip   = ip,
+            submitted_ua   = ua,
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        row_id = row.id
+
     background.add_task(_send_brand_verification_email, req, ip, ua)
-    return {"ok": True, "status": "pending"}
+    return {"ok": True, "status": "pending", "id": row_id}
+
+
+@app.get("/api/brand-verification/status")
+def brand_verification_status(email: str, db: Session = Depends(get_db)):
+    """Public endpoint — the brand's browser polls this with its
+    business_email to learn whether admin has approved/rejected
+    their submission. Returns 'unknown' if no record exists (e.g.
+    after a localStorage wipe)."""
+    key = (email or "").lower().strip()
+    if not key:
+        return {"status": "unknown"}
+    row = (
+        db.query(BrandVerification)
+        .filter(BrandVerification.business_email == key)
+        .order_by(BrandVerification.created_at.desc())
+        .first()
+    )
+    if not row:
+        return {"status": "unknown"}
+    return {
+        "status":        row.status,
+        "legal_name":    row.legal_name,
+        "website":       row.website,
+        "review_notes":  row.review_notes or "",
+        "reviewed_at":   row.reviewed_at.isoformat() if row.reviewed_at else None,
+    }
+
+
+def _send_brand_decision_email(business_email: str, legal_name: str,
+                               approved: bool, review_notes: str) -> None:
+    """Email the brand contact when admin decides on their submission."""
+    if approved:
+        subject = f"You're verified ✦ — {legal_name} on Synfluencers"
+        html = (
+            f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+            f"padding:32px;border-radius:14px;\">"
+            f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+            f"color:#22c55e;margin:0 0 18px;\">You're verified ✦</h2>"
+            f"<p style=\"font-size:14px;line-height:1.6;\">"
+            f"{legal_name}, you can now post gigs and send direct offers to creators on "
+            f"Synfluencers. Your green verified badge appears on every listing.</p>"
+            f"<p style=\"font-size:12px;color:rgba(245,245,245,.55);margin-top:24px;\">"
+            f"— Synfluencers — Syncing the careers and pioneers of our future.</p>"
+            f"</div>"
+        )
+        text = (
+            f"You're verified on Synfluencers.\n\n"
+            f"{legal_name}, you can now post gigs and send direct offers to creators. "
+            f"Your green verified badge appears on every listing.\n\n"
+            f"— Synfluencers"
+        )
+    else:
+        notes_block = f"\n\nReviewer notes:\n{review_notes}\n" if review_notes else ""
+        subject = f"Brand verification update — {legal_name}"
+        html = (
+            f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+            f"padding:32px;border-radius:14px;\">"
+            f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+            f"color:#ff5050;margin:0 0 18px;\">Verification needs more info</h2>"
+            f"<p style=\"font-size:14px;line-height:1.6;\">"
+            f"We couldn't verify {legal_name} with the info provided. Update your details "
+            f"and resubmit — we'll re-review within 1–3 business days.</p>"
+            + (f"<p style=\"font-size:13px;line-height:1.6;color:rgba(245,245,245,.7);"
+               f"border-left:3px solid #ff5050;padding-left:12px;\">"
+               f"{review_notes}</p>" if review_notes else "")
+            + f"<p style=\"font-size:12px;color:rgba(245,245,245,.55);margin-top:24px;\">"
+              f"— the Synfluencers verification team</p></div>"
+        )
+        text = (
+            f"Brand verification update — {legal_name}\n\n"
+            f"We couldn't verify {legal_name} with the info provided. "
+            f"Update your details and resubmit — we'll re-review within 1–3 business days."
+            f"{notes_block}\n— the Synfluencers verification team"
+        )
+    try:
+        send_email(to=business_email, subject=subject, html_body=html, text_body=text)
+    except Exception:
+        email_log.exception("brand decision email crashed for %s", business_email)
+
+
+@app.get("/api/admin/brand-verifications")
+def admin_list_brand_verifications(
+    request: Request,
+    db: Session = Depends(get_db),
+    status: str = "",
+    limit: int = 100,
+    offset: int = 0,
+):
+    """Admin JSON list of verification submissions. Filter by status."""
+    _check_admin_token(request)
+    limit  = min(500, max(1, limit))
+    offset = max(0, offset)
+    q = db.query(BrandVerification)
+    if status in ("pending", "verified", "rejected"):
+        q = q.filter(BrandVerification.status == status)
+    total = q.count()
+    rows = q.order_by(BrandVerification.created_at.desc()).offset(offset).limit(limit).all()
+    return {
+        "total": total, "limit": limit, "offset": offset,
+        "items": [{
+            "id": r.id, "legal_name": r.legal_name, "country": r.country,
+            "tax_id": r.tax_id, "website": r.website,
+            "business_email": r.business_email,
+            "contact_name": r.contact_name, "contact_title": r.contact_title,
+            "founded": r.founded, "industry": r.industry,
+            "socials": r.socials, "notes": r.notes,
+            "status": r.status, "review_notes": r.review_notes,
+            "submitted_ip": r.submitted_ip,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
+        } for r in rows],
+    }
+
+
+@app.post("/api/admin/brand-verifications/{vid}/approve")
+def admin_approve_brand(vid: int, decision: BrandVerifyDecision, request: Request,
+                        background: BackgroundTasks, db: Session = Depends(get_db)):
+    _check_admin_token(request)
+    row = db.query(BrandVerification).filter(BrandVerification.id == vid).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    row.status       = "verified"
+    row.review_notes = (decision.notes or "")[:2000]
+    row.reviewed_at  = func.now()
+    db.commit()
+    background.add_task(_send_brand_decision_email, row.business_email, row.legal_name, True, row.review_notes)
+    return {"ok": True, "status": "verified"}
+
+
+@app.post("/api/admin/brand-verifications/{vid}/reject")
+def admin_reject_brand(vid: int, decision: BrandVerifyDecision, request: Request,
+                       background: BackgroundTasks, db: Session = Depends(get_db)):
+    _check_admin_token(request)
+    row = db.query(BrandVerification).filter(BrandVerification.id == vid).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    row.status       = "rejected"
+    row.review_notes = (decision.notes or "")[:2000]
+    row.reviewed_at  = func.now()
+    db.commit()
+    background.add_task(_send_brand_decision_email, row.business_email, row.legal_name, False, row.review_notes)
+    return {"ok": True, "status": "rejected"}
+
+
+@app.get("/admin/verifications", response_class=HTMLResponse)
+def admin_verifications_page(request: Request, db: Session = Depends(get_db),
+                             status: str = "pending"):
+    """Server-rendered admin dashboard for brand verification review.
+    Token-gated via the same _check_admin_token check as the JSON API.
+    Single self-contained HTML — no JS framework, just inline handlers
+    that POST to the approve/reject endpoints and reload."""
+    _check_admin_token(request)
+    token = request.query_params.get("token", "")
+    status_filter = status if status in ("pending", "verified", "rejected", "all") else "pending"
+
+    q = db.query(BrandVerification)
+    if status_filter != "all":
+        q = q.filter(BrandVerification.status == status_filter)
+    rows = q.order_by(BrandVerification.created_at.desc()).limit(200).all()
+
+    counts = {
+        s: db.query(BrandVerification).filter(BrandVerification.status == s).count()
+        for s in ("pending", "verified", "rejected")
+    }
+
+    def _esc(s: str) -> str:
+        return (
+            (s or "")
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&#39;")
+        )
+
+    def _row_html(r: BrandVerification) -> str:
+        status_color = {"pending": "#ffc800", "verified": "#22c55e", "rejected": "#ff5050"}[r.status]
+        return f"""
+        <article class="card" data-id="{r.id}">
+          <header class="card-head">
+            <div>
+              <h2>{_esc(r.legal_name)}</h2>
+              <p class="sub">{_esc(r.contact_name)} · {_esc(r.contact_title)} · <a href="mailto:{_esc(r.business_email)}">{_esc(r.business_email)}</a></p>
+            </div>
+            <span class="badge" style="color:{status_color};border-color:{status_color}33;background:{status_color}11;">{r.status}</span>
+          </header>
+          <div class="grid">
+            <div><span class="k">Country</span><span>{_esc(r.country) or '—'}</span></div>
+            <div><span class="k">Tax ID</span><span>{_esc(r.tax_id) or '—'}</span></div>
+            <div><span class="k">Website</span><span><a href="{_esc(r.website)}" target="_blank" rel="noopener">{_esc(r.website) or '—'}</a></span></div>
+            <div><span class="k">Industry</span><span>{_esc(r.industry) or '—'}</span></div>
+            <div><span class="k">Founded</span><span>{_esc(r.founded) or '—'}</span></div>
+            <div><span class="k">Submitted</span><span>{r.created_at.isoformat() if r.created_at else '—'}</span></div>
+            <div><span class="k">Socials</span><span>{_esc(r.socials) or '—'}</span></div>
+            <div><span class="k">IP</span><span>{_esc(r.submitted_ip) or '—'}</span></div>
+          </div>
+          {f'<p class="notes"><span class="k">Notes from brand:</span> {_esc(r.notes)}</p>' if r.notes else ''}
+          {f'<p class="notes review"><span class="k">Reviewer notes:</span> {_esc(r.review_notes)}</p>' if r.review_notes else ''}
+          {'' if r.status != 'pending' else f'''
+          <footer class="actions">
+            <input type="text" placeholder="Optional reviewer note (visible to brand on rejection)" id="notes-{r.id}" />
+            <button class="reject" onclick="decide({r.id}, false)">Reject</button>
+            <button class="approve" onclick="decide({r.id}, true)">Approve ✦</button>
+          </footer>
+          '''}
+        </article>
+        """
+
+    tab_link = lambda s, label: (
+        f'<a class="tab {"active" if status_filter == s else ""}" '
+        f'href="/admin/verifications?status={s}{("&token=" + token) if token else ""}">'
+        f'{label}{(" · " + str(counts[s])) if s in counts else ""}</a>'
+    )
+
+    cards_html = "".join(_row_html(r) for r in rows) or '<p class="empty">No submissions in this state.</p>'
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Brand Verifications · Admin</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+      background: #050505; color: #f5f5f5; margin: 0;
+      padding: 28px 18px 80px;
+    }}
+    .wrap {{ max-width: 1080px; margin: 0 auto; }}
+    header.page {{
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      padding-bottom: 18px; margin-bottom: 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }}
+    header.page h1 {{
+      font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-weight: 900;
+      font-size: 28px; margin: 0;
+    }}
+    .tabs {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+    .tab {{
+      padding: 8px 14px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+      color: rgba(245,245,245,.6); text-decoration: none;
+      border: 1px solid rgba(255,255,255,.08);
+    }}
+    .tab:hover {{ color: #fff; border-color: rgba(255,0,51,.4); }}
+    .tab.active {{
+      background: linear-gradient(135deg,#ff0033,#c2001f); color: #fff; border-color: transparent;
+    }}
+    .card {{
+      padding: 22px; border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.06);
+      background: linear-gradient(180deg, rgba(255,0,51,.04), transparent 60%), rgba(17,17,17,.7);
+      margin-bottom: 16px;
+    }}
+    .card-head {{
+      display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+      margin-bottom: 14px;
+    }}
+    .card h2 {{ margin: 0 0 4px; font-family: 'Playfair Display', serif; font-style: italic; font-size: 22px; }}
+    .sub {{ font-size: 12px; color: rgba(245,245,245,.55); margin: 0; }}
+    .sub a {{ color: #ff5570; text-decoration: none; }}
+    .badge {{
+      display: inline-block; padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+      border: 1px solid;
+    }}
+    .grid {{
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px;
+      font-size: 13px;
+    }}
+    @media (min-width: 760px) {{ .grid {{ grid-template-columns: repeat(4, 1fr); }} }}
+    .grid > div {{ display: flex; flex-direction: column; gap: 2px; min-width: 0; }}
+    .grid span {{ overflow: hidden; text-overflow: ellipsis; }}
+    .grid a {{ color: #ff5570; text-decoration: none; }}
+    .grid a:hover {{ text-decoration: underline; }}
+    .k {{
+      font-size: 9px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+      color: rgba(255,0,51,.8);
+    }}
+    .notes {{
+      margin: 14px 0 0; padding: 12px; border-radius: 10px;
+      background: rgba(255,255,255,.03);
+      font-size: 13px; line-height: 1.55;
+      color: rgba(245,245,245,.75);
+    }}
+    .notes.review {{ background: rgba(255,200,0,.05); border: 1px solid rgba(255,200,0,.2); }}
+    .actions {{
+      display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;
+      padding-top: 16px; border-top: 1px solid rgba(255,255,255,.05);
+    }}
+    .actions input {{
+      flex: 1; min-width: 220px;
+      padding: 11px 14px; border-radius: 10px;
+      background: rgba(20,20,20,.85);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #f5f5f5; font-family: inherit; font-size: 13px;
+    }}
+    .actions input:focus {{ outline: none; border-color: rgba(255,0,51,.55); }}
+    .actions button {{
+      padding: 11px 20px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+      border: 0; cursor: pointer;
+    }}
+    .actions .approve {{
+      background: linear-gradient(135deg,#22c55e,#15803d); color: #fff;
+      box-shadow: 0 8px 24px -10px rgba(34,197,94,.6);
+    }}
+    .actions .reject {{
+      background: rgba(255,80,80,.12); color: #ff5050;
+      border: 1px solid rgba(255,80,80,.4);
+    }}
+    .empty {{
+      text-align: center; padding: 60px 20px;
+      color: rgba(245,245,245,.45);
+      border: 1px dashed rgba(255,255,255,.08);
+      border-radius: 16px;
+    }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page">
+      <h1>Brand verifications.</h1>
+      <nav class="tabs">
+        {tab_link("pending", "Pending")}
+        {tab_link("verified", "Verified")}
+        {tab_link("rejected", "Rejected")}
+        {tab_link("all", "All")}
+      </nav>
+    </header>
+    <main>
+      {cards_html}
+    </main>
+  </div>
+  <script>
+    const TOKEN = {repr(token)};
+    async function decide(id, approve) {{
+      const notes = document.getElementById('notes-' + id).value || '';
+      const url = '/api/admin/brand-verifications/' + id + (approve ? '/approve' : '/reject') + (TOKEN ? '?token=' + encodeURIComponent(TOKEN) : '');
+      const res = await fetch(url, {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ notes: notes }})
+      }});
+      if (res.ok) {{ location.reload(); }}
+      else {{ alert('Decision failed: ' + res.status); }}
+    }}
+  </script>
+</body>
+</html>"""
+
+
+# ─── Generic contact form / media inquiry intake ─────────────
+@app.post("/api/contact", status_code=202)
+def contact_submit(req: ContactReq, request: Request, background: BackgroundTasks):
+    """Generic contact intake. Used by the public contact form and the
+    media-inquiry path from the role-signup hub. Fires an email to
+    NOTIFY_EMAIL — no DB row (these are one-off notes, not leads to
+    track in a pipeline; the CRM has its own endpoints for that)."""
+    rate_limit("contact", client_ip(request), max_hits=10, window_s=3600)
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+
+    def _fire():
+        targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
+        if not targets:
+            email_log.warning("contact submitted but no NOTIFY_EMAIL configured from=%s", req.email)
+            return
+        subj = req.subject.strip() or "Contact form"
+        text_body = (
+            f"New contact form submission\n\n"
+            f"From:    {req.name} <{req.email}>\n"
+            f"Subject: {subj}\n"
+            f"\nMessage:\n{req.message}\n"
+            f"\nIP: {ip}\nUA: {ua[:120]}\n"
+        )
+        html_body = (
+            f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+            f"padding:24px;border-radius:12px;\">"
+            f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+            f"color:#ff0033;margin:0 0 18px;\">{subj}</h2>"
+            f"<p style=\"font-size:13px;color:rgba(245,245,245,.7);margin:0 0 14px;\">"
+            f"From <strong style=\"color:#fff;\">{req.name}</strong> "
+            f"&lt;<a href=\"mailto:{req.email}\" style=\"color:#ff5570;\">{req.email}</a>&gt;</p>"
+            f"<div style=\"font-size:14px;line-height:1.65;white-space:pre-wrap;\">"
+            f"{req.message}</div>"
+            f"<p style=\"margin-top:24px;font-size:11px;color:rgba(245,245,245,.4);\">"
+            f"IP: {ip} · UA: {ua[:90]}</p></div>"
+        )
+        for t in targets:
+            try:
+                send_email(to=t, subject=f"[Contact] {subj} — {req.email}",
+                           html_body=html_body, text_body=text_body)
+            except Exception:
+                email_log.exception("contact notification to %s crashed", t)
+
+    background.add_task(_fire)
+    return {"ok": True}
 
 
 def _check_admin_token(request: Request) -> None:
