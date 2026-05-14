@@ -224,8 +224,8 @@ class BrandVerification(Base):
     business_email  = Column(String(160), nullable=False, index=True)
     contact_name    = Column(String(80),  default="")
     contact_title   = Column(String(80),  default="")
-    founded         = Column(String(8),   default="")
-    industry        = Column(String(60),  default="")
+    founded          = Column(String(8),   default="")
+    industry         = Column(String(60),  default="")
     socials         = Column(String(240), default="")
     notes           = Column(Text,        default="")
     status          = Column(String(20),  default="pending", index=True)  # pending | verified | rejected
@@ -234,6 +234,35 @@ class BrandVerification(Base):
     submitted_ua    = Column(Text,        default="")
     created_at      = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     reviewed_at     = Column(DateTime(timezone=True))
+
+
+class DirectOffer(Base):
+    """A verified brand → specific creator deal offer. This is the
+    closed counterpart to the public Gigs marketplace: instead of
+    posting to anyone, a brand picks a creator by @handle and sends
+    them a private brief. Recipient fetches by handle and can
+    accept / decline. Only brands with a 'verified' BrandVerification
+    row (matched on business_email) can create these — enforced at
+    POST time, not just in the UI."""
+    __tablename__ = "syn_direct_offers"
+    id                = Column(Integer, primary_key=True, index=True)
+    from_brand_email  = Column(String(160), nullable=False, index=True)
+    from_brand_name   = Column(String(120), default="")
+    to_handle         = Column(String(80),  nullable=False, index=True)
+    to_email          = Column(String(160), default="",     index=True)
+    title             = Column(String(160), nullable=False)
+    category          = Column(String(40),  default="brand")
+    pay_amount        = Column(Integer,     default=0)
+    pay_type          = Column(String(20),  default="flat")   # flat | daily | hourly | commission
+    pay_terms         = Column(String(20),  default="on-completion")
+    scope             = Column(Text,        default="")
+    deliverables      = Column(Text,        default="")
+    deadline          = Column(String(20),  default="")       # ISO date string
+    message           = Column(Text,        default="")
+    status            = Column(String(20),  default="pending", index=True)  # pending | accepted | declined | withdrawn
+    response_notes    = Column(Text,        default="")
+    created_at        = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    decided_at        = Column(DateTime(timezone=True))
 
 
 # ══════════════════════════════════════════════
@@ -296,6 +325,29 @@ class ContactReq(BaseModel):
     email:   EmailStr
     subject: Optional[str] = ""
     message: str
+
+
+class DirectOfferReq(BaseModel):
+    """Verified brand → creator direct offer. Backend verifies the
+    brand is on the verified list before accepting."""
+    fromBrandEmail:  EmailStr
+    fromBrandName:   str
+    toHandle:        str
+    toEmail:         Optional[str] = ""
+    title:           str
+    category:        Optional[str] = "brand"
+    payAmount:       int = 0
+    payType:         Optional[str] = "flat"
+    payTerms:        Optional[str] = "on-completion"
+    scope:           Optional[str] = ""
+    deliverables:    Optional[str] = ""
+    deadline:        Optional[str] = ""
+    message:         Optional[str] = ""
+
+
+class DirectOfferDecision(BaseModel):
+    """Recipient's accept / decline response."""
+    notes: Optional[str] = ""
 
 
 class ContactCreate(BaseModel):
@@ -1871,6 +1923,248 @@ def admin_verifications_page(request: Request, db: Session = Depends(get_db),
   </script>
 </body>
 </html>"""
+
+
+# ─── Direct offers: verified brand → specific creator ────────
+def _normalise_handle(h: str) -> str:
+    return (h or "").strip().lstrip("@").lower()[:80]
+
+
+def _send_direct_offer_email(offer_id: int, to_email: str, to_handle: str,
+                             from_brand_name: str, title: str, pay_amount: int,
+                             pay_type: str, deadline: str, message: str) -> None:
+    """Email the creator their new direct offer. If no to_email is on file,
+    falls back to emailing NOTIFY_EMAIL so the agency can route it manually."""
+    pay_label = (
+        "Commission" if pay_type == "commission"
+        else f"${pay_amount:,} {pay_type}"
+    )
+    subject = f"New direct offer from {from_brand_name} — {title}"
+    text_body = (
+        f"You have a new direct offer on Synfluencers.\n\n"
+        f"From:    {from_brand_name} (verified brand)\n"
+        f"To:      @{to_handle}\n"
+        f"Role:    {title}\n"
+        f"Pay:     {pay_label}\n"
+        f"Deadline:{(' ' + deadline) if deadline else ' —'}\n\n"
+        f"Message from the brand:\n{message or '(no message)'}\n\n"
+        f"Open Synfluencers → Bookings to accept or decline."
+    )
+    html_body = (
+        f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+        f"padding:32px;border-radius:14px;\">"
+        f"<p style=\"font-family:'JetBrains Mono',monospace;font-size:10px;"
+        f"letter-spacing:0.5em;color:#ff5570;margin:0 0 8px;\">DIRECT OFFER</p>"
+        f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+        f"color:#fff;margin:0 0 6px;\">{title}</h2>"
+        f"<p style=\"font-size:13px;color:rgba(245,245,245,.65);margin:0 0 18px;\">"
+        f"From <strong>{from_brand_name}</strong> "
+        f"<span style=\"color:#22c55e;font-weight:700;\">✓ Verified</span> · "
+        f"to <strong style=\"color:#ff5570;\">@{to_handle}</strong></p>"
+        f"<table style=\"font-size:13px;line-height:1.7;border-collapse:collapse;\">"
+        f"<tr><td style=\"color:#ff5570;padding-right:18px;\">Pay</td><td style=\"font-weight:600;\">{pay_label}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;padding-right:18px;\">Deadline</td><td>{deadline or '—'}</td></tr>"
+        f"</table>"
+        f"<div style=\"margin-top:18px;padding:16px;border-radius:10px;"
+        f"background:rgba(255,255,255,.04);font-size:14px;line-height:1.6;"
+        f"white-space:pre-wrap;\">{message or '(no message)'}</div>"
+        f"<p style=\"margin-top:24px;font-size:12px;color:rgba(245,245,245,.5);\">"
+        f"Open Synfluencers → Bookings to accept or decline.</p></div>"
+    )
+
+    target_email = to_email or NOTIFY_EMAIL
+    if not target_email:
+        email_log.warning("direct offer #%s has no recipient email and NOTIFY_EMAIL unset", offer_id)
+        return
+    try:
+        send_email(to=target_email, subject=subject, html_body=html_body, text_body=text_body)
+    except Exception:
+        email_log.exception("direct offer email crashed for offer=%s to=%s", offer_id, target_email)
+
+
+@app.post("/api/direct-offers", status_code=201)
+def direct_offer_create(req: DirectOfferReq, request: Request,
+                        background: BackgroundTasks,
+                        db: Session = Depends(get_db)):
+    """Verified brand → creator direct offer. Rejects if the brand isn't
+    in the verified list. Stores the offer + emails the recipient."""
+    rate_limit("direct-offer", client_ip(request), max_hits=30, window_s=3600)
+
+    brand_email = req.fromBrandEmail.lower().strip()
+    bv = (
+        db.query(BrandVerification)
+        .filter(BrandVerification.business_email == brand_email,
+                BrandVerification.status == "verified")
+        .first()
+    )
+    if not bv:
+        raise HTTPException(403, "brand not verified")
+
+    handle = _normalise_handle(req.toHandle)
+    if not handle:
+        raise HTTPException(400, "recipient handle required")
+    if not req.title.strip():
+        raise HTTPException(400, "title required")
+
+    offer = DirectOffer(
+        from_brand_email = brand_email[:160],
+        from_brand_name  = (req.fromBrandName or bv.legal_name)[:120],
+        to_handle        = handle,
+        to_email         = (req.toEmail or "").lower().strip()[:160],
+        title            = req.title.strip()[:160],
+        category         = (req.category or "brand")[:40],
+        pay_amount       = max(0, int(req.payAmount or 0)),
+        pay_type         = (req.payType or "flat")[:20],
+        pay_terms        = (req.payTerms or "on-completion")[:20],
+        scope            = (req.scope or "")[:4000],
+        deliverables     = (req.deliverables or "")[:2000],
+        deadline         = (req.deadline or "")[:20],
+        message          = (req.message or "")[:4000],
+        status           = "pending",
+    )
+    db.add(offer)
+    db.commit()
+    db.refresh(offer)
+
+    background.add_task(
+        _send_direct_offer_email,
+        offer.id, offer.to_email, offer.to_handle,
+        offer.from_brand_name, offer.title, offer.pay_amount,
+        offer.pay_type, offer.deadline, offer.message,
+    )
+    return {"ok": True, "id": offer.id, "status": "pending"}
+
+
+def _serialise_offer(o: DirectOffer) -> dict:
+    return {
+        "id":              o.id,
+        "fromBrandEmail":  o.from_brand_email,
+        "fromBrandName":   o.from_brand_name,
+        "toHandle":        o.to_handle,
+        "toEmail":         o.to_email,
+        "title":           o.title,
+        "category":        o.category,
+        "payAmount":       o.pay_amount,
+        "payType":         o.pay_type,
+        "payTerms":        o.pay_terms,
+        "scope":           o.scope,
+        "deliverables":    o.deliverables,
+        "deadline":        o.deadline,
+        "message":         o.message,
+        "status":          o.status,
+        "responseNotes":   o.response_notes,
+        "createdAt":       o.created_at.isoformat() if o.created_at else None,
+        "decidedAt":       o.decided_at.isoformat() if o.decided_at else None,
+    }
+
+
+@app.get("/api/direct-offers/inbox")
+def direct_offer_inbox(handle: str = "", email: str = "",
+                       db: Session = Depends(get_db)):
+    """Creator-side inbox. Looks up by @handle OR by email (whichever is
+    provided). Returns offers in reverse-chronological order. Public —
+    the handle/email IS the privacy boundary (treat handles as semi-public
+    addresses, like an Instagram @)."""
+    h = _normalise_handle(handle)
+    e = (email or "").lower().strip()
+    if not h and not e:
+        return {"items": []}
+    q = db.query(DirectOffer)
+    if h and e:
+        q = q.filter((DirectOffer.to_handle == h) | (DirectOffer.to_email == e))
+    elif h:
+        q = q.filter(DirectOffer.to_handle == h)
+    else:
+        q = q.filter(DirectOffer.to_email == e)
+    rows = q.order_by(DirectOffer.created_at.desc()).limit(200).all()
+    return {"items": [_serialise_offer(r) for r in rows]}
+
+
+@app.get("/api/direct-offers/sent")
+def direct_offer_sent(brand_email: str, db: Session = Depends(get_db)):
+    """Brand-side sent log. Looks up by from_brand_email."""
+    e = (brand_email or "").lower().strip()
+    if not e:
+        return {"items": []}
+    rows = (
+        db.query(DirectOffer)
+        .filter(DirectOffer.from_brand_email == e)
+        .order_by(DirectOffer.created_at.desc())
+        .limit(200).all()
+    )
+    return {"items": [_serialise_offer(r) for r in rows]}
+
+
+@app.post("/api/direct-offers/{oid}/accept")
+def direct_offer_accept(oid: int, decision: DirectOfferDecision,
+                        background: BackgroundTasks,
+                        db: Session = Depends(get_db)):
+    """Creator accepts a direct offer."""
+    row = db.query(DirectOffer).filter(DirectOffer.id == oid).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    if row.status != "pending":
+        raise HTTPException(409, f"offer already {row.status}")
+    row.status         = "accepted"
+    row.response_notes = (decision.notes or "")[:2000]
+    row.decided_at     = func.now()
+    db.commit()
+    # Notify the brand
+    if row.from_brand_email:
+        background.add_task(
+            send_email,
+            row.from_brand_email,
+            f"@{row.to_handle} accepted your offer — {row.title}",
+            f"<p>@{row.to_handle} just accepted your offer for <strong>{row.title}</strong>.</p>"
+            f"{('<p>Their note: ' + row.response_notes + '</p>') if row.response_notes else ''}",
+            f"@{row.to_handle} accepted your offer for {row.title}.\n"
+            + (f"\nTheir note: {row.response_notes}\n" if row.response_notes else ""),
+        )
+    return {"ok": True, "status": "accepted"}
+
+
+@app.post("/api/direct-offers/{oid}/decline")
+def direct_offer_decline(oid: int, decision: DirectOfferDecision,
+                         background: BackgroundTasks,
+                         db: Session = Depends(get_db)):
+    """Creator declines a direct offer."""
+    row = db.query(DirectOffer).filter(DirectOffer.id == oid).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    if row.status != "pending":
+        raise HTTPException(409, f"offer already {row.status}")
+    row.status         = "declined"
+    row.response_notes = (decision.notes or "")[:2000]
+    row.decided_at     = func.now()
+    db.commit()
+    if row.from_brand_email:
+        background.add_task(
+            send_email,
+            row.from_brand_email,
+            f"@{row.to_handle} declined your offer — {row.title}",
+            f"<p>@{row.to_handle} declined your offer for <strong>{row.title}</strong>.</p>"
+            f"{('<p>Their note: ' + row.response_notes + '</p>') if row.response_notes else ''}",
+            f"@{row.to_handle} declined your offer for {row.title}.\n"
+            + (f"\nTheir note: {row.response_notes}\n" if row.response_notes else ""),
+        )
+    return {"ok": True, "status": "declined"}
+
+
+@app.post("/api/direct-offers/{oid}/withdraw")
+def direct_offer_withdraw(oid: int, brand_email: str,
+                          db: Session = Depends(get_db)):
+    """Brand withdraws a pending offer. Verifies the caller is the sender."""
+    row = db.query(DirectOffer).filter(DirectOffer.id == oid).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    if (brand_email or "").lower().strip() != row.from_brand_email:
+        raise HTTPException(403, "not your offer")
+    if row.status != "pending":
+        raise HTTPException(409, f"offer already {row.status}")
+    row.status     = "withdrawn"
+    row.decided_at = func.now()
+    db.commit()
+    return {"ok": True, "status": "withdrawn"}
 
 
 # ─── Generic contact form / media inquiry intake ─────────────

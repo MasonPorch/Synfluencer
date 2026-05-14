@@ -3574,6 +3574,221 @@
     window.__loadBrand     = loadBrand;
     window.__renderBrandStatus = renderStatusBanner;
     window.__pollBrandStatus   = pollBackendStatus;
+    window.__loadRole          = loadRole;
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ DIRECT OFFERS  —  verified brand → specific creator           ║
+  // ║                                                                ║
+  // ║ Brand side: "Send direct offer" button on Gigs page header.    ║
+  // ║   Gated behind verified status; opens a modal; POSTs to        ║
+  // ║   /api/direct-offers (backend re-verifies — UI is not the      ║
+  // ║   trust boundary). Sent log is mirrored to localStorage so     ║
+  // ║   the brand sees their history without a roundtrip.            ║
+  // ║                                                                ║
+  // ║ Creator side: on bookings view load (or when handle changes),  ║
+  // ║   fetch /api/direct-offers/inbox?handle=@me and render into    ║
+  // ║   the "Open briefs" tab — replacing the empty state with real  ║
+  // ║   incoming work.                                               ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const SENT_OFFERS_KEY = 'synfluencer:sentOffers';
+  function loadSentOffers()  { try { return JSON.parse(localStorage.getItem(SENT_OFFERS_KEY) || '[]'); } catch (_) { return []; } }
+  function saveSentOffers(a) { try { localStorage.setItem(SENT_OFFERS_KEY, JSON.stringify(a)); } catch (_) {} }
+
+  (function directOffers() {
+    const offerModal = $('#directOfferModal');
+    const offerForm  = $('#directOfferForm');
+    const sendBtn    = $('#sendOfferBtn');
+    const briefsBox  = $('#bookingsBriefs');
+    if (!offerModal || !offerForm) return;
+
+    function openOffer() {
+      const role   = (window.__loadRole && window.__loadRole()) || '';
+      const status = (window.__brandStatus && window.__brandStatus()) || '';
+      if (role !== 'brand') {
+        showToast('Sign up as a brand to send direct offers');
+        location.hash = '#signup';
+        return;
+      }
+      if (status !== 'verified') {
+        if (status === 'pending') {
+          showToast('Verification pending — we\'ll email you when approved');
+        } else {
+          showToast('Get verified to send direct offers');
+          $$('[id=bvsAction]').forEach((b) => b.click());
+        }
+        return;
+      }
+      offerModal.classList.add('open');
+      offerModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => $('#offerToHandle')?.focus(), 50);
+    }
+    function closeOffer() {
+      offerModal.classList.remove('open');
+      offerModal.classList.add('hidden');
+      document.body.style.overflow = '';
+      offerForm.reset();
+    }
+    sendBtn?.addEventListener('click', openOffer);
+    $$('[data-close-offer]').forEach((el) => el.addEventListener('click', closeOffer));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && offerModal.classList.contains('open')) closeOffer();
+    });
+
+    offerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const brand = window.__loadBrand ? window.__loadBrand() : null;
+      if (!brand || !brand.businessEmail) {
+        showToast('Brand info missing — re-verify');
+        return;
+      }
+      const payload = {
+        fromBrandEmail:  brand.businessEmail,
+        fromBrandName:   brand.legalName || brand.companyName || 'Brand',
+        toHandle:        $('#offerToHandle').value.trim().replace(/^@+/, ''),
+        toEmail:         $('#offerToEmail').value.trim(),
+        title:           $('#offerTitle').value.trim(),
+        category:        $('#offerCategory').value,
+        payAmount:       Number($('#offerPayAmount').value) || 0,
+        payType:         $('#offerPayType').value,
+        payTerms:        $('#offerPayTerms').value,
+        scope:           $('#offerScope').value.trim(),
+        deliverables:    $('#offerDeliverables').value.trim(),
+        deadline:        $('#offerDeadline').value || '',
+        message:         $('#offerMessage').value.trim(),
+      };
+      if (!payload.toHandle || !payload.title || !payload.scope) {
+        showToast('Recipient, title, and scope required');
+        return;
+      }
+      try {
+        const res = await fetch('/api/direct-offers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          if (res.status === 403) {
+            showToast('Brand not verified — re-check status');
+            window.__pollBrandStatus && window.__pollBrandStatus(true);
+          } else {
+            showToast('Send failed: ' + (err.detail || res.status));
+          }
+          return;
+        }
+        const data = await res.json();
+        // Mirror locally so the brand sees their own sent log immediately
+        const sent = loadSentOffers();
+        sent.unshift({
+          ...payload,
+          id:        data.id,
+          status:    'pending',
+          createdAt: new Date().toISOString(),
+        });
+        saveSentOffers(sent);
+        closeOffer();
+        showToast('Direct offer sent ✦');
+      } catch (_) {
+        showToast('Network error — offer not sent');
+      }
+    });
+
+    // ── Creator-side: fetch + render incoming offers ──────────
+    function offerCardHtml(o) {
+      const payLabel = o.payType === 'commission'
+        ? 'Commission'
+        : `$${(Number(o.payAmount) || 0).toLocaleString()} ${o.payType || ''}`.trim();
+      const isPending = o.status === 'pending';
+      return `
+        <li class="brief-card" data-offer-id="${o.id}">
+          <header class="brief-card-head">
+            <div>
+              <p class="brief-card-eyebrow"><i class="fa-solid fa-paper-plane"></i> Direct offer · from <strong>${esc(o.fromBrandName)}</strong> <span class="gig-verified-badge"><i class="fa-solid fa-circle-check"></i> Verified</span></p>
+              <h3 class="brief-card-title">${esc(o.title)}</h3>
+            </div>
+            <div class="brief-card-pay">
+              <span class="brief-pay-amount">${esc(payLabel)}</span>
+              ${o.payTerms ? `<span class="brief-pay-terms">${esc(o.payTerms)}</span>` : ''}
+            </div>
+          </header>
+          ${o.deadline ? `<p class="brief-card-meta"><i class="fa-regular fa-calendar"></i> ${esc(o.deadline)}</p>` : ''}
+          ${o.scope ? `<p class="brief-card-scope">${esc(o.scope)}</p>` : ''}
+          ${o.deliverables ? `<p class="brief-card-deliverables"><strong>Deliverables:</strong> ${esc(o.deliverables)}</p>` : ''}
+          ${o.message ? `<div class="brief-card-message"><strong>From the brand:</strong><br>${esc(o.message)}</div>` : ''}
+          <footer class="brief-card-actions">
+            ${isPending ? `
+              <button class="brief-action brief-decline" data-offer-action="decline">Decline</button>
+              <button class="cta-glow brief-action brief-accept" data-offer-action="accept">
+                <i class="fa-solid fa-check"></i><span>Accept offer</span>
+              </button>
+            ` : `
+              <span class="brief-status brief-status-${o.status}">${o.status === 'accepted' ? "Accepted ✦" : o.status === 'declined' ? 'Declined' : o.status === 'withdrawn' ? 'Withdrawn by brand' : esc(o.status)}</span>
+            `}
+          </footer>
+        </li>
+      `;
+    }
+
+    async function refreshInbox() {
+      if (!briefsBox) return;
+      let handle = '';
+      try {
+        const p = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}');
+        handle = (p.handle || '').replace(/^@+/, '');
+      } catch (_) {}
+      if (!handle) return;
+      try {
+        const res = await fetch('/api/direct-offers/inbox?handle=' + encodeURIComponent(handle));
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = (data && data.items) || [];
+        if (!items.length) return; // leave the empty state in place
+        briefsBox.innerHTML = `<ul class="brief-list">${items.map(offerCardHtml).join('')}</ul>`;
+      } catch (_) {
+        // Silent — keep empty state
+      }
+    }
+
+    // Accept / decline delegation
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-offer-action]');
+      if (!btn) return;
+      const card = btn.closest('.brief-card');
+      if (!card) return;
+      const id = card.dataset.offerId;
+      const action = btn.dataset.offerAction; // accept | decline
+      const notes = action === 'decline'
+        ? (prompt('Optional note for the brand (why declining?)') || '')
+        : '';
+      try {
+        const res = await fetch(`/api/direct-offers/${id}/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notes }),
+        });
+        if (res.ok) {
+          showToast(action === 'accept' ? 'Accepted ✦' : 'Declined');
+          refreshInbox();
+        } else {
+          showToast('Action failed');
+        }
+      } catch (_) {
+        showToast('Network error');
+      }
+    });
+
+    // Refresh on bookings view enter + every 90s while tab visible
+    window.addEventListener('hashchange', () => {
+      if ((location.hash || '').startsWith('#bookings')) refreshInbox();
+    });
+    if ((location.hash || '').startsWith('#bookings')) refreshInbox();
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && (location.hash || '').startsWith('#bookings')) {
+        refreshInbox();
+      }
+    }, 90000);
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
