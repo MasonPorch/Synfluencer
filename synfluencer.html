@@ -211,12 +211,30 @@
           </p>
 
           <div class="home-cta-row">
-            <button class="cta-glow home-cta" data-open-modal>
-              <span>Join the Waitlist</span>
+            <a href="#signup" class="cta-glow home-cta" data-nav="signup">
+              <span>Pick your role</span>
               <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
+            </a>
+            <button class="home-cta-secondary" data-open-modal>
+              Join the waitlist <i class="fa-solid fa-arrow-right text-[10px]"></i>
             </button>
-            <a href="#feed" class="home-cta-secondary" data-nav="feed">
-              Explore the app <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </div>
+
+          <!-- Role mini-pills below the hero CTAs — fast tap-targets into
+               each signup path. Mirrors the four-card hub but compact. -->
+          <div class="home-role-pills" aria-label="Quick signup paths">
+            <a href="#signup" data-nav="signup" class="home-role-pill" data-role-pill="model">
+              <i class="fa-solid fa-bolt"></i><span>Models</span>
+            </a>
+            <a href="#signup" data-nav="signup" class="home-role-pill" data-role-pill="fan">
+              <i class="fa-solid fa-heart"></i><span>Fans</span>
+            </a>
+            <a href="#signup" data-nav="signup" class="home-role-pill home-role-pill-brand" data-role-pill="brand">
+              <i class="fa-solid fa-building"></i><span>Brands</span>
+              <span class="home-role-pill-flag">Verified</span>
+            </a>
+            <a href="#signup" data-nav="signup" class="home-role-pill" data-role-pill="media">
+              <i class="fa-solid fa-camera"></i><span>Media</span>
             </a>
           </div>
 
@@ -1060,6 +1078,9 @@
               <button class="cta-glow gigs-post-cta" id="postGigBtn">
                 <i class="fa-solid fa-plus"></i><span>Post a gig</span>
               </button>
+              <button class="gigs-secondary-link" id="sendOfferBtn">
+                <i class="fa-solid fa-paper-plane"></i><span>Send direct offer</span>
+              </button>
               <a href="#bookings" data-nav="bookings" class="gigs-secondary-link">
                 <i class="fa-solid fa-briefcase"></i><span>Your bookings</span>
               </a>
@@ -1385,6 +1406,104 @@
               <button type="button" class="modal-cancel" data-close-bv>Cancel</button>
               <button type="submit" class="cta-glow modal-submit">
                 <i class="fa-solid fa-shield-halved"></i><span>Submit for review</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════
+           DIRECT OFFER MODAL  —  verified brands send a private deal
+           directly to one creator by @handle. Backend rejects unverified
+           senders; recipient sees the offer in Bookings → Briefs.
+           ═════════════════════════════════════════════════════════ -->
+      <div id="directOfferModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="directOfferTitle">
+        <div class="modal-backdrop" data-close-offer></div>
+        <div class="modal-card direct-offer-card">
+          <button class="modal-close" aria-label="Close" data-close-offer><i class="fa-solid fa-xmark"></i></button>
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ Direct Offer ✦</p>
+            <h3 id="directOfferTitle" class="modal-title font-display font-black italic">Send a deal to one creator.</h3>
+            <p class="modal-sub">
+              Private invite — only the creator you @ here will see it. We email them and it
+              lands in their <strong>Bookings → Briefs</strong>. Only verified brands can send these.
+            </p>
+          </header>
+          <form id="directOfferForm" class="postgig-form">
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Recipient @handle<em>*</em></span>
+                <input type="text" id="offerToHandle" required maxlength="80" placeholder="@theirhandle" />
+              </label>
+              <label class="form-row">
+                <span>Their email (optional)</span>
+                <input type="email" id="offerToEmail" maxlength="160" placeholder="them@email.com" />
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Title<em>*</em></span>
+              <input type="text" id="offerTitle" required maxlength="160" placeholder="e.g. Spring 2026 Campaign — 3-day shoot" />
+            </label>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Category</span>
+                <select id="offerCategory">
+                  <option value="brand">Brand deal</option>
+                  <option value="event">Event</option>
+                  <option value="model">Modeling</option>
+                  <option value="host">Hosting / appearance</option>
+                  <option value="content">Content creation</option>
+                  <option value="photo">Photo · video</option>
+                  <option value="set">On-set crew</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label class="form-row">
+                <span>Deadline / start date</span>
+                <input type="date" id="offerDeadline" />
+              </label>
+            </div>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Pay (USD)<em>*</em></span>
+                <input type="number" id="offerPayAmount" min="0" step="1" required placeholder="2500" />
+              </label>
+              <label class="form-row">
+                <span>Pay type<em>*</em></span>
+                <select id="offerPayType" required>
+                  <option value="flat">Flat rate</option>
+                  <option value="daily">Per day</option>
+                  <option value="hourly">Per hour</option>
+                  <option value="commission">Commission</option>
+                </select>
+              </label>
+              <label class="form-row">
+                <span>Terms</span>
+                <select id="offerPayTerms">
+                  <option value="on-completion">On completion</option>
+                  <option value="net-7">Net 7</option>
+                  <option value="net-14">Net 14</option>
+                  <option value="net-30">Net 30</option>
+                  <option value="50-50">50% upfront / 50% on completion</option>
+                </select>
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Scope<em>*</em></span>
+              <textarea id="offerScope" rows="3" required maxlength="2000" placeholder="What's the work? Where? When? Anything they should know upfront."></textarea>
+            </label>
+            <label class="form-row">
+              <span>Deliverables</span>
+              <textarea id="offerDeliverables" rows="2" maxlength="1500" placeholder="e.g. 2 reels, 4 stories, 1 grid post, full-day on-set"></textarea>
+            </label>
+            <label class="form-row">
+              <span>Personal note</span>
+              <textarea id="offerMessage" rows="3" maxlength="2000" placeholder="Why them specifically? Their work that caught your eye? Make it personal — the conversion is in the message."></textarea>
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" data-close-offer>Cancel</button>
+              <button type="submit" class="cta-glow modal-submit">
+                <i class="fa-solid fa-paper-plane"></i><span>Send offer</span>
               </button>
             </div>
           </form>
