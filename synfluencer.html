@@ -108,10 +108,10 @@
                   stroke-dasharray="1036.726" stroke-dashoffset="1036.726"/>
         </svg>
         <div class="relative z-10 flex flex-col items-center text-center">
-          <img src="/assets/sinfluencer-logo.png" alt="" class="loader-logo-img" />
-          <h1 class="loader-logo font-display font-black italic">
-            SYNFLUENCERS
-          </h1>
+          <!-- The full brand image (SF mark + SYNFLUENCERS wordmark + tagline).
+               Replace /assets/sinfluencer-logo.png with the master file at any
+               time — every place this image renders updates automatically. -->
+          <img src="/assets/sinfluencer-logo.png" alt="Synfluencers" class="loader-logo-img" />
         </div>
       </div>
       <div class="loader-bar mt-12 h-px w-64 overflow-hidden rounded-full bg-bone/10 md:mt-14 md:w-80">
@@ -129,12 +129,11 @@
          the link strip behind a hamburger.
          ════════════════════════════════════════════════════════════ -->
     <header id="topnav" class="topnav">
-      <!-- Clicking the logo always returns to the landing (#home) -->
+      <!-- Clicking the logo always returns to the landing (#home).
+           Pure-image brand — the wordmark is part of the master logo
+           file, no longer drawn in HTML/CSS. -->
       <a href="#home" class="topnav-brand" data-nav="home" aria-label="Synfluencers — back to landing">
-        <img src="/assets/sinfluencer-icon.png" alt="" class="topnav-logo" />
-        <span class="topnav-wordmark font-display font-black italic">
-          SYNFLUENCERS
-        </span>
+        <img src="/assets/sinfluencer-logo.png" alt="Synfluencers" class="topnav-logo" />
       </a>
 
       <!-- Inline search. Hotkey "/" focuses it; results drop down below.
@@ -1377,7 +1376,7 @@
         <i class="fa-solid fa-xmark"></i>
       </button>
       <div class="app-banner-inner">
-        <img src="/assets/sinfluencer-icon.png" alt="" class="app-banner-icon" />
+        <img src="/assets/sinfluencer-logo.png" alt="" class="app-banner-icon" />
         <div class="app-banner-copy">
           <div class="app-banner-title">Get the Synfluencers app</div>
           <div class="app-banner-sub">Full feed, instant bookings.</div>
