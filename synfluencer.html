@@ -151,6 +151,7 @@
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
         <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
         <a href="#bookings" class="nav-link" data-nav="bookings">Bookings</a>
+        <a href="#gigs"     class="nav-link" data-nav="gigs">Gigs</a>
         <a href="#messages" class="nav-link" data-nav="messages">Messages</a>
         <a href="#profile"  class="nav-link" data-nav="profile">Profile</a>
         <a href="#contact"  class="nav-link" data-nav="contact">Contact</a>
@@ -918,6 +919,249 @@
           </div>
         </div>
       </section>
+
+      <!-- ════════════════════════════════════════════════════════════
+           GIGS  —  Temp services agency. Businesses post short-term
+           roles (events, shoots, brand activations, etc.); creators
+           browse, save, and apply. Empty by default — fills only with
+           real listings posted by real people. The agency is the
+           employer of record on accepted gigs; that flow ties into
+           Bookings & Earnings.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-gigs" class="view view-gigs">
+        <div class="gigs-shell">
+          <header class="gigs-head">
+            <p class="gigs-eyebrow">✦ Temp Services Agency ✦</p>
+            <h2 class="gigs-title font-display font-black italic">
+              Find paid <span class="text-blood">work.</span>
+            </h2>
+            <p class="gigs-sub">
+              Short-term roles posted by brands, studios, and agencies. We're the employer of
+              record on accepted gigs — payroll, taxes, and benefits handled. You just show up
+              and deliver.
+            </p>
+            <div class="gigs-head-actions">
+              <button class="cta-glow gigs-post-cta" id="postGigBtn">
+                <i class="fa-solid fa-plus"></i><span>Post a gig</span>
+              </button>
+              <a href="#bookings" data-nav="bookings" class="gigs-secondary-link">
+                <i class="fa-solid fa-briefcase"></i><span>Your bookings</span>
+              </a>
+            </div>
+          </header>
+
+          <!-- Live stat tiles — all driven by real localStorage state. -->
+          <div class="earnings-tiles gigs-tiles">
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Open gigs</span>
+              <span class="earnings-tile-num" id="gigStatOpen">0</span>
+              <span class="earnings-tile-meta">Available to apply</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Your applications</span>
+              <span class="earnings-tile-num" id="gigStatApplied">0</span>
+              <span class="earnings-tile-meta">Pending or accepted</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Saved</span>
+              <span class="earnings-tile-num" id="gigStatSaved">0</span>
+              <span class="earnings-tile-meta">Bookmarked for later</span>
+            </div>
+            <div class="earnings-tile">
+              <span class="earnings-tile-label">Posted by you</span>
+              <span class="earnings-tile-num" id="gigStatPosted">0</span>
+              <span class="earnings-tile-meta">Live listings</span>
+            </div>
+          </div>
+
+          <!-- Category filter chips -->
+          <div class="gigs-filters" role="tablist" aria-label="Filter gigs by category">
+            <button class="gig-chip active" data-gig-cat="all">All</button>
+            <button class="gig-chip" data-gig-cat="brand">Brand deals</button>
+            <button class="gig-chip" data-gig-cat="event">Events</button>
+            <button class="gig-chip" data-gig-cat="model">Modeling</button>
+            <button class="gig-chip" data-gig-cat="host">Hosting</button>
+            <button class="gig-chip" data-gig-cat="content">Content</button>
+            <button class="gig-chip" data-gig-cat="photo">Photo · Video</button>
+            <button class="gig-chip" data-gig-cat="set">On-set crew</button>
+            <button class="gig-chip" data-gig-cat="other">Other</button>
+          </div>
+
+          <!-- Remote toggle + sort -->
+          <div class="gigs-toolbar">
+            <label class="gigs-remote-toggle">
+              <input type="checkbox" id="gigRemoteOnly" />
+              <span><i class="fa-solid fa-globe"></i> Remote only</span>
+            </label>
+            <select id="gigSort" class="gigs-sort" aria-label="Sort gigs">
+              <option value="newest">Newest first</option>
+              <option value="pay-high">Highest pay</option>
+              <option value="starting">Starting soonest</option>
+            </select>
+          </div>
+
+          <!-- Sub-tabs -->
+          <div class="bookings-tabs gigs-tabs">
+            <button class="bookings-tab active" data-gigs-tab="browse">Browse</button>
+            <button class="bookings-tab" data-gigs-tab="applied">Applied</button>
+            <button class="bookings-tab" data-gigs-tab="saved">Saved</button>
+            <button class="bookings-tab" data-gigs-tab="posted">Posted by you</button>
+          </div>
+
+          <!-- Tab panes -->
+          <div id="gigsBrowse" class="bookings-pane gigs-pane active">
+            <ul id="gigList" class="gig-list"></ul>
+            <div id="gigsBrowseEmpty" class="bookings-empty">
+              <div class="empty-icon"><i class="fa-solid fa-briefcase"></i></div>
+              <h3>No gigs posted yet.</h3>
+              <p>The board is empty. As soon as brands, studios, and agencies start posting roles, they'll appear here in real time.</p>
+              <button class="cta-glow" id="postGigEmptyBtn">
+                <i class="fa-solid fa-plus"></i><span>Post the first gig</span>
+              </button>
+            </div>
+          </div>
+          <div id="gigsApplied" class="bookings-pane gigs-pane">
+            <ul id="gigAppliedList" class="gig-list"></ul>
+            <div id="gigsAppliedEmpty" class="bookings-empty">
+              <div class="empty-icon"><i class="fa-regular fa-paper-plane"></i></div>
+              <h3>No applications yet.</h3>
+              <p>Apply to a gig in the Browse tab and it'll show up here with its status.</p>
+            </div>
+          </div>
+          <div id="gigsSaved" class="bookings-pane gigs-pane">
+            <ul id="gigSavedList" class="gig-list"></ul>
+            <div id="gigsSavedEmpty" class="bookings-empty">
+              <div class="empty-icon"><i class="fa-regular fa-bookmark"></i></div>
+              <h3>Nothing saved.</h3>
+              <p>Tap the bookmark on any gig to keep it here for later.</p>
+            </div>
+          </div>
+          <div id="gigsPosted" class="bookings-pane gigs-pane">
+            <ul id="gigPostedList" class="gig-list"></ul>
+            <div id="gigsPostedEmpty" class="bookings-empty">
+              <div class="empty-icon"><i class="fa-solid fa-bullhorn"></i></div>
+              <h3>You haven't posted a gig.</h3>
+              <p>Need temp talent for a shoot, event, or campaign? Post the brief — applications land in your inbox.</p>
+              <button class="cta-glow" id="postGigEmptyBtn2">
+                <i class="fa-solid fa-plus"></i><span>Post a gig</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Post a Gig modal -->
+      <div id="postGigModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="postGigTitle">
+        <div class="modal-backdrop" data-close-postgig></div>
+        <div class="modal-card postgig-card">
+          <button class="modal-close" aria-label="Close" data-close-postgig><i class="fa-solid fa-xmark"></i></button>
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ Post a Gig ✦</p>
+            <h3 id="postGigTitle" class="modal-title font-display font-black italic">Post the brief.</h3>
+            <p class="modal-sub">We'll route it to matching creators. The agency handles employer-of-record paperwork on every accepted booking.</p>
+          </header>
+          <form id="postGigForm" class="postgig-form">
+            <label class="form-row">
+              <span>Role title<em>*</em></span>
+              <input type="text" id="gigTitle" maxlength="120" required placeholder="e.g. Brand Ambassador — NYC Pop-up Launch" />
+            </label>
+            <label class="form-row">
+              <span>Company / brand<em>*</em></span>
+              <input type="text" id="gigCompany" maxlength="80" required placeholder="House of Aether" />
+            </label>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Category<em>*</em></span>
+                <select id="gigCategory" required>
+                  <option value="brand">Brand deal</option>
+                  <option value="event">Event</option>
+                  <option value="model">Modeling</option>
+                  <option value="host">Hosting / appearance</option>
+                  <option value="content">Content creation</option>
+                  <option value="photo">Photo · video</option>
+                  <option value="set">On-set crew</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label class="form-row">
+                <span>Duration<em>*</em></span>
+                <input type="text" id="gigDuration" maxlength="40" required placeholder="1 day, 2 weeks, ongoing…" />
+              </label>
+            </div>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Location<em>*</em></span>
+                <input type="text" id="gigLocation" maxlength="80" required placeholder="New York, NY" />
+              </label>
+              <label class="form-row form-row-toggle">
+                <span>Remote?</span>
+                <label class="toggle-inline">
+                  <input type="checkbox" id="gigRemote" />
+                  <span>Remote-friendly</span>
+                </label>
+              </label>
+            </div>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Pay amount (USD)<em>*</em></span>
+                <input type="number" id="gigPayAmount" min="0" step="1" required placeholder="800" />
+              </label>
+              <label class="form-row">
+                <span>Pay type<em>*</em></span>
+                <select id="gigPayType" required>
+                  <option value="flat">Flat rate</option>
+                  <option value="daily">Per day</option>
+                  <option value="hourly">Per hour</option>
+                  <option value="commission">Commission</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Start date</span>
+                <input type="date" id="gigStartDate" />
+              </label>
+              <label class="form-row">
+                <span>Payment terms</span>
+                <select id="gigPayTerms">
+                  <option value="on-completion">On completion</option>
+                  <option value="net-7">Net 7</option>
+                  <option value="net-14">Net 14</option>
+                  <option value="net-30">Net 30</option>
+                  <option value="50-50">50% upfront / 50% on completion</option>
+                </select>
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Description<em>*</em></span>
+              <textarea id="gigDescription" rows="4" maxlength="1500" required placeholder="What's the gig? Who's it for? What does success look like?"></textarea>
+            </label>
+            <label class="form-row">
+              <span>Requirements</span>
+              <textarea id="gigRequirements" rows="2" maxlength="600" placeholder="Follower minimum, niche, age, certifications, location, etc."></textarea>
+            </label>
+            <label class="form-row">
+              <span>Deliverables</span>
+              <textarea id="gigDeliverables" rows="2" maxlength="600" placeholder="e.g. 1 reel, 3 stories, 1 grid post, attendance for full event"></textarea>
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" data-close-postgig>Cancel</button>
+              <button type="submit" class="cta-glow modal-submit">
+                <i class="fa-solid fa-bullhorn"></i><span>Post gig</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Gig detail / apply modal -->
+      <div id="gigViewModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="gigViewTitle">
+        <div class="modal-backdrop" data-close-gigview></div>
+        <div class="modal-card gigview-card">
+          <button class="modal-close" aria-label="Close" data-close-gigview><i class="fa-solid fa-xmark"></i></button>
+          <div id="gigViewBody" class="gigview-body"></div>
+        </div>
+      </div>
 
       <!-- ════════════════════════════════════════════════════════════
            SETTINGS  —  account / privacy / notifications / theme.
