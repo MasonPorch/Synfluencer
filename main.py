@@ -191,7 +191,7 @@ class ContactActivity(Base):
     contact = relationship("Contact", back_populates="activities")
 
 class WaitlistSignup(Base):
-    """Early-access signup from the landing page (Sync. Influence. Dominate.).
+    """Early-access signup from the landing page (Syncing the careers and pioneers of our future.).
     Indexed on every column the admin / export endpoints filter or sort on
     so queries stay constant-time as the table grows into the millions."""
     __tablename__ = "syn_waitlist"
@@ -959,8 +959,8 @@ def _confirmation_html(name: str) -> str:
           <table role="presentation" cellpadding="0" cellspacing="0">
             <tr><td style="background:linear-gradient(135deg,#ff0033 0%, #c2001f 100%);border-radius:999px;">
               <a href="https://synfluencer.app" target="_blank"
-                 style="display:inline-block;padding:14px 28px;color:#fff;font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;">
-                Sync. Influence. Dominate.
+                 style="display:inline-block;padding:14px 28px;color:#fff;font-weight:700;font-size:13px;letter-spacing:.12em;text-decoration:none;">
+                Syncing the careers and pioneers of our future.
               </a>
             </td></tr>
           </table>
@@ -1229,7 +1229,7 @@ def _send_waitlist_emails(signup_id: int, email: str, name: str, handle: str,
                 f"Welcome to Sinfluencers, {name or 'Creator'}.\n\n"
                 "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
                 "at a time — you'll get your founding key the moment a slot opens.\n\n"
-                "Sync. Influence. Dominate.\n— the Sinfluencers team"
+                "Synfluencers — Syncing the careers and pioneers of our future.\n— the Synfluencers team"
             ),
         )
     except Exception:
