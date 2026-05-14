@@ -122,6 +122,24 @@
       </div>
     </div>
 
+    <!-- ════════════════════════════════════════════════════════════
+         GIVEAWAY MARQUEE  —  Top-of-page promo strip. Tappable,
+         dismissible. Click → full details modal with proper hospitality
+         framing, age gate, and full sweepstakes rules. NOT positioned
+         as a private 1:1 anything — it's a curated group day with
+         professional crew, photographers, and +1s.
+         ═════════════════════════════════════════════════════════ -->
+    <a id="giveawayBanner" class="giveaway-banner" href="#" role="button" aria-label="Enter the Synfluencers Yacht Day giveaway">
+      <span class="giveaway-banner-mark" aria-hidden="true"></span>
+      <span class="giveaway-banner-text">
+        <span class="giveaway-banner-flag">Giveaway</span>
+        <strong>Win the Synfluencers Yacht Day</strong>
+        <span class="giveaway-banner-sub">— a content collab on a chartered yacht with one of our cover creators. Bring six +1s.</span>
+      </span>
+      <span class="giveaway-banner-cta">Details <i class="fa-solid fa-arrow-right"></i></span>
+      <button class="giveaway-banner-close" type="button" aria-label="Hide for now" id="giveawayBannerClose"><i class="fa-solid fa-xmark"></i></button>
+    </a>
+
     <!-- ══════════════════════════════════════════════════════════════
          FIXED TOP NAVIGATION  —  always visible, glassy.
          Brand left, primary links center, "Enter the App" CTA right.
@@ -1981,6 +1999,144 @@
 
     <!-- Toast for inline feedback -->
     <div id="toast" class="pointer-events-none fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"></div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         YACHT DAY GIVEAWAY MODAL  —  full details. Frames the prize
+         as a curated group experience with professional crew, photo
+         team, and +1s — not anything intimate. 18+ gating + photo
+         release + sweepstakes rules all explicit before submit.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="giveawayModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="giveawayTitle">
+      <div class="modal-backdrop" data-close-giveaway></div>
+      <div class="modal-card giveaway-card">
+        <button class="modal-close" aria-label="Close" data-close-giveaway><i class="fa-solid fa-xmark"></i></button>
+        <header class="giveaway-hero">
+          <span class="giveaway-hero-pattern" aria-hidden="true"></span>
+          <p class="modal-eyebrow">✦ Synfluencers Sweepstakes ✦</p>
+          <h2 id="giveawayTitle" class="giveaway-hero-title font-display font-black italic">The Yacht Day.</h2>
+          <p class="giveaway-hero-sub">A full day on a chartered yacht with one of our cover creators. Crewed, catered, content-shoot included. Bring six.</p>
+        </header>
+
+        <ul class="giveaway-perks">
+          <li><i class="fa-solid fa-ship"></i><span><strong>Luxury chartered yacht</strong> · full day on the water · pro crew on board</span></li>
+          <li><i class="fa-solid fa-utensils"></i><span><strong>Catered lunch + open bar</strong> · curated soundtrack · everything covered</span></li>
+          <li><i class="fa-solid fa-camera"></i><span><strong>Professional photo &amp; video team</strong> capturing the day for you to keep</span></li>
+          <li><i class="fa-solid fa-users"></i><span><strong>Bring up to six +1s</strong> — it's a group day, not a 1:1. The more the better.</span></li>
+          <li><i class="fa-solid fa-plane"></i><span><strong>Transport + travel covered</strong> · flights, transfers, hotel if needed</span></li>
+          <li><i class="fa-solid fa-star"></i><span><strong>Pick your hosting creator</strong> from our opt-in roster of cover talent</span></li>
+        </ul>
+
+        <p class="giveaway-trust">
+          Every host on the roster has opted in personally. The day is staffed by the Synfluencers production crew. We follow industry-standard talent &amp; hospitality protocols.
+        </p>
+
+        <form id="giveawayForm" class="postgig-form">
+          <div class="form-row-grid">
+            <label class="form-row">
+              <span>Your name<em>*</em></span>
+              <input type="text" id="gwName" required maxlength="120" placeholder="Jane Doe" />
+            </label>
+            <label class="form-row">
+              <span>Email<em>*</em></span>
+              <input type="email" id="gwEmail" required maxlength="160" placeholder="you@example.com" />
+            </label>
+          </div>
+          <div class="form-row-grid">
+            <label class="form-row">
+              <span>Preferred host (optional)</span>
+              <select id="gwHost">
+                <option value="">No preference — surprise me</option>
+                <option>Zay</option>
+                <option>Elly</option>
+                <option>Whichever cover creator is available</option>
+              </select>
+            </label>
+            <label class="form-row">
+              <span>How many +1s?</span>
+              <select id="gwPlusOnes">
+                <option value="0">Just me</option>
+                <option value="1">+1</option>
+                <option value="2">+2</option>
+                <option value="3">+3</option>
+                <option value="4">+4</option>
+                <option value="5">+5</option>
+                <option value="6" selected>+6 (the max)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="giveaway-attests">
+            <label class="giveaway-attest">
+              <input type="checkbox" id="gwAge" required />
+              <span>I confirm I am <strong>18+ </strong> and a legal resident of an eligible region.</span>
+            </label>
+            <label class="giveaway-attest">
+              <input type="checkbox" id="gwTcs" required />
+              <span>I've read and accept the <a href="/legal/sweepstakes" target="_blank" rel="noopener">sweepstakes rules</a> and <a href="/legal/terms" target="_blank" rel="noopener">terms</a>.</span>
+            </label>
+            <label class="giveaway-attest">
+              <input type="checkbox" id="gwPhoto" required />
+              <span>If selected, I consent to <strong>photo/video</strong> from the day being published on Synfluencers and the creator's channels.</span>
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" data-close-giveaway>Cancel</button>
+            <button type="submit" class="cta-glow modal-submit">
+              <i class="fa-solid fa-ticket"></i><span>Enter to win</span>
+            </button>
+          </div>
+        </form>
+
+        <footer class="giveaway-rules">
+          <strong>No purchase necessary.</strong> Open to legal residents 18+ in eligible regions. Void where prohibited. One entry per email. Winner drawn at random, contacted via the email above; alternate winner if no response in 72 hours. Photo/video release required to participate. Full rules: <a href="/legal/sweepstakes" target="_blank" rel="noopener">/legal/sweepstakes</a>.
+        </footer>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         COOKIE / PRIVACY CONSENT BANNER  —  region-aware. GDPR-style
+         (granular reject) for EU/UK/BR/CA visitors; lighter notice
+         elsewhere. Choice persists in localStorage so this never
+         shows twice.
+         ═════════════════════════════════════════════════════════ -->
+    <aside id="consentBanner" class="consent-banner hidden" role="dialog" aria-live="polite" aria-label="Cookie and privacy consent">
+      <div class="consent-body">
+        <p class="consent-eyebrow">✦ Your privacy ✦</p>
+        <p class="consent-text" id="consentText">
+          We use cookies and similar tech to keep you signed in, remember your preferences, and improve Synfluencers. You can change this any time in Settings.
+        </p>
+        <div class="consent-actions">
+          <button class="consent-btn consent-reject" id="consentReject">Reject non-essential</button>
+          <button class="consent-btn consent-accept" id="consentAccept">Accept all</button>
+        </div>
+        <p class="consent-links">
+          <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a> ·
+          <a href="/legal/terms" target="_blank" rel="noopener">Terms</a> ·
+          <a href="/legal/cookies" target="_blank" rel="noopener">Cookies</a>
+        </p>
+      </div>
+    </aside>
+
+    <!-- ════════════════════════════════════════════════════════════
+         LEGAL FOOTER  —  Always-on links so visitors can find compliance
+         resources without hunting. Hidden on the cinematic landing
+         (keeps the loader pristine) but appears on every other view.
+         ═════════════════════════════════════════════════════════ -->
+    <footer id="legalFooter" class="legal-footer">
+      <div class="legal-footer-row">
+        <span class="legal-footer-brand">© <span id="legalYear"></span> Synfluencers</span>
+        <nav class="legal-footer-links" aria-label="Legal">
+          <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a>
+          <a href="/legal/terms" target="_blank" rel="noopener">Terms</a>
+          <a href="/legal/cookies" target="_blank" rel="noopener">Cookies</a>
+          <a href="/legal/sweepstakes" target="_blank" rel="noopener">Sweepstakes rules</a>
+          <a href="/legal/dmca" target="_blank" rel="noopener">DMCA</a>
+          <a href="#contact" data-nav="contact">Contact</a>
+        </nav>
+        <span class="legal-footer-region" id="legalFooterRegion" aria-label="Detected region"></span>
+      </div>
+    </footer>
 
     <script src="/synfluencer.js" defer></script>
   </body>

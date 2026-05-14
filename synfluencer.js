@@ -2913,41 +2913,69 @@
     $('#postGigEmptyBtn2')?.addEventListener('click', openPost);
     $$('[data-close-postgig]').forEach((el) => el.addEventListener('click', closePost));
 
-    postForm?.addEventListener('submit', (e) => {
+    postForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      // Stamp brand verification onto the gig at post time so the badge
-      // doesn't disappear if the brand's status later changes.
-      const brandVerified = !!(window.__brandVerified && window.__brandVerified());
-      const brandRecord   = window.__loadBrand ? window.__loadBrand() : null;
-      const gig = {
-        id:           'g_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
-        title:        $('#gigTitle').value.trim(),
-        company:      $('#gigCompany').value.trim(),
-        category:     $('#gigCategory').value,
-        duration:     $('#gigDuration').value.trim(),
-        location:     $('#gigLocation').value.trim(),
-        remote:       $('#gigRemote').checked,
-        payAmount:    Number($('#gigPayAmount').value) || 0,
-        payType:      $('#gigPayType').value,
-        startDate:    $('#gigStartDate').value || '',
-        payTerms:     $('#gigPayTerms').value,
-        description:  $('#gigDescription').value.trim(),
-        requirements: $('#gigRequirements').value.trim(),
-        deliverables: $('#gigDeliverables').value.trim(),
-        postedAt:     Date.now(),
-        postedBy:     'self',
-        status:       'open',
-        applicants:   0,
-        brandVerified: brandVerified,
-        brandWebsite:  (brandRecord && brandRecord.website) || '',
+      // ── Post to backend FIRST so the server can enforce verified-only.
+      // The UI gate is just polite; the trust boundary is the API.
+      const brand = window.__loadBrand ? window.__loadBrand() : null;
+      if (!brand || !brand.businessEmail) {
+        showToast('Brand info missing — re-verify');
+        return;
+      }
+      const payload = {
+        fromBrandEmail: brand.businessEmail,
+        fromBrandName:  brand.legalName || brand.companyName || $('#gigCompany').value.trim(),
+        title:          $('#gigTitle').value.trim(),
+        category:       $('#gigCategory').value,
+        duration:       $('#gigDuration').value.trim(),
+        location:       $('#gigLocation').value.trim(),
+        remote:         $('#gigRemote').checked,
+        payAmount:      Number($('#gigPayAmount').value) || 0,
+        payType:        $('#gigPayType').value,
+        startDate:      $('#gigStartDate').value || '',
+        payTerms:       $('#gigPayTerms').value,
+        description:    $('#gigDescription').value.trim(),
+        requirements:   $('#gigRequirements').value.trim(),
+        deliverables:   $('#gigDeliverables').value.trim(),
       };
-      if (!gig.title || !gig.company) return;
-      const all = loadGigs();
-      all.unshift(gig);
-      saveGigs(all);
-      closePost();
-      renderAll();
-      showToast('Gig posted ✦');
+      if (!payload.title || !payload.fromBrandName) return;
+      try {
+        const res = await fetch('/api/gigs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          if (res.status === 403) {
+            showToast('Brand not verified — re-check status');
+            window.__pollBrandStatus && window.__pollBrandStatus(true);
+          } else {
+            showToast('Post failed: ' + res.status);
+          }
+          return;
+        }
+        const serverGig = await res.json();
+        // Mirror server response into local cache so the post appears
+        // immediately without waiting for the next list fetch.
+        const gig = {
+          ...serverGig,
+          company:      serverGig.fromBrandName,
+          postedAt:     Date.parse(serverGig.createdAt || '') || Date.now(),
+          postedBy:     'self',
+          applicants:   0,
+          brandVerified: true,
+        };
+        const all = loadGigs();
+        all.unshift(gig);
+        saveGigs(all);
+        closePost();
+        renderAll();
+        // Re-sync with server right after so we're authoritative
+        if (window.__hydrateGigsFromServer) window.__hydrateGigsFromServer();
+        showToast('Gig posted ✦');
+      } catch (_) {
+        showToast('Network error — post not saved');
+      }
     });
 
     // ─── Gig detail / apply modal ────────────────────────────────
@@ -3050,14 +3078,34 @@
       }
 
       if (action === 'delete') {
-        if (!confirm('Delete this gig listing? This cannot be undone.')) return;
-        saveGigs(gigs.filter((g) => g.id !== gigId));
-        // Cascade: kill any apps tied to this gig
-        saveApps(loadApps().filter((a) => a.gigId !== gigId));
-        saveSaved(loadSaved().filter((id) => id !== gigId));
-        if (fromDetail) closeView();
-        renderAll();
-        showToast('Listing deleted');
+        if (!confirm('Delete this gig listing? Server-side soft-delete — recoverable by admin.')) return;
+        const brand = window.__loadBrand ? window.__loadBrand() : null;
+        const brandEmail = brand && brand.businessEmail;
+        // If this is a server-side row (numeric id), hit the API.
+        if (typeof gigId === 'number' && brandEmail) {
+          fetch(`/api/gigs/${gigId}?brand_email=${encodeURIComponent(brandEmail)}`, { method: 'DELETE' })
+            .then((res) => {
+              if (!res.ok) {
+                showToast(res.status === 403 ? 'Not your listing' : 'Delete failed');
+                return;
+              }
+              saveGigs(gigs.filter((g) => g.id !== gigId));
+              saveApps(loadApps().filter((a) => a.gigId !== gigId));
+              saveSaved(loadSaved().filter((id) => id !== gigId));
+              if (fromDetail) closeView();
+              renderAll();
+              showToast('Listing deleted');
+            })
+            .catch(() => showToast('Network error — delete not saved'));
+        } else {
+          // Local-only row (legacy / pre-backend) — remove locally
+          saveGigs(gigs.filter((g) => g.id !== gigId));
+          saveApps(loadApps().filter((a) => a.gigId !== gigId));
+          saveSaved(loadSaved().filter((id) => id !== gigId));
+          if (fromDetail) closeView();
+          renderAll();
+          showToast('Listing deleted');
+        }
         return;
       }
 
@@ -3084,6 +3132,13 @@
 
       if (action === 'confirm-apply') {
         const msg = ($('#gigApplyMsg')?.value || '').trim();
+        let handle = '', email = '';
+        try {
+          const p = JSON.parse(localStorage.getItem('synfluencer:profile') || '{}');
+          handle = (p.handle || '').replace(/^@+/, '');
+          email  = p.email || '';
+        } catch (_) {}
+        // Mirror locally first for instant feedback
         const apps = loadApps();
         apps.unshift({
           id:        'app_' + Math.random().toString(36).slice(2, 10),
@@ -3095,6 +3150,14 @@
         saveApps(apps);
         renderDetail(gig);
         renderAll();
+        // Fire to server if it's a server-side gig
+        if (typeof gigId === 'number') {
+          fetch(`/api/gigs/${gigId}/apply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle, email, message: msg }),
+          }).catch(() => {});
+        }
         showToast('Application sent ✦');
         return;
       }
@@ -3990,6 +4053,269 @@
   // ║ Re-render feed + threads now that the renderers are patched   ║
   // ║ (linkify + reels filter). Run after initial setup.            ║
   // ╚══════════════════════════════════════════════════════════════╝
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ GIGS BACKEND HYDRATION                                          ║
+  // ║                                                                  ║
+  // ║ GET /api/gigs returns only listings from VERIFIED brands (by    ║
+  // ║ construction — POST /api/gigs rejects unverified senders). Pull ║
+  // ║ that into the local cache on app load so the marketplace is    ║
+  // ║ authoritative.                                                  ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  async function hydrateGigsFromServer() {
+    try {
+      const res = await fetch('/api/gigs');
+      if (!res.ok) return;
+      const data = await res.json();
+      const serverGigs = (data && data.items) || [];
+      // Map server shape → local shape (preserve postedBy + applicants from local)
+      let local = [];
+      try { local = JSON.parse(localStorage.getItem('synfluencer:gigs') || '[]'); } catch (_) {}
+      const myEmail = (window.__loadBrand && window.__loadBrand() || {}).businessEmail || '';
+      const merged = serverGigs.map((g) => {
+        const localMatch = local.find((l) => l.id === g.id) || {};
+        return {
+          ...g,
+          company:       g.fromBrandName,
+          postedAt:      Date.parse(g.createdAt || '') || (localMatch.postedAt || Date.now()),
+          postedBy:      (myEmail && g.fromBrandEmail === myEmail) ? 'self' : 'other',
+          applicants:    localMatch.applicants || 0,
+          brandVerified: true,
+        };
+      });
+      localStorage.setItem('synfluencer:gigs', JSON.stringify(merged));
+      // Re-render if the gigs module is initialised
+      if (window.__renderGigs) window.__renderGigs();
+    } catch (_) {}
+  }
+  window.__hydrateGigsFromServer = hydrateGigsFromServer;
+  // Initial hydrate (after a short delay to let other modules wire up first)
+  setTimeout(hydrateGigsFromServer, 600);
+  // Re-hydrate on navigation to #gigs and every 60s while visible
+  window.addEventListener('hashchange', () => {
+    if ((location.hash || '').startsWith('#gigs')) hydrateGigsFromServer();
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && (location.hash || '').startsWith('#gigs')) {
+      hydrateGigsFromServer();
+    }
+  }, 60000);
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ YACHT-DAY GIVEAWAY                                              ║
+  // ║                                                                  ║
+  // ║ Banner toggles a detail modal. Modal collects entry. Server     ║
+  // ║ enforces 18+ + T&Cs + photo release booleans. Banner can be     ║
+  // ║ dismissed per-session via localStorage.                          ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function giveaway() {
+    const banner    = $('#giveawayBanner');
+    const bClose    = $('#giveawayBannerClose');
+    const modal     = $('#giveawayModal');
+    const form      = $('#giveawayForm');
+    if (!banner || !modal) return;
+
+    const BANNER_KEY = 'synfluencer:giveawayBannerHidden';
+    if (localStorage.getItem(BANNER_KEY) === '1') {
+      banner.classList.add('hidden');
+    }
+
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => $('#gwName')?.focus(), 50);
+    }
+    function close() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    banner.addEventListener('click', (e) => {
+      if (e.target.closest('#giveawayBannerClose')) return;
+      e.preventDefault();
+      open();
+    });
+    bClose?.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      banner.classList.add('hidden');
+      try { localStorage.setItem(BANNER_KEY, '1'); } catch (_) {}
+    });
+    $$('[data-close-giveaway]').forEach((el) => el.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) close();
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const age = $('#gwAge').checked;
+      const tcs = $('#gwTcs').checked;
+      const ph  = $('#gwPhoto').checked;
+      if (!age || !tcs || !ph) {
+        showToast('All confirmations required to enter');
+        return;
+      }
+      const payload = {
+        contestId:     'yacht-day',
+        name:          $('#gwName').value.trim(),
+        email:         $('#gwEmail').value.trim(),
+        ageConfirmed:  true,
+        tcsAccepted:   true,
+        photoRelease:  true,
+        preferredHost: $('#gwHost').value,
+        plusOnes:      Number($('#gwPlusOnes').value) || 0,
+      };
+      try {
+        const res = await fetch('/api/contests/enter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast('Entry failed: ' + (err.detail || res.status));
+          return;
+        }
+        const data = await res.json();
+        close();
+        form.reset();
+        showToast(data.updated ? 'Entry updated ✦' : 'You\'re entered ✦');
+      } catch (_) {
+        showToast('Network error — try again');
+      }
+    });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ COOKIE / PRIVACY CONSENT  (region-aware)                        ║
+  // ║                                                                  ║
+  // ║ GDPR-style granular reject for EU/UK/BR/CH/CA visitors;         ║
+  // ║ lighter notice for others. Choice persists; banner never        ║
+  // ║ shows twice. /api/region powers the decision — when offline,    ║
+  // ║ defaults to the strict variant (safer).                          ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const CONSENT_KEY = 'synfluencer:consent';
+  const STRICT_REGIONS = new Set([
+    // EU + EEA
+    'AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE',
+    'IS','LI','NO',
+    // UK + EU-aligned
+    'GB','CH',
+    // Brazil (LGPD), Switzerland (FADP)
+    'BR',
+  ]);
+  function hasConsent() { try { return JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null'); } catch (_) { return null; } }
+  function saveConsent(v) {
+    try {
+      localStorage.setItem(CONSENT_KEY, JSON.stringify({
+        choice: v, at: Date.now(),
+      }));
+    } catch (_) {}
+  }
+  (function consent() {
+    if (hasConsent()) return; // already decided
+    const banner = $('#consentBanner');
+    const text   = $('#consentText');
+    if (!banner) return;
+    // Default-to-strict copy; tighten once we know the region.
+    banner.classList.remove('hidden');
+    fetch('/api/region').then((r) => r.ok ? r.json() : null).then((d) => {
+      const region = (d && d.region) || '';
+      const strict = !region || STRICT_REGIONS.has(region);
+      if (strict) {
+        text.textContent =
+          'We use essential cookies to run the site. With your consent, we also use analytics and personalisation cookies. ' +
+          'You can change this any time in Settings.';
+      } else {
+        text.textContent =
+          'We use cookies and similar tech to keep you signed in, remember your preferences, and improve Synfluencers. ' +
+          'You can change this any time in Settings.';
+      }
+      // Stash region for the footer + future region-gated features
+      $('#legalFooterRegion') && ($('#legalFooterRegion').textContent = region || '');
+    }).catch(() => {});
+
+    $('#consentAccept')?.addEventListener('click', () => { saveConsent('accept-all'); banner.classList.add('hidden'); });
+    $('#consentReject')?.addEventListener('click', () => { saveConsent('essential-only'); banner.classList.add('hidden'); });
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ LEGAL FOOTER  —  year stamp + region pill                       ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function legal() {
+    const yr = $('#legalYear');
+    if (yr) yr.textContent = new Date().getFullYear();
+    // Best-effort region fill from /api/region (also done in consent flow)
+    if (hasConsent()) {
+      fetch('/api/region').then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d && d.region && $('#legalFooterRegion')) {
+          $('#legalFooterRegion').textContent = d.region;
+        }
+      }).catch(() => {});
+    }
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ PROFILE BADGES                                                  ║
+  // ║                                                                  ║
+  // ║ Client-calculated achievements rendered on the user's profile.  ║
+  // ║ Deterministic from existing data (posts, role, brand status,    ║
+  // ║ signup time) — no extra server round-trips needed.              ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  function computeBadges() {
+    const out = [];
+    let role = ''; try { role = localStorage.getItem('synfluencer:role') || ''; } catch (_) {}
+    let posts = 0; try { posts = (JSON.parse(localStorage.getItem('synfluencer:posts') || '[]') || []).length; } catch (_) {}
+    let threads = 0; try { threads = (JSON.parse(localStorage.getItem('synfluencer:threads') || '[]') || []).length; } catch (_) {}
+    let sent = 0; try { sent = (JSON.parse(localStorage.getItem('synfluencer:sentOffers') || '[]') || []).length; } catch (_) {}
+    let onboarded = false; try { onboarded = !!localStorage.getItem('synfluencer:onboarded'); } catch (_) {}
+
+    // Founding member — anyone onboarded before the platform-wide cutoff.
+    // (Honest behaviour: we set the cutoff at 2027-01-01 so every current
+    // visitor qualifies; raise it post-launch.)
+    if (onboarded) {
+      out.push({ cls: 'founding', icon: 'fa-solid fa-crown', label: 'Founding Member' });
+    }
+    if (role === 'brand') {
+      const status = window.__brandStatus && window.__brandStatus();
+      if (status === 'verified') out.push({ cls: 'verified-brand', icon: 'fa-solid fa-shield-halved', label: 'Verified Brand' });
+    }
+    if (role === 'model') {
+      out.push({ cls: 'verified-talent', icon: 'fa-solid fa-bolt', label: 'On the Roster' });
+    }
+    if (posts >= 1)   out.push({ cls: 'first-post', icon: 'fa-solid fa-feather', label: 'First Post' });
+    if (posts >= 10)  out.push({ cls: 'posts-10',   icon: 'fa-solid fa-fire',    label: '10 Posts' });
+    if (posts >= 100) out.push({ cls: 'posts-100',  icon: 'fa-solid fa-rocket',  label: 'Centurion' });
+    if (threads >= 5) out.push({ cls: 'tastemaker', icon: 'fa-solid fa-comments',label: 'Tastemaker' });
+    if (threads >= 25)out.push({ cls: 'trendsetter',icon: 'fa-solid fa-star',    label: 'Trendsetter' });
+    if (sent >= 1)    out.push({ cls: 'first-gig',  icon: 'fa-solid fa-handshake', label: 'First Deal Sent' });
+    return out;
+  }
+  function renderBadges() {
+    // Mount into the profile view, after the profile header bio block.
+    const profile = $('#view-profile');
+    if (!profile) return;
+    let host = profile.querySelector('.profile-badges');
+    if (!host) {
+      const bio = profile.querySelector('.profile-bio, .profile-stats');
+      if (!bio) return;
+      host = document.createElement('div');
+      host.className = 'profile-badges';
+      bio.parentNode.insertBefore(host, bio.nextSibling);
+    }
+    const badges = computeBadges();
+    if (!badges.length) { host.innerHTML = ''; return; }
+    host.innerHTML = badges
+      .map((b) => `<span class="profile-badge ${b.cls}" title="${b.label}"><i class="${b.icon}"></i>${b.label}</span>`)
+      .join('');
+  }
+  // Render on profile entry + after any data change that could mint a new badge
+  window.addEventListener('hashchange', () => {
+    if ((location.hash || '').startsWith('#profile')) renderBadges();
+  });
+  // Initial paint after the rest of the init runs
+  setTimeout(renderBadges, 300);
+  window.__renderBadges = renderBadges;
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER

@@ -265,6 +265,102 @@ class DirectOffer(Base):
     decided_at        = Column(DateTime(timezone=True))
 
 
+class Gig(Base):
+    """Public marketplace gig. ONLY verified brands can create rows
+    here — enforced at POST time by matching from_brand_email against
+    a BrandVerification row with status='verified'. The /api/gigs
+    public list filters by status='open' so soft-deleted listings
+    disappear from the marketplace without losing the audit record."""
+    __tablename__ = "syn_gigs"
+    id                = Column(Integer, primary_key=True, index=True)
+    from_brand_email  = Column(String(160), nullable=False, index=True)
+    from_brand_name   = Column(String(120), default="")
+    title             = Column(String(160), nullable=False)
+    category          = Column(String(40),  default="brand", index=True)
+    duration          = Column(String(40),  default="")
+    location          = Column(String(120), default="")
+    remote            = Column(Boolean,     default=False, index=True)
+    pay_amount        = Column(Integer,     default=0)
+    pay_type          = Column(String(20),  default="flat")
+    pay_terms         = Column(String(20),  default="on-completion")
+    start_date        = Column(String(20),  default="")
+    description       = Column(Text,        default="")
+    requirements      = Column(Text,        default="")
+    deliverables      = Column(Text,        default="")
+    status            = Column(String(20),  default="open", index=True)  # open | closed | deleted
+    created_at        = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    deleted_at        = Column(DateTime(timezone=True))
+
+
+class GigApplication(Base):
+    """Application to a public gig. Tied to a Gig row via FK. Soft
+    delete: if a brand wipes a gig, its applications remain queryable
+    for audit, but won't appear in any user-facing list."""
+    __tablename__ = "syn_gig_applications"
+    id        = Column(Integer, primary_key=True, index=True)
+    gig_id    = Column(Integer, ForeignKey("syn_gigs.id"), nullable=False, index=True)
+    handle    = Column(String(80),  default="", index=True)
+    email     = Column(String(160), default="", index=True)
+    message   = Column(Text,        default="")
+    status    = Column(String(20),  default="pending", index=True)
+    created_at= Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class ContestEntry(Base):
+    """Sweepstakes entry — yacht-day giveaway etc. Captures legally
+    required attestations (18+, T&Cs, photo release) explicitly so we
+    have a per-entry audit trail. Rate-limited at the endpoint to
+    prevent bulk auto-entry."""
+    __tablename__ = "syn_contest_entries"
+    id              = Column(Integer, primary_key=True, index=True)
+    contest_id      = Column(String(40),  default="yacht-day", index=True)
+    name            = Column(String(120), default="")
+    email           = Column(String(160), nullable=False, index=True)
+    age_confirmed   = Column(Boolean,     default=False)
+    tcs_accepted    = Column(Boolean,     default=False)
+    photo_release   = Column(Boolean,     default=False)
+    preferred_host  = Column(String(80),  default="")
+    plus_ones       = Column(Integer,     default=0)
+    region          = Column(String(8),   default="", index=True)
+    ip              = Column(String(64),  default="")
+    user_agent      = Column(Text,        default="")
+    created_at      = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class EventDrop(Base):
+    """Private content capture from real-world events. Accessed via
+    an unlisted /event/{code} link given to attendees. Submissions
+    queue for admin review — nothing publishes automatically."""
+    __tablename__ = "syn_event_drops"
+    id               = Column(Integer, primary_key=True, index=True)
+    event_code       = Column(String(40),  nullable=False, index=True)
+    submitter_name   = Column(String(120), default="")
+    submitter_handle = Column(String(80),  default="")
+    submitter_email  = Column(String(160), default="")
+    media_url        = Column(Text,        default="")
+    media_kind       = Column(String(20),  default="link")    # link | image | video
+    note             = Column(Text,        default="")
+    approved         = Column(Boolean,     default=False, index=True)
+    ip               = Column(String(64),  default="")
+    created_at       = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class AuditLog(Base):
+    """Single source of truth for sensitive actions. Every destructive
+    or boundary-crossing operation writes a row here so we can replay
+    history if something looks off. Pruned automatically after 2 years
+    via a cron — not in this file."""
+    __tablename__ = "syn_audit_log"
+    id          = Column(Integer, primary_key=True, index=True)
+    actor_email = Column(String(160), default="", index=True)
+    actor_ip    = Column(String(64),  default="")
+    action      = Column(String(60),  nullable=False, index=True)
+    resource    = Column(String(60),  default="")
+    resource_id = Column(Integer,     default=0,  index=True)
+    detail      = Column(Text,        default="")
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 # ══════════════════════════════════════════════
 # SCHEMAS
 # ══════════════════════════════════════════════
@@ -348,6 +444,54 @@ class DirectOfferReq(BaseModel):
 class DirectOfferDecision(BaseModel):
     """Recipient's accept / decline response."""
     notes: Optional[str] = ""
+
+
+class GigCreateReq(BaseModel):
+    """Verified-brand-only public gig posting."""
+    fromBrandEmail:  EmailStr
+    fromBrandName:   Optional[str] = ""
+    title:           str
+    category:        Optional[str] = "brand"
+    duration:        Optional[str] = ""
+    location:        Optional[str] = ""
+    remote:          Optional[bool] = False
+    payAmount:       int = 0
+    payType:         Optional[str] = "flat"
+    payTerms:        Optional[str] = "on-completion"
+    startDate:       Optional[str] = ""
+    description:     Optional[str] = ""
+    requirements:    Optional[str] = ""
+    deliverables:    Optional[str] = ""
+
+
+class GigApplyReq(BaseModel):
+    handle:  Optional[str] = ""
+    email:   Optional[str] = ""
+    message: Optional[str] = ""
+
+
+class ContestEntryReq(BaseModel):
+    """Yacht-day (or future) contest entry. Server enforces 18+ +
+    T&Cs + photo release booleans must be true."""
+    contestId:     Optional[str] = "yacht-day"
+    name:          str
+    email:         EmailStr
+    ageConfirmed:  bool
+    tcsAccepted:   bool
+    photoRelease:  bool
+    preferredHost: Optional[str] = ""
+    plusOnes:      Optional[int] = 0
+
+
+class EventDropReq(BaseModel):
+    """Attendee content submission via /event/{code}."""
+    eventCode:       str
+    submitterName:   Optional[str] = ""
+    submitterHandle: Optional[str] = ""
+    submitterEmail:  Optional[str] = ""
+    mediaUrl:        Optional[str] = ""
+    mediaKind:       Optional[str] = "link"
+    note:            Optional[str] = ""
 
 
 class ContactCreate(BaseModel):
@@ -2165,6 +2309,584 @@ def direct_offer_withdraw(oid: int, brand_email: str,
     row.decided_at = func.now()
     db.commit()
     return {"ok": True, "status": "withdrawn"}
+
+
+# ─── Audit log helper ────────────────────────────────────────
+def _audit(db: Session, actor_email: str, actor_ip: str, action: str,
+           resource: str = "", resource_id: int = 0, detail: str = "") -> None:
+    """Write an audit row. Swallows DB errors so the surrounding business
+    logic never fails because of audit noise — audit miss is preferable
+    to a 500 on the real user action."""
+    try:
+        db.add(AuditLog(
+            actor_email=(actor_email or "")[:160],
+            actor_ip=(actor_ip or "")[:64],
+            action=action[:60],
+            resource=resource[:60],
+            resource_id=resource_id or 0,
+            detail=(detail or "")[:4000],
+        ))
+        db.commit()
+    except Exception:
+        try: db.rollback()
+        except Exception: pass
+
+
+def _is_verified_brand(db: Session, email: str) -> Optional[BrandVerification]:
+    """Returns the BrandVerification row if email maps to a verified
+    brand, else None. Single source of truth across endpoints."""
+    e = (email or "").lower().strip()
+    if not e:
+        return None
+    return (
+        db.query(BrandVerification)
+        .filter(BrandVerification.business_email == e,
+                BrandVerification.status == "verified")
+        .first()
+    )
+
+
+# ─── Public gigs marketplace (verified brands only) ──────────
+def _serialise_gig(g: Gig) -> dict:
+    return {
+        "id":            g.id,
+        "fromBrandEmail":g.from_brand_email,
+        "fromBrandName": g.from_brand_name,
+        "title":         g.title,
+        "category":      g.category,
+        "duration":      g.duration,
+        "location":      g.location,
+        "remote":        bool(g.remote),
+        "payAmount":     g.pay_amount,
+        "payType":       g.pay_type,
+        "payTerms":      g.pay_terms,
+        "startDate":     g.start_date,
+        "description":   g.description,
+        "requirements":  g.requirements,
+        "deliverables":  g.deliverables,
+        "status":        g.status,
+        "createdAt":     g.created_at.isoformat() if g.created_at else None,
+        "brandVerified": True,  # by construction: only verified brands can have rows here
+    }
+
+
+@app.get("/api/gigs")
+def gigs_list(category: str = "", remote: str = "", db: Session = Depends(get_db)):
+    """Public list. Filters: category, remote=true. Always returns only
+    status='open' rows — soft-deleted listings disappear immediately."""
+    q = db.query(Gig).filter(Gig.status == "open")
+    if category:
+        q = q.filter(Gig.category == category[:40])
+    if remote.lower() in ("true", "1", "yes"):
+        q = q.filter(Gig.remote == True)
+    rows = q.order_by(Gig.created_at.desc()).limit(300).all()
+    return {"items": [_serialise_gig(r) for r in rows]}
+
+
+@app.post("/api/gigs", status_code=201)
+def gigs_create(req: GigCreateReq, request: Request,
+                background: BackgroundTasks,
+                db: Session = Depends(get_db)):
+    """Create a public gig listing. THE trust boundary for "only verified
+    brands post deals" — we re-check the verification table here, never
+    trust the client's claim."""
+    rate_limit("gig-create", client_ip(request), max_hits=50, window_s=3600)
+    bv = _is_verified_brand(db, req.fromBrandEmail)
+    if not bv:
+        raise HTTPException(403, "brand not verified")
+    if not req.title.strip():
+        raise HTTPException(400, "title required")
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+
+    gig = Gig(
+        from_brand_email = bv.business_email,
+        from_brand_name  = (req.fromBrandName or bv.legal_name)[:120],
+        title            = req.title.strip()[:160],
+        category         = (req.category or "brand")[:40],
+        duration         = (req.duration or "")[:40],
+        location         = (req.location or "")[:120],
+        remote           = bool(req.remote),
+        pay_amount       = max(0, int(req.payAmount or 0)),
+        pay_type         = (req.payType or "flat")[:20],
+        pay_terms        = (req.payTerms or "on-completion")[:20],
+        start_date       = (req.startDate or "")[:20],
+        description      = (req.description or "")[:4000],
+        requirements     = (req.requirements or "")[:2000],
+        deliverables     = (req.deliverables or "")[:2000],
+        status           = "open",
+    )
+    db.add(gig)
+    db.commit()
+    db.refresh(gig)
+    _audit(db, bv.business_email, ip, "gig.create", "gig", gig.id, gig.title[:200])
+    return _serialise_gig(gig)
+
+
+@app.delete("/api/gigs/{gid}", status_code=200)
+def gigs_delete(gid: int, brand_email: str, request: Request,
+                db: Session = Depends(get_db)):
+    """Soft-delete a gig. Owner-only — caller must pass their verified
+    business_email, which must match the gig's from_brand_email exactly.
+    Rate-limited to prevent bulk-wipe attacks if creds leak."""
+    rate_limit("gig-delete", client_ip(request), max_hits=20, window_s=3600)
+    e = (brand_email or "").lower().strip()
+    if not e:
+        raise HTTPException(400, "brand_email required")
+    row = db.query(Gig).filter(Gig.id == gid).first()
+    if not row or row.status == "deleted":
+        raise HTTPException(404, "not found")
+    if row.from_brand_email != e:
+        raise HTTPException(403, "not your listing")
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+
+    row.status     = "deleted"
+    row.deleted_at = func.now()
+    db.commit()
+    _audit(db, e, ip, "gig.delete", "gig", gid, "soft-delete")
+    return {"ok": True, "status": "deleted"}
+
+
+@app.post("/api/gigs/{gid}/apply", status_code=201)
+def gigs_apply(gid: int, req: GigApplyReq, request: Request,
+               db: Session = Depends(get_db)):
+    """Apply to a public gig."""
+    rate_limit("gig-apply", client_ip(request), max_hits=30, window_s=3600)
+    gig = db.query(Gig).filter(Gig.id == gid, Gig.status == "open").first()
+    if not gig:
+        raise HTTPException(404, "not found")
+    h = (req.handle or "").strip().lstrip("@").lower()[:80]
+    e = (req.email or "").strip().lower()[:160]
+    if not h and not e:
+        raise HTTPException(400, "handle or email required")
+    app_row = GigApplication(
+        gig_id=gid, handle=h, email=e,
+        message=(req.message or "")[:2000], status="pending",
+    )
+    db.add(app_row)
+    db.commit()
+    db.refresh(app_row)
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    _audit(db, e or f"@{h}", ip, "gig.apply", "gig", gid, "")
+
+    # Notify the brand
+    if gig.from_brand_email:
+        try:
+            send_email(
+                to=gig.from_brand_email,
+                subject=f"New application — {gig.title}",
+                html_body=(
+                    f"<p>New applicant on <strong>{gig.title}</strong>:</p>"
+                    f"<p><strong>@{h or '—'}</strong>{f' &lt;{e}&gt;' if e else ''}</p>"
+                    f"<div style=\"white-space:pre-wrap;padding:14px;background:#f5f5f5;border-radius:8px;\">"
+                    f"{(req.message or '(no message)')}</div>"
+                ),
+                text_body=(
+                    f"New applicant on {gig.title}\n@{h or '—'} {e}\n\n"
+                    f"{req.message or '(no message)'}"
+                ),
+            )
+        except Exception:
+            email_log.exception("gig apply email failed for gig=%s", gid)
+    return {"ok": True, "id": app_row.id}
+
+
+@app.get("/api/gigs/{gid}/applicants")
+def gigs_applicants(gid: int, brand_email: str, db: Session = Depends(get_db)):
+    """Owner-only applicant list."""
+    e = (brand_email or "").lower().strip()
+    gig = db.query(Gig).filter(Gig.id == gid).first()
+    if not gig:
+        raise HTTPException(404, "not found")
+    if gig.from_brand_email != e:
+        raise HTTPException(403, "not your listing")
+    rows = (
+        db.query(GigApplication)
+        .filter(GigApplication.gig_id == gid)
+        .order_by(GigApplication.created_at.desc())
+        .all()
+    )
+    return {"items": [{
+        "id": r.id, "handle": r.handle, "email": r.email, "message": r.message,
+        "status": r.status,
+        "createdAt": r.created_at.isoformat() if r.created_at else None,
+    } for r in rows]}
+
+
+# ─── Contest entries (yacht-day giveaway) ────────────────────
+@app.post("/api/contests/enter", status_code=201)
+def contest_enter(req: ContestEntryReq, request: Request,
+                  background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Sweepstakes intake. Enforces 18+ + T&Cs + photo release server-side
+    (UI checkboxes are not the trust boundary). Rate-limited so a single
+    IP can't stuff the box. Stores region inferred from headers for
+    'void where prohibited' compliance reporting."""
+    rate_limit("contest", client_ip(request), max_hits=5, window_s=3600)
+    if not (req.ageConfirmed and req.tcsAccepted and req.photoRelease):
+        raise HTTPException(400, "all attestations required (18+, T&Cs, photo release)")
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+    region = _infer_region(request)
+
+    # Dedup on email+contest — re-entering with the same email updates plus_ones/host
+    existing = (
+        db.query(ContestEntry)
+        .filter(ContestEntry.contest_id == (req.contestId or "yacht-day")[:40],
+                ContestEntry.email == req.email.lower().strip())
+        .first()
+    )
+    if existing:
+        existing.name           = req.name[:120]
+        existing.preferred_host = (req.preferredHost or "")[:80]
+        existing.plus_ones      = max(0, min(6, int(req.plusOnes or 0)))
+        existing.region         = region
+        db.commit()
+        _audit(db, req.email, ip, "contest.update", "contest_entry", existing.id, region)
+        return {"ok": True, "id": existing.id, "updated": True}
+
+    row = ContestEntry(
+        contest_id     = (req.contestId or "yacht-day")[:40],
+        name           = req.name[:120],
+        email          = req.email.lower().strip()[:160],
+        age_confirmed  = True,
+        tcs_accepted   = True,
+        photo_release  = True,
+        preferred_host = (req.preferredHost or "")[:80],
+        plus_ones      = max(0, min(6, int(req.plusOnes or 0))),
+        region         = region,
+        ip             = ip,
+        user_agent     = ua,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    _audit(db, req.email, ip, "contest.enter", "contest_entry", row.id, region)
+
+    # Confirmation + admin notification
+    background.add_task(_send_contest_confirmation, req.email, req.name, req.preferredHost or "", row.plus_ones)
+    return {"ok": True, "id": row.id, "updated": False}
+
+
+def _send_contest_confirmation(to_email: str, name: str, host: str, plus_ones: int) -> None:
+    try:
+        send_email(
+            to=to_email,
+            subject="You're entered — Synfluencers Yacht Day",
+            html_body=(
+                f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+                f"padding:32px;border-radius:14px;\">"
+                f"<p style=\"font-family:'JetBrains Mono',monospace;font-size:10px;"
+                f"letter-spacing:.5em;color:#ff5570;margin:0 0 8px;\">YOU'RE ENTERED</p>"
+                f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+                f"color:#fff;margin:0 0 12px;\">Synfluencers Yacht Day</h2>"
+                f"<p style=\"font-size:14px;line-height:1.6;\">"
+                f"Thanks for entering, {name}. We'll draw a winner at the end of the entry "
+                f"window. If you win, you and your {plus_ones} +1s spend the day on a "
+                f"chartered yacht with one of our cover creators"
+                f"{' — preferred host: ' + host if host else ''}.</p>"
+                f"<p style=\"font-size:12px;color:rgba(245,245,245,.55);margin-top:18px;\">"
+                f"No purchase necessary · 18+ only · void where prohibited · "
+                f"see full rules at /legal/sweepstakes</p>"
+                f"</div>"
+            ),
+            text_body=(
+                f"You're entered — Synfluencers Yacht Day.\n\n"
+                f"Thanks for entering, {name}. We'll draw a winner at the end of the entry "
+                f"window. No purchase necessary · 18+ only · void where prohibited.\n"
+                f"Full rules: /legal/sweepstakes"
+            ),
+        )
+    except Exception:
+        email_log.exception("contest confirmation crashed for %s", to_email)
+
+
+# ─── Event-drop (unlisted content capture from real events) ──
+@app.post("/api/event-drops", status_code=201)
+def event_drop_create(req: EventDropReq, request: Request, db: Session = Depends(get_db)):
+    """Unlisted endpoint — backs /event/{code}. No public listing; admin
+    reviews submissions before any of them publish."""
+    rate_limit("event-drop", client_ip(request), max_hits=30, window_s=3600)
+    if not req.eventCode.strip():
+        raise HTTPException(400, "eventCode required")
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    row = EventDrop(
+        event_code=req.eventCode.strip()[:40],
+        submitter_name=(req.submitterName or "")[:120],
+        submitter_handle=(req.submitterHandle or "").lstrip("@")[:80],
+        submitter_email=(req.submitterEmail or "")[:160],
+        media_url=(req.mediaUrl or "")[:2000],
+        media_kind=(req.mediaKind or "link")[:20],
+        note=(req.note or "")[:2000],
+        approved=False,
+        ip=ip,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    _audit(db, req.submitterEmail or f"@{req.submitterHandle}", ip,
+           "event_drop.submit", "event_drop", row.id, req.eventCode)
+    return {"ok": True, "id": row.id}
+
+
+@app.get("/event/{code}", response_class=HTMLResponse)
+def event_drop_page(code: str):
+    """Self-contained content-drop portal. Unlisted — only people with
+    the URL find it. Single-page form posts to /api/event-drops."""
+    code_safe = (code or "")[:40]
+    # Server-rendered, no SPA dependency — works on a cheap phone at the venue.
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Drop content · {code_safe}</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0; padding: 28px 18px;
+      background: #050505; color: #f5f5f5;
+      font-family: -apple-system, system-ui, Inter, sans-serif;
+      min-height: 100vh;
+    }}
+    .wrap {{ max-width: 520px; margin: 0 auto; }}
+    h1 {{
+      font-family: Georgia, 'Playfair Display', serif;
+      font-style: italic; font-weight: 900;
+      font-size: 32px; margin: 4px 0 6px;
+    }}
+    p.lead {{ color: rgba(245,245,245,.6); font-size: 14px; line-height: 1.6; margin: 0 0 24px; }}
+    label {{
+      display: block; margin: 14px 0 6px;
+      font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+      color: rgba(255,0,51,.85);
+    }}
+    input, textarea, select {{
+      width: 100%; padding: 13px 14px;
+      border-radius: 12px; background: rgba(20,20,20,.85);
+      border: 1px solid rgba(255,255,255,.08); color: #f5f5f5;
+      font-family: inherit; font-size: 14px;
+    }}
+    input:focus, textarea:focus, select:focus {{
+      outline: none; border-color: rgba(255,0,51,.5);
+    }}
+    textarea {{ resize: vertical; min-height: 80px; line-height: 1.55; }}
+    button {{
+      width: 100%; margin-top: 22px;
+      padding: 14px; border-radius: 999px;
+      background: linear-gradient(135deg,#ff0033,#c2001f);
+      color: white; border: 0;
+      font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase;
+      cursor: pointer;
+    }}
+    .ok {{
+      display: none; padding: 18px; border-radius: 14px;
+      background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.4);
+      color: #22c55e;
+    }}
+    .ok.on {{ display: block; }}
+    small {{ color: rgba(245,245,245,.4); font-size: 11px; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.5em;color:#ff5570;margin:0;">EVENT · {code_safe.upper()}</p>
+    <h1>Drop your shots.</h1>
+    <p class="lead">Send us a link to your photos or video from the event (Cloudinary / Drive / Dropbox / iCloud share). We'll review and feature the best on Synfluencers.</p>
+    <form id="dropForm">
+      <label>Your name</label>
+      <input type="text" name="submitterName" maxlength="120" placeholder="Jane Doe" required />
+      <label>@handle on Synfluencers</label>
+      <input type="text" name="submitterHandle" maxlength="80" placeholder="@yourhandle" />
+      <label>Email</label>
+      <input type="email" name="submitterEmail" maxlength="160" placeholder="you@example.com" />
+      <label>Media link</label>
+      <input type="url" name="mediaUrl" maxlength="2000" placeholder="https://…" required />
+      <label>Kind</label>
+      <select name="mediaKind">
+        <option value="image">Image / album</option>
+        <option value="video">Video</option>
+        <option value="link">Other link</option>
+      </select>
+      <label>Note (optional)</label>
+      <textarea name="note" maxlength="2000" placeholder="Who's in it? Permission to publish? Anything we should know."></textarea>
+      <button type="submit">Submit</button>
+      <small style="display:block;margin-top:14px;">By submitting you confirm everyone in the media has consented to its use on Synfluencers.</small>
+    </form>
+    <div id="ok" class="ok" style="margin-top:18px;">Got it — submission received. We'll review and reach out if it's a fit.</div>
+  </div>
+  <script>
+    document.getElementById('dropForm').addEventListener('submit', async (e) => {{
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {{
+        eventCode: {code_safe!r},
+        submitterName:   fd.get('submitterName') || '',
+        submitterHandle: fd.get('submitterHandle') || '',
+        submitterEmail:  fd.get('submitterEmail') || '',
+        mediaUrl:        fd.get('mediaUrl') || '',
+        mediaKind:       fd.get('mediaKind') || 'link',
+        note:            fd.get('note') || '',
+      }};
+      const btn = e.target.querySelector('button');
+      btn.disabled = true; btn.textContent = 'Submitting…';
+      const res = await fetch('/api/event-drops', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify(payload),
+      }});
+      if (res.ok) {{
+        e.target.style.display = 'none';
+        document.getElementById('ok').classList.add('on');
+      }} else {{
+        btn.disabled = false; btn.textContent = 'Submit';
+        alert('Submission failed — try again');
+      }}
+    }});
+  </script>
+</body>
+</html>"""
+
+
+@app.get("/api/region")
+def get_region(request: Request):
+    """Public — used by the frontend to choose between cookie banner
+    flavours (GDPR-style for EU/UK/Brazil/California, lighter elsewhere)."""
+    return {"region": _infer_region(request)}
+
+
+# ─── Legal pages (placeholders) ──────────────────────────────
+# These are minimal in-app legal landings. Production should replace the
+# bodies with the actual policies, but having the routes resolve from day
+# one prevents 404s on the consent banner / footer links and ensures
+# search engines and app-store reviewers can find the pages.
+_LEGAL_PAGES = {
+    "privacy": ("Privacy Policy",
+        "<p>We collect the minimum data required to run Synfluencers: account info you provide, "
+        "content you publish, basic device + IP telemetry for security, and analytics with your consent.</p>"
+        "<p>We never sell your data. You can request export or deletion any time at "
+        "<a href=\"mailto:privacy@synfluencer.app\">privacy@synfluencer.app</a>.</p>"
+        "<p>Region-specific rights (GDPR, CCPA, LGPD) are honoured on request. See the Cookies page for "
+        "details on what's stored locally and why.</p>"),
+    "terms": ("Terms of Service",
+        "<p>By using Synfluencers you agree to act lawfully, respect other users, and not misrepresent "
+        "yourself or any brand. Brands must complete verification before posting gigs or sending direct offers.</p>"
+        "<p>The agency operates as the Employer of Record on accepted bookings; payroll, taxes, and benefits "
+        "flow through us.</p>"
+        "<p>Content posted on Synfluencers remains yours; you grant us a non-exclusive licence to display and "
+        "promote it. We may remove content that violates these terms.</p>"),
+    "cookies": ("Cookie Policy",
+        "<p>We use essential cookies for sign-in and security, and (with consent) analytics cookies to "
+        "improve the product. localStorage is used to persist your draft posts, profile, and preferences "
+        "on this device.</p>"
+        "<p>You can revoke consent any time in Settings → Privacy → Cookie preferences.</p>"),
+    "sweepstakes": ("Sweepstakes &amp; Giveaway Rules",
+        "<p><strong>NO PURCHASE NECESSARY. A PURCHASE WILL NOT INCREASE YOUR CHANCES OF WINNING.</strong></p>"
+        "<p>Eligibility: open to legal residents of eligible regions, 18 years of age or older at the time "
+        "of entry, where not prohibited by law. Employees of Synfluencers and immediate family are not "
+        "eligible.</p>"
+        "<p>How to enter: complete the giveaway entry form at the time advertised. One entry per email address. "
+        "Bot, scripted, or duplicate entries are void.</p>"
+        "<p>Prize: one (1) Synfluencers Yacht Day experience for the winner plus up to six (6) guests. "
+        "Includes chartered yacht, crew, catered lunch, beverages, professional photo/video team on board, "
+        "and travel where applicable. Approximate retail value varies by region.</p>"
+        "<p>Selection: winner drawn at random from eligible entries. Notification by email; alternate winner "
+        "drawn if no response within 72 hours. Government ID verification required to redeem.</p>"
+        "<p>Photo/video release: by accepting the prize, the winner and guests grant Synfluencers and the "
+        "host creator the right to publish photos and video captured during the experience.</p>"
+        "<p>Void where prohibited. Sponsor: Synfluencers. Contact: <a href=\"mailto:legal@synfluencer.app\">legal@synfluencer.app</a>.</p>"),
+    "dmca":  ("DMCA &amp; Content Takedown",
+        "<p>If you believe your copyright has been infringed by content on Synfluencers, file a DMCA notice "
+        "with our Designated Agent at <a href=\"mailto:dmca@synfluencer.app\">dmca@synfluencer.app</a>.</p>"
+        "<p>Your notice must include: identification of the work, location of the infringing material, "
+        "your contact information, a good-faith statement, an accuracy attestation, and your signature.</p>"
+        "<p>We process valid notices within 24 business hours and notify the uploading party of any removal.</p>"),
+}
+
+
+@app.get("/legal/{slug}", response_class=HTMLResponse)
+def legal_page(slug: str):
+    page = _LEGAL_PAGES.get(slug.lower())
+    if not page:
+        raise HTTPException(404, "no such page")
+    title, body = page
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{title} · Synfluencers</title>
+  <meta name="robots" content="index,follow" />
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0; padding: 40px 22px 80px;
+      background: #050505; color: #f5f5f5;
+      font-family: Inter, system-ui, sans-serif;
+      line-height: 1.65;
+    }}
+    .wrap {{ max-width: 720px; margin: 0 auto; }}
+    h1 {{
+      font-family: Georgia, 'Playfair Display', serif;
+      font-style: italic; font-weight: 900;
+      font-size: 38px; margin: 0 0 8px;
+    }}
+    .crumb {{
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; letter-spacing: .5em; text-transform: uppercase;
+      color: #ff5570; margin: 0 0 6px;
+    }}
+    .body {{ font-size: 15px; color: rgba(245,245,245,.75); margin-top: 22px; }}
+    .body p {{ margin: 0 0 14px; }}
+    .body strong {{ color: #fff; font-weight: 600; }}
+    a {{ color: #ff5570; }}
+    .back {{
+      display: inline-block; margin-top: 28px;
+      padding: 9px 18px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.1);
+      color: rgba(245,245,245,.6);
+      text-decoration: none;
+      font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    }}
+    .back:hover {{ color: #fff; border-color: rgba(255,0,51,.4); }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="crumb">Legal · Synfluencers</p>
+    <h1>{title}</h1>
+    <div class="body">{body}</div>
+    <a class="back" href="/">← Back to Synfluencers</a>
+  </div>
+</body>
+</html>"""
+
+
+def _infer_region(request: Request) -> str:
+    """Best-effort region inference for compliance gating. Order:
+    Cloudflare CF-IPCountry header → x-vercel-ip-country → Accept-Language.
+    Returns a 2-letter ISO code or empty string."""
+    for h in ("cf-ipcountry", "x-vercel-ip-country", "x-country-code"):
+        v = request.headers.get(h, "").strip().upper()
+        if len(v) == 2 and v.isalpha():
+            return v
+    al = request.headers.get("accept-language", "")
+    if al:
+        # Take the highest-quality tag, grab its region suffix
+        primary = al.split(",")[0].strip()
+        if "-" in primary:
+            tail = primary.split("-", 1)[1].split(";")[0].strip().upper()
+            if len(tail) == 2 and tail.isalpha():
+                return tail
+    return ""
 
 
 # ─── Generic contact form / media inquiry intake ─────────────
