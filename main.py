@@ -1158,6 +1158,24 @@ def synf_js():
     r.headers["Pragma"] = "no-cache"
     return r
 
+# PWA manifest + service worker — let browsers install Synfluencers
+# as an app and cache assets for offline.
+@app.get("/manifest.json")
+def manifest():
+    from fastapi.responses import FileResponse
+    r = FileResponse("./manifest.json", media_type="application/manifest+json")
+    r.headers["Cache-Control"] = "public, max-age=3600"
+    return r
+
+@app.get("/service-worker.js")
+def service_worker():
+    from fastapi.responses import FileResponse
+    r = FileResponse("./service-worker.js", media_type="application/javascript")
+    # SW must NOT be aggressively cached — browsers re-check it
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Service-Worker-Allowed"] = "/"
+    return r
+
 @app.get("/health")
 def health(): return {"status": "ok"}
 
