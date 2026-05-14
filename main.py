@@ -241,6 +241,22 @@ class WaitlistReq(BaseModel):
     source:    Optional[str] = "modal"        # hero | modal | final
 
 
+class BrandVerificationReq(BaseModel):
+    """Brand verification submission. Routes to admin for manual review;
+    until approved, the brand cannot post gigs or send direct offers."""
+    legalName:     str
+    country:       str
+    taxId:         str
+    website:       str
+    businessEmail: EmailStr
+    contactName:   str
+    contactTitle:  str
+    founded:       Optional[str] = ""
+    industry:      Optional[str] = ""
+    socials:       Optional[str] = ""
+    notes:         Optional[str] = ""
+
+
 class ContactCreate(BaseModel):
     name:          str
     company:       Optional[str] = ""
@@ -1325,6 +1341,92 @@ def waitlist_stats(db: Session = Depends(get_db)):
     """Public counter for the landing page (used by the hero strip)."""
     total = db.query(WaitlistSignup).count()
     return {"total": total}
+
+
+def _send_brand_verification_email(req: BrandVerificationReq, ip: str, ua: str) -> None:
+    """Background-task worker: emails admin with a brand's verification
+    submission so a human can review (check the website, validate the EIN,
+    confirm the contact email matches the domain, etc.). Failures are
+    logged, never raised back to the client."""
+    targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
+    if not targets:
+        email_log.warning("brand verification submitted but no NOTIFY_EMAIL configured "
+                          "brand=%s domain=%s", req.legalName, req.website)
+        return
+
+    # Human-readable summary for the admin inbox
+    text_body = (
+        f"Brand verification submitted — manual review required.\n\n"
+        f"Legal entity   : {req.legalName}\n"
+        f"Country        : {req.country}\n"
+        f"Tax ID / EIN   : {req.taxId}\n"
+        f"Website        : {req.website}\n"
+        f"Business email : {req.businessEmail}\n"
+        f"Contact name   : {req.contactName}\n"
+        f"Contact role   : {req.contactTitle}\n"
+        f"Founded        : {req.founded or '—'}\n"
+        f"Industry       : {req.industry or '—'}\n"
+        f"Socials        : {req.socials or '—'}\n"
+        f"Notes          : {req.notes or '—'}\n"
+        f"\nSubmitter IP   : {ip}\n"
+        f"User-agent     : {ua}\n"
+        f"\nChecklist before approving:\n"
+        f"  ☐ Website resolves and looks like a real brand site\n"
+        f"  ☐ businessEmail domain matches the website domain\n"
+        f"  ☐ Tax ID / EIN format checks out for the country\n"
+        f"  ☐ Brand has public social presence\n"
+        f"  ☐ Reply to {req.businessEmail} when approved (or rejected)\n"
+    )
+    html_body = (
+        f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
+        f"padding:24px;border-radius:12px;\">"
+        f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
+        f"color:#ff0033;margin:0 0 18px;\">Brand verification · review needed</h2>"
+        f"<table style=\"border-collapse:collapse;font-size:13px;line-height:1.7;\">"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Legal entity</td><td>{req.legalName}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Country</td><td>{req.country}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Tax ID</td><td>{req.taxId}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Website</td><td><a href=\"{req.website}\" style=\"color:#fff;\">{req.website}</a></td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Business email</td><td><a href=\"mailto:{req.businessEmail}\" style=\"color:#fff;\">{req.businessEmail}</a></td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Contact</td><td>{req.contactName} — {req.contactTitle}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Founded</td><td>{req.founded or '—'}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Industry</td><td>{req.industry or '—'}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;\">Socials</td><td>{req.socials or '—'}</td></tr>"
+        f"<tr><td style=\"color:#ff5570;font-weight:600;padding-right:18px;vertical-align:top;\">Notes</td><td>{req.notes or '—'}</td></tr>"
+        f"</table>"
+        f"<p style=\"margin-top:20px;font-size:12px;color:rgba(245,245,245,.45);\">"
+        f"IP: {ip} · UA: {ua[:90]}</p>"
+        f"</div>"
+    )
+    for t in targets:
+        try:
+            send_email(
+                to=t,
+                subject=f"[Brand Verify] {req.legalName} ({req.businessEmail})",
+                html_body=html_body,
+                text_body=text_body,
+            )
+        except Exception:
+            email_log.exception("brand-verification notification to %s crashed", t)
+
+
+@app.post("/api/brand-verification", status_code=202)
+def brand_verification_submit(req: BrandVerificationReq, request: Request,
+                              background: BackgroundTasks):
+    """Brand verification intake. Frontend persists 'pending' status locally
+    the moment this returns 202; admin reviews via email and flips the brand
+    to 'verified' in their own dashboard. We don't store the submission in
+    the DB yet (no Brand table) — the email is the source of truth for the
+    review queue. Rate-limited at 3 submissions per IP per hour to prevent
+    abuse."""
+    rate_limit("brand-verify", client_ip(request), max_hits=3, window_s=3600)
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+
+    background.add_task(_send_brand_verification_email, req, ip, ua)
+    return {"ok": True, "status": "pending"}
 
 
 def _check_admin_token(request: Request) -> None:

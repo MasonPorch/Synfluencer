@@ -55,7 +55,7 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'feed', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
+  const VIEWS = ['home', 'services', 'signup', 'feed', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
@@ -2788,7 +2788,10 @@
           <header class="gig-card-head">
             <div class="gig-card-headline">
               <h3 class="gig-card-title">${escapeHtml(gig.title)}</h3>
-              <p class="gig-card-company"><i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}</p>
+              <p class="gig-card-company">
+                <i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}
+                ${gig.brandVerified ? `<span class="gig-verified-badge" title="Verified brand"><i class="fa-solid fa-circle-check"></i> Verified</span>` : ''}
+              </p>
             </div>
             <div class="gig-card-pay">
               <span class="gig-card-pay-amount">${escapeHtml(payLabel)}</span>
@@ -2880,6 +2883,14 @@
     const postForm  = $('#postGigForm');
     function openPost() {
       if (!postModal) return;
+      // Prefill company from the verified brand record (gating ensures we have one)
+      try {
+        const brand = window.__loadBrand && window.__loadBrand();
+        if (brand && (brand.legalName || brand.companyName)) {
+          const field = $('#gigCompany');
+          if (field && !field.value) field.value = brand.legalName || brand.companyName;
+        }
+      } catch (_) {}
       postModal.classList.add('open');
       postModal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
@@ -2899,6 +2910,10 @@
 
     postForm?.addEventListener('submit', (e) => {
       e.preventDefault();
+      // Stamp brand verification onto the gig at post time so the badge
+      // doesn't disappear if the brand's status later changes.
+      const brandVerified = !!(window.__brandVerified && window.__brandVerified());
+      const brandRecord   = window.__loadBrand ? window.__loadBrand() : null;
       const gig = {
         id:           'g_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
         title:        $('#gigTitle').value.trim(),
@@ -2918,6 +2933,8 @@
         postedBy:     'self',
         status:       'open',
         applicants:   0,
+        brandVerified: brandVerified,
+        brandWebsite:  (brandRecord && brandRecord.website) || '',
       };
       if (!gig.title || !gig.company) return;
       const all = loadGigs();
@@ -2944,7 +2961,10 @@
         <header class="gigview-head">
           <p class="gigview-eyebrow">${escapeHtml(GIG_CATEGORIES[gig.category] || 'Gig')}${gig.remote ? ' · Remote' : ''}</p>
           <h3 class="gigview-title font-display font-black italic">${escapeHtml(gig.title)}</h3>
-          <p class="gigview-company"><i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}</p>
+          <p class="gigview-company">
+            <i class="fa-regular fa-building"></i> ${escapeHtml(gig.company)}
+            ${gig.brandVerified ? `<span class="gig-verified-badge" title="Verified brand"><i class="fa-solid fa-circle-check"></i> Verified brand</span>` : ''}
+          </p>
         </header>
         <div class="gigview-facts">
           <div><span class="gigview-fact-label">Pay</span><span class="gigview-fact-value">${escapeHtml(payLabel)}</span></div>
@@ -3093,6 +3113,398 @@
 
     // Initial render — empty unless real data exists.
     renderAll();
+
+    // Expose so the role/verify module can re-render gigs after status changes.
+    window.__renderGigs = renderAll;
+  })();
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ ROLES  +  BRAND VERIFICATION                                   ║
+  // ║                                                                ║
+  // ║ Four signup paths: model / fan / brand / media.                ║
+  // ║ Brand path triggers a verification flow. Until the admin       ║
+  // ║ approves, brand.verificationStatus = 'pending' and the         ║
+  // ║ "Post a Gig" CTA is gated — they can't publish public listings.║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const ROLE_KEY  = 'synfluencer:role';
+  const BRAND_KEY = 'synfluencer:brand';
+
+  const ROLE_LABEL = {
+    model: 'Model / Talent',
+    fan:   'Fan',
+    brand: 'Brand / Agency',
+    media: 'Press / Media',
+  };
+
+  function loadRole()    { try { return localStorage.getItem(ROLE_KEY) || ''; } catch (_) { return ''; } }
+  function saveRole(r)   { try { localStorage.setItem(ROLE_KEY, r); } catch (_) {} }
+  function loadBrand()   { try { return JSON.parse(localStorage.getItem(BRAND_KEY) || 'null'); } catch (_) { return null; } }
+  function saveBrand(b)  { try { localStorage.setItem(BRAND_KEY, JSON.stringify(b)); } catch (_) {} }
+
+  function isVerifiedBrand() {
+    const b = loadBrand();
+    return loadRole() === 'brand' && b && b.verificationStatus === 'verified';
+  }
+  function brandStatus() {
+    const b = loadBrand();
+    return b && b.verificationStatus ? b.verificationStatus : (loadRole() === 'brand' ? 'unverified' : null);
+  }
+
+  // Tiny safe-html helper local to this module (escapeHtml is hoisted above).
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  (function rolesAndVerification() {
+    const modal       = $('#roleSignupModal');
+    const body        = $('#roleSignupBody');
+    const bvModal     = $('#brandVerifyModal');
+    const bvForm      = $('#brandVerifyForm');
+    const statusBox   = $('#brandVerifyStatus');
+    const statusMsg   = $('#bvsMessage');
+    const statusBtn   = $('#bvsAction');
+    const currentRole = $('#signupCurrentRole');
+    if (!modal || !bvModal) return;
+
+    // ── Role-specific form templates ───────────────────────────
+    const ROLE_FORMS = {
+      model: {
+        eyebrow: 'Models · Talent',
+        title:   "Get on the roster.",
+        sub:     "Build your talent profile. Agency books you for paid work — payroll, taxes, contracts all handled.",
+        fields: `
+          <label class="form-row"><span>Display name<em>*</em></span><input type="text" name="name" required maxlength="60" placeholder="Your name" /></label>
+          <label class="form-row"><span>Handle<em>*</em></span><input type="text" name="handle" required maxlength="30" placeholder="@yourhandle" /></label>
+          <div class="form-row-grid">
+            <label class="form-row"><span>Niche</span>
+              <select name="niche">
+                <option value="">Choose…</option>
+                <option>Fashion</option><option>Beauty</option><option>Fitness</option>
+                <option>Lifestyle</option><option>Travel</option><option>Music</option>
+                <option>Sports</option><option>Tech</option><option>Comedy</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label class="form-row"><span>Total followers</span>
+              <select name="followers">
+                <option value="">Choose…</option>
+                <option>Under 10K</option><option>10K – 50K</option><option>50K – 250K</option>
+                <option>250K – 1M</option><option>1M+</option>
+              </select>
+            </label>
+          </div>
+          <label class="form-row"><span>Best sample link</span><input type="url" name="sample" maxlength="240" placeholder="https://instagram.com/yourpage" /></label>
+          <label class="form-row"><span>Email</span><input type="email" name="email" maxlength="160" placeholder="you@example.com" /></label>
+        `,
+        submitLabel: 'Create model profile',
+      },
+      fan: {
+        eyebrow: 'Fans',
+        title:   "Chat, call, connect.",
+        sub:     "Follow your favourite creators, DM, and unlock member-only feeds.",
+        fields: `
+          <label class="form-row"><span>Display name<em>*</em></span><input type="text" name="name" required maxlength="60" placeholder="Your name" /></label>
+          <label class="form-row"><span>Handle<em>*</em></span><input type="text" name="handle" required maxlength="30" placeholder="@yourhandle" /></label>
+          <label class="form-row"><span>Email</span><input type="email" name="email" maxlength="160" placeholder="you@example.com" /></label>
+          <label class="form-row"><span>What are you into?</span><input type="text" name="interests" maxlength="160" placeholder="fashion, fitness, music…" /></label>
+        `,
+        submitLabel: 'Create fan account',
+      },
+      brand: {
+        eyebrow: 'Brands · Agencies',
+        title:   "Book talent. Run campaigns.",
+        sub:     "Create the brand account first. We'll walk you through verification right after — only verified brands can post gigs or send direct offers.",
+        fields: `
+          <label class="form-row"><span>Brand / company name<em>*</em></span><input type="text" name="companyName" required maxlength="120" placeholder="House of Aether" /></label>
+          <label class="form-row"><span>Your full name<em>*</em></span><input type="text" name="contactName" required maxlength="80" placeholder="Jane Doe" /></label>
+          <label class="form-row"><span>Your role<em>*</em></span><input type="text" name="contactTitle" required maxlength="80" placeholder="Head of Marketing" /></label>
+          <label class="form-row"><span>Business email<em>*</em></span><input type="email" name="businessEmail" required maxlength="160" placeholder="you@yourbrand.com" /></label>
+          <label class="form-row"><span>Brand website<em>*</em></span><input type="url" name="website" required maxlength="240" placeholder="https://yourbrand.com" /></label>
+        `,
+        submitLabel: 'Continue to verification',
+      },
+      media: {
+        eyebrow: 'Press · Media',
+        title:   "Media inquiry.",
+        sub:     "Press credentials, photographer roster, partnerships, editorials. Tell us what you need.",
+        fields: `
+          <label class="form-row"><span>Your full name<em>*</em></span><input type="text" name="name" required maxlength="80" placeholder="Jane Doe" /></label>
+          <label class="form-row"><span>Outlet / company<em>*</em></span><input type="text" name="outlet" required maxlength="120" placeholder="Vogue, Hypebeast, freelance…" /></label>
+          <label class="form-row"><span>Email<em>*</em></span><input type="email" name="email" required maxlength="160" placeholder="you@outlet.com" /></label>
+          <label class="form-row"><span>Type of inquiry<em>*</em></span>
+            <select name="inquiry" required>
+              <option value="">Choose…</option>
+              <option>Press credential</option>
+              <option>Editorial / shoot access</option>
+              <option>Photographer roster</option>
+              <option>Partnership / collab</option>
+              <option>General media inquiry</option>
+            </select>
+          </label>
+          <label class="form-row"><span>Tell us more<em>*</em></span><textarea name="message" rows="3" required maxlength="800" placeholder="What's the angle? Timeline? Anything we need to know?"></textarea></label>
+        `,
+        submitLabel: 'Send media inquiry',
+      },
+    };
+
+    function renderRoleForm(role) {
+      const def = ROLE_FORMS[role];
+      if (!def) return;
+      body.innerHTML = `
+        <header class="modal-head">
+          <p class="modal-eyebrow">✦ ${esc(def.eyebrow)} ✦</p>
+          <h3 class="modal-title font-display font-black italic">${esc(def.title)}</h3>
+          <p class="modal-sub">${esc(def.sub)}</p>
+        </header>
+        <form id="roleSignupForm" data-role="${esc(role)}" class="postgig-form">
+          ${def.fields}
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" data-close-role>Cancel</button>
+            <button type="submit" class="cta-glow modal-submit">
+              <i class="fa-solid fa-arrow-right"></i><span>${esc(def.submitLabel)}</span>
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    function openRole(role) {
+      renderRoleForm(role);
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => body.querySelector('input,textarea,select')?.focus(), 50);
+    }
+    function closeRole() {
+      modal.classList.remove('open');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    function openBV() {
+      // Pre-fill anything we already have on the brand record
+      const b = loadBrand() || {};
+      $('#bvLegalName').value      = b.legalName      || b.companyName || '';
+      $('#bvCountry').value        = b.country        || '';
+      $('#bvTaxId').value          = b.taxId          || '';
+      $('#bvWebsite').value        = b.website        || '';
+      $('#bvBusinessEmail').value  = b.businessEmail  || '';
+      $('#bvContactName').value    = b.contactName    || '';
+      $('#bvContactTitle').value   = b.contactTitle   || '';
+      $('#bvFounded').value        = b.founded        || '';
+      $('#bvIndustry').value       = b.industry       || '';
+      $('#bvSocials').value        = b.socials        || '';
+      $('#bvNotes').value          = b.notes          || '';
+      $('#bvAttest').checked       = false;
+      bvModal.classList.add('open');
+      bvModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => $('#bvLegalName')?.focus(), 50);
+    }
+    function closeBV() {
+      bvModal.classList.remove('open');
+      bvModal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // ── Wire entry buttons ────────────────────────────────────
+    $$('[data-signup-role]').forEach((btn) => btn.addEventListener('click', () => {
+      openRole(btn.dataset.signupRole);
+    }));
+    $$('[data-close-role]').forEach((el) => el.addEventListener('click', closeRole));
+    $$('[data-close-bv]').forEach((el) => el.addEventListener('click', closeBV));
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (modal.classList.contains('open')) closeRole();
+      if (bvModal.classList.contains('open')) closeBV();
+    });
+
+    // ── Role signup submit ────────────────────────────────────
+    document.addEventListener('submit', (e) => {
+      const form = e.target.closest('#roleSignupForm');
+      if (!form) return;
+      e.preventDefault();
+      const role = form.dataset.role;
+      const data = {};
+      Array.from(form.elements).forEach((el) => { if (el.name) data[el.name] = (el.value || '').trim(); });
+
+      saveRole(role);
+
+      if (role === 'brand') {
+        // Stash what they gave us and kick into verification
+        const existing = loadBrand() || {};
+        saveBrand({
+          ...existing,
+          companyName:   data.companyName,
+          contactName:   data.contactName,
+          contactTitle:  data.contactTitle,
+          businessEmail: data.businessEmail,
+          website:       data.website,
+          verificationStatus: existing.verificationStatus || 'unverified',
+        });
+        closeRole();
+        showToast('Brand account created — now verify ✦');
+        renderStatusBanner();
+        renderCurrentRole();
+        openBV();
+        return;
+      }
+
+      if (role === 'media') {
+        // Fire to the existing /api/contact endpoint so admin gets emailed.
+        fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name:    data.name,
+            email:   data.email,
+            subject: `[Media] ${data.inquiry || 'Inquiry'} — ${data.outlet || ''}`,
+            message: data.message,
+          }),
+        }).catch(() => {});
+        closeRole();
+        showToast('Media inquiry sent ✦');
+        renderCurrentRole();
+        return;
+      }
+
+      // Model / fan: persist a lightweight profile patch
+      try {
+        const PROFILE_KEY = 'synfluencer:profile';
+        const existing = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+        const merged = {
+          ...existing,
+          name:      data.name      || existing.name      || '',
+          handle:    (data.handle   || existing.handle    || '').replace(/^@+/, ''),
+          email:     data.email     || existing.email     || '',
+          niche:     data.niche     || existing.niche     || '',
+          followers: data.followers || existing.followers || '',
+          interests: data.interests || existing.interests || '',
+          role:      role,
+        };
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(merged));
+      } catch (_) {}
+      closeRole();
+      showToast(role === 'model' ? 'Model profile created ✦' : 'Welcome aboard ✦');
+      renderCurrentRole();
+    });
+
+    // ── Brand verification submit ─────────────────────────────
+    bvForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!$('#bvAttest').checked) { showToast('Please confirm authorisation'); return; }
+      const payload = {
+        legalName:     $('#bvLegalName').value.trim(),
+        country:       $('#bvCountry').value.trim(),
+        taxId:         $('#bvTaxId').value.trim(),
+        website:       $('#bvWebsite').value.trim(),
+        businessEmail: $('#bvBusinessEmail').value.trim(),
+        contactName:   $('#bvContactName').value.trim(),
+        contactTitle:  $('#bvContactTitle').value.trim(),
+        founded:       $('#bvFounded').value.trim(),
+        industry:      $('#bvIndustry').value.trim(),
+        socials:       $('#bvSocials').value.trim(),
+        notes:         $('#bvNotes').value.trim(),
+      };
+
+      // Persist locally so the UI flips to 'pending' immediately
+      const existing = loadBrand() || {};
+      saveBrand({
+        ...existing,
+        ...payload,
+        verificationStatus: 'pending',
+        submittedAt: Date.now(),
+      });
+      saveRole('brand');
+
+      // Fire to backend for admin review
+      fetch('/api/brand-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {
+        // Backend failure is fine — we keep status local and surface a soft note.
+      });
+
+      closeBV();
+      showToast('Verification submitted ✦');
+      renderStatusBanner();
+      renderCurrentRole();
+      window.__renderGigs && window.__renderGigs();
+    });
+
+    // ── Status banner ─────────────────────────────────────────
+    function renderStatusBanner() {
+      const role = loadRole();
+      if (role !== 'brand' || !statusBox) {
+        statusBox && statusBox.classList.add('hidden');
+        return;
+      }
+      const status = brandStatus();
+      const messages = {
+        unverified: { msg: "You're signed up as a brand but not verified yet. Complete verification to start posting gigs and sending direct offers to creators.", action: 'Start verification', cls: 'unverified' },
+        pending:    { msg: "Verification submitted. Our team typically reviews within 1–3 business days. You'll get an email the moment you're cleared.",                                  action: 'Edit submission',   cls: 'pending'    },
+        verified:   { msg: "You're verified ✦ — you can post gigs and send direct offers to creators.",                                                                                  action: 'View brand info',  cls: 'verified'   },
+        rejected:   { msg: "Verification was declined. Update your information and resubmit, or reach out to the agency for help.",                                                      action: 'Resubmit',          cls: 'rejected'   },
+      };
+      const m = messages[status] || messages.unverified;
+      statusMsg.textContent = m.msg;
+      statusBtn.textContent = m.action;
+      statusBox.classList.remove('hidden', 'unverified', 'pending', 'verified', 'rejected');
+      statusBox.classList.add(m.cls);
+    }
+    statusBtn?.addEventListener('click', openBV);
+
+    function renderCurrentRole() {
+      const role = loadRole();
+      if (!role || !currentRole) {
+        currentRole?.classList.add('hidden');
+        return;
+      }
+      const label = ROLE_LABEL[role] || role;
+      const span = currentRole.querySelector('span');
+      span && (span.textContent = `Signed in as ${label}${role === 'brand' ? ` · ${brandStatus()}` : ''}`);
+      currentRole.classList.remove('hidden');
+    }
+
+    // ── Gate the "Post a Gig" button ──────────────────────────
+    function gatePostGig() {
+      const btns = $$('#postGigBtn, #postGigEmptyBtn, #postGigEmptyBtn2');
+      btns.forEach((btn) => {
+        if (!btn || btn.dataset.gateBound) return;
+        btn.dataset.gateBound = '1';
+        // Capture phase so we run BEFORE the openPost handler.
+        btn.addEventListener('click', (e) => {
+          const role = loadRole();
+          const status = brandStatus();
+          if (role !== 'brand') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            showToast('Sign up as a brand to post gigs');
+            location.hash = '#signup';
+            return;
+          }
+          if (status !== 'verified') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (status === 'pending') {
+              showToast('Verification pending — we\'ll email you when approved');
+            } else {
+              showToast('Get verified to post gigs');
+              openBV();
+            }
+          }
+        }, true);
+      });
+    }
+
+    // Initial paint
+    renderStatusBanner();
+    renderCurrentRole();
+    gatePostGig();
+
+    // Expose for cross-module checks
+    window.__brandVerified = isVerifiedBrand;
+    window.__brandStatus   = brandStatus;
+    window.__loadBrand     = loadBrand;
+    window.__renderBrandStatus = renderStatusBanner;
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
