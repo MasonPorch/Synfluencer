@@ -150,6 +150,7 @@
       <nav id="navLinks" class="nav-links" aria-label="Primary">
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
         <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
+        <a href="#signup"   class="nav-link" data-nav="signup">Sign Up</a>
         <a href="#bookings" class="nav-link" data-nav="bookings">Bookings</a>
         <a href="#gigs"     class="nav-link" data-nav="gigs">Gigs</a>
         <a href="#messages" class="nav-link" data-nav="messages">Messages</a>
@@ -846,6 +847,121 @@
       </section>
 
       <!-- ════════════════════════════════════════════════════════════
+           SIGN UP  —  four-role hub. Pick your path: Model, Fan,
+           Brand, or Media. Brand path triggers verification before
+           the account can post gigs / offer deals. Verified status
+           also unlocks deal-making with creators who came in via
+           Models Sign Up.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-signup" class="view view-signup">
+        <div class="signup-shell">
+          <header class="signup-head">
+            <p class="signup-eyebrow">✦ Choose Your Path ✦</p>
+            <h2 class="signup-title font-display font-black italic">
+              How are you joining <span class="text-blood">Synfluencers</span>?
+            </h2>
+            <p class="signup-sub">
+              Four ways in. Pick the one that's actually you — brands get verified before they
+              can post deals, so creators only ever see real opportunities.
+            </p>
+            <p id="signupCurrentRole" class="signup-current-role hidden">
+              <i class="fa-solid fa-circle-check"></i>
+              <span></span>
+            </p>
+          </header>
+
+          <div class="signup-cards">
+            <!-- MODELS -->
+            <article class="signup-card signup-card-model">
+              <div class="signup-card-glow" aria-hidden="true"></div>
+              <header class="signup-card-head">
+                <span class="signup-card-icon"><i class="fa-solid fa-bolt"></i></span>
+                <h3 class="signup-card-title">Models &amp; Talent.</h3>
+                <p class="signup-card-tag">Get discovered.</p>
+              </header>
+              <ul class="signup-card-bullets">
+                <li><i class="fa-solid fa-check"></i> Build a verified talent profile</li>
+                <li><i class="fa-solid fa-check"></i> Apply to paid gigs from real brands</li>
+                <li><i class="fa-solid fa-check"></i> Get direct offers from verified buyers</li>
+                <li><i class="fa-solid fa-check"></i> Agency handles payroll &amp; taxes</li>
+              </ul>
+              <button class="cta-glow signup-card-cta" data-signup-role="model">
+                <span>Models Sign Up</span><i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </article>
+
+            <!-- FANS -->
+            <article class="signup-card signup-card-fan">
+              <div class="signup-card-glow" aria-hidden="true"></div>
+              <header class="signup-card-head">
+                <span class="signup-card-icon"><i class="fa-solid fa-heart"></i></span>
+                <h3 class="signup-card-title">Fans.</h3>
+                <p class="signup-card-tag">Chat. Call. Connect.</p>
+              </header>
+              <ul class="signup-card-bullets">
+                <li><i class="fa-solid fa-check"></i> Follow your favourite creators</li>
+                <li><i class="fa-solid fa-check"></i> Direct messages &amp; calls</li>
+                <li><i class="fa-solid fa-check"></i> Exclusive drops &amp; member-only feeds</li>
+                <li><i class="fa-solid fa-check"></i> Early access to events</li>
+              </ul>
+              <button class="cta-glow signup-card-cta" data-signup-role="fan">
+                <span>Fan Sign Up</span><i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </article>
+
+            <!-- BRANDS -->
+            <article class="signup-card signup-card-brand">
+              <div class="signup-card-glow" aria-hidden="true"></div>
+              <span class="signup-card-flag">Verified required</span>
+              <header class="signup-card-head">
+                <span class="signup-card-icon"><i class="fa-solid fa-building"></i></span>
+                <h3 class="signup-card-title">Brands &amp; Agencies.</h3>
+                <p class="signup-card-tag">Book talent. Run campaigns.</p>
+              </header>
+              <ul class="signup-card-bullets">
+                <li><i class="fa-solid fa-check"></i> Post paid gigs to vetted creators</li>
+                <li><i class="fa-solid fa-check"></i> Send direct offers to verified models</li>
+                <li><i class="fa-solid fa-check"></i> EOR payroll, contracts, deliverables</li>
+                <li><i class="fa-solid fa-shield-halved"></i> Manual verification on every brand</li>
+              </ul>
+              <button class="cta-glow signup-card-cta" data-signup-role="brand">
+                <span>Brand Sign Up</span><i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </article>
+
+            <!-- MEDIA -->
+            <article class="signup-card signup-card-media">
+              <div class="signup-card-glow" aria-hidden="true"></div>
+              <header class="signup-card-head">
+                <span class="signup-card-icon"><i class="fa-solid fa-camera"></i></span>
+                <h3 class="signup-card-title">Press &amp; Media.</h3>
+                <p class="signup-card-tag">Photographers, journalists, partners.</p>
+              </header>
+              <ul class="signup-card-bullets">
+                <li><i class="fa-solid fa-check"></i> Press credential applications</li>
+                <li><i class="fa-solid fa-check"></i> Access talent for editorials &amp; shoots</li>
+                <li><i class="fa-solid fa-check"></i> Photographer roster for our events</li>
+                <li><i class="fa-solid fa-check"></i> Partnership &amp; collab inquiries</li>
+              </ul>
+              <button class="cta-glow signup-card-cta" data-signup-role="media">
+                <span>Media Inquiry</span><i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </article>
+          </div>
+
+          <!-- Brand verification status banner — only shows for brand accounts -->
+          <div id="brandVerifyStatus" class="brand-verify-status hidden">
+            <div class="bvs-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="bvs-body">
+              <h4>Brand verification</h4>
+              <p id="bvsMessage">—</p>
+            </div>
+            <button id="bvsAction" class="bvs-action">Start verification</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════════════════════════════════════════════════════════
            BOOKINGS  —  agency surface: brand briefs + active deals +
            earnings. This is where the "talent agency" pitch lives in
            the app (not just on the marketing landing).
@@ -1160,6 +1276,118 @@
         <div class="modal-card gigview-card">
           <button class="modal-close" aria-label="Close" data-close-gigview><i class="fa-solid fa-xmark"></i></button>
           <div id="gigViewBody" class="gigview-body"></div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════
+           ROLE SIGNUP MODAL  —  shared shell, content swaps per role.
+           Each role captures only what's actually needed at signup.
+           ═════════════════════════════════════════════════════════ -->
+      <div id="roleSignupModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="roleSignupTitle">
+        <div class="modal-backdrop" data-close-role></div>
+        <div class="modal-card role-signup-card">
+          <button class="modal-close" aria-label="Close" data-close-role><i class="fa-solid fa-xmark"></i></button>
+          <div id="roleSignupBody"></div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════
+           BRAND VERIFICATION MODAL  —  long-form. Triggered after a
+           brand creates their account. Submits to /api/brand-verification
+           which emails the admin for manual review. Until the admin
+           flips the brand to verified, the account is in 'pending'
+           state and cannot post public gigs.
+           ═════════════════════════════════════════════════════════ -->
+      <div id="brandVerifyModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="brandVerifyTitle">
+        <div class="modal-backdrop" data-close-bv></div>
+        <div class="modal-card brand-verify-card">
+          <button class="modal-close" aria-label="Close" data-close-bv><i class="fa-solid fa-xmark"></i></button>
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ Brand Verification ✦</p>
+            <h3 id="brandVerifyTitle" class="modal-title font-display font-black italic">Prove you're the brand.</h3>
+            <p class="modal-sub">
+              We verify every brand before they can post gigs or send deals to creators. Our team
+              reviews submissions within <strong>1–3 business days</strong> and we'll email you the moment
+              you're cleared.
+            </p>
+          </header>
+          <form id="brandVerifyForm" class="postgig-form">
+            <label class="form-row">
+              <span>Legal entity name<em>*</em></span>
+              <input type="text" id="bvLegalName" required maxlength="120" placeholder="Acme Studios, LLC" />
+            </label>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Registered country<em>*</em></span>
+                <input type="text" id="bvCountry" required maxlength="60" placeholder="United States" />
+              </label>
+              <label class="form-row">
+                <span>Tax ID / EIN<em>*</em></span>
+                <input type="text" id="bvTaxId" required maxlength="40" placeholder="XX-XXXXXXX" />
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Official website<em>*</em></span>
+              <input type="url" id="bvWebsite" required maxlength="240" placeholder="https://yourbrand.com" />
+            </label>
+            <label class="form-row">
+              <span>Business email<em>*</em> <small style="text-transform:none;letter-spacing:0;font-weight:400;color:rgba(245,245,245,0.45)">(must match your website domain)</small></span>
+              <input type="email" id="bvBusinessEmail" required maxlength="160" placeholder="press@yourbrand.com" />
+            </label>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Your full name<em>*</em></span>
+                <input type="text" id="bvContactName" required maxlength="80" placeholder="Jane Doe" />
+              </label>
+              <label class="form-row">
+                <span>Your role<em>*</em></span>
+                <input type="text" id="bvContactTitle" required maxlength="80" placeholder="Head of Talent" />
+              </label>
+            </div>
+            <div class="form-row-grid">
+              <label class="form-row">
+                <span>Year founded</span>
+                <input type="number" id="bvFounded" min="1800" max="2100" placeholder="2019" />
+              </label>
+              <label class="form-row">
+                <span>Industry</span>
+                <select id="bvIndustry">
+                  <option value="">Choose…</option>
+                  <option>Fashion</option>
+                  <option>Beauty</option>
+                  <option>Sports</option>
+                  <option>Music</option>
+                  <option>Entertainment</option>
+                  <option>Tech</option>
+                  <option>Food &amp; Beverage</option>
+                  <option>Luxury</option>
+                  <option>Wellness</option>
+                  <option>Other</option>
+                </select>
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Brand socials</span>
+              <input type="text" id="bvSocials" maxlength="240" placeholder="@yourbrand on IG, TikTok, X — comma-separated" />
+            </label>
+            <label class="form-row">
+              <span>Anything we should know?</span>
+              <textarea id="bvNotes" rows="3" maxlength="800" placeholder="Press kit links, marquee campaigns, references inside the agency, etc."></textarea>
+            </label>
+            <label class="form-row form-row-toggle" style="margin-top: 4px;">
+              <span>Confirm</span>
+              <label class="toggle-inline">
+                <input type="checkbox" id="bvAttest" required />
+                <span>I confirm I am authorised to represent this brand and all information is accurate.</span>
+              </label>
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" data-close-bv>Cancel</button>
+              <button type="submit" class="cta-glow modal-submit">
+                <i class="fa-solid fa-shield-halved"></i><span>Submit for review</span>
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 
