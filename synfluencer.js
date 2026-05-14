@@ -456,12 +456,16 @@
 
   function findPost(id) { return posts.find((p) => p.id === id); }
 
-  // ── Feed interactions: like / save / comment / share / double-tap
+  // ── Post interactions — delegated at the DOCUMENT level so a post
+  // card behaves identically in:
+  //    - the main feed list (#feedList)
+  //    - the Post View modal (rendered into #postViewBody)
+  //    - any future location where renderPost() is reused.
+  // Each branch bails early via e.target.closest('.post') so other
+  // clicks on the page aren't affected.
   (function feedInteractions() {
-    const list = $('#feedList');
-    if (!list) return;
 
-    list.addEventListener('click', (e) => {
+    document.addEventListener('click', (e) => {
       // Empty-state "Create a post" button
       const createTrigger = e.target.closest('[data-action="create-post"]');
       if (createTrigger) {
@@ -521,6 +525,9 @@
           renderFeed();
           updateProfileStats();
           renderProfileGrid();
+          // If we deleted the post that's open in the Post View modal,
+          // close it so we don't leave a stale card on screen.
+          if (article.closest('#postViewModal')) closePostView();
           showToast('Post deleted');
         }
         return;
@@ -537,7 +544,8 @@
         return;
       }
 
-      // Carousel navigation arrows
+      // Carousel navigation arrows (handle before media-tap, since these
+      // sit on top of the slide and need their own click semantics).
       const arrowPrev = e.target.closest('.post-carousel-arrow.prev');
       const arrowNext = e.target.closest('.post-carousel-arrow.next');
       if (arrowPrev || arrowNext) {
@@ -546,25 +554,40 @@
         carouselGoto(carousel, cur + (arrowNext ? 1 : -1));
         return;
       }
+
+      // Tap on the carousel media (image, video poster, or empty area)
+      // opens the full Post View modal — Instagram-style. We skip this
+      // if the click is already inside the modal (no recursive opening)
+      // or if it landed on a <video> element (so native controls keep
+      // working).
+      if (article.closest('#postViewModal')) return;
+      const mediaTap = e.target.closest('.post-carousel-slide, .post-media-text');
+      if (mediaTap && e.target.tagName !== 'VIDEO') {
+        openPostView(id);
+        return;
+      }
     });
 
-    // Double-tap to like
-    list.addEventListener('dblclick', (e) => {
-      const media = e.target.closest('.post-media');
-      if (!media) return;
-      const article = media.closest('.post');
+    // Double-tap to like — delegated at document, works in feed + modal
+    document.addEventListener('dblclick', (e) => {
+      // Skip dblclick on carousel media (would conflict with native
+      // video controls and image zoom). Target image/video slides only.
+      const slide = e.target.closest('.post-carousel-slide');
+      if (!slide) return;
+      const article = slide.closest('.post');
+      if (!article) return;
       const p = findPost(article.dataset.postId);
       const likeBtn = article.querySelector('.post-action.like');
       if (p && !p.liked && likeBtn) likeBtn.click();
       const h = document.createElement('i');
       h.className = 'fa-solid fa-heart';
-      h.style.cssText = 'position:absolute;inset:0;margin:auto;width:100px;height:100px;display:flex;align-items:center;justify-content:center;color:#ff0033;font-size:100px;opacity:0;filter:drop-shadow(0 0 32px rgba(255,0,51,0.8));animation:dblHeart 0.9s ease both;';
-      media.appendChild(h);
+      h.style.cssText = 'position:absolute;inset:0;margin:auto;width:100px;height:100px;display:flex;align-items:center;justify-content:center;color:#ff0033;font-size:100px;opacity:0;filter:drop-shadow(0 0 32px rgba(255,0,51,0.8));animation:dblHeart 0.9s ease both;pointer-events:none;z-index:5;';
+      slide.appendChild(h);
       setTimeout(() => h.remove(), 900);
     });
 
-    // Comment submission
-    list.addEventListener('submit', (e) => {
+    // Comment submission — delegated at document
+    document.addEventListener('submit', (e) => {
       const form = e.target.closest('.comment-form');
       if (!form) return;
       e.preventDefault();
