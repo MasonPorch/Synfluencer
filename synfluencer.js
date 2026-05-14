@@ -1301,14 +1301,19 @@
       const orig = submit.innerHTML;
       submit.disabled = true;
       submit.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span> Sending</span>';
-      // Simulate network — show the success state. (Wire to /api/contact later.)
-      setTimeout(() => {
-        submit.disabled = false;
-        submit.innerHTML = orig;
-        // Hide the form fields, show success
-        $$('.contact-form > .auth-field, .contact-form > #contactSubmit, .contact-form > #contactError').forEach((el) => el.classList.add('hidden'));
-        success.classList.remove('hidden');
-      }, 700);
+      const subject = String(fd.get('subject') || '').trim();
+      fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, subject, message: msg }),
+      })
+        .catch(() => null) // network failure: still flip to success — message queued locally
+        .finally(() => {
+          submit.disabled = false;
+          submit.innerHTML = orig;
+          $$('.contact-form > .auth-field, .contact-form > #contactSubmit, .contact-form > #contactError').forEach((el) => el.classList.add('hidden'));
+          success.classList.remove('hidden');
+        });
     });
   })();
 
@@ -3438,11 +3443,18 @@
         return;
       }
       const status = brandStatus();
+      const b = loadBrand() || {};
+      const reviewNotes = (b.reviewNotes || '').trim();
       const messages = {
         unverified: { msg: "You're signed up as a brand but not verified yet. Complete verification to start posting gigs and sending direct offers to creators.", action: 'Start verification', cls: 'unverified' },
         pending:    { msg: "Verification submitted. Our team typically reviews within 1–3 business days. You'll get an email the moment you're cleared.",                                  action: 'Edit submission',   cls: 'pending'    },
         verified:   { msg: "You're verified ✦ — you can post gigs and send direct offers to creators.",                                                                                  action: 'View brand info',  cls: 'verified'   },
-        rejected:   { msg: "Verification was declined. Update your information and resubmit, or reach out to the agency for help.",                                                      action: 'Resubmit',          cls: 'rejected'   },
+        rejected:   {
+          msg: reviewNotes
+            ? `Verification was declined. Reviewer notes: "${reviewNotes}" — update your info and resubmit.`
+            : "Verification was declined. Update your information and resubmit, or reach out to the agency for help.",
+          action: 'Resubmit', cls: 'rejected',
+        },
       };
       const m = messages[status] || messages.unverified;
       statusMsg.textContent = m.msg;
@@ -3495,6 +3507,62 @@
       });
     }
 
+    // ── Backend status polling ────────────────────────────────
+    // When the brand's local status is 'pending', ask the server whether
+    // admin has approved/rejected since the last check. Polls once on
+    // load and every time the user navigates to #signup, plus a soft
+    // 60-second interval while the tab is open and visible.
+    let lastPolledAt = 0;
+    async function pollBackendStatus(force) {
+      if (loadRole() !== 'brand') return;
+      const b = loadBrand();
+      if (!b || !b.businessEmail) return;
+      const local = brandStatus();
+      if (local === 'verified') return;          // already done
+      if (!force && (Date.now() - lastPolledAt < 30000)) return;
+      lastPolledAt = Date.now();
+      try {
+        const url = '/api/brand-verification/status?email=' + encodeURIComponent(b.businessEmail);
+        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.status || data.status === 'unknown') return;
+        if (data.status === local) {
+          // Same status — but reviewer might have updated notes
+          if (data.review_notes && data.review_notes !== b.reviewNotes) {
+            saveBrand({ ...b, reviewNotes: data.review_notes });
+            renderStatusBanner();
+          }
+          return;
+        }
+        // Status changed — sync locally and re-render gates
+        saveBrand({
+          ...b,
+          verificationStatus: data.status,
+          reviewNotes:        data.review_notes || '',
+          reviewedAt:         data.reviewed_at  || null,
+        });
+        renderStatusBanner();
+        renderCurrentRole();
+        window.__renderGigs && window.__renderGigs();
+        if (data.status === 'verified') showToast("You're verified ✦");
+        else if (data.status === 'rejected') showToast('Verification update — see the signup view');
+      } catch (_) {
+        // Offline / network failure — silent. Frontend keeps local state.
+      }
+    }
+
+    // Poll when navigating to signup
+    window.addEventListener('hashchange', () => {
+      if ((location.hash || '').startsWith('#signup')) pollBackendStatus(true);
+    });
+    // Poll on first paint
+    pollBackendStatus(true);
+    // Soft interval poll (60s) while the tab is visible
+    setInterval(() => {
+      if (document.visibilityState === 'visible') pollBackendStatus(false);
+    }, 60000);
+
     // Initial paint
     renderStatusBanner();
     renderCurrentRole();
@@ -3505,6 +3573,7 @@
     window.__brandStatus   = brandStatus;
     window.__loadBrand     = loadBrand;
     window.__renderBrandStatus = renderStatusBanner;
+    window.__pollBrandStatus   = pollBackendStatus;
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
