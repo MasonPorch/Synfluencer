@@ -594,7 +594,8 @@
     const ring   = $('#loaderRing');
     const fill   = $('#loaderFill');
     if (!loader) return;
-    const DURATION_MS = 2500;
+    // Spec asks for 4.5–5s — 4800ms feels cinematic without testing patience.
+    const DURATION_MS = 4800;
     const FADE_OUT_MS = 900;
     const RING_LEN    = 1036.726;
     const started = performance.now();
@@ -868,6 +869,43 @@
     if (p.reposted) {
       node.querySelector('.post-action.repost').classList.add('reposted');
     }
+    // Boost button only visible on the user's own posts (all posts are
+    // "own" right now since we don't render others' yet, but this is
+    // future-proof). If already boosted, show "Boosted" pill instead.
+    const boostBtn = node.querySelector('.post-action.boost');
+    if (boostBtn) {
+      boostBtn.classList.remove('hidden');
+      if (p.boosted) {
+        boostBtn.classList.add('boosted');
+        boostBtn.setAttribute('aria-label', 'Boosted — adjust');
+      }
+    }
+    // "Boosted ✦" badge in the header area when active
+    if (p.boosted) {
+      const headerRight = node.querySelector('.post-header > div:last-child') || node.querySelector('.post-more')?.parentNode;
+      // Add a small badge next to time if not already there
+      let badge = node.querySelector('.post-boost-badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'post-boost-badge';
+        badge.innerHTML = '<i class="fa-solid fa-rocket"></i> Boosted';
+        const time = node.querySelector('.post-time');
+        time && time.parentNode.insertBefore(badge, time);
+      }
+    }
+
+    // Repost-with-comment ribbon — shown when the user quote-reposted.
+    // Sits between the header and the media so the user's take reads first.
+    if (p.reposted && p.repostComment) {
+      let ribbon = node.querySelector('.post-repost-ribbon');
+      if (!ribbon) {
+        ribbon = document.createElement('div');
+        ribbon.className = 'post-repost-ribbon';
+        const carousel = node.querySelector('.post-carousel');
+        carousel && carousel.parentNode.insertBefore(ribbon, carousel);
+      }
+      ribbon.innerHTML = `<i class="fa-solid fa-retweet"></i> <span>${escapeHtml(p.repostComment)}</span>`;
+    }
 
     node.querySelector('.post-caption-name').textContent = profileName();
     node.querySelector('.post-caption-text').textContent = media.length ? (' ' + (p.text || '')) : '';
@@ -1062,10 +1100,7 @@
       }
       const saveBtn = e.target.closest('.post-action.save');
       if (saveBtn) {
-        p.saved = !p.saved;
-        saveBtn.classList.toggle('saved', p.saved);
-        saveBtn.querySelector('i').className = p.saved ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark';
-        savePosts(posts);
+        openCollectionPicker(p.id);
         return;
       }
       const commentBtn = e.target.closest('.post-action.comment');
@@ -1103,12 +1138,19 @@
 
       const repostBtn = e.target.closest('.post-action.repost');
       if (repostBtn) {
-        p.reposted = !p.reposted;
-        p.reposts  = Math.max(0, (p.reposts || 0) + (p.reposted ? 1 : -1));
-        repostBtn.classList.toggle('reposted', p.reposted);
-        repostBtn.querySelector('.num').textContent = fmtCount(p.reposts);
-        savePosts(posts);
-        showToast(p.reposted ? 'Reposted' : 'Repost removed');
+        if (p.reposted) {
+          // Already reposted → toggle off, clear any comment
+          p.reposted = false;
+          p.reposts  = Math.max(0, (p.reposts || 0) - 1);
+          p.repostComment = '';
+          repostBtn.classList.remove('reposted');
+          repostBtn.querySelector('.num').textContent = fmtCount(p.reposts);
+          savePosts(posts);
+          showToast('Repost removed');
+          return;
+        }
+        // Not yet reposted → open the quote-comment modal
+        openRepostModal(p.id);
         return;
       }
 
@@ -4928,6 +4970,412 @@
   // Initial paint after the rest of the init runs
   setTimeout(renderBadges, 300);
   window.__renderBadges = renderBadges;
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ REPOST-WITH-COMMENT  +  BOOST  +  COLLECTIONS  +  THEME       ║
+  // ║                                                                ║
+  // ║ All the premium feature additions to the post-interaction     ║
+  // ║ layer. Wires modals, persists choices, and re-renders          ║
+  // ║ relevant UI surfaces.                                          ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const COLLECTIONS_KEY = 'synfluencer:collections';
+  const THEME_KEY       = 'synfluencer:theme';
+  const DEFAULT_COLLECTION_ID = 'col_saved';
+
+  function loadCollections() {
+    try { return JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]'); }
+    catch (_) { return []; }
+  }
+  function saveCollections(list) {
+    try { localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(list)); } catch (_) {}
+  }
+  function ensureDefaultCollection() {
+    const list = loadCollections();
+    if (list.length) return list;
+    const seed = [{ id: DEFAULT_COLLECTION_ID, name: 'Saved', postIds: [], createdAt: Date.now() }];
+    saveCollections(seed);
+    return seed;
+  }
+  function postInAnyCollection(postId) {
+    return loadCollections().some((c) => (c.postIds || []).includes(postId));
+  }
+
+  // ── Repost-with-comment modal ──────────────────────────────
+  let activeRepostPostId = null;
+  function openRepostModal(postId) {
+    activeRepostPostId = postId;
+    const modal = $('#repostModal');
+    if (!modal) return;
+    const ta = $('#repostComment');
+    if (ta) ta.value = '';
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => ta?.focus(), 50);
+  }
+  function closeRepostModal() {
+    activeRepostPostId = null;
+    const modal = $('#repostModal');
+    modal?.classList.remove('open');
+    modal?.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  function commitRepost(comment) {
+    const id = activeRepostPostId;
+    if (id == null) return;
+    const p = posts.find((x) => x.id === id);
+    if (!p) { closeRepostModal(); return; }
+    p.reposted = true;
+    p.reposts  = (p.reposts || 0) + 1;
+    p.repostComment = (comment || '').trim();
+    p.repostedAt   = Date.now();
+    savePosts(posts);
+    renderFeed();
+    renderProfileGrid();
+    closeRepostModal();
+    showToast(p.repostComment ? 'Quote-reposted ✦' : 'Reposted');
+  }
+  $('#repostForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    commitRepost($('#repostComment').value);
+  });
+  $('#repostPlain')?.addEventListener('click', () => commitRepost(''));
+  $$('[data-close-repost]').forEach((el) => el.addEventListener('click', closeRepostModal));
+
+  // ── Boost / Promote modal ──────────────────────────────────
+  let activeBoostPostId = null;
+  function openBoostModal(postId) {
+    activeBoostPostId = postId;
+    const modal = $('#boostModal');
+    if (!modal) return;
+    const p = posts.find((x) => x.id === postId);
+    // Pre-fill if previously boosted
+    $('#boostBudget').value   = (p && p.boostBudget)   || 25;
+    $('#boostDuration').value = (p && p.boostDuration) || 7;
+    $('#boostAudience').value = (p && p.boostAudience) || 'auto';
+    updateBoostProjection();
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeBoostModal() {
+    activeBoostPostId = null;
+    const modal = $('#boostModal');
+    modal?.classList.remove('open');
+    modal?.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  function updateBoostProjection() {
+    const budget   = Number($('#boostBudget')?.value || 25);
+    const duration = Number($('#boostDuration')?.value || 7);
+    const audience = $('#boostAudience')?.value || 'auto';
+    // Simple believable projection: reach = budget * duration * audience_multiplier
+    const mult = { auto: 320, followers: 260, lookalike: 410, creator: 380, brand: 500 }[audience] || 320;
+    const reach = budget * duration * mult;
+    const impressions = Math.round(reach * 1.6);
+    const total = budget * duration;
+    const fmt = (n) => '$' + Number(n).toLocaleString('en-US');
+    const num = (n) => Number(n).toLocaleString('en-US');
+    $('#boostBudgetLabel') && ($('#boostBudgetLabel').textContent = fmt(budget));
+    $('#boostReachNum')        && ($('#boostReachNum').textContent       = num(Math.round(reach * 0.75)) + ' – ' + num(Math.round(reach * 1.25)));
+    $('#boostImpressionsNum')  && ($('#boostImpressionsNum').textContent = num(impressions));
+    $('#boostTotalNum')        && ($('#boostTotalNum').textContent       = fmt(total));
+  }
+  ['#boostBudget', '#boostDuration', '#boostAudience'].forEach((s) => $(s)?.addEventListener('input', updateBoostProjection));
+  $('#boostForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = activeBoostPostId;
+    if (id == null) return;
+    const p = posts.find((x) => x.id === id);
+    if (!p) { closeBoostModal(); return; }
+    const budget   = Number($('#boostBudget').value);
+    const duration = Number($('#boostDuration').value);
+    p.boosted       = true;
+    p.boostBudget   = budget;
+    p.boostDuration = duration;
+    p.boostAudience = $('#boostAudience').value;
+    p.boostUntil    = Date.now() + duration * 24 * 60 * 60 * 1000;
+    savePosts(posts);
+    renderFeed();
+    closeBoostModal();
+    showToast('Post boosted ✦');
+  });
+  $$('[data-close-boost]').forEach((el) => el.addEventListener('click', closeBoostModal));
+
+  // Wire the boost action button on post cards (delegation, since cards re-render)
+  document.addEventListener('click', (e) => {
+    const boostBtn = e.target.closest('.post-action.boost');
+    if (!boostBtn) return;
+    const article = boostBtn.closest('.post-card, article');
+    const id = Number(article?.dataset.postId);
+    if (!Number.isFinite(id)) return;
+    if (!activeAccount()) { openAuth('login'); return; }
+    openBoostModal(id);
+  });
+
+  // ── Collection picker modal ────────────────────────────────
+  let activeCollectionPickerPostId = null;
+  function openCollectionPicker(postId) {
+    activeCollectionPickerPostId = postId;
+    ensureDefaultCollection();
+    renderCollectionPickerList();
+    const modal = $('#collectionPickerModal');
+    if (!modal) return;
+    $('#newCollectionName') && ($('#newCollectionName').value = '');
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeCollectionPicker() {
+    activeCollectionPickerPostId = null;
+    const modal = $('#collectionPickerModal');
+    modal?.classList.remove('open');
+    modal?.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  function renderCollectionPickerList() {
+    const host = $('#collectionPickerList');
+    if (!host) return;
+    const list = loadCollections();
+    host.innerHTML = '';
+    list.forEach((c) => {
+      const inIt = (c.postIds || []).includes(activeCollectionPickerPostId);
+      const li = document.createElement('li');
+      li.className = 'collection-picker-item' + (inIt ? ' active' : '');
+      li.innerHTML = `
+        <span class="collection-picker-icon"><i class="fa-${inIt ? 'solid' : 'regular'} fa-bookmark"></i></span>
+        <span class="collection-picker-meta">
+          <strong>${escapeHtml(c.name)}</strong>
+          <span>${(c.postIds || []).length} saved</span>
+        </span>
+        ${inIt ? '<i class="fa-solid fa-check" style="color:#22c55e;"></i>' : ''}
+      `;
+      li.addEventListener('click', () => toggleSaveToCollection(c.id));
+      host.appendChild(li);
+    });
+  }
+  function toggleSaveToCollection(collectionId) {
+    const postId = activeCollectionPickerPostId;
+    if (postId == null) return;
+    const list = loadCollections();
+    const c = list.find((x) => x.id === collectionId);
+    if (!c) return;
+    const ids = c.postIds || (c.postIds = []);
+    const idx = ids.indexOf(postId);
+    if (idx >= 0) ids.splice(idx, 1);
+    else          ids.unshift(postId);
+    saveCollections(list);
+    // Update p.saved flag = is in ANY collection
+    const p = posts.find((x) => x.id === postId);
+    if (p) {
+      p.saved = postInAnyCollection(postId);
+      savePosts(posts);
+      renderFeed();
+    }
+    renderCollectionPickerList();
+    renderCollectionsGrid();
+  }
+  $('#confirmNewCollection')?.addEventListener('click', () => {
+    const name = ($('#newCollectionName').value || '').trim();
+    if (!name) { showToast('Name required'); return; }
+    const list = loadCollections();
+    if (list.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      showToast('Board with that name exists');
+      return;
+    }
+    const id = 'col_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+    list.unshift({ id, name, postIds: [], createdAt: Date.now() });
+    saveCollections(list);
+    $('#newCollectionName').value = '';
+    if (activeCollectionPickerPostId != null) toggleSaveToCollection(id);
+    else renderCollectionPickerList();
+    showToast('Board created');
+  });
+  $('#unsavePostBtn')?.addEventListener('click', () => {
+    const postId = activeCollectionPickerPostId;
+    if (postId == null) return;
+    const list = loadCollections();
+    list.forEach((c) => { c.postIds = (c.postIds || []).filter((id) => id !== postId); });
+    saveCollections(list);
+    const p = posts.find((x) => x.id === postId);
+    if (p) {
+      p.saved = false;
+      savePosts(posts);
+      renderFeed();
+    }
+    renderCollectionsGrid();
+    closeCollectionPicker();
+    showToast('Removed from all boards');
+  });
+  $$('[data-close-collection]').forEach((el) => el.addEventListener('click', closeCollectionPicker));
+
+  // ── Profile Collections tab ────────────────────────────────
+  function renderCollectionsGrid() {
+    const grid = $('#collectionsGrid');
+    const empty= $('#collectionsEmpty');
+    const detail = $('#collectionDetail');
+    if (!grid) return;
+    // If a collection-detail is open, leave it
+    if (detail && !detail.classList.contains('hidden')) return;
+    const list = loadCollections();
+    grid.innerHTML = '';
+    if (!list.length) {
+      empty?.classList.remove('hidden');
+      return;
+    }
+    empty?.classList.add('hidden');
+    list.forEach((c) => {
+      const cover = (c.postIds || [])
+        .map((pid) => posts.find((p) => p.id === pid))
+        .filter(Boolean)
+        .slice(0, 4);
+      const card = document.createElement('button');
+      card.className = 'collection-card';
+      card.dataset.collectionId = c.id;
+      card.innerHTML = `
+        <div class="collection-card-cover">
+          ${cover.length ? cover.map((p) => {
+            const m = (p.media || [])[0];
+            if (m && m.type === 'image') return `<span class="collection-cover-tile" style="background-image:url('${m.src}')"></span>`;
+            if (m && m.type === 'video') return `<span class="collection-cover-tile"><video src="${m.src}" muted playsinline></video></span>`;
+            return `<span class="collection-cover-tile collection-cover-text">${escapeHtml((p.text || '').slice(0, 60))}</span>`;
+          }).join('') : '<span class="collection-cover-empty"><i class="fa-regular fa-bookmark"></i></span>'}
+        </div>
+        <div class="collection-card-meta">
+          <strong>${escapeHtml(c.name)}</strong>
+          <span>${(c.postIds || []).length} item${(c.postIds || []).length === 1 ? '' : 's'}</span>
+        </div>
+        ${c.id !== DEFAULT_COLLECTION_ID
+          ? `<button class="collection-card-delete" data-delete-collection="${c.id}" aria-label="Delete board"><i class="fa-solid fa-trash"></i></button>`
+          : ''}
+      `;
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-delete-collection]')) return;
+        openCollectionDetail(c.id);
+      });
+      grid.appendChild(card);
+    });
+  }
+  function openCollectionDetail(id) {
+    const list = loadCollections();
+    const c = list.find((x) => x.id === id);
+    if (!c) return;
+    $('#collectionsGrid')?.classList.add('hidden');
+    $('#collectionsEmpty')?.classList.add('hidden');
+    $('.collections-toolbar')?.classList.add('hidden');
+    const detail = $('#collectionDetail');
+    detail?.classList.remove('hidden');
+    $('#collectionDetailTitle') && ($('#collectionDetailTitle').textContent = c.name);
+    const grid = $('#collectionDetailGrid');
+    const empty= $('#collectionDetailEmpty');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const items = (c.postIds || [])
+      .map((pid) => posts.find((p) => p.id === pid))
+      .filter(Boolean);
+    if (!items.length) {
+      empty?.classList.remove('hidden');
+      return;
+    }
+    empty?.classList.add('hidden');
+    items.forEach((p) => {
+      const m = (p.media || [])[0];
+      const tile = document.createElement('div');
+      tile.className = 'profile-grid-tile';
+      tile.dataset.postId = p.id;
+      if (m && m.type === 'image') tile.innerHTML = `<img src="${m.src}" alt="" loading="lazy" />`;
+      else if (m && m.type === 'video') tile.innerHTML = `<video src="${m.src}" muted playsinline></video><span class="profile-grid-video-mark"><i class="fa-solid fa-play"></i></span>`;
+      else tile.innerHTML = `<div class="profile-grid-text">${escapeHtml((p.text || '').slice(0, 120))}</div>`;
+      tile.addEventListener('click', () => {
+        if (typeof openPostView === 'function') openPostView(p.id);
+      });
+      grid.appendChild(tile);
+    });
+  }
+  function closeCollectionDetail() {
+    $('#collectionDetail')?.classList.add('hidden');
+    $('#collectionsGrid')?.classList.remove('hidden');
+    $('.collections-toolbar')?.classList.remove('hidden');
+    renderCollectionsGrid();
+  }
+  $('#backToCollections')?.addEventListener('click', closeCollectionDetail);
+  $('#collectionsGrid')?.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delete-collection]');
+    if (!del) return;
+    e.stopPropagation();
+    if (!confirm('Delete this board?')) return;
+    const id = del.dataset.deleteCollection;
+    const list = loadCollections().filter((c) => c.id !== id);
+    saveCollections(list);
+    // Recompute saved flags
+    posts.forEach((p) => { p.saved = postInAnyCollection(p.id); });
+    savePosts(posts);
+    renderCollectionsGrid();
+    renderFeed();
+    showToast('Board deleted');
+  });
+  $('#newCollectionBtn')?.addEventListener('click', () => {
+    const name = prompt('Name your new board');
+    if (!name) return;
+    const list = loadCollections();
+    if (list.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      showToast('Board with that name exists'); return;
+    }
+    list.unshift({
+      id: 'col_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36),
+      name: name.trim(),
+      postIds: [],
+      createdAt: Date.now(),
+    });
+    saveCollections(list);
+    renderCollectionsGrid();
+    showToast('Board created');
+  });
+
+  // Wire the Collections profile tab — render its grid when switched in.
+  $$('.profile-tab').forEach((tab) => tab.addEventListener('click', () => {
+    if (tab.dataset.profileTab === 'collections') {
+      ensureDefaultCollection();
+      closeCollectionDetail();
+      renderCollectionsGrid();
+    }
+  }));
+
+  // Migrate: any post with .saved=true but not in a collection → add to default
+  (function migrateSaved() {
+    ensureDefaultCollection();
+    const list = loadCollections();
+    const def = list.find((c) => c.id === DEFAULT_COLLECTION_ID);
+    if (!def) return;
+    let dirty = false;
+    posts.forEach((p) => {
+      if (p.saved && !postInAnyCollection(p.id)) {
+        def.postIds.unshift(p.id);
+        dirty = true;
+      }
+    });
+    if (dirty) saveCollections(list);
+  })();
+
+  // ── Theme toggle ──────────────────────────────────────────
+  function applyTheme(t) {
+    const theme = t === 'light' ? 'light' : 'dark';
+    document.body.classList.toggle('theme-light', theme === 'light');
+    document.body.classList.toggle('theme-dark',  theme === 'dark');
+    try { localStorage.setItem(THEME_KEY, theme); } catch (_) {}
+    $('#themeDarkBtn')?.classList.toggle('active', theme === 'dark');
+    $('#themeLightBtn')?.classList.toggle('active', theme === 'light');
+    const hint = $('#themeHintLabel');
+    if (hint) hint.textContent = theme === 'light'
+      ? 'Light — best for daylight reads. Some accents stay tuned for dark.'
+      : 'Dark (default). Synfluencers is designed for dark.';
+  }
+  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+  $$('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => applyTheme(b.dataset.themePick)));
+
+  // Expose for cross-module use
+  window.__openCollectionPicker = openCollectionPicker;
+  window.__renderCollectionsGrid = renderCollectionsGrid;
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
