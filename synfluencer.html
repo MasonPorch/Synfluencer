@@ -598,6 +598,7 @@
                   <button class="post-action comment" aria-label="Comments"><i class="fa-regular fa-comment"></i><span class="num"></span></button>
                   <button class="post-action repost" aria-label="Repost"><i class="fa-solid fa-retweet"></i><span class="num"></span></button>
                   <button class="post-action share" aria-label="Share"><i class="fa-regular fa-paper-plane"></i></button>
+                  <button class="post-action boost hidden" aria-label="Boost / Promote"><i class="fa-solid fa-rocket"></i></button>
                   <button class="post-action save ml-auto" aria-label="Save"><i class="fa-regular fa-bookmark"></i></button>
                 </div>
                 <div class="post-caption">
@@ -724,6 +725,7 @@
             <button class="profile-tab" data-profile-tab="replies">Replies</button>
             <button class="profile-tab" data-profile-tab="media">Media</button>
             <button class="profile-tab" data-profile-tab="liked">Liked</button>
+            <button class="profile-tab" data-profile-tab="collections">Collections</button>
           </nav>
 
           <div id="profilePosts" class="profile-pane active">
@@ -741,6 +743,25 @@
           <div id="profileLiked" class="profile-pane">
             <div id="profileLikedGrid" class="profile-grid"></div>
             <div id="profileLikedEmpty" class="profile-empty hidden">Liked posts will show up here.</div>
+          </div>
+          <div id="profileCollections" class="profile-pane">
+            <div class="collections-toolbar">
+              <p class="collections-toolbar-label">Your saved boards</p>
+              <button id="newCollectionBtn" class="cta-glow collections-new-btn">
+                <i class="fa-solid fa-plus"></i><span>New collection</span>
+              </button>
+            </div>
+            <div id="collectionsGrid" class="collections-grid"></div>
+            <div id="collectionsEmpty" class="profile-empty hidden">No collections yet. Save a post and pick a board.</div>
+            <!-- When a board is opened, its post list takes over this slot -->
+            <div id="collectionDetail" class="hidden">
+              <button id="backToCollections" class="collections-back">
+                <i class="fa-solid fa-arrow-left"></i><span>All collections</span>
+              </button>
+              <h3 id="collectionDetailTitle" class="collections-detail-title">—</h3>
+              <div id="collectionDetailGrid" class="profile-grid"></div>
+              <div id="collectionDetailEmpty" class="profile-empty hidden">Nothing in this board yet.</div>
+            </div>
           </div>
         </div>
       </section>
@@ -1594,6 +1615,20 @@
             </section>
 
             <section class="settings-card">
+              <h3>Appearance</h3>
+              <label class="settings-toggle">
+                <span>
+                  <strong>Theme</strong>
+                  <p id="themeHintLabel">Dark (default). Synfluencers is designed for dark.</p>
+                </span>
+                <div class="theme-switch" role="group" aria-label="Theme">
+                  <button type="button" data-theme-pick="dark"  id="themeDarkBtn"  class="theme-switch-btn active"><i class="fa-solid fa-moon"></i>Dark</button>
+                  <button type="button" data-theme-pick="light" id="themeLightBtn" class="theme-switch-btn"><i class="fa-solid fa-sun"></i>Light</button>
+                </div>
+              </label>
+            </section>
+
+            <section class="settings-card">
               <h3>Identity</h3>
               <div class="settings-row">
                 <div>
@@ -2164,6 +2199,130 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         REPOST-WITH-COMMENT MODAL
+         Lets the user add an optional caption when reposting. Empty
+         caption = plain repost. Caption visible on the reposted card.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="repostModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="repostTitle">
+      <div class="modal-backdrop" data-close-repost></div>
+      <div class="modal-card repost-card">
+        <button class="modal-close" aria-label="Close" data-close-repost><i class="fa-solid fa-xmark"></i></button>
+        <header class="modal-head">
+          <p class="modal-eyebrow">✦ Repost ✦</p>
+          <h3 id="repostTitle" class="modal-title font-display font-black italic">Add a comment?</h3>
+          <p class="modal-sub">Quote-repost with your take on top, or skip to plain repost.</p>
+        </header>
+        <form id="repostForm" class="postgig-form">
+          <label class="form-row">
+            <span>Your comment (optional)</span>
+            <textarea id="repostComment" rows="3" maxlength="500" placeholder="Add a caption…"></textarea>
+          </label>
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" id="repostPlain">Repost without comment</button>
+            <button type="submit" class="cta-glow modal-submit">
+              <i class="fa-solid fa-retweet"></i><span>Quote repost</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         BOOST / PROMOTE MODAL
+         Mock ad-buy flow. Slider sets budget, dropdown picks duration.
+         Reach numbers are calculated client-side as a believable mock.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="boostModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="boostTitle">
+      <div class="modal-backdrop" data-close-boost></div>
+      <div class="modal-card boost-card">
+        <button class="modal-close" aria-label="Close" data-close-boost><i class="fa-solid fa-xmark"></i></button>
+        <header class="modal-head">
+          <p class="modal-eyebrow">✦ Boost · Promote ✦</p>
+          <h3 id="boostTitle" class="modal-title font-display font-black italic">Get this in front of more eyes.</h3>
+          <p class="modal-sub">Set a budget and duration. We surface this post to your target audience.</p>
+        </header>
+        <form id="boostForm" class="postgig-form">
+          <label class="form-row">
+            <span>Daily budget <small id="boostBudgetLabel" style="float:right;color:#ff5570;font-weight:600;">$25</small></span>
+            <input type="range" id="boostBudget" min="5" max="500" step="5" value="25" class="boost-slider" />
+          </label>
+          <div class="form-row-grid">
+            <label class="form-row">
+              <span>Duration</span>
+              <select id="boostDuration">
+                <option value="1">1 day</option>
+                <option value="3">3 days</option>
+                <option value="7" selected>7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days</option>
+              </select>
+            </label>
+            <label class="form-row">
+              <span>Audience</span>
+              <select id="boostAudience">
+                <option value="auto">Smart audience (auto)</option>
+                <option value="followers">My followers</option>
+                <option value="lookalike">Lookalike of my followers</option>
+                <option value="creator">Creator hubs</option>
+                <option value="brand">Brand & agency feeds</option>
+              </select>
+            </label>
+          </div>
+          <div class="boost-projection">
+            <div>
+              <span class="boost-projection-label">Estimated reach</span>
+              <span class="boost-projection-num" id="boostReachNum">—</span>
+            </div>
+            <div>
+              <span class="boost-projection-label">Estimated impressions</span>
+              <span class="boost-projection-num" id="boostImpressionsNum">—</span>
+            </div>
+            <div>
+              <span class="boost-projection-label">Total spend</span>
+              <span class="boost-projection-num" id="boostTotalNum">—</span>
+            </div>
+          </div>
+          <p class="boost-disclaimer">
+            Mock promotion only on this device — no live ads run until billing is connected in
+            <a href="#settings" data-nav="settings" data-close-boost>Settings</a>.
+          </p>
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" data-close-boost>Cancel</button>
+            <button type="submit" class="cta-glow modal-submit">
+              <i class="fa-solid fa-rocket"></i><span>Boost post</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         SAVE-TO-COLLECTION MODAL
+         Picker that opens when the user taps Save. Pre-selects the
+         user's last-used collection. Inline "new collection" input.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="collectionPickerModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="collectionPickerTitle">
+      <div class="modal-backdrop" data-close-collection></div>
+      <div class="modal-card collection-picker-card">
+        <button class="modal-close" aria-label="Close" data-close-collection><i class="fa-solid fa-xmark"></i></button>
+        <header class="modal-head">
+          <p class="modal-eyebrow">✦ Save to ✦</p>
+          <h3 id="collectionPickerTitle" class="modal-title font-display font-black italic">Pick a board.</h3>
+        </header>
+        <ul id="collectionPickerList" class="collection-picker-list" role="listbox"></ul>
+        <div class="collection-new-row">
+          <input type="text" id="newCollectionName" maxlength="60" placeholder="+ New board name…" />
+          <button type="button" id="confirmNewCollection" class="cta-glow modal-submit" style="padding:11px 18px;">
+            <i class="fa-solid fa-plus"></i><span>Create</span>
+          </button>
+        </div>
+        <div class="modal-actions" style="border-top:0;padding-top:6px;">
+          <button type="button" class="modal-cancel" id="unsavePostBtn">Remove from saved</button>
+        </div>
       </div>
     </div>
 
