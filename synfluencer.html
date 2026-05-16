@@ -579,7 +579,27 @@
                 </span>
                 <span class="story-name">Your story</span>
               </button>
+              <!-- Hidden picker — opened programmatically by addStoryBtn -->
+              <input type="file" id="storyFileInput" accept="image/*,video/*" capture="environment" class="hidden" />
               <!-- More <button class="story"> nodes rendered by JS -->
+            </div>
+
+            <!-- ── Story viewer (auto-advance, tap to skip) ── -->
+            <div id="storyViewerModal" class="modal-shell hidden" role="dialog" aria-modal="true">
+              <div class="modal-backdrop" data-close-storyview></div>
+              <div class="story-viewer-card">
+                <button class="modal-close" aria-label="Close" data-close-storyview><i class="fa-solid fa-xmark"></i></button>
+                <div class="story-viewer-progress" id="storyViewerProgress"></div>
+                <header class="story-viewer-head">
+                  <span class="story-viewer-avatar" id="storyViewerAvatar"></span>
+                  <span class="story-viewer-name" id="storyViewerName">—</span>
+                  <span class="story-viewer-time" id="storyViewerTime">—</span>
+                </header>
+                <div class="story-viewer-media" id="storyViewerMedia"></div>
+                <button class="story-viewer-prev" data-story-nav="prev" aria-label="Previous"></button>
+                <button class="story-viewer-next" data-story-nav="next" aria-label="Next"></button>
+                <button class="story-viewer-delete hidden" id="storyDeleteBtn" aria-label="Delete this story"><i class="fa-solid fa-trash"></i></button>
+              </div>
             </div>
 
             <!-- Filter pills -->
@@ -887,6 +907,12 @@
             <p class="view-lede">
               Press, partnerships, founders cohort questions, brand intake. Drop us a line.
             </p>
+            <div class="contact-socials">
+              <a href="https://www.instagram.com/synfluencers/" target="_blank" rel="noopener" class="contact-social">
+                <i class="fa-brands fa-instagram"></i>
+                <span>@synfluencers</span>
+              </a>
+            </div>
           </header>
 
           <div class="contact-grid">

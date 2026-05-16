@@ -241,6 +241,135 @@
   box-shadow: 0 0 24px rgba(255, 0, 136, 0.3), 0 8px 22px -8px rgba(255, 0, 51, 0.5) !important;
 }
 
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ STORY VIEWER (Instagram-style auto-advancing fullscreen)          ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.story-viewer-card {
+  position: relative;
+  width: 100%; max-width: 460px;
+  aspect-ratio: 9 / 16;
+  max-height: 95vh;
+  background: #050505;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 0, 136, 0.3);
+  box-shadow: 0 30px 90px -20px rgba(255, 0, 136, 0.5);
+}
+.story-viewer-progress {
+  position: absolute; top: 10px; left: 12px; right: 12px;
+  display: flex; gap: 4px;
+  z-index: 5;
+}
+.story-progress-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.story-progress-seg.done { background: rgba(255, 255, 255, 0.85); }
+.story-progress-seg.active {
+  background: rgba(255, 255, 255, 0.25);
+  position: relative;
+}
+.story-progress-seg.active::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, #ff0033, #ff0088);
+  animation: storyProgress 5s linear forwards;
+  transform-origin: left;
+}
+@keyframes storyProgress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.story-viewer-head {
+  position: absolute; top: 28px; left: 16px; right: 60px;
+  display: flex; align-items: center; gap: 10px;
+  z-index: 5;
+}
+.story-viewer-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff0033, #ff0088);
+  background-size: cover; background-position: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: white;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+}
+.story-viewer-name {
+  font-size: 13px; font-weight: 600; color: white;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.story-viewer-time {
+  font-size: 11px; color: rgba(255, 255, 255, 0.65);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.story-viewer-media {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #000;
+}
+.story-viewer-media img,
+.story-viewer-media video {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.story-viewer-prev,
+.story-viewer-next {
+  position: absolute; top: 80px; bottom: 80px; width: 35%;
+  background: transparent; z-index: 4;
+  cursor: pointer;
+}
+.story-viewer-prev { left: 0; }
+.story-viewer-next { right: 0; }
+.story-viewer-delete {
+  position: absolute; bottom: 18px; right: 18px;
+  width: 40px; height: 40px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ff5050;
+  display: inline-flex; align-items: center; justify-content: center;
+  z-index: 5;
+  transition: background 0.2s, color 0.2s;
+}
+.story-viewer-delete.hidden { display: none; }
+.story-viewer-delete:hover { background: rgba(255, 80, 80, 0.2); }
+.story-viewer-card .modal-close {
+  position: absolute; top: 28px; right: 14px;
+  z-index: 6;
+  background: rgba(0, 0, 0, 0.5);
+  color: white;
+}
+.story-mine-has .story-ring-mine {
+  background: conic-gradient(from 0deg, #ff0033, #ff0066, #ff0088, #ff5cb8, #ff0066, #ff0033) !important;
+}
+
+/* ── Contact: Instagram social link ── */
+.contact-socials {
+  margin-top: 20px;
+  display: flex; gap: 10px; justify-content: center;
+}
+.contact-social {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.1), rgba(255, 0, 136, 0.15));
+  border: 1px solid rgba(255, 0, 136, 0.4);
+  color: #ff5cb8;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  text-decoration: none;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.contact-social:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 0, 136, 0.8);
+  box-shadow: 0 0 24px rgba(255, 0, 136, 0.35);
+  color: #ff8ac7;
+}
+.contact-social i { font-size: 18px; }
+
 /* Global red→pink gradient text for every .text-blood accent across
    the SPA. !important because Tailwind CDN injects its own
    .text-blood { color: #ff0033 } AFTER our stylesheet loads, and
