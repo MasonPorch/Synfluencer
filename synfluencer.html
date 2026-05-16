@@ -61,11 +61,34 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Synfluencers" />
 
-    <!-- Register the service worker (PWA / offline / installable) -->
+    <!-- Register the service worker (PWA / offline / installable).
+         When a new SW takes control mid-session, force a one-time reload
+         so the user sees the freshly-deployed CSS / JS immediately
+         instead of waiting until their next manual refresh. -->
     <script>
       if ('serviceWorker' in navigator) {
+        let didReload = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (didReload) return;
+          didReload = true;
+          location.reload();
+        });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+          navigator.serviceWorker.register('/service-worker.js').then((reg) => {
+            // If a new SW is already waiting at page-load (i.e. user
+            // had a stale install), tell it to skip the waiting phase
+            // so it activates immediately.
+            if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+            reg.addEventListener('updatefound', () => {
+              const sw = reg.installing;
+              if (!sw) return;
+              sw.addEventListener('statechange', () => {
+                if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                  sw.postMessage('SKIP_WAITING');
+                }
+              });
+            });
+          }).catch(() => {});
         });
       }
     </script>
