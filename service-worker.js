@@ -9,7 +9,7 @@
  *
  *   Bump CACHE_VERSION when shipping breaking changes.
  */
-const CACHE_VERSION = 'syn-v11';
+const CACHE_VERSION = 'syn-v12';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
