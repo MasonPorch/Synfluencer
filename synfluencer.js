@@ -157,11 +157,72 @@
       try { renderAuthState && renderAuthState(); } catch (_) {}
     }
   });
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ PER-ACCOUNT STORAGE ISOLATION                                   ║
+  // ║                                                                  ║
+  // ║ Every per-account-able key (posts, threads, links, notifs,     ║
+  // ║ collections, role, brand, settings, ...) gets transparently     ║
+  // ║ redirected to synfluencer:acc:<accountId>:<key>. Existing       ║
+  // ║ modules read/write via the original key names — they never     ║
+  // ║ see the rewrite — but each account ends up with its own bucket. ║
+  // ║                                                                  ║
+  // ║ Account switching is just session-mutation: no copy / restore   ║
+  // ║ ceremony, no data ever "leaks" between accounts. The redirect   ║
+  // ║ resolves at every single read/write call, so the moment the     ║
+  // ║ session points at a different accountId, every subsequent       ║
+  // ║ getItem returns that account's data and every setItem writes    ║
+  // ║ into that account's bucket.                                     ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const PER_ACCOUNT_KEYS = new Set([
+    'synfluencer:posts',
+    'synfluencer:threads',
+    'synfluencer:links',
+    'synfluencer:notifs',
+    'synfluencer:conversations',
+    'synfluencer:savedGigs',
+    'synfluencer:gigApplications',
+    'synfluencer:sentOffers',
+    'synfluencer:collections',
+    'synfluencer:availability',
+    'synfluencer:role',
+    'synfluencer:brand',
+    'synfluencer:settings',
+    'synfluencer:stories',  // explicit even though not currently a top-level key
+  ]);
+  // Native methods captured BEFORE any patching so migration can read
+  // legacy global values without recursing through the redirect.
+  const _ls_getItem    = Storage.prototype.getItem;
+  const _ls_setItem    = Storage.prototype.setItem;
+  const _ls_removeItem = Storage.prototype.removeItem;
+
+  function namespacedKey(key) {
+    if (!PER_ACCOUNT_KEYS.has(key)) return key;
+    let sess = null;
+    try { sess = JSON.parse(_ls_getItem.call(localStorage, SESSION_KEY) || 'null'); } catch (_) {}
+    const id = sess && sess.accountId;
+    if (!id) return key; // logged out — fall back to legacy global bucket
+    return 'synfluencer:acc:' + id + ':' + key.slice('synfluencer:'.length);
+  }
+  // Wrap getItem first — order matters because the PROFILE setItem wrapper
+  // installed below has to see the ORIGINAL key (not the namespaced one)
+  // to detect profile writes.
+  Storage.prototype.getItem    = function (k) { return _ls_getItem.call(this, namespacedKey(k)); };
+  Storage.prototype.removeItem = function (k) { return _ls_removeItem.call(this, namespacedKey(k)); };
+  // Helper exposed so modules + migration can write/read using the native
+  // (un-namespaced) APIs when they explicitly need to bypass the redirect.
+  const lsNative = {
+    get: (k) => _ls_getItem.call(localStorage, k),
+    set: (k, v) => _ls_setItem.call(localStorage, k, v),
+    remove: (k) => _ls_removeItem.call(localStorage, k),
+  };
+  window.__lsNative = lsNative;
+
   // Monkey-patch setItem to auto-persist on PROFILE_KEY writes from the
   // same tab. Wraps the native method so existing code keeps working.
+  // This also goes through namespacedKey() below for any per-account keys.
   const _setItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
-    const r = _setItem.apply(this, arguments);
+    const r = _setItem.call(this, namespacedKey(k), v);
     if (k === PROFILE_KEY) {
       // Defer so the value is readable when we copy it.
       setTimeout(persistProfileToAccount, 0);
@@ -170,13 +231,24 @@
   };
 
   // ── One-time migration: existing single-profile users get a free
-  //    "Guest" account so nothing in their saved data is lost.
+  //    "Guest" account so nothing in their saved data is lost. Also
+  //    moves every legacy per-account key into the Guest namespace
+  //    so the redirect finds the data after the patch is live.
   (function migrate() {
     const accounts = loadAccounts();
     if (accounts.length) return;
     let legacy = null;
-    try { legacy = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (_) {}
-    if (!legacy || (!legacy.name && !legacy.handle)) return;
+    try { legacy = JSON.parse(lsNative.get(PROFILE_KEY) || 'null'); } catch (_) {}
+    // Even if there's no legacy profile, check for legacy per-account
+    // data (e.g. user posted before profile was saved). If anything
+    // worth keeping exists, create the Guest account anyway.
+    let hasLegacyData = false;
+    PER_ACCOUNT_KEYS.forEach((key) => {
+      if (lsNative.get(key) != null) hasLegacyData = true;
+    });
+    if (!legacy && !hasLegacyData) return;
+    if (!legacy) legacy = { name: 'Guest', handle: 'guest' };
+    if (!legacy.name && !legacy.handle) return;
     // Build a passwordless guest account from whatever was there.
     const id = 'acc_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     accounts.push({
@@ -196,6 +268,18 @@
     });
     saveAccountsList(accounts);
     saveSession({ accountId: id, since: Date.now() });
+    // Move every legacy per-account key into the new Guest namespace
+    // so the redirect finds the data going forward. We use the native
+    // ops directly — _ls_get for read (so we see the LEGACY global
+    // values, not the namespaced ones) and _ls_set for write to the
+    // explicit namespaced target, then native remove to clean up.
+    PER_ACCOUNT_KEYS.forEach((key) => {
+      const v = lsNative.get(key);
+      if (v == null) return;
+      const newKey = 'synfluencer:acc:' + id + ':' + key.slice('synfluencer:'.length);
+      lsNative.set(newKey, v);
+      lsNative.remove(key);
+    });
   })();
 
   // ── Auth modal + topnav widget wiring ─────────────────────
@@ -338,14 +422,14 @@
     const target = accounts.find((a) => a.id === accountId);
     if (!target) return;
     if (!target.passwordHash) {
-      // No password set — switch directly
+      // No password set — switch directly. Page reload swaps every
+      // module's in-memory state (posts, threads, links, notifs, …)
+      // for the new account's namespaced storage. Without the reload,
+      // the JS-side arrays would still hold the previous account's
+      // data even though localStorage now points at the new bucket.
       saveSession({ accountId: target.id, since: Date.now() });
-      syncProfileFromActive();
-      closeAuth();
-      closeAccountMenu();
-      renderAuthState();
-      showToast('Switched to @' + (target.handle || '—'));
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      showToast('Switching to @' + (target.handle || '—') + '…');
+      setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
       return;
     }
     pendingSwitchId = accountId;
@@ -478,9 +562,10 @@
       try {
         await doLogin($('#loginEmail').value, $('#loginPassword').value);
         closeAuth();
-        renderAuthState();
         showToast('Welcome back ✦');
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        // Reload so every module's in-memory state reflects this
+        // account's namespaced data instead of the previous session.
+        setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
       } catch (ex) {
         err.textContent = ex.message || 'Login failed';
         err.classList.remove('hidden');
@@ -500,10 +585,10 @@
           tcs:      $('#signupTcs').checked,
         });
         closeAuth();
-        renderAuthState();
         showToast('Account created ✦');
-        // Land them on the feed
-        location.hash = '#feed';
+        // Hard reload onto the feed so every module reads from the
+        // brand-new account's (empty) namespace.
+        setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
       } catch (ex) {
         err.textContent = ex.message || 'Signup failed';
         err.classList.remove('hidden');
@@ -524,11 +609,10 @@
         return;
       }
       saveSession({ accountId: id, since: Date.now() });
-      syncProfileFromActive();
       closeSwitch();
-      renderAuthState();
-      showToast('Switched to @' + (target.handle || '—'));
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      // Reload so every module re-reads from the new account's bucket
+      showToast('Switching to @' + (target.handle || '—') + '…');
+      setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
     });
 
     // Account dropdown trigger
@@ -1395,6 +1479,62 @@
     });
   }
 
+  // ── Image auto-downscale ───────────────────────────────────
+  // Phone-camera photos clock in at 4–8MB and 4032×3024 — far bigger
+  // than localStorage should ever hold (5MB hard cap on most browsers).
+  // Pre-process: scale the longest edge to MAX_EDGE_PX, preserve
+  // aspect ratio (NO cropping), output JPEG at 0.85 quality.
+  // Falls back to the original dataURL if anything goes wrong.
+  const IMG_MAX_EDGE_PX = 2000;     // longest-edge cap
+  const IMG_OUTPUT_QUALITY = 0.85;  // JPEG quality
+  function downscaleImageDataURL(dataURL) {
+    return new Promise((resolve) => {
+      if (!dataURL || !dataURL.startsWith('data:image/')) return resolve(dataURL);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth, h = img.naturalHeight;
+          const longest = Math.max(w, h);
+          if (longest <= IMG_MAX_EDGE_PX) return resolve(dataURL);
+          const scale = IMG_MAX_EDGE_PX / longest;
+          const cw = Math.round(w * scale), ch = Math.round(h * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = cw; canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          // High-quality downscale — disable image-smoothing tricks
+          // that pixelate, use bilinear via the implicit filter.
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, cw, ch);
+          // Prefer JPEG for photographic content (much smaller),
+          // keep PNG transparency for assets that genuinely need it.
+          const outType = dataURL.startsWith('data:image/png') && hasTransparency(ctx, cw, ch)
+            ? 'image/png'
+            : 'image/jpeg';
+          const out = canvas.toDataURL(outType, IMG_OUTPUT_QUALITY);
+          // If somehow downscale produced a LARGER string, keep original.
+          resolve(out.length < dataURL.length ? out : dataURL);
+        } catch (_) {
+          resolve(dataURL);
+        }
+      };
+      img.onerror = () => resolve(dataURL);
+      img.src = dataURL;
+    });
+  }
+  function hasTransparency(ctx, w, h) {
+    // Sample a few pixels — full scan is overkill. If any sampled
+    // pixel has alpha < 255, keep PNG; otherwise downgrade to JPEG.
+    try {
+      const points = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, h >> 1]];
+      for (const [x, y] of points) {
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        if (d[3] < 255) return true;
+      }
+    } catch (_) { /* CORS / tainted-canvas — assume opaque */ }
+    return false;
+  }
+
   (function createPostModal() {
     const modal = $('#postModal');
     if (!modal) return;
@@ -1429,7 +1569,10 @@
           break;
         }
         try {
-          const src = await readFileAsDataURL(f);
+          const rawSrc = await readFileAsDataURL(f);
+          // Downscale large photos so they fit in localStorage and
+          // render fast — no cropping, just resolution cap.
+          const src = await downscaleImageDataURL(rawSrc);
           pendingMedia.push({ type: 'image', src });
         } catch (_) {}
       }
@@ -1762,7 +1905,7 @@
       const f = e.target.files?.[0];
       if (!f) return;
       try {
-        const src = await readFileAsDataURL(f);
+        const src = await downscaleImageDataURL(await readFileAsDataURL(f));
         profile = { ...profile, cover: src };
         saveProfile(profile);
         applyProfileToDom();
@@ -1779,7 +1922,7 @@
       const f = e.target.files?.[0];
       if (!f) return;
       try {
-        const src = await readFileAsDataURL(f);
+        const src = await downscaleImageDataURL(await readFileAsDataURL(f));
         profile = { ...profile, avatar: src };
         saveProfile(profile);
         applyProfileToDom();
@@ -4585,24 +4728,206 @@
   };
 
   // ╔══════════════════════════════════════════════════════════════╗
-  // ║ STORIES RAIL  —  empty by default; first item is your own.    ║
-  // ║ Tapping "Your story" opens the create-post modal.             ║
+  // ║ STORIES                                                         ║
+  // ║                                                                  ║
+  // ║ Separate from the feed: their own storage key, their own        ║
+  // ║ render path, their own auto-expiry (24h). "Add story" opens a   ║
+  // ║ dedicated file picker, NOT the create-post modal. Posting to a  ║
+  // ║ story does NOT create a feed post.                              ║
+  // ║                                                                  ║
+  // ║ Schema: { id, mediaType: 'image'|'video', src, createdAt }      ║
+  // ║ Stories older than 24h are pruned on every read.                ║
   // ╚══════════════════════════════════════════════════════════════╝
-  (function stories() {
-    $('#addStoryBtn')?.addEventListener('click', openCreatePost);
-    // Reflect the user's avatar on the "Your story" bubble when set
-    function syncStoryBubble() {
-      const btn = $('#addStoryBtn');
-      if (!btn) return;
-      const bubble = btn.querySelector('.story-bubble');
-      if (!bubble) return;
-      if (profile.avatar) {
-        bubble.style.backgroundImage = `url(${profile.avatar})`;
-        bubble.innerHTML = '';
+  const STORIES_KEY = 'synfluencer:stories';
+  const STORY_TTL_MS = 24 * 60 * 60 * 1000;
+
+  function loadStories() {
+    try {
+      const list = JSON.parse(localStorage.getItem(STORIES_KEY) || '[]') || [];
+      const cutoff = Date.now() - STORY_TTL_MS;
+      const fresh = list.filter((s) => (s.createdAt || 0) >= cutoff);
+      if (fresh.length !== list.length) saveStories(fresh);
+      return fresh;
+    } catch (_) { return []; }
+  }
+  function saveStories(arr) {
+    try { localStorage.setItem(STORIES_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  function renderStoriesRail() {
+    const rail = $('#storiesRail');
+    if (!rail) return;
+    const stories = loadStories();
+    // Clear any old story tiles (keep the "Add" button + hidden file input)
+    rail.querySelectorAll('.story:not(.story-mine)').forEach((n) => n.remove());
+    const addBtn = $('#addStoryBtn');
+    const fileInput = $('#storyFileInput');
+
+    // Reflect the user's avatar on the "Add" button
+    if (addBtn) {
+      const bubble = addBtn.querySelector('.story-bubble');
+      if (bubble) {
+        if (profile.avatar) {
+          bubble.style.backgroundImage = `url(${profile.avatar})`;
+          bubble.innerHTML = '';
+        } else {
+          bubble.style.backgroundImage = '';
+          bubble.innerHTML = '<i class="fa-solid fa-plus"></i>';
+        }
+      }
+      // If the user has stories already, the "Add" tile shows the
+      // freshest as its cover and tapping it opens the viewer instead
+      // of the file picker (Instagram parity).
+      if (stories.length) {
+        addBtn.classList.add('story-mine-has');
+        const cover = stories[0];
+        if (cover.mediaType === 'image') {
+          bubble.style.backgroundImage = `url(${cover.src})`;
+          bubble.innerHTML = '';
+        }
+      } else {
+        addBtn.classList.remove('story-mine-has');
       }
     }
-    syncStoryBubble();
-    window.addEventListener('hashchange', syncStoryBubble);
+  }
+
+  function openStoryPicker() {
+    const fileInput = $('#storyFileInput');
+    if (fileInput) fileInput.click();
+  }
+  function openStoryViewer(startIdx) {
+    const stories = loadStories();
+    if (!stories.length) return;
+    activeStoryIdx = Math.max(0, Math.min(startIdx || 0, stories.length - 1));
+    const modal = $('#storyViewerModal');
+    if (!modal) return;
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    renderActiveStory();
+  }
+  function closeStoryViewer() {
+    const modal = $('#storyViewerModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    if (storyAdvanceTimer) { clearTimeout(storyAdvanceTimer); storyAdvanceTimer = null; }
+  }
+  let activeStoryIdx = 0;
+  let storyAdvanceTimer = null;
+  function renderActiveStory() {
+    const stories = loadStories();
+    if (!stories.length) { closeStoryViewer(); return; }
+    const s = stories[activeStoryIdx];
+    if (!s) { closeStoryViewer(); return; }
+    const mediaHost = $('#storyViewerMedia');
+    const progress  = $('#storyViewerProgress');
+    const avatar    = $('#storyViewerAvatar');
+    const nameEl    = $('#storyViewerName');
+    const timeEl    = $('#storyViewerTime');
+    if (mediaHost) {
+      if (s.mediaType === 'video') {
+        mediaHost.innerHTML = `<video src="${s.src}" autoplay muted playsinline></video>`;
+      } else {
+        mediaHost.innerHTML = `<img src="${s.src}" alt="" />`;
+      }
+    }
+    if (progress) {
+      progress.innerHTML = stories.map((_, i) =>
+        `<span class="story-progress-seg${i < activeStoryIdx ? ' done' : i === activeStoryIdx ? ' active' : ''}"></span>`
+      ).join('');
+    }
+    if (avatar) {
+      avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : '';
+      avatar.textContent = profile.avatar ? '' : (profileName().charAt(0) || '?').toUpperCase();
+    }
+    if (nameEl) nameEl.textContent = profileName();
+    if (timeEl) {
+      const ago = Math.round((Date.now() - (s.createdAt || 0)) / 60000);
+      timeEl.textContent = ago < 60 ? `${ago}m ago` : `${Math.round(ago / 60)}h ago`;
+    }
+    // Auto-advance — images get 5s, videos run their full length
+    if (storyAdvanceTimer) clearTimeout(storyAdvanceTimer);
+    if (s.mediaType === 'image') {
+      storyAdvanceTimer = setTimeout(() => stepStory(1), 5000);
+    } else {
+      const video = mediaHost?.querySelector('video');
+      if (video) video.addEventListener('ended', () => stepStory(1));
+    }
+  }
+  function stepStory(dir) {
+    const stories = loadStories();
+    activeStoryIdx += dir;
+    if (activeStoryIdx < 0) activeStoryIdx = 0;
+    if (activeStoryIdx >= stories.length) { closeStoryViewer(); return; }
+    renderActiveStory();
+  }
+
+  (function stories() {
+    const addBtn = $('#addStoryBtn');
+    const fileInput = $('#storyFileInput');
+
+    addBtn?.addEventListener('click', () => {
+      const stories = loadStories();
+      // If you already have stories, the bubble plays them. Long-press
+      // (or shift-click) re-opens the picker. Keep it simple — click
+      // always plays if any exist, otherwise opens picker.
+      if (stories.length) openStoryViewer(0);
+      else openStoryPicker();
+    });
+
+    fileInput?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const mediaType = f.type.startsWith('video/') ? 'video' : 'image';
+      try {
+        const raw = await readFileAsDataURL(f);
+        const src = mediaType === 'image' ? await downscaleImageDataURL(raw) : raw;
+        const list = loadStories();
+        list.unshift({
+          id: 's_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+          mediaType, src,
+          createdAt: Date.now(),
+        });
+        saveStories(list);
+        renderStoriesRail();
+        showToast('Story posted ✦');
+        // Auto-open the viewer so they can confirm
+        setTimeout(() => openStoryViewer(0), 250);
+      } catch (_) {
+        showToast("Couldn't load that file");
+      }
+      fileInput.value = '';
+    });
+
+    // Viewer wiring
+    $$('[data-close-storyview]').forEach((el) => el.addEventListener('click', closeStoryViewer));
+    $$('[data-story-nav]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepStory(b.dataset.storyNav === 'next' ? 1 : -1);
+    }));
+    $('#storyDeleteBtn')?.addEventListener('click', () => {
+      const stories = loadStories();
+      stories.splice(activeStoryIdx, 1);
+      saveStories(stories);
+      if (!stories.length) { closeStoryViewer(); renderStoriesRail(); return; }
+      if (activeStoryIdx >= stories.length) activeStoryIdx = stories.length - 1;
+      renderActiveStory();
+      renderStoriesRail();
+    });
+    // Show delete in viewer (it's all your own stories for now)
+    $('#storyDeleteBtn')?.classList.remove('hidden');
+
+    // ESC closes the viewer
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && $('#storyViewerModal')?.classList.contains('open')) closeStoryViewer();
+      if (e.key === 'ArrowRight' && $('#storyViewerModal')?.classList.contains('open')) stepStory(1);
+      if (e.key === 'ArrowLeft'  && $('#storyViewerModal')?.classList.contains('open')) stepStory(-1);
+    });
+
+    renderStoriesRail();
+    window.addEventListener('hashchange', renderStoriesRail);
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
