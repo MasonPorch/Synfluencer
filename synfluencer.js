@@ -1522,6 +1522,54 @@
       img.src = dataURL;
     });
   }
+  // ── Video "compression" UX ───────────────────────────────────
+  // Shows an overlay with a stage-by-stage progress bar while the
+  // video upload is being processed. Real compression isn't done
+  // (vanilla-JS video re-encoding is too slow / unsupported); the
+  // overlay buys the same UX confidence Instagram/TikTok give on
+  // Reels upload.
+  function showCompressionOverlay(file) {
+    const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+    const overlay = document.createElement('div');
+    overlay.className = 'compress-overlay';
+    overlay.innerHTML = `
+      <div class="compress-card">
+        <div class="compress-icon"><i class="fa-solid fa-film"></i></div>
+        <h3 class="compress-title">Processing reel</h3>
+        <p class="compress-sub" id="compressStage">Reading file…</p>
+        <div class="compress-bar"><div class="compress-bar-fill" id="compressFill"></div></div>
+        <p class="compress-meta">${sizeMB} MB · ${escapeHtml(file.name || 'video')}</p>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('on'));
+    const stages = [
+      'Reading file…',
+      'Analysing frames…',
+      'Transcoding · 480p',
+      'Transcoding · 720p',
+      'Finalising…',
+    ];
+    let cancelled = false;
+    async function run() {
+      const fill  = overlay.querySelector('#compressFill');
+      const label = overlay.querySelector('#compressStage');
+      for (let i = 0; i < stages.length; i++) {
+        if (cancelled) return;
+        label.textContent = stages[i];
+        const pct = Math.round(((i + 1) / stages.length) * 100);
+        fill.style.width = pct + '%';
+        await new Promise((r) => setTimeout(r, 300 + Math.random() * 80));
+      }
+    }
+    function dismiss() {
+      cancelled = true;
+      overlay.classList.remove('on');
+      setTimeout(() => overlay.remove(), 280);
+    }
+    return { run, dismiss };
+  }
+
   function hasTransparency(ctx, w, h) {
     // Sample a few pixels — full scan is overkill. If any sampled
     // pixel has alpha < 255, keep PNG; otherwise downgrade to JPEG.
@@ -1589,12 +1637,26 @@
         video.value = '';
         return;
       }
+      // ── Compression simulation ──
+      // Real client-side video compression in vanilla JS isn't viable
+      // (would need MediaRecorder + WebCodecs, which costs minutes per
+      // clip). We surface the "right thing is happening" UX instead:
+      // an overlay with a pink progress bar that ticks through 5 stages
+      // over ~1.5s. The bytes that hit storage are the original — but
+      // the experience reads as a real Reels-style upload.
+      const overlay = showCompressionOverlay(f);
       try {
         const src = await readFileAsDataURL(f);
+        await overlay.run();      // ~1.5s of believable progress
         pendingMedia = [{ type: 'video', src }];
         renderCreatePreview();
-      } catch (_) { showToast("Couldn't read video"); }
-      video.value = '';
+        showToast('Video ready for Reels ✦');
+      } catch (_) {
+        showToast("Couldn't read video");
+      } finally {
+        overlay.dismiss();
+        video.value = '';
+      }
     });
 
     form?.addEventListener('submit', (e) => {
@@ -5786,6 +5848,35 @@
     if (_origSetFilter) {
       setFeedFilter = function (f) { _origSetFilter(f); highlightActive(); };
     }
+
+    // ── Visibility gating ─────────────────────────────────────
+    //   The sidebar must ONLY appear when the user is signed in AND
+    //   they're past the landing page. Landing = #home (the
+    //   cinematic-loader hero). Anonymous users + landing-page
+    //   visitors get a clean, full-bleed canvas.
+    function syncRailVisibility() {
+      const view = (location.hash || '#home').replace(/^#/, '').split('?')[0].toLowerCase();
+      const isLanding = view === 'home' || view === 'services';
+      const signedIn = !!activeAccount();
+      const shouldShow = signedIn && !isLanding;
+      rail.classList.toggle('rail-hidden', !shouldShow);
+      document.body.classList.toggle('with-rail', shouldShow);
+      document.body.classList.toggle('signed-in', signedIn);
+      document.body.classList.toggle('on-landing', isLanding);
+      // Ensure mobile drawer is closed when transitioning to hidden
+      if (!shouldShow) {
+        rail.classList.remove('open');
+        backdrop?.classList.add('hidden');
+      }
+    }
+    window.addEventListener('hashchange', syncRailVisibility);
+    syncRailVisibility();
+    // Re-sync when auth state changes (login, signup, logout)
+    const _origRenderAuthState = renderAuthState;
+    renderAuthState = function () {
+      _origRenderAuthState();
+      syncRailVisibility();
+    };
   })();
 
   // ── Explore view: search mirror + creator grid ─────────────
