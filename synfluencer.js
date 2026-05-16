@@ -594,8 +594,9 @@
     const ring   = $('#loaderRing');
     const fill   = $('#loaderFill');
     if (!loader) return;
-    // Spec asks for 4.5–5s — 4800ms feels cinematic without testing patience.
-    const DURATION_MS = 4800;
+    // Spec asks for 4.5–5s. 4900ms hits the sweet spot — cinematic
+    // enough to feel premium, short enough to never feel slow.
+    const DURATION_MS = 4900;
     const FADE_OUT_MS = 900;
     const RING_LEN    = 1036.726;
     const started = performance.now();

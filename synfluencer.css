@@ -4,7 +4,39 @@
    this file holds the keyframes, loader machinery, modal, and button glow.
    ========================================================================== */
 
-:root { color-scheme: dark; }
+:root {
+  color-scheme: dark;
+  /* Brand palette — black on the floor, red + hot pink on top.
+     Used by the new pink-injected surfaces; legacy code still
+     uses hex literals (~170 spots, not worth a refactor mid-event). */
+  --ink:        #050505;
+  --ink-2:      #0a0a0a;
+  --coal:       #111111;
+  --bone:       #f5f5f5;
+  --blood:      #e11d48;
+  --blood-hi:   #ff0033;
+  --blood-deep: #c2001f;
+  --pink:       #ff0088;
+  --pink-hot:   #e11d8a;
+  --pink-soft:  #ff5cb8;
+  /* Workhorse gradient — paint every primary surface with this for the
+     seductive black/red/pink vibe. */
+  --grad-rxp:   linear-gradient(135deg, #ff0033 0%, #ff0066 45%, #ff0088 100%);
+  --grad-rxp-deep: linear-gradient(135deg, #c2001f 0%, #ff0033 40%, #ff0088 100%);
+  --glow-pink:  0 0 24px rgba(255, 0, 136, 0.45);
+  --glow-red:   0 0 24px rgba(255, 0, 51, 0.45);
+}
+
+/* Global red→pink gradient text for every .text-blood accent across
+   the SPA. Per-component overrides (e.g. .home-headline .text-blood)
+   can still tune the shadow without losing the gradient. */
+.text-blood {
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
 
 /* html keeps a solid black bg as the ultimate fallback. Body is
    transparent so the .bg-fx layer paints the real backdrop unobstructed
@@ -103,11 +135,17 @@ body {
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 0, 51, 0.35);
-  box-shadow: 0 0 24px rgba(255, 0, 51, 0.25) inset;
+  /* Alternating red + pink rings — the staggered animation-delay
+     on the three <span>s makes them ripple out in different hues. */
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  box-shadow:
+    0 0 24px rgba(255, 0, 136, 0.3) inset,
+    0 0 36px rgba(255, 0, 51, 0.25);
   opacity: 0;
   animation: pulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
+.loader-pulse:nth-child(2) { border-color: rgba(255, 0, 136, 0.4); box-shadow: 0 0 28px rgba(255, 0, 136, 0.35) inset; }
+.loader-pulse:nth-child(3) { border-color: rgba(255, 0, 51, 0.4);  box-shadow: 0 0 24px rgba(255, 0, 51, 0.3) inset; }
 @media (min-width: 768px) {
   .loader-pulse { width: 260px; height: 260px; }
 }
@@ -161,10 +199,29 @@ body {
 .loader-logo-img {
   width: clamp(240px, 45vw, 460px);
   height: auto;
+  /* Triple-stacked drop-shadow: red base, pink mid, pink soft outer.
+     Reads as a neon halo that fades from red at the source out to
+     pink at the edges — the brand's "sexy black + red + pink" vibe
+     literally radiating from the wordmark. */
   filter:
-    drop-shadow(0 18px 60px rgba(255, 0, 51, 0.7))
-    drop-shadow(0 0 90px rgba(255, 0, 51, 0.4));
-  animation: loaderLogoFloat 4s ease-in-out infinite, fadeIn 0.6s ease both;
+    drop-shadow(0 18px 60px rgba(255, 0, 51, 0.65))
+    drop-shadow(0 0 70px rgba(255, 0, 136, 0.55))
+    drop-shadow(0 0 120px rgba(225, 29, 138, 0.35));
+  animation: loaderLogoFloat 4s ease-in-out infinite, fadeIn 0.6s ease both, loaderLogoNeon 3.5s ease-in-out infinite;
+}
+@keyframes loaderLogoNeon {
+  0%, 100% {
+    filter:
+      drop-shadow(0 18px 60px rgba(255, 0, 51, 0.65))
+      drop-shadow(0 0 70px rgba(255, 0, 136, 0.55))
+      drop-shadow(0 0 120px rgba(225, 29, 138, 0.35));
+  }
+  50% {
+    filter:
+      drop-shadow(0 18px 60px rgba(255, 0, 136, 0.7))
+      drop-shadow(0 0 80px rgba(255, 0, 51, 0.6))
+      drop-shadow(0 0 140px rgba(255, 0, 136, 0.45));
+  }
 }
 @keyframes loaderLogoFloat {
   0%, 100% { transform: translateY(0); }
@@ -372,11 +429,19 @@ body {
   width: auto;
   max-width: 220px;
   object-fit: contain;
-  filter: drop-shadow(0 0 18px rgba(255, 0, 51, 0.45))
-          drop-shadow(0 0 36px rgba(255, 0, 51, 0.22));
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Layered red + pink neon — pink wins the outer halo so the wordmark
+     reads "luxury sexy" on every page, not just the loader. */
+  filter:
+    drop-shadow(0 0 14px rgba(255, 0, 51, 0.5))
+    drop-shadow(0 0 28px rgba(255, 0, 136, 0.35));
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
 }
-.topnav-brand:hover .topnav-logo { transform: scale(1.04); }
+.topnav-brand:hover .topnav-logo {
+  transform: scale(1.04);
+  filter:
+    drop-shadow(0 0 16px rgba(255, 0, 51, 0.6))
+    drop-shadow(0 0 34px rgba(255, 0, 136, 0.5));
+}
 @media (min-width: 768px) {
   .topnav-logo { height: 64px; max-width: 280px; }
 }
@@ -772,12 +837,14 @@ body {
    Signature red→black gradient with a slow ember halo + shimmer sweep. */
 .cta-glow {
   position: relative;
-  background: linear-gradient(135deg, #ff0033 0%, #c2001f 40%, #5a0014 100%);
-  border: 1px solid rgba(255, 0, 51, 0.55);
+  /* Red on the left, hot pink on the right — every primary button
+     gets the seductive gradient. */
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+  border: 1px solid rgba(255, 0, 102, 0.55);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.06) inset,
-    0 26px 70px -18px rgba(255, 0, 51, 0.9),
-    0 0 90px -10px rgba(255, 0, 51, 0.55);
+    0 26px 70px -18px rgba(255, 0, 51, 0.85),
+    0 0 90px -10px rgba(255, 0, 136, 0.55);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.3s ease;
   overflow: hidden;
@@ -798,7 +865,7 @@ body {
 .cta-glow:focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 3px rgba(255, 0, 51, 0.45),
+    0 0 0 3px rgba(255, 0, 136, 0.55),
     0 22px 60px -18px rgba(255, 0, 51, 0.85);
 }
 
@@ -1798,14 +1865,16 @@ body {
   margin: auto;
   width: 100px;
   height: 100px;
-  color: #ff0033;
+  color: #ff0088;
   font-size: 100px;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
   opacity: 0;
-  filter: drop-shadow(0 0 32px rgba(255, 0, 51, 0.8));
+  filter:
+    drop-shadow(0 0 24px rgba(255, 0, 51, 0.7))
+    drop-shadow(0 0 48px rgba(255, 0, 136, 0.7));
   animation: dblHeart 0.9s ease both;
 }
 @keyframes dblHeart {
@@ -1832,7 +1901,11 @@ body {
 }
 .post-action:hover { color: #f5f5f5; }
 .post-action i { font-size: 18px; }
-.post-action.liked { color: #ff0033; transform: scale(1.02); }
+.post-action.liked {
+  color: #ff0088;
+  transform: scale(1.02);
+  filter: drop-shadow(0 0 8px rgba(255, 0, 136, 0.6));
+}
 .post-action.saved { color: #ff0033; }
 .post-action.ml-auto { margin-left: auto; }
 .post-action-num {
@@ -1841,7 +1914,7 @@ body {
   font-weight: 600;
   color: rgba(245, 245, 245, 0.6);
 }
-.post-action.liked .post-action-num { color: #ff0033; }
+.post-action.liked .post-action-num { color: #ff0088; }
 
 .post-caption {
   padding: 6px 14px 14px;
@@ -2097,9 +2170,10 @@ body {
 }
 .nav-link:hover { color: #f5f5f5; }
 .nav-link.active {
-  color: #ff0033;
-  background: rgba(255, 0, 51, 0.08);
-  box-shadow: 0 0 0 1px rgba(255, 0, 51, 0.18) inset;
+  color: #ff0088;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.1), rgba(255, 0, 136, 0.1));
+  box-shadow: 0 0 0 1px rgba(255, 0, 136, 0.25) inset, 0 0 12px rgba(255, 0, 136, 0.15);
+  text-shadow: 0 0 12px rgba(255, 0, 136, 0.5);
 }
 .nav-cta {
   display: inline-flex;
@@ -2232,7 +2306,18 @@ body {
   line-height: 0.95;
   letter-spacing: -0.02em;
 }
-.home-headline .text-blood { text-shadow: 0 0 30px rgba(255, 0, 51, 0.45); }
+.home-headline .text-blood {
+  /* Seductive red→pink gradient text with a layered neon shadow. */
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 0 30px rgba(255, 0, 51, 0.5),
+    0 0 60px rgba(255, 0, 136, 0.35);
+  filter: drop-shadow(0 0 12px rgba(255, 0, 136, 0.4));
+}
 .home-sub {
   margin-top: 22px;
   max-width: 540px;
@@ -2428,8 +2513,9 @@ body {
 .post-action:hover { color: #f5f5f5; }
 .post-action i { font-size: 19px; }
 .post-action .num { font-size: 12px; font-weight: 600; color: rgba(245, 245, 245, 0.6); }
-.post-action.liked, .post-action.saved { color: #ff0033; }
-.post-action.liked .num { color: #ff0033; }
+.post-action.liked { color: #ff0088; filter: drop-shadow(0 0 8px rgba(255, 0, 136, 0.6)); }
+.post-action.saved { color: #ff0033; }
+.post-action.liked .num { color: #ff0088; }
 .post-action.liked i { animation: heartPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes heartPop {
   0%   { transform: scale(0.6); }
@@ -3314,7 +3400,7 @@ body {
   transition: color 0.2s;
 }
 .thread-action:hover { color: #f5f5f5; }
-.thread-action.liked { color: #ff0033; }
+.thread-action.liked { color: #ff0088; filter: drop-shadow(0 0 6px rgba(255, 0, 136, 0.5)); }
 .thread-action i { font-size: 14px; }
 .thread-action.liked i { animation: heartPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .thread-action .num { font-size: 12px; font-weight: 600; }
