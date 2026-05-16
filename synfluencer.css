@@ -501,21 +501,36 @@ body {
 .bg-fx-glow {
   position: absolute;
   inset: 0;
+  /* Five radial blobs layered into a seductive red→pink atmosphere.
+     Order matters — last layer paints on top of earlier ones.
+     Reads as: red top-right, hot-pink top-left, deep wine center,
+     hot-pink bottom-right, red bottom-left. Each blob is positioned
+     and sized so they overlap in the middle without harsh seams. */
   background:
-    /* upper-right ember */
-    radial-gradient(ellipse 70vw 60vh at 80% 15%,
+    /* TOP-RIGHT ember — classic blood-red */
+    radial-gradient(ellipse 65vw 55vh at 82% 12%,
       rgba(255, 0, 51, 0.42) 0%,
-      rgba(255, 0, 51, 0.12) 25%,
+      rgba(255, 0, 51, 0.14) 28%,
+      transparent 62%),
+    /* TOP-LEFT hot pink — the new sexy */
+    radial-gradient(ellipse 60vw 55vh at 14% 18%,
+      rgba(255, 0, 136, 0.40) 0%,
+      rgba(255, 0, 136, 0.14) 26%,
       transparent 60%),
-    /* lower-left wash */
-    radial-gradient(ellipse 75vw 60vh at 15% 85%,
-      rgba(255, 23, 68, 0.30) 0%,
-      rgba(255, 0, 51, 0.08) 30%,
+    /* BOTTOM-RIGHT pink wash — softer hue, larger spread */
+    radial-gradient(ellipse 75vw 65vh at 85% 88%,
+      rgba(255, 92, 184, 0.32) 0%,
+      rgba(255, 0, 136, 0.10) 30%,
+      transparent 62%),
+    /* BOTTOM-LEFT red→pink crossover */
+    radial-gradient(ellipse 70vw 60vh at 12% 88%,
+      rgba(255, 23, 68, 0.34) 0%,
+      rgba(255, 0, 102, 0.12) 28%,
       transparent 60%),
-    /* deep center wine pool */
-    radial-gradient(circle 45vw at 50% 55%,
-      rgba(122, 0, 25, 0.35) 0%,
-      rgba(122, 0, 25, 0.10) 35%,
+    /* DEEP CENTER wine pool — anchors the composition */
+    radial-gradient(circle 42vw at 50% 55%,
+      rgba(122, 0, 60, 0.38) 0%,
+      rgba(122, 0, 25, 0.12) 35%,
       transparent 65%);
   /* mouse-parallax tilt + slow autonomous drift */
   transform: translate3d(
@@ -526,8 +541,52 @@ body {
   will-change: transform;
 }
 @keyframes bgGlowDrift {
-  0%   { background-position: 0% 0%, 0% 0%, 0% 0%; }
-  100% { background-position: 6% -4%, -4% 6%, -3% 3%; }
+  0%   { background-position: 0% 0%,   0% 0%,   0% 0%,   0% 0%,   0% 0%; }
+  50%  { background-position: 4% -3%,  -3% 4%,  -5% -2%, 5% 3%,   -2% 4%; }
+  100% { background-position: -3% 5%,  6% -3%,  3% 5%,   -4% -3%, 4% -3%; }
+}
+
+/* SECOND background layer — slow-cycling color-shift veil that breathes
+   the whole page between red-dominant and pink-dominant lighting.
+   NO mix-blend-mode — earlier comment in this file flagged it as
+   silently failing in some stacking contexts. Lower opacity instead. */
+.bg-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 25% 30%, rgba(255, 0, 136, 0.16), transparent 45%),
+    radial-gradient(circle at 75% 70%, rgba(255, 0, 51, 0.14), transparent 45%);
+  animation: bgHueBreath 14s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes bgHueBreath {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.85; transform: scale(1.08); }
+}
+
+/* THIRD background layer — animated diagonal sheen that sweeps across
+   the page every ~18s. Visible as a subtle pink "highlight bar" moving
+   diagonally — the kind of thing you notice on second glance and it
+   sells the "expensive" feel. */
+.bg-fx::before {
+  content: '';
+  position: absolute;
+  inset: -20% -20% -20% -20%;
+  background: linear-gradient(115deg,
+    transparent 35%,
+    rgba(255, 0, 136, 0.06) 47%,
+    rgba(255, 0, 51, 0.10) 50%,
+    rgba(255, 0, 136, 0.06) 53%,
+    transparent 65%);
+  animation: bgSheen 18s linear infinite;
+  pointer-events: none;
+}
+@keyframes bgSheen {
+  0%   { transform: translate3d(-30%, -10%, 0); opacity: 0; }
+  20%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { transform: translate3d(30%, 10%, 0); opacity: 0; }
 }
 .bg-fx-grain {
   position: absolute;
