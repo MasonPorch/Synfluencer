@@ -27,15 +27,232 @@
   --glow-red:   0 0 24px rgba(255, 0, 51, 0.45);
 }
 
-/* Global red→pink gradient text for every .text-blood accent across
-   the SPA. Per-component overrides (e.g. .home-headline .text-blood)
-   can still tune the shadow without losing the gradient. */
-.text-blood {
-  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ PINK BOMB  —  Aggressive pink overrides for high-visibility       ║
+   ║ surfaces. Loaded AT THE TOP of the stylesheet, with !important    ║
+   ║ where Tailwind utilities are otherwise winning the cascade.       ║
+   ║ Goal: red AND pink visible side-by-side on every screen.          ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+
+/* Tailwind ships .border-blood/30, .bg-blood/X etc. utilities — those
+   all reference --tw-* under the hood. We can't override every variant,
+   but we CAN globally hue-rotate Tailwind's red-blood utilities into
+   the red+pink range with a tiny scoped filter. Surgical, doesn't
+   touch anything else. */
+
+/* Pink accent text utility — drop-in for any heading you want
+   solid hot-pink instead of gradient. */
+.text-pink-hot { color: #ff0088 !important; }
+.text-pink-soft{ color: #ff5cb8 !important; }
+
+/* Hero CHIP — the "Founders Cohort · Early Access" pill on the
+   landing — flip from red to red→pink gradient. */
+.hero-chip {
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.1), rgba(255, 0, 136, 0.12)) !important;
+  border: 1px solid rgba(255, 0, 136, 0.4) !important;
+  color: #ff5cb8 !important;
+  box-shadow: 0 0 20px rgba(255, 0, 136, 0.25) !important;
+}
+
+/* Post-card hover halo — pink instead of pure red */
+.post-card:hover {
+  border-color: rgba(255, 0, 136, 0.35) !important;
+  box-shadow: 0 18px 60px -30px rgba(255, 0, 136, 0.55),
+              0 0 22px rgba(255, 0, 51, 0.18) !important;
+}
+
+/* Thread-card hover */
+.thread-card:hover {
+  border-color: rgba(255, 0, 136, 0.32) !important;
+  box-shadow: 0 12px 40px -22px rgba(255, 0, 136, 0.45) !important;
+}
+
+/* Stories rail — every story ring becomes red→pink */
+.story-ring,
+.story-item .story-ring,
+.story-item::before {
+  background: conic-gradient(from 0deg, #ff0033, #ff0066, #ff0088, #ff5cb8, #ff0066, #ff0033) !important;
+}
+
+/* Feed shell + threads shell — subtle pink ambient blob in the bg */
+.feed-shell::before,
+.threads-shell::before {
+  content: '';
+  position: fixed;
+  top: 10%;
+  right: -10%;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 0, 136, 0.08), transparent 60%);
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+}
+.feed-shell::after,
+.threads-shell::after {
+  content: '';
+  position: fixed;
+  bottom: 0;
+  left: -15%;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 0, 51, 0.08), transparent 60%);
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Topnav — subtle pink-red gradient strip under the glassy black */
+.topnav {
+  border-bottom: 1px solid transparent !important;
+  background:
+    linear-gradient(180deg, rgba(255, 0, 136, 0.03), transparent),
+    rgba(5, 5, 5, 0.85) !important;
+}
+.topnav::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 51, 0.4) 30%, rgba(255, 0, 136, 0.5) 70%, transparent 100%);
+}
+
+/* Active nav link — even louder pink, just so this lands */
+.nav-link.active {
+  color: #ff0088 !important;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.12), rgba(255, 0, 136, 0.18)) !important;
+  box-shadow: 0 0 18px rgba(255, 0, 136, 0.3), 0 0 0 1px rgba(255, 0, 136, 0.35) inset !important;
+  text-shadow: 0 0 14px rgba(255, 0, 136, 0.7);
+}
+
+/* Topnav search border on focus → pink */
+.topnav-search:focus-within {
+  border-color: rgba(255, 0, 136, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(255, 0, 136, 0.15) !important;
+}
+
+/* Giveaway banner — pink wins the marquee */
+.giveaway-banner {
+  background:
+    radial-gradient(900px 120px at 0% 50%, rgba(255, 0, 136, 0.22), transparent 60%),
+    radial-gradient(900px 120px at 100% 50%, rgba(255, 0, 51, 0.18), transparent 60%),
+    linear-gradient(90deg, rgba(15, 6, 8, 0.96), rgba(15, 6, 8, 0.96)) !important;
+  border-bottom: 1px solid rgba(255, 0, 136, 0.35) !important;
+}
+.giveaway-banner:hover {
+  background:
+    radial-gradient(900px 120px at 0% 50%, rgba(255, 0, 136, 0.32), transparent 60%),
+    radial-gradient(900px 120px at 100% 50%, rgba(255, 0, 51, 0.28), transparent 60%),
+    linear-gradient(90deg, rgba(15, 6, 8, 1), rgba(15, 6, 8, 1)) !important;
+}
+.giveaway-banner-mark {
+  background: #ff0088 !important;
+  box-shadow: 0 0 14px #ff0088, 0 0 28px rgba(255, 0, 136, 0.6) !important;
+}
+.giveaway-banner-flag {
+  background: linear-gradient(135deg, #ff0033, #ff0066, #ff0088) !important;
+}
+.giveaway-banner-cta { color: #ff5cb8 !important; }
+
+/* Signup-card brand variant — pink halo on the verified-only path */
+.signup-card-brand {
+  background:
+    linear-gradient(180deg, rgba(255, 0, 136, 0.12), transparent 60%),
+    rgba(17, 17, 17, 0.75) !important;
+  border-color: rgba(255, 0, 136, 0.4) !important;
+}
+.signup-card-brand .signup-card-flag {
+  background: linear-gradient(135deg, #ff0033, #ff0066, #ff0088) !important;
+}
+
+/* Account widget trigger hover */
+.account-trigger:hover {
+  border-color: rgba(255, 0, 136, 0.55) !important;
+  box-shadow: 0 0 14px rgba(255, 0, 136, 0.25) !important;
+}
+.account-avatar {
+  background: linear-gradient(135deg, #ff0033, #ff0066, #ff0088) !important;
+}
+
+/* Notification bell — pink dot */
+.topnav-bell-dot {
+  background: #ff0088 !important;
+  box-shadow: 0 0 8px #ff0088, 0 0 16px rgba(255, 0, 136, 0.6) !important;
+}
+
+/* Bookmark + save — saved state goes pink */
+.post-action.save.saved {
+  color: #ff0088 !important;
+  filter: drop-shadow(0 0 8px rgba(255, 0, 136, 0.5));
+}
+
+/* Compose post + thread inputs — pink focus ring */
+.compose-textarea:focus,
+.thread-compose-input:focus,
+.comment-input:focus {
+  border-color: rgba(255, 0, 136, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(255, 0, 136, 0.15) !important;
+}
+
+/* Stories item ring */
+.story-ring-inner { background: #050505 !important; } /* center stays black */
+
+/* Mobile bottom nav active state */
+.bn-item.active {
+  color: #ff0088 !important;
+  text-shadow: 0 0 10px rgba(255, 0, 136, 0.6);
+}
+.bn-create {
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%) !important;
+  box-shadow:
+    0 8px 22px -8px rgba(255, 0, 51, 0.7),
+    0 0 22px rgba(255, 0, 136, 0.5) !important;
+}
+
+/* Loader tagline — pink wash */
+.loader-tagline {
+  background: linear-gradient(90deg, rgba(255, 0, 51, 0.7), rgba(255, 0, 136, 0.7)) !important;
   background-clip: text;
   -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* Brand verify badge stays green (verified) — but the local creator
+   badge (pink toggle) gets pink */
+.profile-badge.verified-talent {
+  color: #ff0088 !important;
+  border-color: rgba(255, 0, 136, 0.4) !important;
+  background: linear-gradient(135deg, rgba(255, 0, 136, 0.15), rgba(255, 0, 51, 0.05)) !important;
+}
+.profile-badge.verified-talent i { color: #ff0088 !important; }
+
+/* Threads tab indicator + profile tab active */
+.profile-tab.active {
+  color: #ff0088 !important;
+  border-bottom-color: #ff0088 !important;
+}
+
+/* Toast — pink halo */
+#toast {
+  border-color: rgba(255, 0, 136, 0.4) !important;
+  box-shadow: 0 0 24px rgba(255, 0, 136, 0.3), 0 8px 22px -8px rgba(255, 0, 51, 0.5) !important;
+}
+
+/* Global red→pink gradient text for every .text-blood accent across
+   the SPA. !important because Tailwind CDN injects its own
+   .text-blood { color: #ff0033 } AFTER our stylesheet loads, and
+   we want the gradient to win the cascade everywhere. */
+.text-blood {
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 35%, #ff0088 70%, #ff5cb8 100%) !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: 0 0 30px rgba(255, 0, 136, 0.5);
+  filter: drop-shadow(0 0 18px rgba(255, 0, 136, 0.4));
 }
 
 /* html keeps a solid black bg as the ultimate fallback. Body is

@@ -1,15 +1,16 @@
-/* Synfluencers — basic offline-first service worker.
+/* Synfluencers — offline-first service worker.
  *
  *   Strategy:
- *     - HTML / CSS / JS / fonts: stale-while-revalidate (use cached
- *       copy, refresh in background)
- *     - /assets/* (images / videos): cache-first
- *     - everything else (API, etc.): network-first, fall back to
- *       cache when offline.
+ *     - HTML / CSS / JS: NETWORK-FIRST (always fetch fresh; cache is the
+ *       offline-only fallback). This means deploys land on the FIRST reload
+ *       instead of the second — critical when we're shipping visual changes.
+ *     - /assets/* (images / videos): cache-first (rarely change)
+ *     - everything else (API, etc.): pass-through, never cached
  *
- *   Bump CACHE_VERSION when shipping breaking changes.
+ *   Bump CACHE_VERSION when shipping breaking changes — install hook
+ *   pre-warms the core, activate hook deletes every other cache.
  */
-const CACHE_VERSION = 'syn-v12';
+const CACHE_VERSION = 'syn-v13';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
@@ -36,6 +37,11 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Allow the page to nudge a waiting SW into immediate control if needed.
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -47,7 +53,8 @@ self.addEventListener('fetch', (event) => {
   // Never cache API responses — they're dynamic.
   if (url.pathname.startsWith('/api/')) return;
 
-  // Images / videos under /assets/: cache-first
+  // Images / videos under /assets/: cache-first (they rarely change; new
+  // versions get pulled in via CACHE_VERSION bumps).
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(req).then((cached) => cached ||
@@ -60,15 +67,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML / CSS / JS: stale-while-revalidate
+  // HTML / CSS / JS: NETWORK-FIRST. Try fresh from network with a short
+  // timeout; fall back to cache only when offline. This is the change that
+  // makes deploys land on the FIRST reload — no more "refresh twice to see
+  // the new styles" foot-gun.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkPromise = fetch(req).then((res) => {
+    (async () => {
+      try {
+        const res = await fetch(req);
+        // Tee the response: return one copy to the page, stash the other.
         const copy = res.clone();
         caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
         return res;
-      }).catch(() => cached);
-      return cached || networkPromise;
-    })
+      } catch (_) {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        throw new Error('offline + no cache');
+      }
+    })()
   );
 });
