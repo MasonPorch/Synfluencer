@@ -2608,11 +2608,15 @@ def _send_contest_confirmation(to_email: str, name: str, host: str, plus_ones: i
 
 
 # ─── Event-drop (unlisted content capture from real events) ──
+EVENT_DROP_MAX_BYTES = 25 * 1024 * 1024  # 25 MB — phone photos/short videos
+EVENT_DROP_ALLOWED_PREFIXES = ("image/", "video/")
+
+
 @app.post("/api/event-drops", status_code=201)
 def event_drop_create(req: EventDropReq, request: Request, db: Session = Depends(get_db)):
-    """Unlisted endpoint — backs /event/{code}. No public listing; admin
-    reviews submissions before any of them publish."""
-    rate_limit("event-drop", client_ip(request), max_hits=30, window_s=3600)
+    """Unlisted JSON endpoint — accepts a pre-existing share link. For
+    direct phone-camera uploads see /api/event-drops/upload below."""
+    rate_limit("event-drop", client_ip(request), max_hits=60, window_s=3600)
     if not req.eventCode.strip():
         raise HTTPException(400, "eventCode required")
     fwd = request.headers.get("x-forwarded-for", "")
@@ -2633,125 +2637,718 @@ def event_drop_create(req: EventDropReq, request: Request, db: Session = Depends
     db.refresh(row)
     _audit(db, req.submitterEmail or f"@{req.submitterHandle}", ip,
            "event_drop.submit", "event_drop", row.id, req.eventCode)
-    return {"ok": True, "id": row.id}
+    return {"ok": True, "id": row.id, "mediaUrl": row.media_url, "kind": row.media_kind}
+
+
+@app.post("/api/event-drops/upload", status_code=201)
+async def event_drop_upload(
+    request: Request,
+    eventCode: str = Form(...),
+    file: UploadFile = File(...),
+    submitterName: str = Form(""),
+    submitterHandle: str = Form(""),
+    submitterEmail: str = Form(""),
+    note: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Direct multipart upload from /event/{code}. Accepts an image or
+    video file from a phone camera or photo library, ships to Cloudinary,
+    and creates an EventDrop row in 'pending' state for admin review.
+    Soft rate limit at 60/hr/IP — generous so a busy attendee can drop
+    multiple shots without getting throttled. Hard cap at 25MB per file."""
+    rate_limit("event-drop-upload", client_ip(request), max_hits=60, window_s=3600)
+    if not eventCode.strip():
+        raise HTTPException(400, "eventCode required")
+
+    # Content-Length check first (cheap) — many phones report this.
+    declared = int(request.headers.get("content-length", "0") or "0")
+    if declared and declared > EVENT_DROP_MAX_BYTES + 1024 * 1024:
+        raise HTTPException(413, "File too large (25MB max)")
+
+    # Type check from the multipart part itself.
+    ctype = (file.content_type or "").lower()
+    if not any(ctype.startswith(p) for p in EVENT_DROP_ALLOWED_PREFIXES):
+        raise HTTPException(415, "Only images and videos accepted")
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(400, "Empty file")
+    if len(raw) > EVENT_DROP_MAX_BYTES:
+        raise HTTPException(413, "File too large (25MB max)")
+
+    kind = "video" if ctype.startswith("video/") else "image"
+    try:
+        result = await upload_to_cloudinary(raw, file.filename or "drop", kind)
+    except HTTPException:
+        raise
+    except Exception:
+        email_log.exception("event-drop upload to cloudinary crashed for event=%s", eventCode)
+        raise HTTPException(502, "Upload failed")
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+
+    row = EventDrop(
+        event_code=eventCode.strip()[:40],
+        submitter_name=(submitterName or "")[:120],
+        submitter_handle=(submitterHandle or "").lstrip("@")[:80],
+        submitter_email=(submitterEmail or "")[:160],
+        media_url=(result.get("url") or "")[:2000],
+        media_kind=kind,
+        note=(note or "")[:2000],
+        approved=False,
+        ip=ip,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    _audit(db, submitterEmail or f"@{submitterHandle}", ip,
+           "event_drop.upload", "event_drop", row.id, eventCode)
+    return {"ok": True, "id": row.id, "mediaUrl": row.media_url, "kind": kind}
+
+
+# ─── Admin: event-drop review dashboard ──────────────────────
+class EventDropDecision(BaseModel):
+    approved: bool
+
+
+@app.get("/api/admin/event-drops")
+def admin_list_event_drops(
+    request: Request,
+    db: Session = Depends(get_db),
+    event_code: str = "",
+    status: str = "",  # "pending" | "approved" | "" (all)
+    limit: int = 200,
+):
+    """Admin JSON list of event-drop submissions, newest first."""
+    _check_admin_token(request)
+    q = db.query(EventDrop)
+    if event_code:
+        q = q.filter(EventDrop.event_code == event_code[:40])
+    if status == "pending":
+        q = q.filter(EventDrop.approved == False)
+    elif status == "approved":
+        q = q.filter(EventDrop.approved == True)
+    rows = q.order_by(EventDrop.created_at.desc()).limit(min(500, max(1, limit))).all()
+    return {"items": [{
+        "id": r.id, "eventCode": r.event_code,
+        "submitterName": r.submitter_name, "submitterHandle": r.submitter_handle,
+        "submitterEmail": r.submitter_email,
+        "mediaUrl": r.media_url, "mediaKind": r.media_kind,
+        "note": r.note, "approved": bool(r.approved),
+        "ip": r.submitter_ip if hasattr(r, 'submitter_ip') else (r.ip or ""),
+        "createdAt": r.created_at.isoformat() if r.created_at else None,
+    } for r in rows]}
+
+
+@app.post("/api/admin/event-drops/{drop_id}/decide")
+def admin_decide_event_drop(drop_id: int, decision: EventDropDecision,
+                            request: Request, db: Session = Depends(get_db)):
+    """Admin flips approved on a submission."""
+    _check_admin_token(request)
+    row = db.query(EventDrop).filter(EventDrop.id == drop_id).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    row.approved = bool(decision.approved)
+    db.commit()
+    return {"ok": True, "approved": row.approved}
+
+
+@app.delete("/api/admin/event-drops/{drop_id}")
+def admin_delete_event_drop(drop_id: int, request: Request, db: Session = Depends(get_db)):
+    """Admin removes a submission. Cloudinary asset stays — we don't track
+    public_id on this table yet. Use the Cloudinary console for asset cleanup."""
+    _check_admin_token(request)
+    row = db.query(EventDrop).filter(EventDrop.id == drop_id).first()
+    if not row:
+        raise HTTPException(404, "not found")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/admin/event-drops", response_class=HTMLResponse)
+def admin_event_drops_page(request: Request, db: Session = Depends(get_db),
+                           event_code: str = "", status: str = "pending"):
+    """Server-rendered admin dashboard for curating event submissions in
+    real-time. Mobile-first (you'll likely curate from your phone at the
+    venue). Auto-refreshes every 15s so new drops appear without manual
+    reload. Approve / Reject / Delete buttons hit JSON endpoints."""
+    _check_admin_token(request)
+    token = request.query_params.get("token", "")
+
+    q = db.query(EventDrop)
+    if event_code:
+        q = q.filter(EventDrop.event_code == event_code[:40])
+    status_norm = status if status in ("pending", "approved", "all") else "pending"
+    if status_norm == "pending":
+        q = q.filter(EventDrop.approved == False)
+    elif status_norm == "approved":
+        q = q.filter(EventDrop.approved == True)
+    rows = q.order_by(EventDrop.created_at.desc()).limit(300).all()
+
+    # Distinct event codes (for the filter chip row)
+    codes = [r[0] for r in db.query(EventDrop.event_code).distinct().all() if r[0]]
+
+    counts = {
+        "pending":  db.query(EventDrop).filter(EventDrop.approved == False).count(),
+        "approved": db.query(EventDrop).filter(EventDrop.approved == True).count(),
+    }
+
+    def _esc(s):
+        return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+    def _media_html(r):
+        if not r.media_url:
+            return '<div class="drop-media drop-media-empty">no media</div>'
+        if r.media_kind == "video":
+            return (f'<video class="drop-media" src="{_esc(r.media_url)}" muted playsinline preload="metadata" '
+                    f'onclick="this.paused?this.play():this.pause()"></video>')
+        return f'<img class="drop-media" src="{_esc(r.media_url)}" alt="" loading="lazy" />'
+
+    def _row(r):
+        when = r.created_at.strftime("%H:%M:%S") if r.created_at else "—"
+        approve_btn = '' if r.approved else (
+            f'<button class="btn btn-approve" data-action="approve" data-id="{r.id}">Approve ✦</button>')
+        unapprove_btn = (f'<button class="btn btn-undo" data-action="reject" data-id="{r.id}">Un-approve</button>'
+                         if r.approved else
+                         f'<button class="btn btn-reject" data-action="reject" data-id="{r.id}">Skip</button>')
+        flag = 'approved' if r.approved else 'pending'
+        return f'''
+        <article class="drop" data-id="{r.id}">
+          <div class="drop-frame">
+            {_media_html(r)}
+            <span class="drop-flag drop-flag-{flag}">{flag}</span>
+          </div>
+          <div class="drop-meta">
+            <p class="drop-attrib">
+              <strong>{_esc(r.submitter_name or "anon")}</strong>
+              {(" · @" + _esc(r.submitter_handle)) if r.submitter_handle else ""}
+              <span class="drop-time"> · {when} · {_esc(r.event_code)}</span>
+            </p>
+            {f'<p class="drop-note">{_esc(r.note)}</p>' if r.note else ''}
+            <div class="drop-actions">
+              {approve_btn}
+              {unapprove_btn}
+              <button class="btn btn-delete" data-action="delete" data-id="{r.id}">Delete</button>
+              <a class="btn btn-open" href="{_esc(r.media_url)}" target="_blank" rel="noopener">Open ↗</a>
+            </div>
+          </div>
+        </article>
+        '''
+
+    code_chips = ''.join(
+        f'<a class="chip {"active" if c == event_code else ""}" '
+        f'href="/admin/event-drops?event_code={c}&status={status_norm}{("&token=" + token) if token else ""}">{_esc(c)}</a>'
+        for c in codes
+    )
+
+    def tab_link(s, label):
+        active = " active" if status_norm == s else ""
+        href_code = f"&event_code={event_code}" if event_code else ""
+        return (f'<a class="tab{active}" href="/admin/event-drops?status={s}{href_code}'
+                f'{("&token=" + token) if token else ""}">{label}'
+                f'{(" · " + str(counts.get(s, ""))) if s in counts else ""}</a>')
+
+    body = "".join(_row(r) for r in rows) or '<p class="empty">No submissions match. Refreshing every 15s…</p>'
+
+    return f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Event drops · Admin</title>
+<style>
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0; padding: 14px 12px 80px;
+    background: #050505; color: #f5f5f5;
+    font-family: -apple-system, system-ui, Inter, sans-serif;
+  }}
+  .wrap {{ max-width: 1180px; margin: 0 auto; }}
+  header.page {{
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; margin-bottom: 14px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }}
+  h1 {{
+    font-family: Georgia, 'Playfair Display', serif;
+    font-style: italic; font-weight: 900;
+    font-size: 24px; margin: 0;
+  }}
+  .live {{
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
+    color: #ff5570;
+  }}
+  .live::before {{ content: ""; width: 7px; height: 7px; border-radius: 50%;
+    background: #ff0033; box-shadow: 0 0 10px #ff0033; animation: blip 1.6s infinite; }}
+  @keyframes blip {{ 0%,100%{{opacity:1}} 50%{{opacity:.3}} }}
+  .tabs, .chips {{ display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }}
+  .tab, .chip {{
+    padding: 7px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: rgba(245,245,245,.6); text-decoration: none;
+    border: 1px solid rgba(255,255,255,.08);
+  }}
+  .tab:hover, .chip:hover {{ color: #fff; border-color: rgba(255,0,51,.4); }}
+  .tab.active, .chip.active {{
+    background: linear-gradient(135deg,#ff0033,#c2001f); color: #fff; border-color: transparent;
+  }}
+  .grid {{
+    display: grid; gap: 14px;
+    grid-template-columns: 1fr;
+  }}
+  @media (min-width: 540px) {{ .grid {{ grid-template-columns: repeat(2, 1fr); }} }}
+  @media (min-width: 900px) {{ .grid {{ grid-template-columns: repeat(3, 1fr); }} }}
+  .drop {{
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,.06);
+    background: rgba(17,17,17,.7);
+    overflow: hidden;
+  }}
+  .drop-frame {{
+    position: relative;
+    aspect-ratio: 4/5;
+    background: #000;
+    overflow: hidden;
+  }}
+  .drop-media {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+  .drop-media-empty {{
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(245,245,245,.4); font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+  }}
+  .drop-flag {{
+    position: absolute; top: 10px; left: 10px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 9px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+    color: white;
+  }}
+  .drop-flag-pending {{ background: rgba(255,200,0,.85); color: #1a1100; }}
+  .drop-flag-approved {{ background: rgba(34,197,94,.85); }}
+  .drop-meta {{ padding: 12px 14px 14px; }}
+  .drop-attrib {{ font-size: 12px; color: rgba(245,245,245,.65); margin: 0; }}
+  .drop-attrib strong {{ color: #fff; font-weight: 600; }}
+  .drop-time {{ color: rgba(245,245,245,.4); }}
+  .drop-note {{
+    margin: 8px 0 10px; padding: 8px 10px;
+    border-radius: 8px; background: rgba(255,255,255,.04);
+    font-size: 12px; color: rgba(245,245,245,.7); line-height: 1.5;
+  }}
+  .drop-actions {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }}
+  .btn {{
+    padding: 8px 14px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    cursor: pointer; border: 0; text-decoration: none;
+    color: white;
+  }}
+  .btn-approve {{ background: linear-gradient(135deg,#22c55e,#15803d); }}
+  .btn-reject  {{ background: rgba(255,255,255,.06); color: rgba(245,245,245,.65); border: 1px solid rgba(255,255,255,.1); }}
+  .btn-undo    {{ background: rgba(255,200,0,.12); color: #ffc800; border: 1px solid rgba(255,200,0,.35); }}
+  .btn-delete  {{ background: rgba(255,80,80,.12); color: #ff5050; border: 1px solid rgba(255,80,80,.4); }}
+  .btn-open    {{ background: rgba(255,0,51,.1); color: #ff5570; border: 1px solid rgba(255,0,51,.35); }}
+  .empty {{
+    grid-column: 1 / -1;
+    text-align: center; padding: 60px 20px;
+    color: rgba(245,245,245,.45);
+    border: 1px dashed rgba(255,255,255,.08); border-radius: 16px;
+  }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <div>
+      <h1>Event drops.</h1>
+      <p class="live">Live · auto-refresh 15s</p>
+    </div>
+    <nav class="tabs">
+      {tab_link("pending", "Pending")}
+      {tab_link("approved", "Approved")}
+      {tab_link("all", "All")}
+    </nav>
+  </header>
+  {f'<div class="chips">{code_chips}</div>' if codes else ''}
+  <main class="grid">{body}</main>
+</div>
+<script>
+  const TOKEN = {repr(token)};
+  async function act(id, action) {{
+    const base = '/api/admin/event-drops/' + id;
+    const tk = TOKEN ? '?token=' + encodeURIComponent(TOKEN) : '';
+    let r;
+    if (action === 'approve' || action === 'reject') {{
+      r = await fetch(base + '/decide' + tk, {{
+        method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ approved: action === 'approve' }})
+      }});
+    }} else if (action === 'delete') {{
+      if (!confirm('Delete this drop?')) return;
+      r = await fetch(base + tk, {{ method: 'DELETE' }});
+    }}
+    if (r && r.ok) location.reload();
+    else alert('Action failed');
+  }}
+  document.addEventListener('click', (e) => {{
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    e.preventDefault();
+    act(b.dataset.id, b.dataset.action);
+  }});
+  // Auto-refresh — keep the curator's queue fresh during the event
+  setTimeout(() => location.reload(), 15000);
+</script>
+</body></html>"""
 
 
 @app.get("/event/{code}", response_class=HTMLResponse)
 def event_drop_page(code: str):
     """Self-contained content-drop portal. Unlisted — only people with
-    the URL find it. Single-page form posts to /api/event-drops."""
+    the URL find it. Mobile-first: file picker that opens the device
+    camera + photo library by default; URL paste is a fallback. Form
+    persists across submissions so an attendee can drop multiple shots
+    in a row without re-typing their name."""
     code_safe = (code or "")[:40]
-    # Server-rendered, no SPA dependency — works on a cheap phone at the venue.
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Drop content · {code_safe}</title>
   <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#050505" />
   <style>
-    * {{ box-sizing: border-box; }}
+    * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
     body {{
-      margin: 0; padding: 28px 18px;
+      margin: 0; padding: 24px 18px 60px;
       background: #050505; color: #f5f5f5;
-      font-family: -apple-system, system-ui, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, Inter, sans-serif;
       min-height: 100vh;
     }}
     .wrap {{ max-width: 520px; margin: 0 auto; }}
-    h1 {{
-      font-family: Georgia, 'Playfair Display', serif;
-      font-style: italic; font-weight: 900;
-      font-size: 32px; margin: 4px 0 6px;
-    }}
-    p.lead {{ color: rgba(245,245,245,.6); font-size: 14px; line-height: 1.6; margin: 0 0 24px; }}
-    label {{
-      display: block; margin: 14px 0 6px;
-      font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
-      color: rgba(255,0,51,.85);
-    }}
-    input, textarea, select {{
+    .crumb {{ font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .5em; color: #ff5570; margin: 0; }}
+    h1 {{ font-family: Georgia, 'Playfair Display', serif; font-style: italic; font-weight: 900; font-size: 32px; margin: 4px 0 6px; }}
+    p.lead {{ color: rgba(245,245,245,.6); font-size: 14px; line-height: 1.6; margin: 0 0 22px; }}
+    label {{ display: block; margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,0,51,.85); }}
+    input[type=text], input[type=email], input[type=url], textarea {{
       width: 100%; padding: 13px 14px;
       border-radius: 12px; background: rgba(20,20,20,.85);
       border: 1px solid rgba(255,255,255,.08); color: #f5f5f5;
-      font-family: inherit; font-size: 14px;
+      font-family: inherit; font-size: 16px; /* 16px so iOS doesn't zoom */
     }}
-    input:focus, textarea:focus, select:focus {{
-      outline: none; border-color: rgba(255,0,51,.5);
+    input:focus, textarea:focus {{ outline: none; border-color: rgba(255,0,51,.5); }}
+    textarea {{ resize: vertical; min-height: 70px; line-height: 1.55; }}
+
+    /* ── File-picker tiles ── */
+    .pickers {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }}
+    .picker {{
+      position: relative; display: block;
+      padding: 22px 14px; border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255,0,51,.08), transparent 70%), rgba(17,17,17,.7);
+      border: 1px solid rgba(255,0,51,.28);
+      text-align: center; cursor: pointer;
     }}
-    textarea {{ resize: vertical; min-height: 80px; line-height: 1.55; }}
-    button {{
+    .picker:active {{ transform: scale(0.99); }}
+    .picker input {{ position: absolute; inset: 0; opacity: 0; cursor: pointer; }}
+    .picker i {{ display: block; font-size: 22px; color: #ff5570; margin-bottom: 8px; }}
+    .picker strong {{ display: block; font-size: 13px; color: #fff; }}
+    .picker span {{ display: block; font-size: 11px; color: rgba(245,245,245,.5); margin-top: 2px; }}
+
+    .pasted {{ margin-top: 10px; }}
+    .pasted summary {{
+      cursor: pointer; padding: 10px 12px;
+      border-radius: 10px; background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+      font-size: 12px; color: rgba(245,245,245,.6);
+      letter-spacing: .12em; text-transform: uppercase;
+      list-style: none;
+    }}
+    .pasted summary::-webkit-details-marker {{ display: none; }}
+    .pasted[open] summary {{ background: rgba(255,0,51,.06); color: #ff5570; border-color: rgba(255,0,51,.3); }}
+    .pasted-body {{ padding-top: 12px; }}
+
+    button.submit {{
       width: 100%; margin-top: 22px;
-      padding: 14px; border-radius: 999px;
+      padding: 16px; border-radius: 999px;
       background: linear-gradient(135deg,#ff0033,#c2001f);
       color: white; border: 0;
       font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase;
       cursor: pointer;
     }}
-    .ok {{
-      display: none; padding: 18px; border-radius: 14px;
-      background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.4);
-      color: #22c55e;
+    button.submit:disabled {{ opacity: .6; cursor: progress; }}
+
+    /* ── Progress + history ── */
+    #progress {{ display: none; margin-top: 18px; }}
+    #progress.on {{ display: block; }}
+    .bar {{ height: 6px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }}
+    .bar > div {{
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg,#ff0033,#ff5570);
+      transition: width .2s ease;
     }}
-    .ok.on {{ display: block; }}
-    small {{ color: rgba(245,245,245,.4); font-size: 11px; }}
+    .progress-label {{ font-size: 11px; color: rgba(245,245,245,.55); margin-top: 6px; }}
+
+    #history {{ margin-top: 26px; display: none; }}
+    #history.on {{ display: block; }}
+    .history-label {{
+      font-size: 10px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+      color: rgba(255,0,51,.85); margin-bottom: 10px;
+    }}
+    .history-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }}
+    .history-tile {{
+      aspect-ratio: 1; border-radius: 8px; overflow: hidden;
+      background: #000; position: relative;
+    }}
+    .history-tile img, .history-tile video {{ width: 100%; height: 100%; object-fit: cover; }}
+    .history-tile .badge {{
+      position: absolute; top: 4px; right: 4px;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(34,197,94,.85); color: #fff;
+      font-size: 8px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    }}
+
+    .err {{
+      display: none; margin-top: 12px;
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(255,80,80,.1); border: 1px solid rgba(255,80,80,.35);
+      color: #ff5050; font-size: 12.5px; line-height: 1.5;
+    }}
+    .err.on {{ display: block; }}
+
+    small {{ display: block; color: rgba(245,245,245,.4); font-size: 11px; margin-top: 14px; line-height: 1.5; }}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <p style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.5em;color:#ff5570;margin:0;">EVENT · {code_safe.upper()}</p>
-    <h1>Drop your shots.</h1>
-    <p class="lead">Send us a link to your photos or video from the event (Cloudinary / Drive / Dropbox / iCloud share). We'll review and feature the best on Synfluencers.</p>
-    <form id="dropForm">
-      <label>Your name</label>
-      <input type="text" name="submitterName" maxlength="120" placeholder="Jane Doe" required />
-      <label>@handle on Synfluencers</label>
-      <input type="text" name="submitterHandle" maxlength="80" placeholder="@yourhandle" />
-      <label>Email</label>
-      <input type="email" name="submitterEmail" maxlength="160" placeholder="you@example.com" />
-      <label>Media link</label>
-      <input type="url" name="mediaUrl" maxlength="2000" placeholder="https://…" required />
-      <label>Kind</label>
-      <select name="mediaKind">
-        <option value="image">Image / album</option>
-        <option value="video">Video</option>
-        <option value="link">Other link</option>
-      </select>
-      <label>Note (optional)</label>
-      <textarea name="note" maxlength="2000" placeholder="Who's in it? Permission to publish? Anything we should know."></textarea>
-      <button type="submit">Submit</button>
-      <small style="display:block;margin-top:14px;">By submitting you confirm everyone in the media has consented to its use on Synfluencers.</small>
-    </form>
-    <div id="ok" class="ok" style="margin-top:18px;">Got it — submission received. We'll review and reach out if it's a fit.</div>
+<div class="wrap">
+  <p class="crumb">EVENT · {code_safe.upper()}</p>
+  <h1>Drop your shots.</h1>
+  <p class="lead">Pictures and video from tonight. We curate the best and feature them on Synfluencers.</p>
+
+  <form id="dropForm" enctype="multipart/form-data">
+    <label>Your name</label>
+    <input type="text" name="submitterName" maxlength="120" placeholder="Jane Doe" required autocomplete="name" />
+
+    <label>@handle on Synfluencers <span style="text-transform:none;letter-spacing:0;font-weight:400;color:rgba(245,245,245,.4)">(optional)</span></label>
+    <input type="text" name="submitterHandle" maxlength="80" placeholder="@yourhandle" autocapitalize="none" autocorrect="off" />
+
+    <label>Email <span style="text-transform:none;letter-spacing:0;font-weight:400;color:rgba(245,245,245,.4)">(optional)</span></label>
+    <input type="email" name="submitterEmail" maxlength="160" placeholder="you@example.com" autocomplete="email" />
+
+    <label>Add media</label>
+    <div class="pickers">
+      <label class="picker">
+        <i class="fa">📷</i>
+        <strong>Camera</strong>
+        <span>Take a shot now</span>
+        <input type="file" accept="image/*,video/*" capture="environment" id="camInput" />
+      </label>
+      <label class="picker">
+        <i class="fa">🖼</i>
+        <strong>Photo library</strong>
+        <span>Pick from album</span>
+        <input type="file" accept="image/*,video/*" multiple id="libInput" />
+      </label>
+    </div>
+
+    <details class="pasted">
+      <summary>Or paste a share link instead</summary>
+      <div class="pasted-body">
+        <input type="url" id="urlInput" maxlength="2000" placeholder="https://photos.app.goo.gl/… or icloud share" />
+      </div>
+    </details>
+
+    <label>Note <span style="text-transform:none;letter-spacing:0;font-weight:400;color:rgba(245,245,245,.4)">(optional)</span></label>
+    <textarea name="note" maxlength="2000" placeholder="Who's in it? Permission to publish? Anything we should know."></textarea>
+
+    <button type="submit" class="submit" id="submitBtn">Submit</button>
+
+    <div class="err" id="err"></div>
+
+    <div id="progress">
+      <div class="bar"><div id="barFill"></div></div>
+      <p class="progress-label" id="progressLabel">Uploading…</p>
+    </div>
+  </form>
+
+  <div id="history">
+    <p class="history-label">✓ Your drops in this session</p>
+    <div class="history-grid" id="historyGrid"></div>
   </div>
-  <script>
-    document.getElementById('dropForm').addEventListener('submit', async (e) => {{
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = {{
-        eventCode: {code_safe!r},
-        submitterName:   fd.get('submitterName') || '',
-        submitterHandle: fd.get('submitterHandle') || '',
-        submitterEmail:  fd.get('submitterEmail') || '',
-        mediaUrl:        fd.get('mediaUrl') || '',
-        mediaKind:       fd.get('mediaKind') || 'link',
-        note:            fd.get('note') || '',
+
+  <small>By submitting you confirm everyone in the media has consented to its use on Synfluencers. Submissions are reviewed before anything publishes.</small>
+</div>
+
+<script>
+  const EVENT_CODE   = {code_safe!r};
+  const MAX_BYTES    = 25 * 1024 * 1024;
+  const ALLOWED      = /^(image|video)\\//;
+  const form         = document.getElementById('dropForm');
+  const submitBtn    = document.getElementById('submitBtn');
+  const errBox       = document.getElementById('err');
+  const progBox      = document.getElementById('progress');
+  const barFill      = document.getElementById('barFill');
+  const progLabel    = document.getElementById('progressLabel');
+  const camInput     = document.getElementById('camInput');
+  const libInput     = document.getElementById('libInput');
+  const urlInput     = document.getElementById('urlInput');
+  const historyBox   = document.getElementById('history');
+  const historyGrid  = document.getElementById('historyGrid');
+
+  // Auto-trigger picker — clicking the tile already opens it because the
+  // file input fills the tile with position:absolute + opacity:0. No JS
+  // needed for that.
+
+  // Validate file count + size as soon as the user picks something.
+  function validateFiles(files) {{
+    if (!files || !files.length) return null;
+    for (const f of files) {{
+      if (!ALLOWED.test(f.type || '')) return 'Pictures and video only.';
+      if (f.size > MAX_BYTES) return `${{f.name}} is too big (max 25MB).`;
+    }}
+    return null;
+  }}
+
+  function showErr(msg) {{
+    if (!msg) {{ errBox.classList.remove('on'); errBox.textContent = ''; return; }}
+    errBox.textContent = msg;
+    errBox.classList.add('on');
+  }}
+
+  function setSubmitting(on) {{
+    submitBtn.disabled = !!on;
+    submitBtn.textContent = on ? 'Uploading…' : 'Submit';
+    progBox.classList.toggle('on', !!on);
+    if (!on) {{ barFill.style.width = '0%'; }}
+  }}
+
+  function pushHistory(item) {{
+    historyBox.classList.add('on');
+    const tile = document.createElement('div');
+    tile.className = 'history-tile';
+    if (item.kind === 'video') {{
+      tile.innerHTML = `<video src="${{item.url}}" muted playsinline></video><span class="badge">Sent</span>`;
+    }} else if (item.kind === 'image') {{
+      tile.innerHTML = `<img src="${{item.url}}" alt="" /><span class="badge">Sent</span>`;
+    }} else {{
+      tile.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:10px;color:rgba(245,245,245,.55);padding:6px;text-align:center;line-height:1.4;">link sent</div><span class="badge">Sent</span>`;
+    }}
+    historyGrid.prepend(tile);
+  }}
+
+  async function uploadOne(file, sharedFields) {{
+    return new Promise((resolve, reject) => {{
+      const fd = new FormData();
+      fd.append('eventCode',       EVENT_CODE);
+      fd.append('submitterName',   sharedFields.name);
+      fd.append('submitterHandle', sharedFields.handle);
+      fd.append('submitterEmail',  sharedFields.email);
+      fd.append('note',            sharedFields.note);
+      fd.append('file', file, file.name || 'drop');
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/event-drops/upload');
+      xhr.upload.onprogress = (e) => {{
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        barFill.style.width = pct + '%';
       }};
-      const btn = e.target.querySelector('button');
-      btn.disabled = true; btn.textContent = 'Submitting…';
-      const res = await fetch('/api/event-drops', {{
-        method: 'POST',
-        headers: {{ 'Content-Type': 'application/json' }},
-        body: JSON.stringify(payload),
-      }});
-      if (res.ok) {{
-        e.target.style.display = 'none';
-        document.getElementById('ok').classList.add('on');
-      }} else {{
-        btn.disabled = false; btn.textContent = 'Submit';
-        alert('Submission failed — try again');
-      }}
+      xhr.onload = () => {{
+        if (xhr.status >= 200 && xhr.status < 300) {{
+          try {{ resolve(JSON.parse(xhr.responseText)); }} catch (_) {{ resolve({{}}); }}
+        }} else {{
+          let msg = 'Upload failed';
+          try {{ msg = JSON.parse(xhr.responseText).detail || msg; }} catch (_) {{}}
+          reject(new Error(msg));
+        }}
+      }};
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(fd);
     }});
-  </script>
+  }}
+
+  async function postUrl(url, sharedFields) {{
+    const res = await fetch('/api/event-drops', {{
+      method: 'POST',
+      headers: {{ 'Content-Type': 'application/json' }},
+      body: JSON.stringify({{
+        eventCode:       EVENT_CODE,
+        submitterName:   sharedFields.name,
+        submitterHandle: sharedFields.handle,
+        submitterEmail:  sharedFields.email,
+        mediaUrl:        url,
+        mediaKind:       'link',
+        note:            sharedFields.note,
+      }})
+    }});
+    if (!res.ok) {{
+      let msg = 'Submit failed';
+      try {{ msg = (await res.json()).detail || msg; }} catch (_) {{}}
+      throw new Error(msg);
+    }}
+    return res.json();
+  }}
+
+  form.addEventListener('submit', async (e) => {{
+    e.preventDefault();
+    showErr('');
+
+    const fd = new FormData(form);
+    const shared = {{
+      name:   (fd.get('submitterName') || '').trim(),
+      handle: (fd.get('submitterHandle') || '').trim(),
+      email:  (fd.get('submitterEmail') || '').trim(),
+      note:   (fd.get('note') || '').trim(),
+    }};
+    if (!shared.name) {{ showErr('Name required'); return; }}
+
+    const files = [
+      ...Array.from(camInput.files || []),
+      ...Array.from(libInput.files || []),
+    ];
+    const url = (urlInput.value || '').trim();
+
+    if (!files.length && !url) {{ showErr('Pick a photo / video, or paste a link.'); return; }}
+
+    const fileErr = validateFiles(files);
+    if (fileErr) {{ showErr(fileErr); return; }}
+
+    setSubmitting(true);
+    try {{
+      let count = 0;
+      const total = files.length + (url ? 1 : 0);
+      // Uploads in series so the progress bar reflects ONE file at a time
+      for (const f of files) {{
+        count++;
+        progLabel.textContent = `Uploading ${{count}} / ${{total}} — ${{f.name}}`;
+        const r = await uploadOne(f, shared);
+        pushHistory({{ url: r.mediaUrl, kind: r.kind || (f.type.startsWith('video/') ? 'video' : 'image') }});
+        barFill.style.width = '0%';
+      }}
+      if (url) {{
+        count++;
+        progLabel.textContent = `Sending link ${{count}} / ${{total}}…`;
+        const r = await postUrl(url, shared);
+        pushHistory({{ url: r.mediaUrl || url, kind: r.kind || 'link' }});
+      }}
+      // Reset file inputs but keep name/handle/email/note for the next drop
+      camInput.value = '';
+      libInput.value = '';
+      urlInput.value = '';
+      const noteEl = form.querySelector('textarea[name=note]');
+      if (noteEl) noteEl.value = '';
+      progLabel.textContent = '✓ Sent. Drop more if you have them.';
+      setTimeout(() => setSubmitting(false), 600);
+    }} catch (err) {{
+      setSubmitting(false);
+      showErr(err.message || 'Something broke. Try again.');
+    }}
+  }});
+
+  // Auto-validate files when the user picks them so they get instant
+  // feedback instead of waiting until submit.
+  [camInput, libInput].forEach((inp) => inp.addEventListener('change', () => {{
+    showErr(validateFiles([...Array.from(camInput.files || []), ...Array.from(libInput.files || [])]) || '');
+  }}));
+</script>
 </body>
 </html>"""
 
