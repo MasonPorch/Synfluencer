@@ -709,7 +709,7 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'signup', 'feed', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
+  const VIEWS = ['home', 'services', 'signup', 'feed', 'explore', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
@@ -5702,6 +5702,192 @@
   // Expose for cross-module use
   window.__openCollectionPicker = openCollectionPicker;
   window.__renderCollectionsGrid = renderCollectionsGrid;
+
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ LEFT SIDEBAR  +  EXPLORE  +  FILTERED FEED ROUTES              ║
+  // ║                                                                  ║
+  // ║ Sidebar links drive routing AND feedFilter in one click. Mobile ║
+  // ║ uses the existing nav-toggle to open the rail as a drawer.     ║
+  // ║ Explore page hosts the search bar (no longer in the topnav)    ║
+  // ║ and a creator-discovery grid pulled from the Zay/Elly roster.  ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  (function leftRail() {
+    const rail = $('#leftRail');
+    const backdrop = $('#leftRailBackdrop');
+    if (!rail) return;
+
+    // Mobile: nav-toggle opens / closes the drawer
+    $('#navToggle')?.addEventListener('click', () => {
+      const isOpen = rail.classList.toggle('open');
+      backdrop?.classList.toggle('hidden', !isOpen);
+    });
+    backdrop?.addEventListener('click', () => {
+      rail.classList.remove('open');
+      backdrop.classList.add('hidden');
+    });
+
+    // Auto-close drawer on every internal nav click (mobile)
+    rail.querySelectorAll('.left-rail-link').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (window.matchMedia('(max-width: 1023px)').matches) {
+          rail.classList.remove('open');
+          backdrop?.classList.add('hidden');
+        }
+      });
+    });
+
+    // Sidebar Create button — opens the create-post modal (or auth if logged out)
+    $('#leftRailCreate')?.addEventListener('click', () => {
+      if (!activeAccount()) { openAuth('login'); return; }
+      const opener = $('#openCreatePost') || $('#fabCreatePost');
+      opener?.click();
+    });
+
+    // Wire links with data-filter → set feed filter on navigation
+    function applyFilterFromAttr(filter) {
+      if (!filter || filter === 'all') {
+        if (typeof setFeedFilter === 'function') setFeedFilter('home');
+        return;
+      }
+      if (typeof setFeedFilter === 'function') {
+        const f = (filter === 'foryou' || filter === 'home') ? 'home'
+                : (filter === 'trending') ? 'explore'
+                : filter; // following / reels / explore stay as-is
+        setFeedFilter(f);
+      }
+    }
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('.left-rail-link[data-filter], .explore-quick-chip[data-filter]');
+      if (!link) return;
+      const filter = link.dataset.filter;
+      // Let the router run first (data-nav), THEN flip the filter.
+      setTimeout(() => applyFilterFromAttr(filter), 30);
+    });
+
+    // Sidebar active-state tracker
+    function highlightActive() {
+      const view = (location.hash || '#home').replace(/^#/, '').split('?')[0].toLowerCase();
+      rail.querySelectorAll('.left-rail-link').forEach((a) => {
+        const isMatch = a.dataset.nav === view;
+        const filterMatch = !a.dataset.filter
+          || a.dataset.filter === 'all'
+          || (view === 'feed' && (
+              (a.dataset.filter === 'foryou' && feedFilter === 'home') ||
+              (a.dataset.filter === 'trending' && feedFilter === 'explore') ||
+              (a.dataset.filter === feedFilter)
+            ));
+        a.classList.toggle('active', isMatch && (view !== 'feed' || filterMatch));
+      });
+    }
+    window.addEventListener('hashchange', highlightActive);
+    highlightActive();
+    // Re-highlight when filter changes inside feed
+    const _origSetFilter = typeof setFeedFilter === 'function' ? setFeedFilter : null;
+    if (_origSetFilter) {
+      setFeedFilter = function (f) { _origSetFilter(f); highlightActive(); };
+    }
+  })();
+
+  // ── Explore view: search mirror + creator grid ─────────────
+  (function explore() {
+    const input  = $('#exploreSearch');
+    const grid   = $('#exploreCreatorGrid');
+    const topInp = $('#topnavSearch');
+
+    // Mirror Explore search into the legacy topnav input so the existing
+    // results JS still drives the dropdown. Then ALSO render an inline
+    // results block here on the Explore page so users see hits without
+    // leaving the surface.
+    function syncToTopnav() {
+      if (!topInp) return;
+      topInp.value = input.value;
+      // Dispatch input event so the existing search module re-runs
+      topInp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    input?.addEventListener('input', () => {
+      syncToTopnav();
+      renderExploreResults(input.value.trim());
+    });
+
+    function renderExploreResults(q) {
+      const host = $('#exploreResults');
+      if (!host) return;
+      if (!q) { host.innerHTML = ''; return; }
+      const needle = q.toLowerCase();
+      const results = [];
+      // Search posts
+      try {
+        const ps = JSON.parse(localStorage.getItem('synfluencer:posts') || '[]') || [];
+        ps.filter((p) => (p.text || '').toLowerCase().includes(needle))
+          .slice(0, 8).forEach((p) => results.push({
+            icon: 'fa-image', label: (p.text || '(image post)').slice(0, 60),
+            sub: 'Post',
+            href: '#feed',
+          }));
+      } catch (_) {}
+      // Search threads
+      try {
+        const ts = JSON.parse(localStorage.getItem('synfluencer:threads') || '[]') || [];
+        ts.filter((t) => (t.text || '').toLowerCase().includes(needle))
+          .slice(0, 8).forEach((t) => results.push({
+            icon: 'fa-comments', label: (t.text || '(thread)').slice(0, 60),
+            sub: 'Thread',
+            href: '#threads',
+          }));
+      } catch (_) {}
+      // Saved accounts
+      try {
+        const accs = JSON.parse(localStorage.getItem('synfluencer:accounts') || '[]') || [];
+        accs.filter((a) => (a.handle || '').toLowerCase().includes(needle) ||
+                           (a.displayName || '').toLowerCase().includes(needle))
+          .slice(0, 5).forEach((a) => results.push({
+            icon: 'fa-user', label: a.displayName || '@' + a.handle,
+            sub: '@' + (a.handle || '—'),
+            href: '#profile',
+          }));
+      } catch (_) {}
+
+      if (!results.length) {
+        host.innerHTML = `<div class="explore-result" style="cursor:default;border-style:dashed;justify-content:center;color:rgba(245,245,245,0.5);">No hits for "${escapeHtml(q)}"</div>`;
+        return;
+      }
+      host.innerHTML = results.map((r) => `
+        <a class="explore-result" href="${r.href}" data-nav="${r.href.slice(1)}">
+          <span class="explore-result-icon"><i class="fa-solid ${r.icon}"></i></span>
+          <span class="explore-result-meta">
+            <strong>${escapeHtml(r.label)}</strong>
+            <span>${escapeHtml(r.sub)}</span>
+          </span>
+          <i class="fa-solid fa-arrow-right" style="color:rgba(245,245,245,0.4);"></i>
+        </a>
+      `).join('');
+    }
+
+    // Creator discovery grid — Zay + Elly + room for more
+    function renderCreators() {
+      if (!grid) return;
+      const creators = [
+        { name: 'Zay',  art: '/assets/zay.png',  href: '#feed' },
+        { name: 'Elly', art: '/assets/elly.png', href: '#feed' },
+      ];
+      grid.innerHTML = creators.map((c) => `
+        <a class="explore-creator-card" href="${c.href}" data-nav="feed">
+          <span class="explore-creator-card-art" style="background:linear-gradient(180deg,rgba(255,0,51,0.18),rgba(255,0,136,0.15)),url('${c.art}') center/cover;"></span>
+          <span class="explore-creator-card-name">${c.name}</span>
+        </a>
+      `).join('');
+    }
+    renderCreators();
+
+    // "/" hotkey now jumps to Explore + focuses the input there
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/') return;
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      e.preventDefault();
+      location.hash = '#explore';
+      setTimeout(() => $('#exploreSearch')?.focus(), 60);
+    });
+  })();
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER

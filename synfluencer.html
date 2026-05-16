@@ -179,12 +179,16 @@
         <img src="/assets/sinfluencer-logo.png" alt="Synfluencers" class="topnav-logo" />
       </a>
 
-      <!-- Inline search. Hotkey "/" focuses it; results drop down below.
-           Searches across your posts, threads, profile, and link tree. -->
-      <div class="topnav-search-wrap">
+      <!-- Search moved to the Explore view (per spec — keep the
+           topnav clean). The DOM nodes stay but get hidden via .hidden
+           so the existing search-results JS still finds its target;
+           we mirror keystrokes from #exploreSearch into #topnavSearch
+           below to drive the same results dropdown. Hotkey "/"
+           routes to Explore now. -->
+      <div class="topnav-search-wrap hidden">
         <label class="topnav-search">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" id="topnavSearch" placeholder="Search your posts, threads, links…" autocomplete="off" />
+          <input type="search" id="topnavSearch" placeholder="Search…" autocomplete="off" />
           <kbd>/</kbd>
         </label>
         <div id="searchResults" class="search-results hidden" role="listbox" aria-label="Search results"></div>
@@ -257,6 +261,59 @@
         </button>
       </div>
     </header>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         LEFT SIDEBAR  —  primary discovery surface. Desktop: fixed
+         260px rail. Mobile: collapsed (existing nav-toggle button
+         opens it as a drawer via .open class on .left-rail).
+         Routes: feed (Home), explore (search), foryou, following,
+         reels, trending — last four are filter variants of #feed.
+         ════════════════════════════════════════════════════════════ -->
+    <aside id="leftRail" class="left-rail" aria-label="Primary navigation">
+      <nav class="left-rail-nav">
+        <a href="#feed"     class="left-rail-link" data-nav="feed"      data-filter="all">
+          <i class="fa-solid fa-house"></i><span>Home</span>
+        </a>
+        <a href="#explore"  class="left-rail-link" data-nav="explore">
+          <i class="fa-solid fa-compass"></i><span>Explore</span>
+        </a>
+        <a href="#feed"     class="left-rail-link" data-nav="feed"      data-filter="foryou">
+          <i class="fa-solid fa-sparkles"></i><span>For You</span>
+        </a>
+        <a href="#feed"     class="left-rail-link" data-nav="feed"      data-filter="following">
+          <i class="fa-solid fa-users"></i><span>Following</span>
+        </a>
+        <a href="#feed"     class="left-rail-link" data-nav="feed"      data-filter="reels">
+          <i class="fa-solid fa-clapperboard"></i><span>Reels</span>
+        </a>
+        <a href="#feed"     class="left-rail-link" data-nav="feed"      data-filter="trending">
+          <i class="fa-solid fa-fire"></i><span>Trending</span>
+        </a>
+        <div class="left-rail-divider"></div>
+        <a href="#threads"  class="left-rail-link" data-nav="threads">
+          <i class="fa-solid fa-comments"></i><span>Threads</span>
+        </a>
+        <a href="#messages" class="left-rail-link" data-nav="messages">
+          <i class="fa-regular fa-envelope"></i><span>Messages</span>
+        </a>
+        <a href="#bookings" class="left-rail-link" data-nav="bookings">
+          <i class="fa-solid fa-briefcase"></i><span>Bookings</span>
+        </a>
+        <a href="#gigs"     class="left-rail-link" data-nav="gigs">
+          <i class="fa-solid fa-bolt"></i><span>Gigs</span>
+        </a>
+        <a href="#profile"  class="left-rail-link" data-nav="profile">
+          <i class="fa-regular fa-user"></i><span>Profile</span>
+        </a>
+        <a href="#contact"  class="left-rail-link" data-nav="contact">
+          <i class="fa-regular fa-envelope-open"></i><span>Contact</span>
+        </a>
+      </nav>
+      <button class="left-rail-create cta-glow" id="leftRailCreate">
+        <i class="fa-solid fa-plus"></i><span>Create</span>
+      </button>
+    </aside>
+    <div id="leftRailBackdrop" class="left-rail-backdrop hidden"></div>
 
     <!-- ══════════════════════════════════════════════════════════════
          SPA VIEWS  —  six sections, only one .active at a time.
@@ -807,6 +864,41 @@
               <div id="collectionDetailGrid" class="profile-grid"></div>
               <div id="collectionDetailEmpty" class="profile-empty hidden">Nothing in this board yet.</div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════════════════════════════════════════════════════════
+           EXPLORE  —  Search + discovery surface. Search bar is here
+           (not in the topnav per the new design). Trending pills under
+           the input let users jump to a feed filter without typing.
+           Results dropdown is shared with the legacy topnav search.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-explore" class="view view-explore">
+        <div class="explore-shell">
+          <header class="explore-head">
+            <p class="view-eyebrow">✦ Explore ✦</p>
+            <h2 class="view-title font-display font-black italic">Find <span class="text-blood">anyone.</span></h2>
+            <p class="view-lede">Posts, threads, creators, brands, gigs. Type or pick a path.</p>
+          </header>
+          <label class="explore-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="exploreSearch" placeholder="Search creators, posts, threads, gigs…" autocomplete="off" />
+          </label>
+          <div class="explore-quick">
+            <a class="explore-quick-chip" href="#feed" data-nav="feed" data-filter="trending"><i class="fa-solid fa-fire"></i> Trending</a>
+            <a class="explore-quick-chip" href="#feed" data-nav="feed" data-filter="reels"><i class="fa-solid fa-clapperboard"></i> Reels</a>
+            <a class="explore-quick-chip" href="#feed" data-nav="feed" data-filter="foryou"><i class="fa-solid fa-sparkles"></i> For You</a>
+            <a class="explore-quick-chip" href="#gigs" data-nav="gigs"><i class="fa-solid fa-bolt"></i> Gigs</a>
+            <a class="explore-quick-chip" href="#signup" data-nav="signup"><i class="fa-solid fa-user-plus"></i> Roles</a>
+            <a class="explore-quick-chip" href="#threads" data-nav="threads"><i class="fa-solid fa-comments"></i> Threads</a>
+          </div>
+          <div id="exploreResults" class="explore-results"></div>
+          <div id="exploreDiscover" class="explore-discover">
+            <h3 class="explore-section-title">Discover creators</h3>
+            <p class="explore-section-sub">Featured talent from our cover roster.</p>
+            <!-- Discovery cards rendered by JS (uses the existing spotlight roster) -->
+            <div id="exploreCreatorGrid" class="explore-creator-grid"></div>
           </div>
         </div>
       </section>
