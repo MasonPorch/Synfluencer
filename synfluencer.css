@@ -724,12 +724,19 @@ body.on-landing .bottom-nav { display: none !important; }
 .spotlight-carousel-slide.active { opacity: 1; }
 .spotlight-carousel-slide img,
 .spotlight-carousel-slide video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
   pointer-events: none; /* clicks pass through to the frame button */
 }
+/* The JIT-injected <video> sits on top of the poster <img> within
+   the same slide. Browser paints first frame the moment metadata
+   resolves — poster fills the gap until then so the slide is
+   never empty. */
+.spotlight-carousel-slide video { z-index: 2; }
 /* Soft vignette so the IG pill + meta text stay legible no matter
    what's on the slide. */
 .spotlight-card-elly .spotlight-frame::after {
