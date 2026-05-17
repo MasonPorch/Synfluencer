@@ -693,6 +693,165 @@ body.on-landing .bottom-nav { display: none !important; }
   letter-spacing: 0.08em;
 }
 
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ ELLY · COVER DROP — landing-page media gallery                    ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.elly-drop {
+  max-width: 1180px;
+  margin: 40px auto 80px;
+  padding: 0 18px;
+  position: relative;
+}
+@media (min-width: 768px) { .elly-drop { margin: 60px auto 100px; padding: 0 24px; } }
+.elly-drop-head { text-align: center; max-width: 640px; margin: 0 auto 28px; }
+.elly-drop-title {
+  margin-top: 10px;
+  font-size: clamp(2rem, 5.5vw, 3.4rem);
+  color: #f5f5f5;
+  letter-spacing: -0.01em;
+}
+.elly-drop-sub {
+  margin-top: 12px;
+  font-size: 14px; line-height: 1.65;
+  color: rgba(245, 245, 245, 0.6);
+}
+.elly-drop-ig {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin-left: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.12), rgba(255, 0, 136, 0.18));
+  border: 1px solid rgba(255, 0, 136, 0.4);
+  color: #ff5cb8;
+  font-size: 12px; font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.elly-drop-ig:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 0, 136, 0.7);
+}
+.elly-drop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+@media (min-width: 640px)  { .elly-drop-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; } }
+@media (min-width: 900px)  { .elly-drop-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
+@media (min-width: 1200px) { .elly-drop-grid { grid-template-columns: repeat(5, 1fr); gap: 12px; } }
+.elly-tile {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0a0a0a;
+  border: 1px solid rgba(255, 0, 136, 0.18);
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s,
+              box-shadow 0.3s;
+}
+.elly-tile:hover {
+  transform: translateY(-3px) scale(1.015);
+  border-color: rgba(255, 0, 136, 0.6);
+  box-shadow: 0 20px 50px -22px rgba(255, 0, 136, 0.55);
+  z-index: 2;
+}
+.elly-tile img,
+.elly-tile video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.elly-tile .elly-play {
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+.elly-tile .elly-play i {
+  font-size: 38px;
+  color: white;
+  filter: drop-shadow(0 0 16px rgba(255, 0, 136, 0.7))
+          drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  transition: transform 0.25s;
+}
+.elly-tile:hover .elly-play i { transform: scale(1.12); }
+.elly-tile .elly-kind-pill {
+  position: absolute;
+  top: 8px; left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+/* ── Lightbox (fullscreen viewer) ── */
+.lightbox-card {
+  position: relative;
+  width: min(96vw, 1100px);
+  height: min(92vh, 900px);
+  background: #050505;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 0, 136, 0.3);
+  box-shadow: 0 30px 100px -20px rgba(255, 0, 136, 0.5);
+}
+.lightbox-stage {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #000;
+}
+.lightbox-stage img,
+.lightbox-stage video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.lightbox-prev,
+.lightbox-next {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  z-index: 5;
+  transition: background 0.2s, transform 0.2s;
+  cursor: pointer;
+}
+.lightbox-prev { left: 14px; }
+.lightbox-next { right: 14px; }
+.lightbox-prev:hover,
+.lightbox-next:hover {
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.7), rgba(255, 0, 136, 0.7));
+  transform: translateY(-50%) scale(1.06);
+}
+.lightbox-counter {
+  position: absolute; bottom: 14px; left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 0.18em; color: white;
+  z-index: 5;
+  backdrop-filter: blur(6px);
+}
+.lightbox-card .modal-close {
+  position: absolute; top: 14px; right: 14px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  z-index: 6;
+}
+
 /* Global red→pink gradient text for every .text-blood accent across
    the SPA. !important because Tailwind CDN injects its own
    .text-blood { color: #ff0033 } AFTER our stylesheet loads, and
