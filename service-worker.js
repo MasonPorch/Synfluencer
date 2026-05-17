@@ -10,7 +10,7 @@
  *   Bump CACHE_VERSION when shipping breaking changes — install hook
  *   pre-warms the core, activate hook deletes every other cache.
  */
-const CACHE_VERSION = 'syn-v27';
+const CACHE_VERSION = 'syn-v28';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
@@ -53,8 +53,20 @@ self.addEventListener('fetch', (event) => {
   // Never cache API responses — they're dynamic.
   if (url.pathname.startsWith('/api/')) return;
 
-  // Images / videos under /assets/: cache-first (they rarely change; new
-  // versions get pulled in via CACHE_VERSION bumps).
+  // ── Video files: NEVER go through the SW cache ──
+  // <video> uses HTTP Range requests to stream byte ranges. A
+  // cache-first SW would store a 206 Partial Content response
+  // and return it for EVERY subsequent range request, breaking
+  // seeking + playback. Plus video files are too big to cache
+  // sensibly. Let the browser talk to the server directly.
+  if (/\.(mp4|m4v|mov|webm|ogv)$/i.test(url.pathname)) return;
+
+  // Range requests (any file): also skip — Range is fundamentally
+  // incompatible with cache-first semantics.
+  if (req.headers.get('range')) return;
+
+  // Images under /assets/: cache-first (they rarely change; new
+  // versions pulled in via CACHE_VERSION bumps).
   // IMPORTANT: only cache 2xx responses. Earlier behavior cached 404s
   // when the server route was misconfigured, so every subsequent
   // request served the same stale 404 until the cache was bumped.
@@ -62,7 +74,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(req).then((cached) => cached ||
         fetch(req).then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && res.status === 200) {
             const copy = res.clone();
             caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
           }
