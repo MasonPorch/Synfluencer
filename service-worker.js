@@ -10,7 +10,7 @@
  *   Bump CACHE_VERSION when shipping breaking changes — install hook
  *   pre-warms the core, activate hook deletes every other cache.
  */
-const CACHE_VERSION = 'syn-v18';
+const CACHE_VERSION = 'syn-v19';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
@@ -55,12 +55,17 @@ self.addEventListener('fetch', (event) => {
 
   // Images / videos under /assets/: cache-first (they rarely change; new
   // versions get pulled in via CACHE_VERSION bumps).
+  // IMPORTANT: only cache 2xx responses. Earlier behavior cached 404s
+  // when the server route was misconfigured, so every subsequent
+  // request served the same stale 404 until the cache was bumped.
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(req).then((cached) => cached ||
         fetch(req).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
           return res;
         }).catch(() => cached))
     );
