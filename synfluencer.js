@@ -6003,21 +6003,23 @@
     { kind: 'image', src: '/assets/elly/elly-photo-13.jpg' },
     // Videos (13) — Reels-style clips. The .mov twin of vid-13 was
     // deduped at copy-time; the .mp4 stays as the canonical version.
-    // Videos — transcoded to H.264 baseline mp4 (no audio) so they
-    // autoplay reliably on every browser without codec/MIME games.
-    { kind: 'video', src: '/assets/elly/elly-vid-01.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-02.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-03.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-04.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-05.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-06.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-07.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-08.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-09.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-10.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-11.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-12.mp4' },
-    { kind: 'video', src: '/assets/elly/elly-vid-13.mp4' },
+    // Videos — transcoded H.264 baseline mp4 (no audio) for universal
+    // autoplay. EACH has a poster JPEG that loads instantly so the
+    // slide is never black. Video bytes (~5-15MB each) only start
+    // streaming when the slide becomes active — never on page paint.
+    { kind: 'video', src: '/assets/elly/elly-vid-01.mp4', poster: '/assets/elly/elly-vid-01-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-02.mp4', poster: '/assets/elly/elly-vid-02-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-03.mp4', poster: '/assets/elly/elly-vid-03-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-04.mp4', poster: '/assets/elly/elly-vid-04-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-05.mp4', poster: '/assets/elly/elly-vid-05-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-06.mp4', poster: '/assets/elly/elly-vid-06-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-07.mp4', poster: '/assets/elly/elly-vid-07-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-08.mp4', poster: '/assets/elly/elly-vid-08-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-09.mp4', poster: '/assets/elly/elly-vid-09-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-10.mp4', poster: '/assets/elly/elly-vid-10-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-11.mp4', poster: '/assets/elly/elly-vid-11-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-12.mp4', poster: '/assets/elly/elly-vid-12-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
   ];
 
   // Render an auto-advancing carousel INSIDE Elly's spotlight card.
@@ -6036,51 +6038,34 @@
     if (!host || host.dataset.rendered === '1') return;
     host.dataset.rendered = '1';
 
-    // Slide nodes — all pre-rendered, opacity-toggled. Photos use
-    // loading=eager for the first 3 so the card paints fast.
+    // Slide nodes — all pre-rendered, opacity-toggled.
+    //
+    // The big perf win vs. the previous version: video slides DO NOT
+    // create a <video> element on page load — they just render their
+    // poster JPG. The <video> is built lazily by ensureVideoFor()
+    // when the slide becomes active. Zero video bytes are requested
+    // on page paint; only one mp4 streams at a time.
     const frag = document.createDocumentFragment();
     ELLY_MEDIA.forEach((m, idx) => {
       const slide = document.createElement('div');
       slide.className = 'spotlight-carousel-slide' + (idx === 0 ? ' active' : '');
       slide.dataset.idx = idx;
-      if (m.kind === 'image') {
-        const img = document.createElement('img');
-        img.src = m.src;
-        img.alt = 'Elly · photo ' + (idx + 1);
-        img.loading = idx < 3 ? 'eager' : 'lazy';
-        img.decoding = 'async';
-        slide.appendChild(img);
-      } else {
-        // Ambient autoplay loops — no audio, no controls, no
-        // "click to play" state. Acts as moving wallpaper.
-        //
-        // preload='metadata' for EVERY video so the browser fetches
-        // the moov atom + first frame on page load — that's the
-        // poster the slide shows the instant it becomes active.
-        // The actual bytes for full playback stream in lazily
-        // when the slide goes visible. Without this, every video
-        // slide showed black for ~1s until vid.play() forced a
-        // load. (The previous heuristic — idx<3 → preload='auto' —
-        // was off-by-photos: ELLY_MEDIA's first 8 items are images,
-        // so no video qualified for eager preload.)
-        const vid = document.createElement('video');
-        vid.muted = true;
-        vid.playsInline = true;
-        vid.loop = true;
-        vid.autoplay = true;
-        vid.preload = 'metadata';
-        vid.setAttribute('disablepictureinpicture', '');
-        vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
-        // playsinline as attribute too — Safari iOS requires the
-        // dash-cased version on the element itself.
-        vid.setAttribute('playsinline', '');
-        vid.setAttribute('webkit-playsinline', '');
-        const src = document.createElement('source');
-        src.src = m.src;
-        src.type = 'video/mp4';
-        vid.appendChild(src);
-        slide.appendChild(vid);
+      slide.dataset.kind = m.kind;
+      if (m.kind === 'video') {
+        slide.dataset.videoSrc = m.src;
+        slide.dataset.poster   = m.poster;
       }
+      // Poster image — used as the slide's visible content until we
+      // (maybe) overlay a <video> on top for video slides.
+      const img = document.createElement('img');
+      img.src = m.kind === 'image' ? m.src : m.poster;
+      img.alt = 'Elly';
+      // Eager for the first slide only — it's the LCP. Everything
+      // else lazy so the browser fetches as users approach.
+      img.loading = idx === 0 ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      img.fetchPriority = idx === 0 ? 'high' : 'low';
+      slide.appendChild(img);
       frag.appendChild(slide);
     });
     host.appendChild(frag);
@@ -6116,45 +6101,61 @@
     if (!host) return null;
     return host.children[idx] || null;
   }
-  function playActiveVideoIfAny() {
-    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+  // Builds the <video> element for a slide JIT. Returns the element
+  // (or null if the slide isn't a video). Idempotent — calling on a
+  // slide that already has a video just returns the existing one.
+  function ensureVideoFor(slide) {
+    if (!slide || slide.dataset.kind !== 'video') return null;
+    let vid = slide.querySelector('video');
+    if (vid) return vid;
+    vid = document.createElement('video');
+    vid.muted = true;
+    vid.loop = true;
+    vid.autoplay = true;
+    vid.playsInline = true;
+    vid.preload = 'auto';
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('webkit-playsinline', '');
+    vid.setAttribute('disablepictureinpicture', '');
+    vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
+    // Poster shows under the video while it's still loading bytes;
+    // once the first frame decodes, the <video> covers the poster
+    // and motion takes over seamlessly.
+    if (slide.dataset.poster) vid.poster = slide.dataset.poster;
+    const src = document.createElement('source');
+    src.src = slide.dataset.videoSrc;
+    src.type = 'video/mp4';
+    vid.appendChild(src);
+    slide.appendChild(vid);
+    return vid;
+  }
+
+  // Unload a slide's <video> to free decoder + memory. Photos
+  // (and posters) stay; only the video element gets removed.
+  function unloadVideoOn(slide) {
     if (!slide) return;
     const vid = slide.querySelector('video');
+    if (!vid) return;
+    try { vid.pause(); } catch (_) {}
+    try { vid.removeAttribute('src'); vid.innerHTML = ''; vid.load(); } catch (_) {}
+    vid.remove();
+  }
+
+  function playActiveVideoIfAny() {
+    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+    // Build / start the active video (no-op for photo slides)
+    const vid = ensureVideoFor(slide);
     if (vid) {
       try {
-        // If readyState < HAVE_CURRENT_DATA (2), the browser hasn't
-        // pulled enough bytes to render a frame yet. Force a load
-        // and start playback the moment the first frame is ready.
-        if (vid.readyState < 2) {
-          // Mark as 'auto' so the load pulls more aggressively.
-          vid.preload = 'auto';
-          const onCanPlay = () => {
-            vid.removeEventListener('canplay', onCanPlay);
-            if (ellyCarouselIdx === Number(slide.dataset.idx)) {
-              vid.play().catch(() => {});
-            }
-          };
-          vid.addEventListener('canplay', onCanPlay);
-          vid.load();
-        }
-        vid.currentTime = 0;
         const p = vid.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } catch (_) {}
     }
-    // Pause every other video to free decoder bandwidth
-    $$('#ellySpotlightCarousel video').forEach((v, i) => {
-      if (i !== ellyCarouselIdx) { try { v.pause(); } catch (_) {} }
+    // Pause + unload every OTHER video. This keeps memory usage
+    // flat regardless of how long the user lingers on the page.
+    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((s, i) => {
+      if (i !== ellyCarouselIdx) unloadVideoOn(s);
     });
-    // Pre-warm the NEXT slide if it's a video, so when we step
-    // forward the byte fetch is already mostly done.
-    const nextIdx = (ellyCarouselIdx + 1) % ELLY_MEDIA.length;
-    const nextSlide = ellyCarouselSlideAt(nextIdx);
-    const nextVid = nextSlide && nextSlide.querySelector('video');
-    if (nextVid && nextVid.preload !== 'auto' && nextVid.readyState < 2) {
-      nextVid.preload = 'auto';
-      try { nextVid.load(); } catch (_) {}
-    }
   }
   function ellyCarouselStep(dir, fromVideoEnd) {
     if (!fromVideoEnd && ellyCarouselTimer) {
@@ -6176,11 +6177,8 @@
     if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
     if (ellyCarouselPaused) return;
     const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-    const vid = slide && slide.querySelector('video');
-    // Videos now loop ambiently. Step on a timer like images do —
-    // give video slides a bit more dwell so the viewer sees motion
-    // before we move on. (Image: 3.6s, video: 5.5s.)
-    const dwell = vid ? 5500 : ELLY_SLIDE_MS;
+    // Photo: 3.6s. Video: 5.5s so viewer sees motion before we step.
+    const dwell = (slide && slide.dataset.kind === 'video') ? 5500 : ELLY_SLIDE_MS;
     ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), dwell);
   }
 
@@ -6259,13 +6257,11 @@
       stage.innerHTML = `<img src="${m.src}" alt="Elly" />`;
     } else {
       // Ambient video: muted + autoplay + loop + playsinline + no
-      // controls. Reads as motion content, not a video PLAYER. The
-      // transcoded H.264 baseline mp4 + muted attribute satisfies
-      // every browser's autoplay policy. disablePictureInPicture +
-      // controlsList=nodownload kills the right-click menu options
-      // that would expose the file URL.
+      // controls. poster=... means the slide is visible the instant
+      // the lightbox opens; the mp4 streams in on top.
       stage.innerHTML = `
         <video autoplay loop muted playsinline preload="auto"
+               poster="${m.poster || ''}"
                disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback">
           <source src="${m.src}" type="video/mp4" />
         </video>`;
