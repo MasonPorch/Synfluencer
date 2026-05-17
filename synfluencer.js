@@ -6102,31 +6102,65 @@
     return host.children[idx] || null;
   }
   // Builds the <video> element for a slide JIT. Returns the element
-  // (or null if the slide isn't a video). Idempotent — calling on a
-  // slide that already has a video just returns the existing one.
+  // (or null if the slide isn't a video). Idempotent.
+  //
+  // CRITICAL ORDERING: muted must be applied BEFORE the source is
+  // attached, or some browsers (Safari, Chrome on iOS) will refuse
+  // autoplay even though it's a muted clip. Setting muted both as a
+  // property AND as an HTML attribute belt-and-suspenders the
+  // autoplay-policy check.
   function ensureVideoFor(slide) {
     if (!slide || slide.dataset.kind !== 'video') return null;
     let vid = slide.querySelector('video');
     if (vid) return vid;
+
     vid = document.createElement('video');
+    // ── Order matters: mute first, source last ──
     vid.muted = true;
+    vid.defaultMuted = true;
+    vid.setAttribute('muted', '');
     vid.loop = true;
+    vid.setAttribute('loop', '');
     vid.autoplay = true;
+    vid.setAttribute('autoplay', '');
     vid.playsInline = true;
-    vid.preload = 'auto';
     vid.setAttribute('playsinline', '');
     vid.setAttribute('webkit-playsinline', '');
+    vid.preload = 'auto';
     vid.setAttribute('disablepictureinpicture', '');
     vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
-    // Poster shows under the video while it's still loading bytes;
-    // once the first frame decodes, the <video> covers the poster
-    // and motion takes over seamlessly.
     if (slide.dataset.poster) vid.poster = slide.dataset.poster;
+
     const src = document.createElement('source');
     src.src = slide.dataset.videoSrc;
     src.type = 'video/mp4';
     vid.appendChild(src);
     slide.appendChild(vid);
+
+    // Fire play() whenever the video reaches a state where it can play.
+    // We retry on multiple events because Safari fires loadeddata
+    // before canplay, Chrome fires canplay first, and Firefox
+    // occasionally only fires canplaythrough. Whichever wins, we go.
+    const kick = () => {
+      // Only play if THIS slide is still the active one — by the time
+      // metadata loads, the user may have already stepped past it.
+      if (Number(slide.dataset.idx) !== ellyCarouselIdx) return;
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // Autoplay rejected (often: user hasn't interacted with the
+          // page yet). We register a one-shot interaction listener
+          // further down that re-tries on first click / touch.
+        });
+      }
+    };
+    ['loadeddata', 'canplay', 'canplaythrough'].forEach((ev) => {
+      vid.addEventListener(ev, kick, { once: false });
+    });
+
+    // Force the load to start (preload='auto' should do this already
+    // but some browsers wait until the next event loop tick).
+    try { vid.load(); } catch (_) {}
     return vid;
   }
 
@@ -6146,17 +6180,44 @@
     // Build / start the active video (no-op for photo slides)
     const vid = ensureVideoFor(slide);
     if (vid) {
+      // Eagerly try play() right now — if metadata is already cached
+      // (e.g. user has cycled back to this slide), play kicks
+      // immediately. If not, the canplay/loadeddata listeners in
+      // ensureVideoFor() will pick it up.
+      try {
+        if (vid.readyState >= 2) {
+          const p = vid.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (_) {}
+    }
+    // Pause + unload every OTHER video. Keeps memory flat regardless
+    // of how long the user lingers.
+    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((s, i) => {
+      if (i !== ellyCarouselIdx) unloadVideoOn(s);
+    });
+  }
+
+  // One-shot interaction unlocker — some browsers (notably Brave +
+  // Firefox in strict autoplay mode) refuse muted autoplay on
+  // first paint until the user has clicked/tapped/scrolled at
+  // least once. The first such interaction kicks the active video.
+  let _ellyUnlocked = false;
+  function unlockAutoplayOnce() {
+    if (_ellyUnlocked) return;
+    _ellyUnlocked = true;
+    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+    const vid = slide && slide.querySelector('video');
+    if (vid) {
       try {
         const p = vid.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } catch (_) {}
     }
-    // Pause + unload every OTHER video. This keeps memory usage
-    // flat regardless of how long the user lingers on the page.
-    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((s, i) => {
-      if (i !== ellyCarouselIdx) unloadVideoOn(s);
-    });
   }
+  ['click', 'touchstart', 'keydown', 'scroll'].forEach((ev) => {
+    document.addEventListener(ev, unlockAutoplayOnce, { once: true, passive: true });
+  });
   function ellyCarouselStep(dir, fromVideoEnd) {
     if (!fromVideoEnd && ellyCarouselTimer) {
       clearTimeout(ellyCarouselTimer);
