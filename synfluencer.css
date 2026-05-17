@@ -728,6 +728,7 @@ body.on-landing .bottom-nav { display: none !important; }
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none; /* clicks pass through to the frame button */
 }
 /* Soft vignette so the IG pill + meta text stay legible no matter
    what's on the slide. */

@@ -6003,18 +6003,20 @@
     { kind: 'image', src: '/assets/elly/elly-photo-13.jpg' },
     // Videos (13) — Reels-style clips. The .mov twin of vid-13 was
     // deduped at copy-time; the .mp4 stays as the canonical version.
-    { kind: 'video', src: '/assets/elly/elly-vid-01.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-02.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-03.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-04.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-05.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-06.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-07.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-08.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-09.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-10.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-11.mov' },
-    { kind: 'video', src: '/assets/elly/elly-vid-12.mov' },
+    // Videos — transcoded to H.264 baseline mp4 (no audio) so they
+    // autoplay reliably on every browser without codec/MIME games.
+    { kind: 'video', src: '/assets/elly/elly-vid-01.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-02.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-03.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-04.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-05.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-06.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-07.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-08.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-09.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-10.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-11.mp4' },
+    { kind: 'video', src: '/assets/elly/elly-vid-12.mp4' },
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4' },
   ];
 
@@ -6049,23 +6051,23 @@
         img.decoding = 'async';
         slide.appendChild(img);
       } else {
+        // Ambient autoplay loops — no audio, no controls, no
+        // "click to play" state. Acts as moving wallpaper. The
+        // carousel still steps on a fixed timer (since loop=true
+        // means there's no 'ended' event to wait for), but only
+        // the active slide's video is loaded into memory.
         const vid = document.createElement('video');
         vid.muted = true;
         vid.playsInline = true;
-        vid.loop = false;
-        vid.preload = idx < 3 ? 'metadata' : 'none';
-        // <source type="video/mp4"> — see note in renderLightboxFrame.
-        // The same iPhone .mov files refuse to play in Chrome / Firefox
-        // unless we both serve them as video/mp4 AND hint that MIME on
-        // the source element.
+        vid.loop = true;
+        vid.autoplay = true;
+        vid.preload = idx < 3 ? 'auto' : 'none';
+        vid.setAttribute('disablepictureinpicture', '');
+        vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
         const src = document.createElement('source');
         src.src = m.src;
         src.type = 'video/mp4';
         vid.appendChild(src);
-        // Advance the carousel the moment a video clip finishes
-        vid.addEventListener('ended', () => {
-          if (ellyCarouselIdx === idx && !ellyCarouselPaused) ellyCarouselStep(1, true);
-        });
         slide.appendChild(vid);
       }
       frag.appendChild(slide);
@@ -6136,10 +6138,11 @@
     if (ellyCarouselPaused) return;
     const slide = ellyCarouselSlideAt(ellyCarouselIdx);
     const vid = slide && slide.querySelector('video');
-    // Videos run their full length (auto-advance on 'ended'). Images
-    // get a fixed dwell.
-    if (vid) return;
-    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), ELLY_SLIDE_MS);
+    // Videos now loop ambiently. Step on a timer like images do —
+    // give video slides a bit more dwell so the viewer sees motion
+    // before we move on. (Image: 3.6s, video: 5.5s.)
+    const dwell = vid ? 5500 : ELLY_SLIDE_MS;
+    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), dwell);
   }
 
   function wireEllyCarouselClicks() {
@@ -6216,12 +6219,15 @@
     if (m.kind === 'image') {
       stage.innerHTML = `<img src="${m.src}" alt="Elly" />`;
     } else {
-      // <source type="video/mp4"> — Chrome and Firefox sniff the type
-      // attribute before they touch the URL, so even though the file
-      // extension is .mov, hinting mp4 here matches the server's MIME
-      // override and gets the codec accepted.
+      // Ambient video: muted + autoplay + loop + playsinline + no
+      // controls. Reads as motion content, not a video PLAYER. The
+      // transcoded H.264 baseline mp4 + muted attribute satisfies
+      // every browser's autoplay policy. disablePictureInPicture +
+      // controlsList=nodownload kills the right-click menu options
+      // that would expose the file URL.
       stage.innerHTML = `
-        <video controls autoplay playsinline preload="auto">
+        <video autoplay loop muted playsinline preload="auto"
+               disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback">
           <source src="${m.src}" type="video/mp4" />
         </video>`;
     }
