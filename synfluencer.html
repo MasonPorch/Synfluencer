@@ -470,55 +470,26 @@
                 </div>
               </a>
 
-              <!-- ELLY  —  same silhouette treatment with subtly different
-                   pose / hair so the two cards don't read as twins. -->
-              <a class="spotlight-card"
-                 href="https://www.instagram.com/ellys.beauty/"
-                 target="_blank" rel="noopener noreferrer"
-                 aria-label="Elly on Instagram">
-                <div class="spotlight-frame">
-                  <svg class="spotlight-portrait" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <defs>
-                      <radialGradient id="rimElly" cx="35%" cy="30%" r="85%">
-                        <stop offset="0%"  stop-color="#ff1744" stop-opacity="0.55"/>
-                        <stop offset="40%" stop-color="#7a0019" stop-opacity="0.30"/>
-                        <stop offset="100%" stop-color="#050505" stop-opacity="0"/>
-                      </radialGradient>
-                      <linearGradient id="silElly" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"  stop-color="#1a1a1a"/>
-                        <stop offset="60%" stop-color="#0a0a0a"/>
-                        <stop offset="100%" stop-color="#050505"/>
-                      </linearGradient>
-                      <filter id="rimGlowE" x="-20%" y="-20%" width="140%" height="140%">
-                        <feGaussianBlur stdDeviation="2" result="b"/>
-                        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-                      </filter>
-                    </defs>
-                    <rect width="300" height="400" fill="url(#rimElly)"/>
-                    <g fill="url(#silElly)" filter="url(#rimGlowE)">
-                      <!-- shoulders & torso -->
-                      <path d="M 35 400 Q 55 285 105 245 L 195 245 Q 245 285 265 400 Z"/>
-                      <!-- neck -->
-                      <rect x="138" y="205" width="24" height="50" rx="7"/>
-                      <!-- head — slightly slimmer than Zay's -->
-                      <ellipse cx="150" cy="160" rx="50" ry="64"/>
-                      <!-- long flowing hair down to the shoulders -->
-                      <path d="M 92 150 Q 80 220 90 280 Q 105 260 110 240 L 110 165 Q 110 100 150 88 Q 190 100 190 165 L 190 240 Q 195 260 210 280 Q 220 220 208 150 Q 200 100 150 90 Q 100 100 92 150 Z" opacity="0.78"/>
-                    </g>
-                    <!-- Red rim from the left side this time -->
-                    <path d="M 92 110 Q 78 160 85 215 Q 60 280 55 360"
-                          stroke="#ff0033" stroke-width="2.4" fill="none" opacity="0.65" stroke-linecap="round"
-                          filter="url(#rimGlowE)"/>
-                    <path d="M 212 240 Q 225 280 235 360"
-                          stroke="#ff0033" stroke-width="1.6" fill="none" opacity="0.35" stroke-linecap="round"/>
-                  </svg>
-                  <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @ellys.beauty</span>
+              <!-- ELLY  —  carousel-driven spotlight card.
+                   The frame plays a rotating slideshow of her studio
+                   media; click the frame to open the fullscreen
+                   lightbox, click the IG pill / name link to jump to
+                   Instagram. NOT wrapped in a single <a> like Zay's
+                   card because the frame and the pill need different
+                   click targets. -->
+              <div class="spotlight-card spotlight-card-elly">
+                <div class="spotlight-frame" id="ellySpotlightFrame" role="button" tabindex="0" aria-label="Open Elly's gallery">
+                  <div class="spotlight-carousel" id="ellySpotlightCarousel" aria-live="polite"></div>
+                  <div class="spotlight-carousel-dots" id="ellySpotlightDots"></div>
+                  <a href="https://www.instagram.com/ellys.beauty/" target="_blank" rel="noopener noreferrer" class="spotlight-ig-pill" onclick="event.stopPropagation()">
+                    <i class="fa-brands fa-instagram"></i> @ellys.beauty
+                  </a>
                 </div>
                 <div class="spotlight-meta">
                   <span class="spotlight-name">Elly</span>
-                  <span class="spotlight-handle">View on Instagram →</span>
+                  <a href="https://www.instagram.com/ellys.beauty/" target="_blank" rel="noopener noreferrer" class="spotlight-handle">View on Instagram →</a>
                 </div>
-              </a>
+              </div>
 
               <!-- Reserved slot — soft empty card. Replace by adding a
                    new spotlight card above. -->
@@ -535,31 +506,8 @@
           </div>
         </section>
 
-        <!-- ════════════════════════════════════════════════════════════
-             ELLY · COVER DROP
-             Media gallery curated from Elly's recent shoots. Photos +
-             reels-style video clips. Click any tile → lightbox with
-             prev/next. Videos lazy-load (preload="metadata" so the
-             browser gets the poster frame without downloading the
-             full clip until tap).
-             ═════════════════════════════════════════════════════════ -->
-        <section class="elly-drop">
-          <header class="elly-drop-head">
-            <p class="spotlight-eyebrow">✦ Cover Drop ✦</p>
-            <h2 class="elly-drop-title font-display font-black italic">
-              Elly's <span class="text-blood">studio.</span>
-            </h2>
-            <p class="elly-drop-sub">
-              Behind-the-scenes from the latest shoots.
-              <a href="https://www.instagram.com/ellys.beauty/" target="_blank" rel="noopener" class="elly-drop-ig">
-                <i class="fa-brands fa-instagram"></i> @ellys.beauty
-              </a>
-            </p>
-          </header>
-          <div class="elly-drop-grid" id="ellyDropGrid"></div>
-        </section>
-
-        <!-- Lightbox viewer (used by Elly's gallery; reusable) -->
+        <!-- Lightbox viewer — opens when the user clicks Elly's
+             spotlight carousel. Cycles through her full media. -->
         <div id="ellyLightbox" class="modal-shell hidden" role="dialog" aria-modal="true" aria-label="Media viewer">
           <div class="modal-backdrop" data-close-lightbox></div>
           <div class="lightbox-card">
