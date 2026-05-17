@@ -6052,18 +6052,29 @@
         slide.appendChild(img);
       } else {
         // Ambient autoplay loops — no audio, no controls, no
-        // "click to play" state. Acts as moving wallpaper. The
-        // carousel still steps on a fixed timer (since loop=true
-        // means there's no 'ended' event to wait for), but only
-        // the active slide's video is loaded into memory.
+        // "click to play" state. Acts as moving wallpaper.
+        //
+        // preload='metadata' for EVERY video so the browser fetches
+        // the moov atom + first frame on page load — that's the
+        // poster the slide shows the instant it becomes active.
+        // The actual bytes for full playback stream in lazily
+        // when the slide goes visible. Without this, every video
+        // slide showed black for ~1s until vid.play() forced a
+        // load. (The previous heuristic — idx<3 → preload='auto' —
+        // was off-by-photos: ELLY_MEDIA's first 8 items are images,
+        // so no video qualified for eager preload.)
         const vid = document.createElement('video');
         vid.muted = true;
         vid.playsInline = true;
         vid.loop = true;
         vid.autoplay = true;
-        vid.preload = idx < 3 ? 'auto' : 'none';
+        vid.preload = 'metadata';
         vid.setAttribute('disablepictureinpicture', '');
         vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
+        // playsinline as attribute too — Safari iOS requires the
+        // dash-cased version on the element itself.
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('webkit-playsinline', '');
         const src = document.createElement('source');
         src.src = m.src;
         src.type = 'video/mp4';
@@ -6110,12 +6121,40 @@
     if (!slide) return;
     const vid = slide.querySelector('video');
     if (vid) {
-      try { vid.currentTime = 0; vid.play().catch(() => {}); } catch (_) {}
+      try {
+        // If readyState < HAVE_CURRENT_DATA (2), the browser hasn't
+        // pulled enough bytes to render a frame yet. Force a load
+        // and start playback the moment the first frame is ready.
+        if (vid.readyState < 2) {
+          // Mark as 'auto' so the load pulls more aggressively.
+          vid.preload = 'auto';
+          const onCanPlay = () => {
+            vid.removeEventListener('canplay', onCanPlay);
+            if (ellyCarouselIdx === Number(slide.dataset.idx)) {
+              vid.play().catch(() => {});
+            }
+          };
+          vid.addEventListener('canplay', onCanPlay);
+          vid.load();
+        }
+        vid.currentTime = 0;
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
     }
-    // Pause every other video to be safe
+    // Pause every other video to free decoder bandwidth
     $$('#ellySpotlightCarousel video').forEach((v, i) => {
       if (i !== ellyCarouselIdx) { try { v.pause(); } catch (_) {} }
     });
+    // Pre-warm the NEXT slide if it's a video, so when we step
+    // forward the byte fetch is already mostly done.
+    const nextIdx = (ellyCarouselIdx + 1) % ELLY_MEDIA.length;
+    const nextSlide = ellyCarouselSlideAt(nextIdx);
+    const nextVid = nextSlide && nextSlide.querySelector('video');
+    if (nextVid && nextVid.preload !== 'auto' && nextVid.readyState < 2) {
+      nextVid.preload = 'auto';
+      try { nextVid.load(); } catch (_) {}
+    }
   }
   function ellyCarouselStep(dir, fromVideoEnd) {
     if (!fromVideoEnd && ellyCarouselTimer) {
