@@ -444,6 +444,11 @@
       avatar.textContent = target.avatar ? '' : init;
     }
     if (sub) sub.textContent = 'Enter the password for ' + (target.displayName || '@' + target.handle) + '.';
+    // Hint the target account to password managers via the
+    // hidden username field — required for the password-form a11y
+    // standard and lets 1Password/Chrome offer the right credential.
+    const uname = $('#switchUsername');
+    if (uname) uname.value = target.email || target.handle || '';
     sw.classList.add('open');
     sw.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
