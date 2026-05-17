@@ -6196,10 +6196,27 @@
         }
       } catch (_) {}
     }
-    // Pause + unload every OTHER video. Keeps memory flat regardless
-    // of how long the user lingers.
+
+    // ── Pre-warm the NEXT slide if it's a video ──
+    // Eliminates the cold-start delay when the carousel advances —
+    // by the time the dwell timer fires, the next video has already
+    // been streaming in the background. Pause it so it doesn't try
+    // to play in the wrong slide; play() takes over when the
+    // carousel actually steps to it.
+    const nextIdx = (ellyCarouselIdx + 1) % ELLY_MEDIA.length;
+    const nextSlide = ellyCarouselSlideAt(nextIdx);
+    if (nextSlide && nextSlide.dataset.kind === 'video') {
+      const nextVid = ensureVideoFor(nextSlide);
+      if (nextVid && nextVid !== vid) {
+        try { nextVid.pause(); } catch (_) {}
+      }
+    }
+
+    // Pause + unload everything that's NOT the active or next slide.
+    // Caps live <video> elements at 2 (active + pre-warmed), so memory
+    // stays bounded no matter how long the user lingers.
     $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((s, i) => {
-      if (i !== ellyCarouselIdx) unloadVideoOn(s);
+      if (i !== ellyCarouselIdx && i !== nextIdx) unloadVideoOn(s);
     });
   }
 
@@ -6243,9 +6260,49 @@
     if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
     if (ellyCarouselPaused) return;
     const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-    // Photo: 3.6s. Video: 5.5s so viewer sees motion before we step.
-    const dwell = (slide && slide.dataset.kind === 'video') ? 5500 : ELLY_SLIDE_MS;
-    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), dwell);
+    if (!slide) return;
+
+    // Photos advance on a fixed timer — they're already painted.
+    if (slide.dataset.kind !== 'video') {
+      ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), ELLY_SLIDE_MS);
+      return;
+    }
+
+    // ── Video slides: WAIT for the video to actually be playable
+    //    before starting the 5.5s dwell timer. Otherwise on slower
+    //    networks the carousel races ahead before any video has had
+    //    time to load, and you end up with only the one that happened
+    //    to be cached actually playing. (The classic symptom: "one
+    //    random video works.")
+    const vid = slide.querySelector('video');
+    const startDwell = () => {
+      if (ellyCarouselIdx !== Number(slide.dataset.idx) || ellyCarouselPaused) return;
+      if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
+      ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), 5500);
+    };
+    if (vid && vid.readyState >= 2) {
+      // Already playable — start the dwell now.
+      startDwell();
+      return;
+    }
+    if (vid) {
+      // Not playable yet. Hold here until canplay (or 12s ceiling).
+      const onReady = () => {
+        vid.removeEventListener('canplay', onReady);
+        vid.removeEventListener('loadeddata', onReady);
+        startDwell();
+      };
+      vid.addEventListener('canplay',    onReady, { once: true });
+      vid.addEventListener('loadeddata', onReady, { once: true });
+      // Safety net: if a video really can't load (network dead, file
+      // missing, codec failure) we don't want to get stuck on it
+      // forever. After 12s we move on regardless.
+      ellyCarouselTimer = setTimeout(() => {
+        vid.removeEventListener('canplay',    onReady);
+        vid.removeEventListener('loadeddata', onReady);
+        ellyCarouselStep(1);
+      }, 12000);
+    }
   }
 
   function wireEllyCarouselClicks() {
