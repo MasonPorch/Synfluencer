@@ -2314,6 +2314,18 @@
           <p class="auth-sub" id="switchSub">Enter the password for this account to switch.</p>
         </header>
         <form id="switchForm" class="postgig-form" novalidate>
+          <!-- Hidden username field so the browser's password manager
+               can associate this password input with the account
+               being switched into. Required for the a11y standard
+               ("Password forms should have a username field"). The
+               input is visually hidden but reachable to AT and to
+               1Password/Bitwarden/Chrome autofill. The value is set
+               by JS just before the modal opens. -->
+          <input type="text" id="switchUsername"
+                 autocomplete="username"
+                 tabindex="-1" aria-hidden="true"
+                 style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;opacity:0;pointer-events:none;"
+                 readonly />
           <label class="form-row">
             <span>Password<em>*</em></span>
             <input type="password" id="switchPassword" required minlength="6" autocomplete="current-password" placeholder="Password" />
