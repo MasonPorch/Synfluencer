@@ -1435,31 +1435,50 @@ def health(): return {"status": "ok"}
 # ── /assets/* — logo, favicon, future static images ─────────────────
 # Strict allowlist (only well-known asset filenames are servable). Prevents
 # path-traversal — `/assets/../main.py` etc. just 404s.
+_ASSET_MEDIA_TYPES = {
+    "svg":  "image/svg+xml",
+    "png":  "image/png",
+    "jpg":  "image/jpeg", "jpeg": "image/jpeg",
+    "webp": "image/webp",
+    "gif":  "image/gif",
+    "ico":  "image/x-icon",
+    "mp4":  "video/mp4",
+    "mov":  "video/quicktime",
+    "webm": "video/webm",
+    "ogg":  "video/ogg",
+}
+
+
+def _serve_asset(rel_path: str) -> FileResponse:
+    """Shared asset-serve helper. Caller is responsible for ensuring
+    rel_path is already path-traversal-safe."""
+    full = f"./assets/{rel_path}"
+    if not os.path.exists(full):
+        raise HTTPException(404, "Not found")
+    ext = rel_path.lower().rsplit(".", 1)[-1] if "." in rel_path else ""
+    media = _ASSET_MEDIA_TYPES.get(ext, "application/octet-stream")
+    r = FileResponse(full, media_type=media)
+    r.headers["Cache-Control"] = "public, max-age=86400"
+    return r
+
+
 @app.get("/assets/{filename}")
 def asset(filename: str):
     safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:64]
     if safe != filename or "/" in filename or ".." in filename:
         raise HTTPException(404, "Not found")
-    path = f"./assets/{safe}"
-    if not os.path.exists(path):
+    return _serve_asset(safe)
+
+
+# ── /assets/elly/* — curated cover-drop media for Elly's landing
+# gallery. Same allowlist style (alphanumerics + dot/underscore/dash
+# only). One level of nesting; no recursive traversal.
+@app.get("/assets/elly/{filename}")
+def asset_elly(filename: str):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:80]
+    if safe != filename or "/" in filename or ".." in filename:
         raise HTTPException(404, "Not found")
-    media = "application/octet-stream"
-    ext = safe.lower().rsplit(".", 1)[-1] if "." in safe else ""
-    media = {
-        "svg":  "image/svg+xml",
-        "png":  "image/png",
-        "jpg":  "image/jpeg", "jpeg": "image/jpeg",
-        "webp": "image/webp",
-        "gif":  "image/gif",
-        "ico":  "image/x-icon",
-        "mp4":  "video/mp4",
-        "mov":  "video/quicktime",
-        "webm": "video/webm",
-        "ogg":  "video/ogg",
-    }.get(ext, "application/octet-stream")
-    r = FileResponse(path, media_type=media)
-    r.headers["Cache-Control"] = "public, max-age=86400"
-    return r
+    return _serve_asset(f"elly/{safe}")
 
 # ══════════════════════════════════════════════
 # WAITLIST  (landing-page early-access signups)
