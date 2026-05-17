@@ -6021,47 +6021,166 @@
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4' },
   ];
 
-  function renderEllyGrid() {
-    const host = $('#ellyDropGrid');
-    if (!host) return;
-    if (host.dataset.rendered === '1') return; // idempotent
+  // Render an auto-advancing carousel INSIDE Elly's spotlight card.
+  // Slides cross-fade every ~3.6s; videos run with sound off + auto-
+  // advance after they finish. Hover (desktop) or tap-and-hold
+  // (mobile) pauses. Single click → opens the lightbox at the active
+  // slide so users can browse her full set.
+  let ellyCarouselIdx = 0;
+  let ellyCarouselTimer = null;
+  let ellyCarouselPaused = false;
+  const ELLY_SLIDE_MS = 3600;
+
+  function renderEllySpotlight() {
+    const host = $('#ellySpotlightCarousel');
+    const dots = $('#ellySpotlightDots');
+    if (!host || host.dataset.rendered === '1') return;
     host.dataset.rendered = '1';
+
+    // Slide nodes — all pre-rendered, opacity-toggled. Photos use
+    // loading=eager for the first 3 so the card paints fast.
     const frag = document.createDocumentFragment();
     ELLY_MEDIA.forEach((m, idx) => {
-      const tile = document.createElement('button');
-      tile.className = 'elly-tile';
-      tile.dataset.idx = idx;
-      tile.type = 'button';
+      const slide = document.createElement('div');
+      slide.className = 'spotlight-carousel-slide' + (idx === 0 ? ' active' : '');
+      slide.dataset.idx = idx;
       if (m.kind === 'image') {
         const img = document.createElement('img');
         img.src = m.src;
-        img.alt = 'Elly';
-        img.loading = 'lazy';
+        img.alt = 'Elly · photo ' + (idx + 1);
+        img.loading = idx < 3 ? 'eager' : 'lazy';
         img.decoding = 'async';
-        tile.appendChild(img);
-        const pill = document.createElement('span');
-        pill.className = 'elly-kind-pill';
-        pill.textContent = 'Photo';
-        tile.appendChild(pill);
+        slide.appendChild(img);
       } else {
         const vid = document.createElement('video');
         vid.src = m.src;
         vid.muted = true;
         vid.playsInline = true;
-        vid.preload = 'metadata'; // fetches just enough for the poster
-        tile.appendChild(vid);
-        const play = document.createElement('span');
-        play.className = 'elly-play';
-        play.innerHTML = '<i class="fa-solid fa-play"></i>';
-        tile.appendChild(play);
-        const pill = document.createElement('span');
-        pill.className = 'elly-kind-pill';
-        pill.textContent = 'Reel';
-        tile.appendChild(pill);
+        vid.loop = false;
+        vid.preload = idx < 3 ? 'metadata' : 'none';
+        // When a video finishes during its slide, advance immediately
+        vid.addEventListener('ended', () => {
+          if (ellyCarouselIdx === idx && !ellyCarouselPaused) ellyCarouselStep(1, true);
+        });
+        slide.appendChild(vid);
       }
-      frag.appendChild(tile);
+      frag.appendChild(slide);
     });
     host.appendChild(frag);
+
+    // Pagination dots
+    if (dots) {
+      const df = document.createDocumentFragment();
+      ELLY_MEDIA.forEach((_, idx) => {
+        const d = document.createElement('span');
+        d.className = 'spotlight-carousel-dot' + (idx === 0 ? ' active' : '');
+        d.dataset.idx = idx;
+        df.appendChild(d);
+      });
+      dots.appendChild(df);
+    }
+
+    // First-paint hint on the frame
+    const frame = $('#ellySpotlightFrame');
+    if (frame && !frame.querySelector('.spotlight-carousel-hint')) {
+      const hint = document.createElement('span');
+      hint.className = 'spotlight-carousel-hint';
+      hint.textContent = '✦ ' + ELLY_MEDIA.length + ' clips — tap to expand';
+      frame.appendChild(hint);
+    }
+
+    // Kick off the active video if slide 0 is one
+    playActiveVideoIfAny();
+    scheduleNext();
+  }
+
+  function ellyCarouselSlideAt(idx) {
+    const host = $('#ellySpotlightCarousel');
+    if (!host) return null;
+    return host.children[idx] || null;
+  }
+  function playActiveVideoIfAny() {
+    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+    if (!slide) return;
+    const vid = slide.querySelector('video');
+    if (vid) {
+      try { vid.currentTime = 0; vid.play().catch(() => {}); } catch (_) {}
+    }
+    // Pause every other video to be safe
+    $$('#ellySpotlightCarousel video').forEach((v, i) => {
+      if (i !== ellyCarouselIdx) { try { v.pause(); } catch (_) {} }
+    });
+  }
+  function ellyCarouselStep(dir, fromVideoEnd) {
+    if (!fromVideoEnd && ellyCarouselTimer) {
+      clearTimeout(ellyCarouselTimer);
+      ellyCarouselTimer = null;
+    }
+    const total = ELLY_MEDIA.length;
+    ellyCarouselIdx = (ellyCarouselIdx + dir + total) % total;
+    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((el, i) => {
+      el.classList.toggle('active', i === ellyCarouselIdx);
+    });
+    $$('#ellySpotlightDots .spotlight-carousel-dot').forEach((el, i) => {
+      el.classList.toggle('active', i === ellyCarouselIdx);
+    });
+    playActiveVideoIfAny();
+    scheduleNext();
+  }
+  function scheduleNext() {
+    if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
+    if (ellyCarouselPaused) return;
+    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+    const vid = slide && slide.querySelector('video');
+    // Videos run their full length (auto-advance on 'ended'). Images
+    // get a fixed dwell.
+    if (vid) return;
+    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), ELLY_SLIDE_MS);
+  }
+
+  function wireEllyCarouselClicks() {
+    const frame = $('#ellySpotlightFrame');
+    if (!frame || frame.dataset.wired === '1') return;
+    frame.dataset.wired = '1';
+
+    // Hover / focus pauses; leaving resumes
+    const pause = () => {
+      ellyCarouselPaused = true;
+      if (ellyCarouselTimer) { clearTimeout(ellyCarouselTimer); ellyCarouselTimer = null; }
+      const slide = ellyCarouselSlideAt(ellyCarouselIdx);
+      slide?.querySelector('video')?.pause();
+    };
+    const resume = () => {
+      ellyCarouselPaused = false;
+      playActiveVideoIfAny();
+      scheduleNext();
+    };
+    frame.addEventListener('mouseenter', pause);
+    frame.addEventListener('mouseleave', resume);
+    frame.addEventListener('focus', pause);
+    frame.addEventListener('blur', resume);
+
+    // Click the frame → open lightbox at the active slide
+    frame.addEventListener('click', (e) => {
+      if (e.target.closest('.spotlight-ig-pill')) return; // IG link does its own thing
+      e.preventDefault();
+      openLightbox(ellyCarouselIdx);
+    });
+    frame.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      openLightbox(ellyCarouselIdx);
+    });
+
+    // Dots are visual-only but still allow direct jump on tap
+    $('#ellySpotlightDots')?.addEventListener('click', (e) => {
+      const d = e.target.closest('.spotlight-carousel-dot');
+      if (!d) return;
+      e.stopPropagation();
+      const idx = Number(d.dataset.idx) || 0;
+      const delta = idx - ellyCarouselIdx;
+      if (delta !== 0) ellyCarouselStep(delta);
+    });
   }
 
   // ── Lightbox ─────────────────────────────────────────────
@@ -6102,13 +6221,10 @@
     renderLightboxFrame();
   }
 
-  // Wire grid clicks (delegation — tiles are appended after IIFE runs)
+  // Lightbox close / prev-next delegation — the frame click that
+  // opens the lightbox is wired separately in wireEllyCarouselClicks
+  // so the carousel can stop propagation cleanly.
   document.addEventListener('click', (e) => {
-    const tile = e.target.closest('#ellyDropGrid .elly-tile');
-    if (tile) {
-      e.preventDefault();
-      openLightbox(Number(tile.dataset.idx) || 0);
-    }
     if (e.target.closest('[data-close-lightbox]')) closeLightbox();
     const navBtn = e.target.closest('[data-lightbox-nav]');
     if (navBtn) {
@@ -6123,8 +6239,9 @@
     if (e.key === 'ArrowLeft')  stepLightbox(-1);
   });
 
-  // Initial render — only paints the grid if the landing view exists.
-  renderEllyGrid();
+  // Initial render — paints Elly's spotlight carousel + wires clicks.
+  renderEllySpotlight();
+  wireEllyCarouselClicks();
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
