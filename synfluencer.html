@@ -535,6 +535,42 @@
           </div>
         </section>
 
+        <!-- ════════════════════════════════════════════════════════════
+             ELLY · COVER DROP
+             Media gallery curated from Elly's recent shoots. Photos +
+             reels-style video clips. Click any tile → lightbox with
+             prev/next. Videos lazy-load (preload="metadata" so the
+             browser gets the poster frame without downloading the
+             full clip until tap).
+             ═════════════════════════════════════════════════════════ -->
+        <section class="elly-drop">
+          <header class="elly-drop-head">
+            <p class="spotlight-eyebrow">✦ Cover Drop ✦</p>
+            <h2 class="elly-drop-title font-display font-black italic">
+              Elly's <span class="text-blood">studio.</span>
+            </h2>
+            <p class="elly-drop-sub">
+              Behind-the-scenes from the latest shoots.
+              <a href="https://www.instagram.com/ellys.beauty/" target="_blank" rel="noopener" class="elly-drop-ig">
+                <i class="fa-brands fa-instagram"></i> @ellys.beauty
+              </a>
+            </p>
+          </header>
+          <div class="elly-drop-grid" id="ellyDropGrid"></div>
+        </section>
+
+        <!-- Lightbox viewer (used by Elly's gallery; reusable) -->
+        <div id="ellyLightbox" class="modal-shell hidden" role="dialog" aria-modal="true" aria-label="Media viewer">
+          <div class="modal-backdrop" data-close-lightbox></div>
+          <div class="lightbox-card">
+            <button class="modal-close" aria-label="Close" data-close-lightbox><i class="fa-solid fa-xmark"></i></button>
+            <div class="lightbox-stage" id="lightboxStage"></div>
+            <button class="lightbox-prev" data-lightbox-nav="prev" aria-label="Previous"><i class="fa-solid fa-chevron-left"></i></button>
+            <button class="lightbox-next" data-lightbox-nav="next" aria-label="Next"><i class="fa-solid fa-chevron-right"></i></button>
+            <p class="lightbox-counter" id="lightboxCounter">— / —</p>
+          </div>
+        </div>
+
         <!-- Services section anchored on the landing page. The "Services"
              nav link scrolls here via #servicesAnchor. -->
         <section id="servicesAnchor" class="home-services container">

@@ -5980,6 +5980,152 @@
     });
   })();
 
+  // ╔══════════════════════════════════════════════════════════════╗
+  // ║ ELLY · COVER DROP GALLERY                                       ║
+  // ║                                                                  ║
+  // ║ Lazy-loaded grid + lightbox. Total payload is ~120MB across     ║
+  // ║ 13 photos + 13 videos — videos use preload="metadata" so the   ║
+  // ║ browser only fetches the poster frame on load; full clip pulls ║
+  // ║ when the user opens the lightbox. Deduped at copy-time, so the ║
+  // ║ array is the source of truth.                                   ║
+  // ╚══════════════════════════════════════════════════════════════╝
+  const ELLY_MEDIA = [
+    // Photos (13) — high-res shoots, JPEG/PNG
+    { kind: 'image', src: '/assets/elly/elly-photo-01.png' },
+    { kind: 'image', src: '/assets/elly/elly-photo-02.png' },
+    { kind: 'image', src: '/assets/elly/elly-photo-03.png' },
+    { kind: 'image', src: '/assets/elly/elly-photo-04.png' },
+    { kind: 'image', src: '/assets/elly/elly-photo-05.png' },
+    { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-09.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-10.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-11.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-12.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-13.jpg' },
+    // Videos (13) — Reels-style clips. The .mov twin of vid-13 was
+    // deduped at copy-time; the .mp4 stays as the canonical version.
+    { kind: 'video', src: '/assets/elly/elly-vid-01.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-02.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-03.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-04.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-05.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-06.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-07.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-08.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-09.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-10.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-11.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-12.mov' },
+    { kind: 'video', src: '/assets/elly/elly-vid-13.mp4' },
+  ];
+
+  function renderEllyGrid() {
+    const host = $('#ellyDropGrid');
+    if (!host) return;
+    if (host.dataset.rendered === '1') return; // idempotent
+    host.dataset.rendered = '1';
+    const frag = document.createDocumentFragment();
+    ELLY_MEDIA.forEach((m, idx) => {
+      const tile = document.createElement('button');
+      tile.className = 'elly-tile';
+      tile.dataset.idx = idx;
+      tile.type = 'button';
+      if (m.kind === 'image') {
+        const img = document.createElement('img');
+        img.src = m.src;
+        img.alt = 'Elly';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        tile.appendChild(img);
+        const pill = document.createElement('span');
+        pill.className = 'elly-kind-pill';
+        pill.textContent = 'Photo';
+        tile.appendChild(pill);
+      } else {
+        const vid = document.createElement('video');
+        vid.src = m.src;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata'; // fetches just enough for the poster
+        tile.appendChild(vid);
+        const play = document.createElement('span');
+        play.className = 'elly-play';
+        play.innerHTML = '<i class="fa-solid fa-play"></i>';
+        tile.appendChild(play);
+        const pill = document.createElement('span');
+        pill.className = 'elly-kind-pill';
+        pill.textContent = 'Reel';
+        tile.appendChild(pill);
+      }
+      frag.appendChild(tile);
+    });
+    host.appendChild(frag);
+  }
+
+  // ── Lightbox ─────────────────────────────────────────────
+  let lightboxIdx = 0;
+  function openLightbox(idx) {
+    lightboxIdx = Math.max(0, Math.min(idx, ELLY_MEDIA.length - 1));
+    const modal = $('#ellyLightbox');
+    if (!modal) return;
+    modal.classList.add('open');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    renderLightboxFrame();
+  }
+  function closeLightbox() {
+    const modal = $('#ellyLightbox');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    // Stop any playing video so it doesn't keep streaming after close
+    const stage = $('#lightboxStage');
+    if (stage) stage.innerHTML = '';
+  }
+  function renderLightboxFrame() {
+    const stage = $('#lightboxStage');
+    const counter = $('#lightboxCounter');
+    if (!stage) return;
+    const m = ELLY_MEDIA[lightboxIdx];
+    if (m.kind === 'image') {
+      stage.innerHTML = `<img src="${m.src}" alt="Elly" />`;
+    } else {
+      stage.innerHTML = `<video src="${m.src}" controls autoplay playsinline preload="auto"></video>`;
+    }
+    if (counter) counter.textContent = `${lightboxIdx + 1} / ${ELLY_MEDIA.length}`;
+  }
+  function stepLightbox(dir) {
+    lightboxIdx = (lightboxIdx + dir + ELLY_MEDIA.length) % ELLY_MEDIA.length;
+    renderLightboxFrame();
+  }
+
+  // Wire grid clicks (delegation — tiles are appended after IIFE runs)
+  document.addEventListener('click', (e) => {
+    const tile = e.target.closest('#ellyDropGrid .elly-tile');
+    if (tile) {
+      e.preventDefault();
+      openLightbox(Number(tile.dataset.idx) || 0);
+    }
+    if (e.target.closest('[data-close-lightbox]')) closeLightbox();
+    const navBtn = e.target.closest('[data-lightbox-nav]');
+    if (navBtn) {
+      e.stopPropagation();
+      stepLightbox(navBtn.dataset.lightboxNav === 'next' ? 1 : -1);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!$('#ellyLightbox')?.classList.contains('open')) return;
+    if (e.key === 'Escape')     closeLightbox();
+    if (e.key === 'ArrowRight') stepLightbox(1);
+    if (e.key === 'ArrowLeft')  stepLightbox(-1);
+  });
+
+  // Initial render — only paints the grid if the landing view exists.
+  renderEllyGrid();
+
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────
