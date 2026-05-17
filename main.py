@@ -1432,9 +1432,11 @@ def service_worker():
 @app.get("/health")
 def health(): return {"status": "ok"}
 
-# ── /assets/* — logo, favicon, future static images ─────────────────
-# Strict allowlist (only well-known asset filenames are servable). Prevents
-# path-traversal — `/assets/../main.py` etc. just 404s.
+# ── /assets/** — single consolidated route covering both flat asset
+# files (synfluencer-logo.png) and one-level subfolders (elly/foo.png).
+# Uses the {rel:path} converter so Starlette doesn't stop at slashes,
+# then validates every segment with the same strict allowlist as
+# before. Two-level cap on segments prevents recursive traversal.
 _ASSET_MEDIA_TYPES = {
     "svg":  "image/svg+xml",
     "png":  "image/png",
@@ -1447,38 +1449,34 @@ _ASSET_MEDIA_TYPES = {
     "webm": "video/webm",
     "ogg":  "video/ogg",
 }
+_ASSET_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 
-def _serve_asset(rel_path: str) -> FileResponse:
-    """Shared asset-serve helper. Caller is responsible for ensuring
-    rel_path is already path-traversal-safe."""
-    full = f"./assets/{rel_path}"
-    if not os.path.exists(full):
+@app.get("/assets/{rel:path}")
+def asset(rel: str):
+    """Single asset endpoint. Validates the URL is well-formed BEFORE
+    touching the filesystem. Returns 404 on anything that looks even
+    slightly off — path-traversal attempts, wildcards, percent-encoded
+    sneakery, deeper-than-one-level paths, you name it."""
+    if not rel or len(rel) > 200:
         raise HTTPException(404, "Not found")
-    ext = rel_path.lower().rsplit(".", 1)[-1] if "." in rel_path else ""
+    segments = rel.split("/")
+    # One level of subfolder max — keeps the surface area tight
+    if len(segments) > 2:
+        raise HTTPException(404, "Not found")
+    for seg in segments:
+        if not _ASSET_SEGMENT_RE.fullmatch(seg) or seg in (".", "..", ""):
+            raise HTTPException(404, "Not found")
+
+    full = "./assets/" + rel
+    if not os.path.exists(full) or not os.path.isfile(full):
+        raise HTTPException(404, "Not found")
+
+    ext = rel.lower().rsplit(".", 1)[-1] if "." in rel else ""
     media = _ASSET_MEDIA_TYPES.get(ext, "application/octet-stream")
     r = FileResponse(full, media_type=media)
     r.headers["Cache-Control"] = "public, max-age=86400"
     return r
-
-
-@app.get("/assets/{filename}")
-def asset(filename: str):
-    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:64]
-    if safe != filename or "/" in filename or ".." in filename:
-        raise HTTPException(404, "Not found")
-    return _serve_asset(safe)
-
-
-# ── /assets/elly/* — curated cover-drop media for Elly's landing
-# gallery. Same allowlist style (alphanumerics + dot/underscore/dash
-# only). One level of nesting; no recursive traversal.
-@app.get("/assets/elly/{filename}")
-def asset_elly(filename: str):
-    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:80]
-    if safe != filename or "/" in filename or ".." in filename:
-        raise HTTPException(404, "Not found")
-    return _serve_asset(f"elly/{safe}")
 
 # ══════════════════════════════════════════════
 # WAITLIST  (landing-page early-access signups)
