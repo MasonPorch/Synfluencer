@@ -5990,12 +5990,9 @@
   // ║ array is the source of truth.                                   ║
   // ╚══════════════════════════════════════════════════════════════╝
   const ELLY_MEDIA = [
-    // Photos (13) — high-res shoots, JPEG/PNG
-    { kind: 'image', src: '/assets/elly/elly-photo-01.png' },
-    { kind: 'image', src: '/assets/elly/elly-photo-02.png' },
-    { kind: 'image', src: '/assets/elly/elly-photo-03.png' },
-    { kind: 'image', src: '/assets/elly/elly-photo-04.png' },
-    { kind: 'image', src: '/assets/elly/elly-photo-05.png' },
+    // Photos (8) — high-res shoots. The first 5 PNGs were UI
+    // screenshots (not Elly) and were dropped. JPEGs are the real
+    // shoot stills from her library.
     { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
@@ -6053,12 +6050,19 @@
         slide.appendChild(img);
       } else {
         const vid = document.createElement('video');
-        vid.src = m.src;
         vid.muted = true;
         vid.playsInline = true;
         vid.loop = false;
         vid.preload = idx < 3 ? 'metadata' : 'none';
-        // When a video finishes during its slide, advance immediately
+        // <source type="video/mp4"> — see note in renderLightboxFrame.
+        // The same iPhone .mov files refuse to play in Chrome / Firefox
+        // unless we both serve them as video/mp4 AND hint that MIME on
+        // the source element.
+        const src = document.createElement('source');
+        src.src = m.src;
+        src.type = 'video/mp4';
+        vid.appendChild(src);
+        // Advance the carousel the moment a video clip finishes
         vid.addEventListener('ended', () => {
           if (ellyCarouselIdx === idx && !ellyCarouselPaused) ellyCarouselStep(1, true);
         });
@@ -6212,7 +6216,14 @@
     if (m.kind === 'image') {
       stage.innerHTML = `<img src="${m.src}" alt="Elly" />`;
     } else {
-      stage.innerHTML = `<video src="${m.src}" controls autoplay playsinline preload="auto"></video>`;
+      // <source type="video/mp4"> — Chrome and Firefox sniff the type
+      // attribute before they touch the URL, so even though the file
+      // extension is .mov, hinting mp4 here matches the server's MIME
+      // override and gets the codec accepted.
+      stage.innerHTML = `
+        <video controls autoplay playsinline preload="auto">
+          <source src="${m.src}" type="video/mp4" />
+        </video>`;
     }
     if (counter) counter.textContent = `${lightboxIdx + 1} / ${ELLY_MEDIA.length}`;
   }

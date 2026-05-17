@@ -1445,7 +1445,12 @@ _ASSET_MEDIA_TYPES = {
     "gif":  "image/gif",
     "ico":  "image/x-icon",
     "mp4":  "video/mp4",
-    "mov":  "video/quicktime",
+    # iPhone .mov files are H.264 + AAC under the hood — the same codec
+    # bitstream as .mp4. Chrome and Firefox refuse to play them when
+    # served as video/quicktime even though the bytes work. Lying about
+    # the container with video/mp4 makes them play everywhere; Safari
+    # ignores the MIME on .mov anyway.
+    "mov":  "video/mp4",
     "webm": "video/webm",
     "ogg":  "video/ogg",
 }

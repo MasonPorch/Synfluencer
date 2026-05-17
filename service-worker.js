@@ -10,7 +10,7 @@
  *   Bump CACHE_VERSION when shipping breaking changes — install hook
  *   pre-warms the core, activate hook deletes every other cache.
  */
-const CACHE_VERSION = 'syn-v21';
+const CACHE_VERSION = 'syn-v22';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
