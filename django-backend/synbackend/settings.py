@@ -30,7 +30,15 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 
 # ── Application registry ────────────────────────────────────────
 INSTALLED_APPS = [
+    # contrib.auth + admin are pulled in so we can use the built-in
+    # Django admin app for our staff dashboards (BrandVerification
+    # approve/reject, EventDrop curation, etc.). The API itself
+    # still uses our custom JWT auth — admin login is separate.
     "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "django.contrib.admin",
+    "django.contrib.sessions",
+    "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
     "corsheaders",
@@ -41,10 +49,29 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # SessionMiddleware + AuthenticationMiddleware + MessageMiddleware
+    # required by django.contrib.admin. The API itself ignores
+    # sessions — auth goes through Authorization: Bearer JWT.
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    # NOTE: SessionMiddleware + CSRF deliberately omitted. We're using
-    # JWTs in the Authorization header, exactly like the FastAPI side.
+]
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "django.template.context_processors.request",
+            ],
+        },
+    },
 ]
 
 ROOT_URLCONF = "synbackend.urls"
