@@ -420,55 +420,24 @@
                    replace the inline <svg class="spotlight-portrait">…
                    block with <img src="/assets/creators/zay.jpg" alt="Zay" />.
                    Card links to his Instagram profile. -->
-              <a class="spotlight-card"
-                 href="https://www.instagram.com/zayycamp/"
-                 target="_blank" rel="noopener noreferrer"
-                 aria-label="Zay on Instagram">
-                <div class="spotlight-frame">
-                  <svg class="spotlight-portrait" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <defs>
-                      <radialGradient id="rimZay" cx="65%" cy="30%" r="85%">
-                        <stop offset="0%"  stop-color="#ff0033" stop-opacity="0.55"/>
-                        <stop offset="40%" stop-color="#7a0019" stop-opacity="0.30"/>
-                        <stop offset="100%" stop-color="#050505" stop-opacity="0"/>
-                      </radialGradient>
-                      <linearGradient id="silZay" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"  stop-color="#1a1a1a"/>
-                        <stop offset="60%" stop-color="#0a0a0a"/>
-                        <stop offset="100%" stop-color="#050505"/>
-                      </linearGradient>
-                      <filter id="rimGlowZ" x="-20%" y="-20%" width="140%" height="140%">
-                        <feGaussianBlur stdDeviation="2" result="b"/>
-                        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-                      </filter>
-                    </defs>
-                    <!-- Backdrop wash -->
-                    <rect width="300" height="400" fill="url(#rimZay)"/>
-                    <!-- Subject silhouette: head + shoulders + torso -->
-                    <g fill="url(#silZay)" filter="url(#rimGlowZ)">
-                      <!-- shoulders & torso -->
-                      <path d="M 40 400 Q 60 280 110 240 L 190 240 Q 240 280 260 400 Z"/>
-                      <!-- neck -->
-                      <rect x="135" y="200" width="30" height="50" rx="8"/>
-                      <!-- head -->
-                      <ellipse cx="150" cy="160" rx="55" ry="68"/>
-                      <!-- subtle hair shape on top -->
-                      <path d="M 95 145 Q 100 95 150 88 Q 200 95 205 145 Q 200 110 150 105 Q 100 110 95 145 Z" opacity="0.75"/>
-                    </g>
-                    <!-- Red rim light along subject's right side -->
-                    <path d="M 200 110 Q 218 160 215 215 Q 240 280 245 360"
-                          stroke="#ff0033" stroke-width="2.4" fill="none" opacity="0.65" stroke-linecap="round"
-                          filter="url(#rimGlowZ)"/>
-                    <path d="M 88 235 Q 75 280 65 360"
-                          stroke="#ff0033" stroke-width="1.6" fill="none" opacity="0.35" stroke-linecap="round"/>
-                  </svg>
-                  <span class="spotlight-ig-pill"><i class="fa-brands fa-instagram"></i> @zayycamp</span>
+              <!-- ZAY  —  same carousel pattern as Elly's card. Frame
+                   cycles through his real photos; the IG pill + the
+                   "View on Instagram" line below carry their own
+                   click targets so they don't collide with the
+                   click-to-open-lightbox on the frame. -->
+              <div class="spotlight-card spotlight-card-zay">
+                <div class="spotlight-frame" id="zaySpotlightFrame" role="button" tabindex="0" aria-label="Open Zay's gallery">
+                  <div class="spotlight-carousel" id="zaySpotlightCarousel" aria-live="polite"></div>
+                  <div class="spotlight-carousel-dots" id="zaySpotlightDots"></div>
+                  <a href="https://www.instagram.com/zayycamp/" target="_blank" rel="noopener noreferrer" class="spotlight-ig-pill" onclick="event.stopPropagation()">
+                    <i class="fa-brands fa-instagram"></i> @zayycamp
+                  </a>
                 </div>
                 <div class="spotlight-meta">
                   <span class="spotlight-name">Zay</span>
-                  <span class="spotlight-handle">View on Instagram →</span>
+                  <a href="https://www.instagram.com/zayycamp/" target="_blank" rel="noopener noreferrer" class="spotlight-handle">View on Instagram →</a>
                 </div>
-              </a>
+              </div>
 
               <!-- ELLY  —  carousel-driven spotlight card.
                    The frame plays a rotating slideshow of her studio
