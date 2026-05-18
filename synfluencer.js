@@ -2241,8 +2241,16 @@
 
   // ──────────────────────────────────────────────────────────
   // 8. MOBILE APP BANNER (sticky bottom on small viewports)
+  //
+  // Currently disabled — the app banner pointed at App Store /
+  // Play Store URLs that don't exist yet. Re-enable by removing
+  // the early return below once real store listings are live.
+  // The markup at #appBanner stays in place so styling stays
+  // testable.
   // ──────────────────────────────────────────────────────────
   (function appBanner() {
+    return; // app not shipped yet — banner stays hidden
+    /* eslint-disable no-unreachable */
     const banner = $('#appBanner');
     if (!banner) return;
     try { if (localStorage.getItem('app-banner-dismissed') === '1') return; } catch (_) {}
@@ -2266,6 +2274,7 @@
       banner.classList.remove('show');
       try { localStorage.setItem('app-banner-dismissed', '1'); } catch (_) {}
     });
+    /* eslint-enable no-unreachable */
   })();
 
   // ──────────────────────────────────────────────────────────

@@ -25,10 +25,11 @@ urlpatterns = [
     path("",            sv.spa_index, name="spa_index"),
     path("assets/<path:rel>", sv.asset, name="asset"),
 
-    # Top-level allowlisted files (CSS / JS / manifest / SW / logos)
-    # The handler enforces the allowlist; the route uses a tight
-    # regex so we don't grab arbitrary garbage at the URL layer.
-    re_path(r"^(?P<filename>[A-Za-z0-9._-]+\.(?:css|js|json|svg|jpg|gif|png|ico))$",
+    # Top-level allowlisted files: CSS / JS / manifest / SW
+    # + robots.txt + sitemap.xml. The handler enforces the
+    # _TOP_LEVEL_ALLOWED set; the regex is a tight URL-layer
+    # filter so we don't grab arbitrary garbage like /.env.
+    re_path(r"^(?P<filename>[A-Za-z0-9._-]+\.(?:css|js|json|txt|xml))$",
             sv.spa_file, name="spa_file"),
 
     # Alternate HTML aliases — /feed, /portal, /studio, /command, /profile

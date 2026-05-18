@@ -37,7 +37,7 @@ REPO_ROOT = Path(settings.BASE_DIR).parent
 _TOP_LEVEL_ALLOWED = {
     "synfluencer.html", "synfluencer.css", "synfluencer.js",
     "service-worker.js", "manifest.json",
-    "logo.svg", "logo.jpg", "logo.gif",
+    "robots.txt", "sitemap.xml",
 }
 
 # Optional alternate HTML pages from the FastAPI side. We keep the

@@ -8,6 +8,26 @@
       name="description"
       content="The social platform for creators, influencers, and the communities behind them."
     />
+    <link rel="canonical" href="https://synfluencers.com/" />
+
+    <!-- Open Graph (Facebook, LinkedIn, iMessage, Slack, Discord) -->
+    <meta property="og:type"        content="website" />
+    <meta property="og:site_name"   content="Synfluencers" />
+    <meta property="og:title"       content="Synfluencers — Syncing the careers and pioneers of our future." />
+    <meta property="og:description" content="The social platform for creators, influencers, and the communities behind them." />
+    <meta property="og:url"         content="https://synfluencers.com/" />
+    <meta property="og:image"       content="https://synfluencers.com/assets/sinfluencer-logo.png" />
+    <meta property="og:image:alt"   content="Synfluencers" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card"        content="summary_large_image" />
+    <meta name="twitter:title"       content="Synfluencers — Syncing the careers and pioneers of our future." />
+    <meta name="twitter:description" content="The social platform for creators, influencers, and the communities behind them." />
+    <meta name="twitter:image"       content="https://synfluencers.com/assets/sinfluencer-logo.png" />
+    <meta name="twitter:image:alt"   content="Synfluencers" />
+
+    <!-- Theme color matches the ink palette for browser chrome tinting on mobile -->
+    <meta name="theme-color" content="#050505" />
 
     <!-- Tailwind CDN (kept for utility classes — only ones we actually use) -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -375,20 +395,20 @@
               <span class="line"></span>
             </div>
             <div class="app-badges-row">
-              <a href="#" class="app-badge" aria-label="Download on the App Store">
+              <button type="button" class="app-badge" aria-label="iOS app launching soon" title="iOS app launching soon" disabled>
                 <i class="fa-brands fa-apple"></i>
                 <span class="app-badge-meta">
-                  <span class="app-badge-tiny">Download on the</span>
+                  <span class="app-badge-tiny">Coming soon</span>
                   <span class="app-badge-big">App Store</span>
                 </span>
-              </a>
-              <a href="#" class="app-badge" aria-label="Get it on Google Play">
+              </button>
+              <button type="button" class="app-badge" aria-label="Android app launching soon" title="Android app launching soon" disabled>
                 <i class="fa-brands fa-google-play"></i>
                 <span class="app-badge-meta">
-                  <span class="app-badge-tiny">Get it on</span>
+                  <span class="app-badge-tiny">Coming soon</span>
                   <span class="app-badge-big">Google Play</span>
                 </span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -682,11 +702,11 @@
                followed (followedHandles in localStorage). -->
           <aside class="feed-rail-right">
             <div class="side-card">
-              <header class="side-head"><span>Suggested for you</span><a href="#" class="side-link">See all</a></header>
+              <header class="side-head"><span>Suggested for you</span></header>
               <ul class="suggest-list" id="suggestList"></ul>
             </div>
             <div class="side-card">
-              <header class="side-head"><span>Trending</span><a href="#" class="side-link">See all</a></header>
+              <header class="side-head"><span>Trending</span></header>
               <ul class="trend-list" id="trendList"></ul>
             </div>
             <p class="side-foot">© Synfluencers · <a href="#contact" data-nav="contact">Contact</a> · <a href="#home" data-nav="home">About</a></p>
@@ -1019,10 +1039,8 @@
                 </div>
               </div>
               <div class="contact-socials">
-                <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
-                <a href="#" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
-                <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
-                <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+                <a href="https://www.instagram.com/synfluencers/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                <!-- TikTok / X / LinkedIn handles not yet established — leave room here -->
               </div>
             </aside>
           </div>
