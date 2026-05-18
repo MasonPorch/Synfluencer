@@ -402,6 +402,17 @@
       const hash = await hashPassword(password);
       if (hash !== target.passwordHash) throw new Error('Incorrect password.');
     }
+    // ── Disabled-account auto-reactivate ──
+    // If the user disabled this account previously, a successful
+    // login reactivates it. (Their data was preserved during disable.)
+    if (target.disabled) {
+      const accs = loadAccounts();
+      const idx = accs.findIndex((a) => a.id === target.id);
+      if (idx >= 0) {
+        accs[idx] = { ...accs[idx], disabled: false, disabledAt: null };
+        saveAccountsList(accs);
+      }
+    }
     saveSession({ accountId: target.id, since: Date.now() });
     syncProfileFromActive();
     return target;
@@ -565,9 +576,16 @@
       e.preventDefault();
       const err = $('#loginError'); err?.classList.add('hidden');
       try {
+        // Check if the target account was disabled — show a hint
+        // before we attempt the login so the password retry feels
+        // less mysterious if it works.
+        const targetForHint = loadAccounts().find((a) =>
+          (a.email || '').toLowerCase() === ($('#loginEmail').value || '').toLowerCase().trim()
+        );
+        const wasDisabled = !!(targetForHint && targetForHint.disabled);
         await doLogin($('#loginEmail').value, $('#loginPassword').value);
         closeAuth();
-        showToast('Welcome back ✦');
+        showToast(wasDisabled ? 'Reactivated — welcome back ✦' : 'Welcome back ✦');
         // Reload so every module's in-memory state reflects this
         // account's namespaced data instead of the previous session.
         setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
@@ -4804,6 +4822,127 @@
       window.__renderBadges && window.__renderBadges();
       try { applyProfileToDom && applyProfileToDom(); } catch (_) {}
       showToast(p.verified ? 'Badge shown' : 'Badge hidden');
+    });
+
+    // ── Disable account: reversible. Flag the active account record,
+    //    clear the session, reload back to landing. Next login auto-
+    //    clears the flag via doLogin().
+    $('#disableAccountBtn')?.addEventListener('click', () => {
+      const acc = activeAccount();
+      if (!acc) { showToast('No account to disable'); return; }
+      // Populate the avatar + sub-text on the confirm modal
+      const av = $('#disableAcctAvatar');
+      if (av) {
+        const init = (acc.displayName || acc.handle || '?').trim().charAt(0).toUpperCase();
+        av.style.backgroundImage = acc.avatar ? `url('${acc.avatar}')` : '';
+        av.textContent = acc.avatar ? '' : init;
+      }
+      const modal = $('#disableAccountModal');
+      modal?.classList.remove('hidden');
+      modal?.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+    const closeDisableModal = () => {
+      const m = $('#disableAccountModal');
+      m?.classList.add('hidden');
+      m?.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    $$('[data-close-disable]').forEach((el) => el.addEventListener('click', closeDisableModal));
+    $('#disableAcctConfirmBtn')?.addEventListener('click', () => {
+      const acc = activeAccount();
+      if (!acc) { closeDisableModal(); return; }
+      const accs = loadAccounts();
+      const idx = accs.findIndex((a) => a.id === acc.id);
+      if (idx >= 0) {
+        accs[idx] = { ...accs[idx], disabled: true, disabledAt: Date.now() };
+        saveAccountsList(accs);
+      }
+      closeDisableModal();
+      showToast('Account disabled — log back in to reactivate');
+      // Clear session, force a hard reload so all in-memory data flushes
+      setTimeout(() => {
+        saveSession(null);
+        location.hash = '#home';
+        location.reload();
+      }, 600);
+    });
+
+    // ── Delete account: destructive. Typed-confirm pattern. Wipes
+    //    the account row + EVERY per-account namespaced key tied
+    //    to this accountId. Cannot be undone.
+    $('#deleteAccountBtn')?.addEventListener('click', () => {
+      const acc = activeAccount();
+      if (!acc) { showToast('No account to delete'); return; }
+      // Reset the confirmation input + disable the submit button
+      const input = $('#deleteAcctConfirm');
+      const btn = $('#deleteAcctSubmit');
+      const err = $('#deleteAcctError');
+      if (input) input.value = '';
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.style.cursor = 'not-allowed'; }
+      if (err) err.classList.add('hidden');
+      const modal = $('#deleteAccountModal');
+      modal?.classList.remove('hidden');
+      modal?.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => input?.focus(), 50);
+    });
+    const closeDelAcctModal = () => {
+      const m = $('#deleteAccountModal');
+      m?.classList.add('hidden');
+      m?.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    $$('[data-close-delacct]').forEach((el) => el.addEventListener('click', closeDelAcctModal));
+
+    // Typed-confirmation: enable submit only when the user types DELETE
+    $('#deleteAcctConfirm')?.addEventListener('input', (e) => {
+      const ok = (e.target.value || '').trim().toUpperCase() === 'DELETE';
+      const btn = $('#deleteAcctSubmit');
+      if (!btn) return;
+      btn.disabled = !ok;
+      btn.style.opacity = ok ? '1' : '0.5';
+      btn.style.cursor = ok ? 'pointer' : 'not-allowed';
+    });
+
+    $('#deleteAccountForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const typed = ($('#deleteAcctConfirm').value || '').trim().toUpperCase();
+      const err = $('#deleteAcctError');
+      if (typed !== 'DELETE') {
+        if (err) { err.textContent = 'Type DELETE exactly to confirm.'; err.classList.remove('hidden'); }
+        return;
+      }
+      const acc = activeAccount();
+      if (!acc) { closeDelAcctModal(); return; }
+
+      // 1) Remove every per-account namespaced key for this accountId.
+      //    PER_ACCOUNT_KEYS is the set declared at the top of the IIFE;
+      //    each one was redirected to `synfluencer:acc:<id>:<suffix>`.
+      const prefix = 'synfluencer:acc:' + acc.id + ':';
+      try {
+        // Iterate over a copy of keys since we're mutating during iteration
+        const allKeys = Object.keys(localStorage);
+        allKeys.forEach((k) => {
+          if (k.startsWith(prefix)) {
+            try { (window.__lsNative ? window.__lsNative.remove(k) : localStorage.removeItem(k)); } catch (_) {}
+          }
+        });
+      } catch (_) {}
+
+      // 2) Drop the account record itself.
+      const remaining = loadAccounts().filter((a) => a.id !== acc.id);
+      saveAccountsList(remaining);
+
+      // 3) Clear session.
+      saveSession(null);
+
+      closeDelAcctModal();
+      showToast('Account deleted');
+
+      // 4) Hard reload back to landing so every in-memory module
+      //    re-reads from the (now-empty for this id) storage.
+      setTimeout(() => { location.hash = '#home'; location.reload(); }, 600);
     });
 
     // Danger zone: wipe everything
