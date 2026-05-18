@@ -986,7 +986,14 @@ SMTP_PASS      = os.environ.get("SMTP_PASS", "").strip()
 # ── Sender identity (both backends) ──────────────────────────────
 SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER or "").strip()
 SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencer").strip()
-NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM).strip()
+# NOTIFY_EMAIL — booking / contact-form / verification destination.
+# Defaults to the canonical booking inbox so even unconfigured envs
+# route messages somewhere a human reads. Railway should set this
+# explicitly via the NOTIFY_EMAIL env var; the default is the
+# fallback for local dev + new deployments.
+NOTIFY_EMAIL   = os.environ.get(
+    "NOTIFY_EMAIL", "synfluencers.booking@gmail.com"
+).strip()
 
 email_log = logging.getLogger("synfluencer.email")
 # Make sure our logger emits at INFO even when the root logger is set higher.

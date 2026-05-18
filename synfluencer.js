@@ -3262,8 +3262,8 @@
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
-  // ║ CONTACT FORM  —  simulate sending to rimfinh@gmail.com        ║
-  // ║ (Real /api/contact would slot in here easily — see comment.)  ║
+  // ║ CONTACT FORM  —  posts to /api/contact which fires email to   ║
+  // ║ synfluencers.booking@gmail.com (set via NOTIFY_EMAIL env var). ║
   // ╚══════════════════════════════════════════════════════════════╝
   (function contactSubmit() {
     const form = $('#contactForm');
