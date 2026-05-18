@@ -6093,66 +6093,148 @@
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
   ];
 
-  // Render an auto-advancing carousel INSIDE Elly's spotlight card.
-  // Slides cross-fade every ~3.6s; videos run with sound off + auto-
-  // advance after they finish. Hover (desktop) or tap-and-hold
-  // (mobile) pauses. Single click → opens the lightbox at the active
-  // slide so users can browse her full set.
-  let ellyCarouselIdx = 0;
-  let ellyCarouselTimer = null;
-  let ellyCarouselPaused = false;
-  const ELLY_SLIDE_MS = 3600;
+  // Zay's media — photos only for now. Same render path as Elly.
+  const ZAY_MEDIA = [
+    { kind: 'image', src: '/assets/zay/zay-photo-01.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-02.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-03.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-04.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-05.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-06.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-07.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-08.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-09.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-10.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-11.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-12.jpg' },
+  ];
 
-  // ── Simplified architecture (after files dropped 84MB → 2.2MB) ──
-  // Every slide renders its FINAL media element upfront. No JIT
-  // creation, no unloading. Each <video> has every autoplay-policy
+  // ── Spotlight carousel factory ──
+  // Drives both Elly's and Zay's cards. Every slide renders its final
+  // media element upfront — no JIT creation. Files are ~170KB so the
+  // upfront cost is trivial. Each video has every autoplay-policy
   // flag set as both property and attribute BEFORE its src lands, so
-  // the browser's autoplay check passes the first time. Only one
-  // video plays at a time (the active slide); the rest are paused.
-  // The clips are ~170KB average, so this is cheap.
-
-  function renderEllySpotlight() {
-    const host = $('#ellySpotlightCarousel');
-    const dots = $('#ellySpotlightDots');
-    if (!host || host.dataset.rendered === '1') return;
+  // the browser's autoplay check passes first time. Only one slide
+  // plays at a time; the rest are paused. State is per-instance.
+  //
+  // Usage: createSpotlightCarousel({ name: 'elly', media: [...],
+  //          carouselId: 'ellySpotlightCarousel',
+  //          dotsId: 'ellySpotlightDots',
+  //          frameId: 'ellySpotlightFrame' })
+  function createSpotlightCarousel(cfg) {
+    const host  = $('#' + cfg.carouselId);
+    const dots  = $('#' + cfg.dotsId);
+    const frame = $('#' + cfg.frameId);
+    if (!host || host.dataset.rendered === '1') return null;
     host.dataset.rendered = '1';
 
+    // Closed-over state — one instance per carousel.
+    let idx = 0;
+    let timer = null;
+    let paused = false;
+    const media = cfg.media;
+    const DWELL_PHOTO = 3600;
+    const DWELL_VIDEO = 5500;
+
     const frag = document.createDocumentFragment();
-    ELLY_MEDIA.forEach((m, idx) => {
+    media.forEach((m, i) => {
       const slide = document.createElement('div');
-      slide.className = 'spotlight-carousel-slide' + (idx === 0 ? ' active' : '');
-      slide.dataset.idx = idx;
+      slide.className = 'spotlight-carousel-slide' + (i === 0 ? ' active' : '');
+      slide.dataset.idx = i;
       slide.dataset.kind = m.kind;
-      slide.appendChild(buildSlideMedia(m, idx));
+      slide.appendChild(buildSlideMedia(m, i));
       frag.appendChild(slide);
     });
     host.appendChild(frag);
 
-    // Pagination dots
     if (dots) {
       const df = document.createDocumentFragment();
-      ELLY_MEDIA.forEach((_, idx) => {
+      media.forEach((_, i) => {
         const d = document.createElement('span');
-        d.className = 'spotlight-carousel-dot' + (idx === 0 ? ' active' : '');
-        d.dataset.idx = idx;
+        d.className = 'spotlight-carousel-dot' + (i === 0 ? ' active' : '');
+        d.dataset.idx = i;
         df.appendChild(d);
       });
       dots.appendChild(df);
     }
 
-    // First-paint hint on the frame
-    const frame = $('#ellySpotlightFrame');
     if (frame && !frame.querySelector('.spotlight-carousel-hint')) {
       const hint = document.createElement('span');
       hint.className = 'spotlight-carousel-hint';
-      hint.textContent = '✦ ' + ELLY_MEDIA.length + ' clips — tap to expand';
+      hint.textContent = '✦ ' + media.length + ' shots — tap to expand';
       frame.appendChild(hint);
     }
 
-    // Kick the active slide. Pause the rest (they all have autoplay
-    // attributes, so they'd otherwise start playing in the background).
+    const slideAt = (i) => host.children[i] || null;
+
+    function syncActivePlayback() {
+      Array.from(host.children).forEach((s, i) => {
+        const v = s.querySelector('video');
+        if (!v) return;
+        if (i === idx) {
+          try {
+            if (v.currentTime > 0.05) v.currentTime = 0;
+            const p = v.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        } else {
+          try { v.pause(); } catch (_) {}
+        }
+      });
+    }
+
+    function step(dir) {
+      if (timer) { clearTimeout(timer); timer = null; }
+      idx = (idx + dir + media.length) % media.length;
+      Array.from(host.children).forEach((el, i) => el.classList.toggle('active', i === idx));
+      if (dots) Array.from(dots.children).forEach((el, i) => el.classList.toggle('active', i === idx));
+      syncActivePlayback();
+      scheduleNext();
+    }
+
+    function scheduleNext() {
+      if (timer) clearTimeout(timer);
+      if (paused) return;
+      const slide = slideAt(idx);
+      if (!slide) return;
+      const dwell = slide.dataset.kind === 'video' ? DWELL_VIDEO : DWELL_PHOTO;
+      timer = setTimeout(() => step(1), dwell);
+    }
+
+    // Public handle the wireSpotlightClicks() function reads to drive
+    // pause / resume / step from the frame's hover + click events.
+    const api = {
+      step,
+      pause()  { paused = true;  if (timer) { clearTimeout(timer); timer = null; } slideAt(idx)?.querySelector('video')?.pause(); },
+      resume() { paused = false; syncActivePlayback(); scheduleNext(); },
+      sync:    syncActivePlayback,
+      get idx() { return idx; },
+      frame, dots, host, media,
+    };
+
+    // First-paint kick
     syncActivePlayback();
     scheduleNext();
+    return api;
+  }
+
+  // Two carousel instances + a registry the click/hover wiring reads.
+  const spotlightCarousels = {};
+  function renderEllySpotlight() {
+    spotlightCarousels.elly = createSpotlightCarousel({
+      media: ELLY_MEDIA,
+      carouselId: 'ellySpotlightCarousel',
+      dotsId: 'ellySpotlightDots',
+      frameId: 'ellySpotlightFrame',
+    });
+  }
+  function renderZaySpotlight() {
+    spotlightCarousels.zay = createSpotlightCarousel({
+      media: ZAY_MEDIA,
+      carouselId: 'zaySpotlightCarousel',
+      dotsId: 'zaySpotlightDots',
+      frameId: 'zaySpotlightFrame',
+    });
   }
 
   // Build the right element for a slide. For videos: every flag is
@@ -6189,122 +6271,63 @@
     return v;
   }
 
-  function ellyCarouselSlideAt(idx) {
-    const host = $('#ellySpotlightCarousel');
-    if (!host) return null;
-    return host.children[idx] || null;
-  }
-
-  // Single source of truth: pause every slide except the active one,
-  // start (or resume) the active one. Called after every step + on
-  // initial render + on interaction unlock.
-  function syncActivePlayback() {
-    const slides = $$('#ellySpotlightCarousel .spotlight-carousel-slide');
-    slides.forEach((s, i) => {
-      const v = s.querySelector('video');
-      if (!v) return;
-      if (i === ellyCarouselIdx) {
-        // Active slide — make sure it's playing from the top.
-        try {
-          if (v.currentTime > 0.05) v.currentTime = 0;
-          const p = v.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch (_) {}
-      } else {
-        // Inactive — pause to free decode bandwidth.
-        try { v.pause(); } catch (_) {}
-      }
-    });
-  }
-
   // First-interaction unlocker. Some browsers (Brave, Firefox strict
   // autoplay) refuse all autoplay until the user has interacted.
-  // First click/tap/scroll re-triggers playback on the active video.
-  let _ellyUnlocked = false;
+  // First click/tap/scroll re-triggers playback on EVERY carousel.
+  let _spotlightUnlocked = false;
   function unlockAutoplayOnce() {
-    if (_ellyUnlocked) return;
-    _ellyUnlocked = true;
-    syncActivePlayback();
+    if (_spotlightUnlocked) return;
+    _spotlightUnlocked = true;
+    Object.values(spotlightCarousels).forEach((c) => c && c.sync && c.sync());
   }
   ['click', 'touchstart', 'keydown', 'scroll'].forEach((ev) => {
     document.addEventListener(ev, unlockAutoplayOnce, { once: true, passive: true });
   });
 
-  function ellyCarouselStep(dir) {
-    if (ellyCarouselTimer) { clearTimeout(ellyCarouselTimer); ellyCarouselTimer = null; }
-    const total = ELLY_MEDIA.length;
-    ellyCarouselIdx = (ellyCarouselIdx + dir + total) % total;
-    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((el, i) => {
-      el.classList.toggle('active', i === ellyCarouselIdx);
-    });
-    $$('#ellySpotlightDots .spotlight-carousel-dot').forEach((el, i) => {
-      el.classList.toggle('active', i === ellyCarouselIdx);
-    });
-    syncActivePlayback();
-    scheduleNext();
-  }
-
-  function scheduleNext() {
-    if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
-    if (ellyCarouselPaused) return;
-    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-    if (!slide) return;
-    // Photos: 3.6s dwell. Videos: 5.5s so one full short loop is
-    // visible before we move on. Files are small enough now that we
-    // don't need to wait-for-canplay anymore.
-    const dwell = slide.dataset.kind === 'video' ? 5500 : ELLY_SLIDE_MS;
-    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), dwell);
-  }
-
-  function wireEllyCarouselClicks() {
-    const frame = $('#ellySpotlightFrame');
-    if (!frame || frame.dataset.wired === '1') return;
-    frame.dataset.wired = '1';
-
-    // Hover / focus pauses; leaving resumes
-    const pause = () => {
-      ellyCarouselPaused = true;
-      if (ellyCarouselTimer) { clearTimeout(ellyCarouselTimer); ellyCarouselTimer = null; }
-      const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-      slide?.querySelector('video')?.pause();
-    };
-    const resume = () => {
-      ellyCarouselPaused = false;
-      syncActivePlayback();
-      scheduleNext();
-    };
-    frame.addEventListener('mouseenter', pause);
-    frame.addEventListener('mouseleave', resume);
-    frame.addEventListener('focus', pause);
-    frame.addEventListener('blur', resume);
-
-    // Click the frame → open lightbox at the active slide
-    frame.addEventListener('click', (e) => {
-      if (e.target.closest('.spotlight-ig-pill')) return; // IG link does its own thing
+  // Generic click/hover wiring for any spotlight carousel. The frame
+  // pauses on hover/focus, resumes on leave/blur. Click opens the
+  // lightbox at the active slide. Dots jump directly.
+  function wireSpotlightClicks(api, mediaArray) {
+    if (!api || !api.frame || api.frame.dataset.wired === '1') return;
+    api.frame.dataset.wired = '1';
+    api.frame.addEventListener('mouseenter', api.pause);
+    api.frame.addEventListener('mouseleave', api.resume);
+    api.frame.addEventListener('focus',      api.pause);
+    api.frame.addEventListener('blur',       api.resume);
+    api.frame.addEventListener('click', (e) => {
+      if (e.target.closest('.spotlight-ig-pill')) return;
       e.preventDefault();
-      openLightbox(ellyCarouselIdx);
+      openLightbox(api.idx, mediaArray);
     });
-    frame.addEventListener('keydown', (e) => {
+    api.frame.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      openLightbox(ellyCarouselIdx);
+      openLightbox(api.idx, mediaArray);
     });
-
-    // Dots are visual-only but still allow direct jump on tap
-    $('#ellySpotlightDots')?.addEventListener('click', (e) => {
+    api.dots && api.dots.addEventListener('click', (e) => {
       const d = e.target.closest('.spotlight-carousel-dot');
       if (!d) return;
       e.stopPropagation();
-      const idx = Number(d.dataset.idx) || 0;
-      const delta = idx - ellyCarouselIdx;
-      if (delta !== 0) ellyCarouselStep(delta);
+      const target = Number(d.dataset.idx) || 0;
+      const delta = target - api.idx;
+      if (delta !== 0) api.step(delta);
     });
   }
 
+  function wireSpotlightCarousels() {
+    wireSpotlightClicks(spotlightCarousels.elly, ELLY_MEDIA);
+    wireSpotlightClicks(spotlightCarousels.zay,  ZAY_MEDIA);
+  }
+
   // ── Lightbox ─────────────────────────────────────────────
+  // Reused by both Elly's + Zay's spotlight cards. The active media
+  // array is stashed when openLightbox() is called so prev/next nav
+  // wraps within that creator's set.
   let lightboxIdx = 0;
-  function openLightbox(idx) {
-    lightboxIdx = Math.max(0, Math.min(idx, ELLY_MEDIA.length - 1));
+  let lightboxMedia = ELLY_MEDIA;
+  function openLightbox(idx, media) {
+    lightboxMedia = media || ELLY_MEDIA;
+    lightboxIdx = Math.max(0, Math.min(idx, lightboxMedia.length - 1));
     const modal = $('#ellyLightbox');
     if (!modal) return;
     modal.classList.add('open');
@@ -6318,7 +6341,6 @@
     modal.classList.remove('open');
     modal.classList.add('hidden');
     document.body.style.overflow = '';
-    // Stop any playing video so it doesn't keep streaming after close
     const stage = $('#lightboxStage');
     if (stage) stage.innerHTML = '';
   }
@@ -6326,13 +6348,10 @@
     const stage = $('#lightboxStage');
     const counter = $('#lightboxCounter');
     if (!stage) return;
-    const m = ELLY_MEDIA[lightboxIdx];
+    const m = lightboxMedia[lightboxIdx];
     if (m.kind === 'image') {
-      stage.innerHTML = `<img src="${m.src}" alt="Elly" />`;
+      stage.innerHTML = `<img src="${m.src}" alt="" />`;
     } else {
-      // Ambient video: muted + autoplay + loop + playsinline + no
-      // controls. poster=... means the slide is visible the instant
-      // the lightbox opens; the mp4 streams in on top.
       stage.innerHTML = `
         <video autoplay loop muted playsinline preload="auto"
                poster="${m.poster || ''}"
@@ -6340,10 +6359,10 @@
           <source src="${m.src}" type="video/mp4" />
         </video>`;
     }
-    if (counter) counter.textContent = `${lightboxIdx + 1} / ${ELLY_MEDIA.length}`;
+    if (counter) counter.textContent = `${lightboxIdx + 1} / ${lightboxMedia.length}`;
   }
   function stepLightbox(dir) {
-    lightboxIdx = (lightboxIdx + dir + ELLY_MEDIA.length) % ELLY_MEDIA.length;
+    lightboxIdx = (lightboxIdx + dir + lightboxMedia.length) % lightboxMedia.length;
     renderLightboxFrame();
   }
 
@@ -6365,9 +6384,11 @@
     if (e.key === 'ArrowLeft')  stepLightbox(-1);
   });
 
-  // Initial render — paints Elly's spotlight carousel + wires clicks.
+  // Initial render — paints both spotlight carousels (Elly + Zay)
+  // and wires their hover / click / dot behaviors.
   renderEllySpotlight();
-  wireEllyCarouselClicks();
+  renderZaySpotlight();
+  wireSpotlightCarousels();
 
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
