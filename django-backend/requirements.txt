@@ -35,7 +35,7 @@ passlib==1.7.4
 # last fully compatible release. Same constraint applies on the
 # FastAPI side — keep them aligned.
 bcrypt==4.0.1
-python-jose[cryptography]==3.3.0
+python-jose[cryptography]==3.4.0
 
 # ── Production server + static files ──
 # uvicorn workers under gunicorn = ASGI in production (needed for
