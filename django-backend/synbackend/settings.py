@@ -25,8 +25,34 @@ SECRET_KEY = os.environ.get(
     "SECRET_KEY",
     "synfluencer-secret-key-change-me",  # matches main.py's dev default
 )
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
+
+# DEBUG defaults FALSE in production (Railway). Local dev sets
+# DJANGO_DEBUG=1 in the .env to flip it. Never let DEBUG=True ship
+# to prod — it leaks env vars and stack traces.
+DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
+
+# ALLOWED_HOSTS: lock down in prod. Defaults are permissive in DEBUG
+# mode, conservative-but-localhost-friendly otherwise. In production
+# set ALLOWED_HOSTS to your Railway domain + any custom domain you
+# point at the service. Localhost stays in the default for the
+# DEBUG=0 case so we can test prod-like behavior locally without
+# tripping DisallowedHost (400).
+if DEBUG:
+    _default_hosts = "*"
+else:
+    _default_hosts = ",".join([
+        "localhost", "127.0.0.1",
+        "synfluencer.up.railway.app", "synfluencer.app",
+        ".railway.app",
+    ])
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", _default_hosts).split(",") if h.strip()]
+# CSRF_TRUSTED_ORIGINS — Django 4+ requires this for HTTPS form posts
+# even though we don't actually use Django sessions for the API.
+# Including admin URLs is the main reason (admin still uses CSRF).
+CSRF_TRUSTED_ORIGINS = [
+    f"https://{h.lstrip('.')}" for h in ALLOWED_HOSTS
+    if h not in ("*", "localhost", "127.0.0.1")
+]
 
 # ── Application registry ────────────────────────────────────────
 INSTALLED_APPS = [
