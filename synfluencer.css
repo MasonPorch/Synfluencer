@@ -886,6 +886,49 @@ body.on-landing .bottom-nav { display: none !important; }
   filter: drop-shadow(0 0 18px rgba(255, 0, 136, 0.4));
 }
 
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ PINK-GRADIENT TEXT  —  signature treatment for usernames /        ║
+   ║ handles / key buttons. Lighter than .text-blood (no halo) so it   ║
+   ║ doesn't dominate every line it appears in. Use:                   ║
+   ║   <span class="text-pink-grad">@handle</span>                     ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.text-pink-grad {
+  background: linear-gradient(135deg, #ff8ac7 0%, #ff5cb8 30%, #ff0088 60%, #ff0066 90%) !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  font-weight: 700;
+}
+/* Auto-apply to the canonical author / handle spans across every
+   render site so we don't have to touch JS strings. The classes
+   below match the actual selectors in synfluencer.js:
+     .post-author / .post-handle     — feed post header
+     .profile-handle / #profileName  — profile view
+     .thread-reply-name              — thread replies
+     .s-handle                       — search results
+     .account-name                   — topnav account widget
+     .spotlight-name / .spotlight-handle — landing spotlight cards */
+.post-author,
+.post-handle,
+.profile-handle,
+.thread-reply-name,
+.s-handle,
+.account-name,
+.account-menu-id strong,
+.spotlight-name,
+.spotlight-handle,
+#profileName {
+  background: linear-gradient(135deg, #ff8ac7 0%, #ff5cb8 30%, #ff0088 60%, #ff0066 90%) !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  font-weight: 700;
+  /* Tiny pink halo so the gradient reads even at smaller sizes */
+  filter: drop-shadow(0 0 6px rgba(255, 0, 136, 0.25));
+}
+
 /* html keeps a solid black bg as the ultimate fallback. Body is
    transparent so the .bg-fx layer paints the real backdrop unobstructed
    across every view in the SPA. */

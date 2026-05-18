@@ -1035,12 +1035,34 @@
       const slide = document.createElement('div');
       slide.className = 'post-carousel-slide';
       if (m.type === 'video') {
+        // User-uploaded video in the feed: autoplay muted + loop + controls.
+        //   autoplay+muted = TikTok-style ambient motion as you scroll
+        //   loop          = short clips read as "alive" not "ended"
+        //   controls      = user can pause / unmute / seek if they want
+        //   playsinline   = no iOS fullscreen hijack
+        // Attribute-and-property both for autoplay/muted/loop to satisfy
+        // every browser's autoplay policy (Safari demands attributes).
         const v = document.createElement('video');
         v.src = m.src;
+        v.muted = true;        v.setAttribute('muted', '');
+        v.defaultMuted = true;
+        v.loop = true;         v.setAttribute('loop', '');
+        v.autoplay = true;     v.setAttribute('autoplay', '');
+        v.playsInline = true;  v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
         v.controls = true;
-        v.playsInline = true;
+        v.controlsList = 'nodownload noremoteplayback';
+        v.setAttribute('disablepictureinpicture', '');
         v.preload = 'metadata';
         slide.appendChild(v);
+        // Retry play() on the canplay event — handles the race where
+        // play() fires before the source has buffered.
+        const kick = () => {
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        };
+        v.addEventListener('canplay', kick, { once: true });
+        v.addEventListener('loadeddata', kick, { once: true });
         // Single-video posts: sniff intrinsic ratio once metadata loads
         if (media.length === 1) {
           v.addEventListener('loadedmetadata', () => {
@@ -5630,7 +5652,7 @@
           ${cover.length ? cover.map((p) => {
             const m = (p.media || [])[0];
             if (m && m.type === 'image') return `<span class="collection-cover-tile" style="background-image:url('${m.src}')"></span>`;
-            if (m && m.type === 'video') return `<span class="collection-cover-tile"><video src="${m.src}" muted playsinline></video></span>`;
+            if (m && m.type === 'video') return `<span class="collection-cover-tile"><video src="${m.src}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video></span>`;
             return `<span class="collection-cover-tile collection-cover-text">${escapeHtml((p.text || '').slice(0, 60))}</span>`;
           }).join('') : '<span class="collection-cover-empty"><i class="fa-regular fa-bookmark"></i></span>'}
         </div>
@@ -5677,7 +5699,7 @@
       tile.className = 'profile-grid-tile';
       tile.dataset.postId = p.id;
       if (m && m.type === 'image') tile.innerHTML = `<img src="${m.src}" alt="" loading="lazy" />`;
-      else if (m && m.type === 'video') tile.innerHTML = `<video src="${m.src}" muted playsinline></video><span class="profile-grid-video-mark"><i class="fa-solid fa-play"></i></span>`;
+      else if (m && m.type === 'video') tile.innerHTML = `<video src="${m.src}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video><span class="profile-grid-video-mark"><i class="fa-solid fa-play"></i></span>`;
       else tile.innerHTML = `<div class="profile-grid-text">${escapeHtml((p.text || '').slice(0, 120))}</div>`;
       tile.addEventListener('click', () => {
         if (typeof openPostView === 'function') openPostView(p.id);
