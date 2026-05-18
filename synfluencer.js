@@ -6294,14 +6294,15 @@
       };
       vid.addEventListener('canplay',    onReady, { once: true });
       vid.addEventListener('loadeddata', onReady, { once: true });
-      // Safety net: if a video really can't load (network dead, file
-      // missing, codec failure) we don't want to get stuck on it
-      // forever. After 12s we move on regardless.
+      // Safety ceiling: video clips are now <400KB each, so canplay
+      // typically fires within a second. 4s is plenty of headroom
+      // for slow networks; anything longer and we move on rather
+      // than letting a single broken file stall the carousel.
       ellyCarouselTimer = setTimeout(() => {
         vid.removeEventListener('canplay',    onReady);
         vid.removeEventListener('loadeddata', onReady);
         ellyCarouselStep(1);
-      }, 12000);
+      }, 4000);
     }
   }
 
