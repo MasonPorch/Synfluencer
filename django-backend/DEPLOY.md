@@ -2,7 +2,7 @@
 
 This walks through swapping the existing Railway service from
 `main.py` (FastAPI) to `django-backend/` (Django). After this,
-`synfluencer.app` is served entirely by Django.
+`synfluencers.com` is served entirely by Django.
 
 ## What Django covers after Phase 2
 
@@ -45,7 +45,7 @@ Open **Variables** and set / verify these:
 | `SECRET_KEY` | (your existing FastAPI value) | MUST match FastAPI's during cutover so existing JWTs verify |
 | `DATABASE_URL` | (already set by Railway-Postgres plugin) | Same DB FastAPI was using |
 | `DJANGO_DEBUG` | `0` | Off in prod. Default already false; setting explicitly is safer |
-| `ALLOWED_HOSTS` | `synfluencer.up.railway.app,synfluencer.app` | Comma-separated. Add any custom domain you've pointed |
+| `ALLOWED_HOSTS` | `synfluencers.com,www.synfluencers.com,.railway.app` | Comma-separated. Add any custom domain you've pointed |
 | `ADMIN_TOKEN` | (your existing FastAPI value) | Gates `/api/admin/*` JSON endpoints |
 | `ADMIN_EMAILS` | `rimfinh@gmail.com,mikemontoya@montoyacapital.org` | Auto-promotes these emails to is_admin on register |
 | `NOTIFY_EMAIL` | `synfluencers.booking@gmail.com` | Destination for contact / verification / contest emails |
@@ -83,18 +83,18 @@ Watch the build logs for:
 ### 5. Verify
 
 In your browser, hit:
-- `https://synfluencer.app/` → should load the SPA (visually identical to before)
-- `https://synfluencer.app/admin/` → Django admin login
-- `https://synfluencer.app/api/health` → `{"status":"ok"}`
+- `https://synfluencers.com/` → should load the SPA (visually identical to before)
+- `https://synfluencers.com/admin/` → Django admin login
+- `https://synfluencers.com/api/health` → `{"status":"ok"}`
 
 Via curl/PowerShell:
 ```bash
 # Should return the SPA HTML
-curl -I https://synfluencer.app/
+curl -I https://synfluencers.com/
 # Should return JSON: {"region": "..."} (region from your IP)
-curl https://synfluencer.app/api/region
+curl https://synfluencers.com/api/region
 # Should return JSON
-curl https://synfluencer.app/api/waitlist/stats
+curl https://synfluencers.com/api/waitlist/stats
 ```
 
 ### 6. Smoke-test the FastAPI-replaced flows
