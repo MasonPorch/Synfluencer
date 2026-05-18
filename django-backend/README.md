@@ -1,7 +1,60 @@
-# Synfluencers · Django backend (Phase 1)
+# Synfluencers · Django backend
 
-Parallel-runs alongside the existing FastAPI `main.py`. Phase 1 ships
-the **auth** endpoint group only:
+Parallel-runs alongside the existing FastAPI `main.py`. Both services
+read/write the **same Postgres database** (`syn_*` tables) using
+schemas that match column-for-column.
+
+## Status
+
+| Phase | Scope | Done |
+|---|---|---|
+| **1** | Project scaffold + Auth endpoint group + full schema port (all 18 models) + Django admin | ✅ |
+| **2** | Port the remaining FastAPI endpoint groups (waitlist, brand-verify, gigs, direct-offers, contest, event-drops, contact) to DRF views | ⏳ |
+| **3** | Deploy alongside FastAPI on Railway, validate against prod | ⏳ |
+| **4** | Frontend retargeting, cutover, decommission FastAPI auth | ⏳ |
+
+## Database schema (18 tables, all live)
+
+| Model | Table | Notes |
+|---|---|---|
+| `User` | `syn_users` | Custom auth via JWTAuthentication, NOT AbstractUser |
+| `Post` | `syn_posts` | FK to User, CASCADE |
+| `Like` | `syn_likes` | FK to User + Post, CASCADE both |
+| `Sponsor` | `syn_sponsors` | FK to User, CASCADE |
+| `DMThread` | `syn_dm_threads` | FK to User, CASCADE |
+| `DMMessage` | `syn_dm_messages` | FK to DMThread, CASCADE |
+| `Contact` | `syn_contacts` | FK to User, CASCADE |
+| `ContactMessage` | `syn_contact_messages` | FK to Contact, CASCADE |
+| `ContactActivity` | `syn_contact_activities` | FK to Contact, CASCADE |
+| `WaitlistSignup` | `syn_waitlist` | indexed on source/ip/notified/confirmed/created_at |
+| `BrandVerification` | `syn_brand_verifications` | admin-reviewed |
+| `DirectOffer` | `syn_direct_offers` | verified-brand-only at view layer |
+| `Gig` | `syn_gigs` | verified-brand-only, soft-delete via status='deleted' |
+| `GigApplication` | `syn_gig_applications` | FK to Gig with **PROTECT** so soft-delete keeps audit trail |
+| `ContestEntry` | `syn_contest_entries` | yacht-day giveaway + future contests |
+| `EventDrop` | `syn_event_drops` | `/event/{code}` content captures, admin-curated |
+| `AuditLog` | `syn_audit_log` | append-only forensic record |
+| `LiveStream` | `syn_live_streams` | Mux integration, FK to User with **PROTECT** |
+
+## Endpoints shipped (Phase 1)
+
+| Endpoint                  | Method   | Auth        |
+| ------------------------- | -------- | ----------- |
+| `/api/health`             | GET      | open        |
+| `/api/auth/register`      | POST     | open        |
+| `/api/auth/login`         | POST     | open        |
+| `/api/auth/me`            | GET      | Bearer JWT  |
+| `/api/auth/me`            | PATCH    | Bearer JWT  |
+| `/api/auth/logout`        | POST     | Bearer JWT  |
+| `/api/auth/disable`       | POST     | Bearer JWT  |
+| `/api/auth/delete`        | DELETE   | Bearer JWT  |
+| `/admin/`                 | GET      | session     |
+
+Wire-compatible with `main.py`'s `/api/register`, `/api/login`,
+`/api/me` — same input shapes, same response shapes. JWTs issued
+by either backend verify on the other (same `SECRET_KEY`,
+`HS256`, `{sub, exp}` claims). Password hashes use the same
+`passlib` bcrypt-12 config — verify against either backend.
 
 | Endpoint                  | Method   | Auth        |
 | ------------------------- | -------- | ----------- |
