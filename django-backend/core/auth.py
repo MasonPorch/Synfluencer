@@ -1,22 +1,26 @@
 """
-Authentication compatible with the FastAPI side.
+JWT + bcrypt authentication.
 
-The token format MUST match main.py's make_token() / get_current_user()
-exactly so a user authenticated against either backend can talk to the
-other one. Both sides:
-  - sign with HS256
-  - use the SAME SECRET_KEY env var
+Token format (unchanged from the FastAPI era — same key, same alg,
+same claims — so JWTs issued before the lib swap still verify):
+  - HS256 signed with settings.SECRET_KEY
   - payload: { "sub": str(user_id), "exp": <unix timestamp> }
   - read from `Authorization: Bearer <token>`
 
-Password verification uses passlib with the SAME CryptContext
-configuration (bcrypt, 12 rounds, 72-byte plaintext cap) so hashes
-created by either backend verify on both.
+Library note: we use PyJWT (not python-jose). python-jose is
+abandoned upstream and 3.3.0 has CVE-2024-33663 (algorithm
+confusion) + CVE-2024-33664 (DoS via crafted JWE). PyJWT 2.10+
+covers the same HS256 surface, is actively maintained, and the
+JWT bytes it emits are bit-for-bit interchangeable with jose's
+for symmetric algorithms — no token invalidation on the swap.
+
+Password verification still uses passlib's bcrypt context with
+12 rounds + the 72-byte plaintext cap.
 """
 from datetime import datetime, timedelta, timezone
 
+import jwt as pyjwt
 from django.conf import settings
-from jose import jwt, JWTError
 from passlib.context import CryptContext
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
@@ -53,11 +57,11 @@ def verify_pw_constant_time(plain: str, user: "User | None") -> bool:
     return verify_pw(plain, user.hashed_pw if user else _DUMMY_PW_HASH)
 
 
-# ── JWT issuance + parsing (mirrors main.py:make_token) ───────
+# ── JWT issuance + parsing ─────────────────────────────────────
 def make_token(user_id: int) -> str:
-    """Sign a JWT for the given user. Matches main.py exactly."""
+    """Sign a JWT for the given user."""
     exp = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
-    return jwt.encode(
+    return pyjwt.encode(
         {"sub": str(user_id), "exp": exp},
         settings.SECRET_KEY,
         algorithm=settings.JWT_ALGORITHM,
@@ -70,11 +74,11 @@ def decode_token(token: str) -> int:
     if not token or len(token) > 4096:
         raise AuthenticationFailed("Invalid token")
     try:
-        payload = jwt.decode(
+        payload = pyjwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
         uid = int(payload.get("sub", "0"))
-    except (JWTError, ValueError, TypeError, KeyError):
+    except (pyjwt.PyJWTError, ValueError, TypeError, KeyError):
         raise AuthenticationFailed("Invalid token")
     if uid <= 0:
         raise AuthenticationFailed("Invalid token")

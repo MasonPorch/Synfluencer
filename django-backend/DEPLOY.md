@@ -4,24 +4,16 @@ This walks through swapping the existing Railway service from
 `main.py` (FastAPI) to `django-backend/` (Django). After this,
 `synfluencers.com` is served entirely by Django.
 
-## What Django covers after Phase 2
+## What Django covers (FastAPI is fully decommissioned)
 
 ✅ SPA shell at `/`
 ✅ `/synfluencer.css`, `/synfluencer.js`, `/manifest.json`, `/service-worker.js`
 ✅ `/assets/*` (logos, Elly, Zay folders)
 ✅ All `/api/auth/*` endpoints
-✅ All `/api/*` endpoints we ported (waitlist, brand-verify, gigs, direct-offers, contest, event-drops, contact, region)
+✅ All `/api/*` endpoints — waitlist, brand-verify, gigs, direct-offers, contest, event-drops, contact, region, posts, CRM, media upload, live streaming
 ✅ `/legal/*` and `/event/{code}` pages
 ✅ Django admin at `/admin/`
-
-## What Django does NOT cover yet (Phase 3.5)
-
-❌ Live streaming (Mux integration) — port later if you use it
-❌ CRM API endpoints (`/api/crm/*`) — admin UI works
-❌ Cloudinary upload endpoint
-
-If your traffic doesn't hit those routes, you're fine to flip now.
-If it does, hold off until Phase 3.5 ships those.
+✅ WebSocket `/ws/live/<id>` (Channels + Redis fan-out)
 
 ---
 
@@ -56,6 +48,8 @@ Open **Variables** and set / verify these:
 | `SMTP_FROM` | `synfluencers.booking@gmail.com` | |
 | `SMTP_FROM_NAME` | `Synfluencers` | |
 | `RESEND_API_KEY` | (unset / remove) | Resend rejects gmail.com senders. Remove this so SMTP fallback fires |
+| `REDIS_URL` | (set by Railway-Redis plugin) | Required for `/ws/live/<id>` fan-out across workers. Without it Channels falls back to InMemory (single-worker only — broadcasts won't reach other replicas) |
+| `SENTRY_DSN` | (optional) | When set, uncaught exceptions + 5xx + DB errors are captured. No-op when unset. Get a DSN from sentry.io → Project → Settings → Client Keys |
 
 ### 3. Verify the build + start commands
 
@@ -63,8 +57,11 @@ Railway auto-detects Django when it sees `manage.py` + a `Procfile`.
 The `Procfile` already declares:
 ```
 release: python manage.py migrate --fake-initial && python manage.py collectstatic --noinput
-web: gunicorn synbackend.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 30 --access-logfile -
+web: gunicorn synbackend.asgi:application --bind 0.0.0.0:$PORT --workers 2 --worker-class uvicorn.workers.UvicornWorker --timeout 30 --access-logfile -
 ```
+Note: `uvicorn.workers.UvicornWorker` makes gunicorn serve ASGI so
+HTTP + WebSocket share the same port. Switching back to plain
+`synbackend.wsgi:application` would break `/ws/live/<id>`.
 
 If Railway's UI shows different commands, override them under
 **Settings → Deploy** to match.
@@ -126,14 +123,47 @@ at risk during a roll-back. Only the request handlers change.
 
 ---
 
-## After the deploy is stable
+## Database backups
 
-Phase 3.5 (port the missing groups):
-- Live streaming endpoints (Mux integration)
-- CRM endpoints (`/api/crm/contacts`, messages, activities)
-- Cloudinary upload endpoint
+Railway-Postgres takes automatic daily snapshots (retained 7 days
+on the Hobby plan, 30 days on Pro). You can also run on-demand
+backups from the dashboard:
 
-Phase 4 (frontend tidying):
-- Frontend `fetch()` calls all use same-origin paths now, so
-  Phase 4 is mostly removing dead code from `main.py` once
-  we're confident Django covers every path.
+**Automatic (already enabled)**
+- Railway → Postgres service → **Backups** tab → daily snapshots
+  listed with their retention window
+- Restore is one click: pick a snapshot → **Restore** → it spins
+  up a new DB instance from that point in time
+
+**Manual / off-Railway backup**
+- Local one-off dump (run from your laptop after `railway login`):
+  ```bash
+  railway link  # if not already linked
+  railway run pg_dump --no-owner --no-acl --format=custom \
+    --file=synfluencer-$(date +%Y%m%d).dump $DATABASE_URL
+  ```
+  Or one-off via `psql` against the public proxy URL (Railway
+  dashboard → Postgres → Connect → "Public Network").
+
+- Restore an off-Railway dump locally:
+  ```bash
+  pg_restore --no-owner --no-acl -d $LOCAL_DATABASE_URL \
+    synfluencer-YYYYMMDD.dump
+  ```
+
+**Cadence recommendation**
+- Trust Railway's daily snapshots for routine recovery
+- Take a manual `pg_dump` before any destructive migration
+  (e.g. dropping a column, renaming a table). Stash it in your
+  Google Drive / S3 so it's outside Railway in case of account
+  issues
+- Quarterly: download the latest Railway snapshot via the
+  dashboard → **Backups → Download** as a cold off-platform copy
+
+**What's NOT in the backup**
+- Cloudinary-hosted media (asset files, post videos). Those live
+  in Cloudinary's storage; their dashboard has its own backup /
+  delete-protection settings. The Django DB only stores the
+  URLs / IDs.
+- The `staticfiles/` directory is rebuilt by `collectstatic` on
+  every deploy from source — not a backup concern.

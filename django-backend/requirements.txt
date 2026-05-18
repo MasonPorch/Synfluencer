@@ -1,9 +1,8 @@
-# Django port — Phase 1 (Auth + scaffold)
+# Django backend dependencies
 #
-# Pinned to current LTS / stable. We intentionally keep passlib +
-# python-jose at the SAME versions as the FastAPI side so password
-# hashes + JWTs are bit-for-bit compatible across the two backends
-# during the parallel-run cutover window.
+# Pinned to current LTS / stable. passlib + bcrypt stay on the same
+# versions the FastAPI side used so existing bcrypt hashes in the
+# DB still verify with no re-hash needed.
 
 # ── Framework ──
 # Django 6.0+ fixes a Python 3.14 incompatibility in
@@ -27,15 +26,21 @@ psycopg[binary]>=3.2.10,<3.4
 # ── CORS / Security ──
 django-cors-headers==4.6.0
 
-# ── Auth compatibility with FastAPI side ──
-# passlib pinned to match main.py's CryptContext(schemes=["bcrypt"]).
-# python-jose pinned to match main.py's jwt.encode/decode signing.
+# ── Auth ──
+# passlib drives the bcrypt password hashing. Project is in
+# maintenance mode but 1.7.4 still works fine and our hashes
+# in the DB are tied to its bcrypt-wrapper format.
 passlib==1.7.4
-# bcrypt 4.1+ removed the API passlib depends on; 4.0.x is the
-# last fully compatible release. Same constraint applies on the
-# FastAPI side — keep them aligned.
+# bcrypt 4.1+ removed the internal API passlib reaches into;
+# 4.0.x is the last version passlib's bcrypt handler accepts.
+# Stays pinned until passlib ships a 4.1-compatible release.
 bcrypt==4.0.1
-python-jose[cryptography]==3.3.0
+# JWT: PyJWT (actively maintained) replaces the abandoned
+# python-jose, which had CVE-2024-33663 / CVE-2024-33664 in
+# its last release (3.3.0). HS256 tokens are byte-identical
+# between the two libs — no token invalidation on the swap.
+PyJWT>=2.10.0,<3.0
+cryptography>=43.0.0
 
 # ── Production server + static files ──
 # uvicorn workers under gunicorn = ASGI in production (needed for
