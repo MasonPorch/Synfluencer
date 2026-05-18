@@ -38,8 +38,25 @@ bcrypt==4.0.1
 python-jose[cryptography]==3.3.0
 
 # ── Production server + static files ──
+# uvicorn workers under gunicorn = ASGI in production (needed for
+# Channels / WebSocket support). uvicorn[standard] pulls in
+# httptools + uvloop on Linux for the perf boost.
 gunicorn==23.0.0
+uvicorn[standard]>=0.30.0
 whitenoise==6.8.2
+
+# ── Real-time (WebSocket) layer ──
+# Channels gives Django ASGI + WebSocket support. channels-redis is
+# the production channel-layer backend; falls back to in-memory if
+# REDIS_URL isn't configured (dev / single-worker only).
+channels>=4.1.0
+channels-redis>=4.2.0
+daphne>=4.1.0           # Required by django.contrib.staticfiles ordering
+
+# ── Observability ──
+# Sentry catches uncaught exceptions + slow requests + DB errors.
+# Set SENTRY_DSN in env to enable; no-op when unset.
+sentry-sdk[django]>=2.18.0
 
 # ── Env file support ──
 python-dotenv==1.0.1

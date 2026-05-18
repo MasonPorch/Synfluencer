@@ -9,9 +9,11 @@
 #   collectstatic gathers Django admin's CSS/JS into staticfiles/
 #   for WhiteNoise to serve.
 #
-# web: the actual server. gunicorn binds 0.0.0.0:$PORT (Railway
-#   injects PORT). 2 workers is fine for our traffic shape; bump if
-#   we ever see queue depth. 30s timeout matches the slowest known
-#   endpoint (Resend HTTP call on contest confirmation).
+# web: ASGI server. gunicorn manages worker lifecycle + restarts;
+#   each worker runs uvicorn (an ASGI server). This combo supports
+#   both HTTP and WebSocket on the same port — needed because
+#   /ws/live/<id> uses Channels for real-time live-stream chat.
+#   2 workers is fine for our traffic shape. 30s timeout matches
+#   the slowest known endpoint (Resend HTTP call on contest entry).
 release: python manage.py migrate --fake-initial && python manage.py collectstatic --noinput
-web: gunicorn synbackend.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 30 --access-logfile -
+web: gunicorn synbackend.asgi:application --bind 0.0.0.0:$PORT --workers 2 --worker-class uvicorn.workers.UvicornWorker --timeout 30 --access-logfile -

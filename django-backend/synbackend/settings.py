@@ -60,6 +60,10 @@ CSRF_TRUSTED_ORIGINS = [
 
 # ── Application registry ────────────────────────────────────────
 INSTALLED_APPS = [
+    # daphne MUST come before staticfiles per Channels' install docs
+    # so its runserver overrides take precedence in dev. In production
+    # gunicorn + uvicorn workers handle ASGI directly.
+    "daphne",
     # contrib.auth + admin are pulled in so we can use the built-in
     # Django admin app for our staff dashboards (BrandVerification
     # approve/reject, EventDrop curation, etc.). The API itself
@@ -72,6 +76,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "corsheaders",
+    "channels",
     "core",
 ]
 
@@ -106,6 +111,25 @@ TEMPLATES = [
 
 ROOT_URLCONF = "synbackend.urls"
 WSGI_APPLICATION = "synbackend.wsgi.application"
+ASGI_APPLICATION = "synbackend.asgi.application"
+
+# ── Channels (WebSocket) layer ──
+# Production: REDIS_URL env var → channels_redis. Multi-worker safe.
+# Dev: no REDIS_URL → InMemoryChannelLayer. Single-process only —
+# broadcasts won't reach other workers, but local runserver is one
+# process anyway so this is fine for `runserver` testing.
+_REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+if _REDIS_URL:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [_REDIS_URL]},
+        },
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    }
 
 # ── Database ────────────────────────────────────────────────────
 # DATABASE_URL is the production source of truth (Railway injects it).
@@ -191,3 +215,21 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# ── Sentry error reporting ──
+# No-op when SENTRY_DSN is unset (which is fine for dev). When set,
+# captures uncaught exceptions + DB errors + 5xx responses with
+# context. Sample rate kept conservative — 10% of requests get a
+# performance trace, 100% of errors get captured.
+_SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+    sentry_sdk.init(
+        dsn=_SENTRY_DSN,
+        integrations=[DjangoIntegration()],
+        traces_sample_rate=0.1,
+        send_default_pii=False,    # don't leak emails / IPs into Sentry
+        environment=os.environ.get("RAILWAY_ENVIRONMENT_NAME", "production"),
+        release=os.environ.get("RAILWAY_DEPLOYMENT_ID", ""),
+    )
