@@ -59,4 +59,4 @@ daphne>=4.1.0           # Required by django.contrib.staticfiles ordering
 sentry-sdk[django]>=2.18.0
 
 # ── Env file support ──
-python-dotenv==1.0.1
+python-dotenv==1.2.2
