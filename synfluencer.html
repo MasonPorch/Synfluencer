@@ -1783,10 +1783,35 @@
 
             <section class="settings-card danger">
               <h3>Danger zone</h3>
-              <button class="settings-danger" id="clearLocalData">
-                <i class="fa-solid fa-trash"></i><span>Clear all local data</span>
+              <!-- Disable: reversible. Account stays in localStorage but
+                   gets a `disabled: true` flag. Login refuses it until
+                   the user re-authenticates and explicitly reactivates. -->
+              <button class="settings-danger settings-danger-soft" id="disableAccountBtn">
+                <i class="fa-solid fa-pause"></i><span>Disable account</span>
               </button>
-              <p class="settings-danger-note">Wipes posts, threads, messages, link tree, and profile from this device. Cannot be undone.</p>
+              <p class="settings-danger-note">
+                <strong>Reversible.</strong> Logs you out and pauses this account on this device.
+                Your posts, threads, link tree, and saved data stay put. Log back in to reactivate.
+              </p>
+              <!-- Delete: nuclear. Removes the account record + every
+                   piece of per-account storage tied to its accountId.
+                   Not recoverable. -->
+              <button class="settings-danger settings-danger-hard" id="deleteAccountBtn">
+                <i class="fa-solid fa-trash"></i><span>Delete account</span>
+              </button>
+              <p class="settings-danger-note">
+                <strong>Permanent.</strong> Removes the account from this device and wipes every
+                post, thread, link, message, and collection tied to it. Cannot be undone.
+              </p>
+              <!-- Existing "clear all local data" stays — different
+                   semantics (wipes content but keeps account records). -->
+              <button class="settings-danger" id="clearLocalData">
+                <i class="fa-solid fa-broom"></i><span>Clear content only</span>
+              </button>
+              <p class="settings-danger-note">
+                Wipes posts, threads, messages, link tree, and other content from this device but
+                keeps your account so you can sign back in. Cannot be undone.
+              </p>
             </section>
           </div>
         </div>
@@ -2307,6 +2332,60 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         DELETE ACCOUNT CONFIRM MODAL
+         Typed-confirmation pattern: user must type "DELETE" exactly
+         to enable the destructive button. Prevents single-misclick
+         account loss. Used by Settings → Danger zone → Delete.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="deleteAccountModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="deleteAcctTitle">
+      <div class="modal-backdrop" data-close-delacct></div>
+      <div class="modal-card switch-card">
+        <button class="modal-close" aria-label="Close" data-close-delacct><i class="fa-solid fa-xmark"></i></button>
+        <header class="auth-head" style="text-align:center;">
+          <span class="account-avatar account-avatar-xl" id="deleteAcctAvatar" style="background:linear-gradient(135deg,#ff5050,#a30000);"></span>
+          <h3 id="deleteAcctTitle" class="modal-title font-display font-black italic" style="margin-top:14px;color:#ff5050;">Delete account?</h3>
+          <p class="auth-sub" id="deleteAcctSub">This wipes <strong>everything</strong> tied to this account on this device — posts, threads, messages, link tree, saved collections. It cannot be undone.</p>
+        </header>
+        <form id="deleteAccountForm" class="postgig-form" novalidate>
+          <label class="form-row">
+            <span>Type <strong style="color:#ff5050;">DELETE</strong> to confirm</span>
+            <input type="text" id="deleteAcctConfirm" autocomplete="off" placeholder="DELETE" />
+          </label>
+          <p class="auth-error hidden" id="deleteAcctError"></p>
+          <div class="modal-actions">
+            <button type="button" class="modal-cancel" data-close-delacct>Cancel</button>
+            <button type="submit" class="cta-glow modal-submit" id="deleteAcctSubmit" disabled style="background:linear-gradient(135deg,#ff5050,#a30000);opacity:0.5;cursor:not-allowed;">
+              <i class="fa-solid fa-trash"></i><span>Delete forever</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         DISABLE ACCOUNT CONFIRM MODAL
+         Soft confirmation. One button + a Cancel. Less friction than
+         delete because the action is reversible.
+         ═════════════════════════════════════════════════════════ -->
+    <div id="disableAccountModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="disableAcctTitle">
+      <div class="modal-backdrop" data-close-disable></div>
+      <div class="modal-card switch-card">
+        <button class="modal-close" aria-label="Close" data-close-disable><i class="fa-solid fa-xmark"></i></button>
+        <header class="auth-head" style="text-align:center;">
+          <span class="account-avatar account-avatar-xl" id="disableAcctAvatar"></span>
+          <h3 id="disableAcctTitle" class="modal-title font-display font-black italic" style="margin-top:14px;">Disable account?</h3>
+          <p class="auth-sub">You'll be logged out and this account stays paused until you log back in. Your data is preserved — nothing gets deleted.</p>
+        </header>
+        <div class="modal-actions" style="margin-top:18px;">
+          <button type="button" class="modal-cancel" data-close-disable>Cancel</button>
+          <button type="button" class="cta-glow modal-submit" id="disableAcctConfirmBtn">
+            <i class="fa-solid fa-pause"></i><span>Disable and log out</span>
+          </button>
+        </div>
       </div>
     </div>
 

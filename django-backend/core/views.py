@@ -143,3 +143,41 @@ def logout(request):
     A future enhancement could blacklist token IDs server-side; not
     needed for parity with the FastAPI side which is also stateless."""
     return Response({"ok": True})
+
+
+# ── POST /api/auth/disable ────────────────────────────────────
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def disable_account(request):
+    """Soft-disable the calling user's account.
+
+    Sets is_active=False. Their JWT becomes useless immediately
+    (JWTAuthentication filters on is_active=True). Their data is
+    preserved — a successful login re-flips is_active=True so the
+    account can be reactivated by just signing back in.
+
+    This matches the FastAPI side's expectation that is_active is
+    the single source of truth for "can this account log in"."""
+    user = request.user
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    return Response({"ok": True, "status": "disabled"})
+
+
+# ── DELETE /api/auth/me ───────────────────────────────────────
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_account(request):
+    """Hard-delete the calling user's account.
+
+    Drops the row from syn_users. SQLAlchemy cascade=all,delete-orphan
+    on the FastAPI side cascades to posts/likes/sponsors/etc. On the
+    Django side we rely on the same FK cascade once those models land
+    in Phase 2; for now the User row is the only thing we own.
+
+    Irreversible. Frontend should require typed-confirmation before
+    calling this (the SPA does — "type DELETE to confirm")."""
+    user = request.user
+    user_id = user.id
+    user.delete()
+    return Response({"ok": True, "status": "deleted", "user_id": user_id})
