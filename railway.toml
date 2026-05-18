@@ -8,14 +8,19 @@
 #
 # This toml can't set Root Directory itself — Railway doesn't expose
 # that field via config-as-code. What it CAN do is pin the builder
-# choice + restart policy so future dashboard drift doesn't break
-# the build. The Procfile inside django-backend/ defines the actual
-# release + web commands.
+# choice + the deploy-time migrate command. The Procfile inside
+# django-backend/ defines the web start command.
 
 [build]
 builder = "NIXPACKS"
 
 [deploy]
+# Pre-deploy runs AFTER the image is built but BEFORE the new web
+# replicas come up. Critically, it runs with the runtime network
+# attached, so postgres.railway.internal resolves (it doesn't during
+# the build container). --fake-initial lets Django adopt the
+# existing FastAPI-created tables on first deploy; no-op thereafter.
+preDeployCommand = "python manage.py migrate --fake-initial"
 # Restart on crash, but cap retries so a deterministic crash-loop
 # doesn't burn build minutes forever.
 restartPolicyType = "ON_FAILURE"

@@ -1,0 +1,12 @@
+# Build-phase customization for Railway / Nixpacks.
+#
+# The Python provider auto-installs from requirements.txt; we only
+# need to inject `collectstatic` so WhiteNoise has static assets
+# packaged into the image. collectstatic does NOT hit the DB, so it's
+# safe to run at build time (no internal-DNS dependency).
+#
+# Migrations live in /railway.toml's preDeployCommand because they
+# DO need the runtime network to reach postgres.railway.internal.
+
+[phases.build]
+cmds = ["python manage.py collectstatic --noinput"]

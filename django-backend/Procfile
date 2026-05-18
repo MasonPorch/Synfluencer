@@ -1,13 +1,18 @@
 # Railway reads this to know how to start the service.
 #
-# release: runs ONCE per deploy before the new web replicas come up.
-#   --fake-initial is the magic that lets Django adopt the existing
-#   FastAPI-created tables on first deploy without trying to
-#   re-create them. On subsequent deploys it's a no-op because the
-#   syn_users table (and every other syn_* table) is already
-#   migration-tracked.
-#   collectstatic gathers Django admin's CSS/JS into staticfiles/
-#   for WhiteNoise to serve.
+# NOTE: there is intentionally NO `release:` line. Railway's
+# Nixpacks Python provider folds Procfile release commands into
+# the BUILD container, where DATABASE_URL points at
+# postgres.railway.internal — a hostname that only resolves on
+# the runtime network. So `python manage.py migrate` blows up
+# during build with "Name or service not known".
+#
+# The migrate step is configured in /railway.toml's
+# [deploy] preDeployCommand instead, which runs AFTER build with
+# the runtime network attached.
+#
+# collectstatic runs at build via /django-backend/nixpacks.toml's
+# build phase (it has no DB dependency so building is fine).
 #
 # web: ASGI server. gunicorn manages worker lifecycle + restarts;
 #   each worker runs uvicorn (an ASGI server). This combo supports
@@ -15,5 +20,4 @@
 #   /ws/live/<id> uses Channels for real-time live-stream chat.
 #   2 workers is fine for our traffic shape. 30s timeout matches
 #   the slowest known endpoint (Resend HTTP call on contest entry).
-release: python manage.py migrate --fake-initial && python manage.py collectstatic --noinput
 web: gunicorn synbackend.asgi:application --bind 0.0.0.0:$PORT --workers 2 --worker-class uvicorn.workers.UvicornWorker --timeout 30 --access-logfile -
