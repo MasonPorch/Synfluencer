@@ -6,6 +6,14 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
 
+    # Marked initial=True so `migrate --fake-initial` will fake-apply
+    # this migration's CreateModel ops when the syn_* tables already
+    # exist (they were created by the FastAPI SQLAlchemy side before
+    # the Django cutover). Without this flag --fake-initial only
+    # affects 0001_initial, and 0002 tries to CREATE TABLE
+    # syn_audit_log + co., which dies with "relation already exists".
+    initial = True
+
     dependencies = [
         ('core', '0001_initial'),
     ]
