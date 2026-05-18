@@ -1,0 +1,7 @@
+# Local dev artifacts — never commit
+.env
+.venv/
+__pycache__/
+*.pyc
+synfluencer-dev.db
+staticfiles/
