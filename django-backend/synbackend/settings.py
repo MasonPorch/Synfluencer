@@ -40,9 +40,13 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 if DEBUG:
     _default_hosts = "*"
 else:
+    # Production allowlist — synfluencers.com (custom domain) + www
+    # alias + Railway's auto-generated subdomain + localhost so prod-
+    # like local testing doesn't trip DisallowedHost. Override via
+    # the ALLOWED_HOSTS env var if you point a different domain.
     _default_hosts = ",".join([
         "localhost", "127.0.0.1",
-        "synfluencer.up.railway.app", "synfluencer.app",
+        "synfluencers.com", "www.synfluencers.com",
         ".railway.app",
     ])
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", _default_hosts).split(",") if h.strip()]
