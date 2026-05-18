@@ -19,7 +19,12 @@ from pathlib import Path
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse
 from django.views.decorators.cache import cache_control
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_http_methods
+
+# @_require_get_or_head only allows GET. We use the broader form to also allow
+# HEAD — uptime monitors, smoke tests, and SSL probes all use HEAD,
+# and serving 405 on those is just noise.
+_require_get_or_head = require_http_methods(["GET", "HEAD"])
 
 
 # Repo root = one level up from django-backend/. We freeze this at
@@ -89,7 +94,7 @@ def _safe_serve(rel_path: str, *, cache_seconds: int = 300):
 # ════════════════════════════════════════════════════════════════
 # THE SPA SHELL — Synfluencer.html at /
 # ════════════════════════════════════════════════════════════════
-@require_GET
+@_require_get_or_head
 def spa_index(request):
     """Serve synfluencer.html as the SPA root. Short cache because
     we ship visual + functional changes constantly; SW handles
@@ -100,7 +105,7 @@ def spa_index(request):
 # ════════════════════════════════════════════════════════════════
 # SPA bundle files — CSS / JS / manifest / SW
 # ════════════════════════════════════════════════════════════════
-@require_GET
+@_require_get_or_head
 def spa_file(request, filename: str):
     """Top-level allowlist for hand-curated SPA files. Anything
     outside _TOP_LEVEL_ALLOWED returns 404 so we don't accidentally
@@ -121,7 +126,7 @@ def spa_file(request, filename: str):
 # ════════════════════════════════════════════════════════════════
 # Alternate HTML pages (low-traffic; kept for parity)
 # ════════════════════════════════════════════════════════════════
-@require_GET
+@_require_get_or_head
 def spa_alias(request, name: str):
     target = _HTML_ALIASES.get(name)
     if not target:
@@ -135,7 +140,7 @@ def spa_alias(request, name: str):
 _ASSET_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 
-@require_GET
+@_require_get_or_head
 def asset(request, rel: str):
     """Serve files from REPO_ROOT/assets/. Mirrors main.py's
     /assets/{rel:path} validator: max two segments, segment regex
