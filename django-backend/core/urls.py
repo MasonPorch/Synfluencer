@@ -5,6 +5,10 @@ from django.urls import path
 from . import views
 from . import public_views as pv
 from . import gigs_views as gv
+from . import posts_views as posts
+from . import crm_views as crm
+from . import media_views as media
+from . import live_views as live
 
 urlpatterns = [
     # ── Auth (Phase 1) ──────────────────────────
@@ -49,5 +53,33 @@ urlpatterns = [
     path("gigs/<int:gid>",        gv.gigs_delete,         name="gigs_delete"),
     path("gigs/<int:gid>/apply",  gv.gigs_apply,          name="gigs_apply"),
     path("gigs/<int:gid>/applicants", gv.gigs_applicants, name="gigs_applicants"),
+
+    # ── Posts + likes + feed (Phase 3.5) ────────
+    path("posts",                  posts.posts_list_or_create, name="posts_list_or_create"),
+    path("posts/following",        posts.posts_following,      name="posts_following"),
+    path("posts/<int:post_id>",    posts.post_delete,          name="post_delete"),
+    path("posts/<int:post_id>/like", posts.post_toggle_like,   name="post_toggle_like"),
+
+    # ── CRM (Phase 3.5) ─────────────────────────
+    path("crm/contacts",                       crm.contacts_list_or_create,
+         name="crm_contacts"),
+    path("crm/contacts/<int:contact_id>",      crm.contact_detail,
+         name="crm_contact_detail"),
+    path("crm/contacts/<int:contact_id>/messages",
+         crm.contact_message_create, name="crm_contact_message"),
+    path("crm/contacts/<int:contact_id>/activities",
+         crm.contact_activity_create, name="crm_contact_activity"),
+    path("crm/stats",                          crm.crm_stats,
+         name="crm_stats"),
+
+    # ── Media uploads (Phase 3.5) ───────────────
+    path("upload",        media.upload_media,  name="upload_media"),
+    path("me/avatar",     media.upload_avatar, name="upload_avatar"),
+
+    # ── Live streaming (Phase 3.5, HTTP-only) ───
+    path("live/start",                    live.live_start,   name="live_start"),
+    path("live/active",                   live.live_active,  name="live_active"),
+    path("live/<int:stream_id>",          live.live_detail,  name="live_detail"),
+    path("live/<int:stream_id>/end",      live.live_end,     name="live_end"),
 ]
 
