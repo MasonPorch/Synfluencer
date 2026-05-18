@@ -1035,15 +1035,17 @@
       const slide = document.createElement('div');
       slide.className = 'post-carousel-slide';
       if (m.type === 'video') {
-        // User-uploaded video in the feed: autoplay muted + loop + controls.
-        //   autoplay+muted = TikTok-style ambient motion as you scroll
-        //   loop          = short clips read as "alive" not "ended"
-        //   controls      = user can pause / unmute / seek if they want
-        //   playsinline   = no iOS fullscreen hijack
-        // Attribute-and-property both for autoplay/muted/loop to satisfy
-        // every browser's autoplay policy (Safari demands attributes).
+        // In-feed user video: TikTok-style ambient playback. Only the
+        // video currently in the viewport plays — feedVideoObserver
+        // pauses every other one. Stops 10 simultaneous decoders from
+        // running as the user scrolls a feed full of clips.
+        //
+        // Attribute ordering matters: every autoplay-policy flag
+        // (muted/loop/autoplay/playsinline) is set BEFORE src so the
+        // browser sees them when it inspects the element for autoplay
+        // eligibility. Property + attribute pair for each because
+        // Safari only honors attributes for some.
         const v = document.createElement('video');
-        v.src = m.src;
         v.muted = true;        v.setAttribute('muted', '');
         v.defaultMuted = true;
         v.loop = true;         v.setAttribute('loop', '');
@@ -1054,15 +1056,14 @@
         v.controlsList = 'nodownload noremoteplayback';
         v.setAttribute('disablepictureinpicture', '');
         v.preload = 'metadata';
+        v.dataset.feedVideo = '1';
+        // src LAST — every flag is in place when the browser
+        // first sees the source.
+        v.src = m.src;
         slide.appendChild(v);
-        // Retry play() on the canplay event — handles the race where
-        // play() fires before the source has buffered.
-        const kick = () => {
-          const p = v.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        };
-        v.addEventListener('canplay', kick, { once: true });
-        v.addEventListener('loadeddata', kick, { once: true });
+        // Register with the visibility observer so it gets played /
+        // paused based on whether its slide is in the viewport.
+        observeFeedVideo(v);
         // Single-video posts: sniff intrinsic ratio once metadata loads
         if (media.length === 1) {
           v.addEventListener('loadedmetadata', () => {
@@ -1438,7 +1439,12 @@
   //   Video is accepted as video/* but capped at ~10 MB to keep
   //   localStorage from blowing past its quota.
   const MAX_PHOTOS    = 8;
-  const VIDEO_MAX_MB  = 10;
+  // Cap at 3 MB raw because the file gets stored as base64 inside
+  // localStorage and base64 inflates by ~33%. A 3 MB clip becomes
+  // ~4 MB serialized — fits comfortably in browsers' 5 MB quota
+  // alongside the rest of the user's data. 10 MB was overflowing
+  // QuotaExceededError on save with no useful error to the user.
+  const VIDEO_MAX_MB  = 3;
   let pendingMedia = []; // { type: 'image'|'video', src: 'data:...' }
 
   function openCreatePost() {
@@ -1504,6 +1510,37 @@
       r.onerror = reject;
       r.readAsDataURL(file);
     });
+  }
+
+  // ── Feed video visibility observer ───────────────────────────
+  // Plays the video that's in the viewport, pauses every other one.
+  // Without this, a feed full of clips fires up N decoders in
+  // parallel and tanks scroll perf on every device.
+  let _feedVidObserver = null;
+  function getFeedVideoObserver() {
+    if (_feedVidObserver || typeof IntersectionObserver === 'undefined') return _feedVidObserver;
+    _feedVidObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const v = entry.target;
+        if (!(v instanceof HTMLVideoElement)) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+          // ≥55% visible — play it. The muted+inline attributes were
+          // already set at create time, so the autoplay policy passes.
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else {
+          // Out of view — pause. Browsers free decode bandwidth.
+          if (!v.paused) { try { v.pause(); } catch (_) {} }
+        }
+      });
+    }, { threshold: [0, 0.55, 1] });
+    return _feedVidObserver;
+  }
+  function observeFeedVideo(v) {
+    const obs = getFeedVideoObserver();
+    if (obs) obs.observe(v);
+    // No observer support → fall back to always-autoplay; the
+    // attribute on the element drives the behavior on its own.
   }
 
   // ── Image auto-downscale ───────────────────────────────────
@@ -5652,7 +5689,11 @@
           ${cover.length ? cover.map((p) => {
             const m = (p.media || [])[0];
             if (m && m.type === 'image') return `<span class="collection-cover-tile" style="background-image:url('${m.src}')"></span>`;
-            if (m && m.type === 'video') return `<span class="collection-cover-tile"><video src="${m.src}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video></span>`;
+            // Collection cover tile: poster-frame only (NO autoplay).
+            // preload="metadata" pulls the moov atom so the first frame
+            // shows as a still — Instagram-style thumbnail. Multiple
+            // autoplay videos in a 4-tile grid wrecked mobile decode.
+            if (m && m.type === 'video') return `<span class="collection-cover-tile"><video src="${m.src}" muted playsinline preload="metadata"></video></span>`;
             return `<span class="collection-cover-tile collection-cover-text">${escapeHtml((p.text || '').slice(0, 60))}</span>`;
           }).join('') : '<span class="collection-cover-empty"><i class="fa-regular fa-bookmark"></i></span>'}
         </div>
@@ -5699,7 +5740,10 @@
       tile.className = 'profile-grid-tile';
       tile.dataset.postId = p.id;
       if (m && m.type === 'image') tile.innerHTML = `<img src="${m.src}" alt="" loading="lazy" />`;
-      else if (m && m.type === 'video') tile.innerHTML = `<video src="${m.src}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video><span class="profile-grid-video-mark"><i class="fa-solid fa-play"></i></span>`;
+      // Profile grid thumbnail: poster only. Profile grids show
+      // many tiles at once; autoplaying every one of them was the
+      // perf regression on mobile devices.
+      else if (m && m.type === 'video') tile.innerHTML = `<video src="${m.src}" muted playsinline preload="metadata"></video><span class="profile-grid-video-mark"><i class="fa-solid fa-play"></i></span>`;
       else tile.innerHTML = `<div class="profile-grid-text">${escapeHtml((p.text || '').slice(0, 120))}</div>`;
       tile.addEventListener('click', () => {
         if (typeof openPostView === 'function') openPostView(p.id);
@@ -6059,40 +6103,27 @@
   let ellyCarouselPaused = false;
   const ELLY_SLIDE_MS = 3600;
 
+  // ── Simplified architecture (after files dropped 84MB → 2.2MB) ──
+  // Every slide renders its FINAL media element upfront. No JIT
+  // creation, no unloading. Each <video> has every autoplay-policy
+  // flag set as both property and attribute BEFORE its src lands, so
+  // the browser's autoplay check passes the first time. Only one
+  // video plays at a time (the active slide); the rest are paused.
+  // The clips are ~170KB average, so this is cheap.
+
   function renderEllySpotlight() {
     const host = $('#ellySpotlightCarousel');
     const dots = $('#ellySpotlightDots');
     if (!host || host.dataset.rendered === '1') return;
     host.dataset.rendered = '1';
 
-    // Slide nodes — all pre-rendered, opacity-toggled.
-    //
-    // The big perf win vs. the previous version: video slides DO NOT
-    // create a <video> element on page load — they just render their
-    // poster JPG. The <video> is built lazily by ensureVideoFor()
-    // when the slide becomes active. Zero video bytes are requested
-    // on page paint; only one mp4 streams at a time.
     const frag = document.createDocumentFragment();
     ELLY_MEDIA.forEach((m, idx) => {
       const slide = document.createElement('div');
       slide.className = 'spotlight-carousel-slide' + (idx === 0 ? ' active' : '');
       slide.dataset.idx = idx;
       slide.dataset.kind = m.kind;
-      if (m.kind === 'video') {
-        slide.dataset.videoSrc = m.src;
-        slide.dataset.poster   = m.poster;
-      }
-      // Poster image — used as the slide's visible content until we
-      // (maybe) overlay a <video> on top for video slides.
-      const img = document.createElement('img');
-      img.src = m.kind === 'image' ? m.src : m.poster;
-      img.alt = 'Elly';
-      // Eager for the first slide only — it's the LCP. Everything
-      // else lazy so the browser fetches as users approach.
-      img.loading = idx === 0 ? 'eager' : 'lazy';
-      img.decoding = 'async';
-      img.fetchPriority = idx === 0 ? 'high' : 'low';
-      slide.appendChild(img);
+      slide.appendChild(buildSlideMedia(m, idx));
       frag.appendChild(slide);
     });
     host.appendChild(frag);
@@ -6118,9 +6149,44 @@
       frame.appendChild(hint);
     }
 
-    // Kick off the active video if slide 0 is one
-    playActiveVideoIfAny();
+    // Kick the active slide. Pause the rest (they all have autoplay
+    // attributes, so they'd otherwise start playing in the background).
+    syncActivePlayback();
     scheduleNext();
+  }
+
+  // Build the right element for a slide. For videos: every flag is
+  // attribute-set BEFORE src is assigned. For images: eager loading
+  // on the first one (LCP), lazy for the rest.
+  function buildSlideMedia(m, idx) {
+    if (m.kind === 'image') {
+      const img = document.createElement('img');
+      img.alt = 'Elly';
+      img.loading = idx === 0 ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      img.fetchPriority = idx === 0 ? 'high' : 'low';
+      img.src = m.src;
+      return img;
+    }
+    // Video — all attributes BEFORE src so autoplay-policy passes.
+    const v = document.createElement('video');
+    v.setAttribute('muted', '');
+    v.setAttribute('loop', '');
+    v.setAttribute('autoplay', '');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('disablepictureinpicture', '');
+    v.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
+    v.muted = true;
+    v.defaultMuted = true;
+    v.loop = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.preload = 'metadata';      // moov atom only; bytes stream on play()
+    if (m.poster) v.poster = m.poster;
+    // src LAST — at this point every autoplay flag is in place.
+    v.src = m.src;
+    return v;
   }
 
   function ellyCarouselSlideAt(idx) {
@@ -6128,145 +6194,44 @@
     if (!host) return null;
     return host.children[idx] || null;
   }
-  // Builds the <video> element for a slide JIT. Returns the element
-  // (or null if the slide isn't a video). Idempotent.
-  //
-  // CRITICAL ORDERING: muted must be applied BEFORE the source is
-  // attached, or some browsers (Safari, Chrome on iOS) will refuse
-  // autoplay even though it's a muted clip. Setting muted both as a
-  // property AND as an HTML attribute belt-and-suspenders the
-  // autoplay-policy check.
-  function ensureVideoFor(slide) {
-    if (!slide || slide.dataset.kind !== 'video') return null;
-    let vid = slide.querySelector('video');
-    if (vid) return vid;
 
-    vid = document.createElement('video');
-    // ── Order matters: mute first, source last ──
-    vid.muted = true;
-    vid.defaultMuted = true;
-    vid.setAttribute('muted', '');
-    vid.loop = true;
-    vid.setAttribute('loop', '');
-    vid.autoplay = true;
-    vid.setAttribute('autoplay', '');
-    vid.playsInline = true;
-    vid.setAttribute('playsinline', '');
-    vid.setAttribute('webkit-playsinline', '');
-    vid.preload = 'auto';
-    vid.setAttribute('disablepictureinpicture', '');
-    vid.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
-    if (slide.dataset.poster) vid.poster = slide.dataset.poster;
-
-    const src = document.createElement('source');
-    src.src = slide.dataset.videoSrc;
-    src.type = 'video/mp4';
-    vid.appendChild(src);
-    slide.appendChild(vid);
-
-    // Fire play() whenever the video reaches a state where it can play.
-    // We retry on multiple events because Safari fires loadeddata
-    // before canplay, Chrome fires canplay first, and Firefox
-    // occasionally only fires canplaythrough. Whichever wins, we go.
-    const kick = () => {
-      // Only play if THIS slide is still the active one — by the time
-      // metadata loads, the user may have already stepped past it.
-      if (Number(slide.dataset.idx) !== ellyCarouselIdx) return;
-      const p = vid.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          // Autoplay rejected (often: user hasn't interacted with the
-          // page yet). We register a one-shot interaction listener
-          // further down that re-tries on first click / touch.
-        });
-      }
-    };
-    ['loadeddata', 'canplay', 'canplaythrough'].forEach((ev) => {
-      vid.addEventListener(ev, kick, { once: false });
-    });
-
-    // Force the load to start (preload='auto' should do this already
-    // but some browsers wait until the next event loop tick).
-    try { vid.load(); } catch (_) {}
-    return vid;
-  }
-
-  // Unload a slide's <video> to free decoder + memory. Photos
-  // (and posters) stay; only the video element gets removed.
-  function unloadVideoOn(slide) {
-    if (!slide) return;
-    const vid = slide.querySelector('video');
-    if (!vid) return;
-    try { vid.pause(); } catch (_) {}
-    try { vid.removeAttribute('src'); vid.innerHTML = ''; vid.load(); } catch (_) {}
-    vid.remove();
-  }
-
-  function playActiveVideoIfAny() {
-    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-    // Build / start the active video (no-op for photo slides)
-    const vid = ensureVideoFor(slide);
-    if (vid) {
-      // Eagerly try play() right now — if metadata is already cached
-      // (e.g. user has cycled back to this slide), play kicks
-      // immediately. If not, the canplay/loadeddata listeners in
-      // ensureVideoFor() will pick it up.
-      try {
-        if (vid.readyState >= 2) {
-          const p = vid.play();
+  // Single source of truth: pause every slide except the active one,
+  // start (or resume) the active one. Called after every step + on
+  // initial render + on interaction unlock.
+  function syncActivePlayback() {
+    const slides = $$('#ellySpotlightCarousel .spotlight-carousel-slide');
+    slides.forEach((s, i) => {
+      const v = s.querySelector('video');
+      if (!v) return;
+      if (i === ellyCarouselIdx) {
+        // Active slide — make sure it's playing from the top.
+        try {
+          if (v.currentTime > 0.05) v.currentTime = 0;
+          const p = v.play();
           if (p && typeof p.catch === 'function') p.catch(() => {});
-        }
-      } catch (_) {}
-    }
-
-    // ── Pre-warm the NEXT slide if it's a video ──
-    // Eliminates the cold-start delay when the carousel advances —
-    // by the time the dwell timer fires, the next video has already
-    // been streaming in the background. Pause it so it doesn't try
-    // to play in the wrong slide; play() takes over when the
-    // carousel actually steps to it.
-    const nextIdx = (ellyCarouselIdx + 1) % ELLY_MEDIA.length;
-    const nextSlide = ellyCarouselSlideAt(nextIdx);
-    if (nextSlide && nextSlide.dataset.kind === 'video') {
-      const nextVid = ensureVideoFor(nextSlide);
-      if (nextVid && nextVid !== vid) {
-        try { nextVid.pause(); } catch (_) {}
+        } catch (_) {}
+      } else {
+        // Inactive — pause to free decode bandwidth.
+        try { v.pause(); } catch (_) {}
       }
-    }
-
-    // Pause + unload everything that's NOT the active or next slide.
-    // Caps live <video> elements at 2 (active + pre-warmed), so memory
-    // stays bounded no matter how long the user lingers.
-    $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((s, i) => {
-      if (i !== ellyCarouselIdx && i !== nextIdx) unloadVideoOn(s);
     });
   }
 
-  // One-shot interaction unlocker — some browsers (notably Brave +
-  // Firefox in strict autoplay mode) refuse muted autoplay on
-  // first paint until the user has clicked/tapped/scrolled at
-  // least once. The first such interaction kicks the active video.
+  // First-interaction unlocker. Some browsers (Brave, Firefox strict
+  // autoplay) refuse all autoplay until the user has interacted.
+  // First click/tap/scroll re-triggers playback on the active video.
   let _ellyUnlocked = false;
   function unlockAutoplayOnce() {
     if (_ellyUnlocked) return;
     _ellyUnlocked = true;
-    const slide = ellyCarouselSlideAt(ellyCarouselIdx);
-    const vid = slide && slide.querySelector('video');
-    if (vid) {
-      try {
-        const p = vid.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (_) {}
-    }
+    syncActivePlayback();
   }
   ['click', 'touchstart', 'keydown', 'scroll'].forEach((ev) => {
     document.addEventListener(ev, unlockAutoplayOnce, { once: true, passive: true });
   });
-  function ellyCarouselStep(dir, fromVideoEnd) {
-    if (!fromVideoEnd && ellyCarouselTimer) {
-      clearTimeout(ellyCarouselTimer);
-      ellyCarouselTimer = null;
-    }
+
+  function ellyCarouselStep(dir) {
+    if (ellyCarouselTimer) { clearTimeout(ellyCarouselTimer); ellyCarouselTimer = null; }
     const total = ELLY_MEDIA.length;
     ellyCarouselIdx = (ellyCarouselIdx + dir + total) % total;
     $$('#ellySpotlightCarousel .spotlight-carousel-slide').forEach((el, i) => {
@@ -6275,57 +6240,20 @@
     $$('#ellySpotlightDots .spotlight-carousel-dot').forEach((el, i) => {
       el.classList.toggle('active', i === ellyCarouselIdx);
     });
-    playActiveVideoIfAny();
+    syncActivePlayback();
     scheduleNext();
   }
+
   function scheduleNext() {
     if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
     if (ellyCarouselPaused) return;
     const slide = ellyCarouselSlideAt(ellyCarouselIdx);
     if (!slide) return;
-
-    // Photos advance on a fixed timer — they're already painted.
-    if (slide.dataset.kind !== 'video') {
-      ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), ELLY_SLIDE_MS);
-      return;
-    }
-
-    // ── Video slides: WAIT for the video to actually be playable
-    //    before starting the 5.5s dwell timer. Otherwise on slower
-    //    networks the carousel races ahead before any video has had
-    //    time to load, and you end up with only the one that happened
-    //    to be cached actually playing. (The classic symptom: "one
-    //    random video works.")
-    const vid = slide.querySelector('video');
-    const startDwell = () => {
-      if (ellyCarouselIdx !== Number(slide.dataset.idx) || ellyCarouselPaused) return;
-      if (ellyCarouselTimer) clearTimeout(ellyCarouselTimer);
-      ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), 5500);
-    };
-    if (vid && vid.readyState >= 2) {
-      // Already playable — start the dwell now.
-      startDwell();
-      return;
-    }
-    if (vid) {
-      // Not playable yet. Hold here until canplay (or 12s ceiling).
-      const onReady = () => {
-        vid.removeEventListener('canplay', onReady);
-        vid.removeEventListener('loadeddata', onReady);
-        startDwell();
-      };
-      vid.addEventListener('canplay',    onReady, { once: true });
-      vid.addEventListener('loadeddata', onReady, { once: true });
-      // Safety ceiling: video clips are now <400KB each, so canplay
-      // typically fires within a second. 4s is plenty of headroom
-      // for slow networks; anything longer and we move on rather
-      // than letting a single broken file stall the carousel.
-      ellyCarouselTimer = setTimeout(() => {
-        vid.removeEventListener('canplay',    onReady);
-        vid.removeEventListener('loadeddata', onReady);
-        ellyCarouselStep(1);
-      }, 4000);
-    }
+    // Photos: 3.6s dwell. Videos: 5.5s so one full short loop is
+    // visible before we move on. Files are small enough now that we
+    // don't need to wait-for-canplay anymore.
+    const dwell = slide.dataset.kind === 'video' ? 5500 : ELLY_SLIDE_MS;
+    ellyCarouselTimer = setTimeout(() => ellyCarouselStep(1), dwell);
   }
 
   function wireEllyCarouselClicks() {
@@ -6342,7 +6270,7 @@
     };
     const resume = () => {
       ellyCarouselPaused = false;
-      playActiveVideoIfAny();
+      syncActivePlayback();
       scheduleNext();
     };
     frame.addEventListener('mouseenter', pause);
