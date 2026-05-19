@@ -10,7 +10,6 @@ from . import crm_views as crm
 from . import media_views as media
 from . import live_views as live
 from . import listings_views as listings
-from . import device_token_views as devtok
 
 urlpatterns = [
     # ── Auth (Phase 1) ──────────────────────────
@@ -99,11 +98,5 @@ urlpatterns = [
          name="my_inquiries_inbox"),
     path("me/inquiries/sent",              listings.my_inquiries_sent,
          name="my_inquiries_sent"),
-
-    # ── Push notifications (device tokens) ──────
-    path("me/device-tokens",               devtok.register_device_token,
-         name="device_token_register"),
-    path("me/device-tokens/<str:token>",   devtok.unregister_device_token,
-         name="device_token_unregister"),
 ]
 
