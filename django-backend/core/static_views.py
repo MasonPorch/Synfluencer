@@ -27,9 +27,13 @@ from django.views.decorators.http import require_http_methods
 _require_get_or_head = require_http_methods(["GET", "HEAD"])
 
 
-# Repo root = one level up from django-backend/. We freeze this at
-# module load so view calls don't repeat the Path arithmetic.
-REPO_ROOT = Path(settings.BASE_DIR).parent
+# SPA assets (synfluencer.html, .css, .js, assets/, etc.) live INSIDE
+# django-backend/ so they're part of Railway's build context. Earlier
+# they lived at the repo root, but Railway's "Root Directory =
+# django-backend" setting meant they weren't copied into the image →
+# `/` returned 404. Same code path on local dev (BASE_DIR is still
+# the django-backend/ folder regardless of where you run from).
+SPA_ROOT = Path(settings.BASE_DIR)
 
 # Files that should be permitted at the repo root. Conservative
 # allowlist — only well-known top-level entries. /assets/* has its
@@ -77,12 +81,12 @@ def _mime_for(path: str) -> str:
 
 
 def _safe_serve(rel_path: str, *, cache_seconds: int = 300):
-    """Serve a file from REPO_ROOT with strict path validation.
-    rel_path is the relative path INSIDE the repo root — '..' is
+    """Serve a file from SPA_ROOT with strict path validation.
+    rel_path is the relative path INSIDE django-backend/ — '..' is
     rejected unconditionally."""
     if not rel_path or ".." in rel_path:
         raise Http404("Not found")
-    full = REPO_ROOT / rel_path
+    full = SPA_ROOT / rel_path
     if not full.exists() or not full.is_file():
         raise Http404("Not found")
     resp = FileResponse(open(full, "rb"), content_type=_mime_for(rel_path))
@@ -142,7 +146,7 @@ _ASSET_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 @_require_get_or_head
 def asset(request, rel: str):
-    """Serve files from REPO_ROOT/assets/. Mirrors main.py's
+    """Serve files from SPA_ROOT/assets/. Mirrors main.py's
     /assets/{rel:path} validator: max two segments, segment regex
     [A-Za-z0-9._-]{1,80}, no '.' / '..' / empty segments."""
     if not rel or len(rel) > 200:
@@ -153,7 +157,7 @@ def asset(request, rel: str):
     for seg in segments:
         if not _ASSET_SEGMENT_RE.fullmatch(seg) or seg in (".", "..", ""):
             raise Http404("Not found")
-    full = REPO_ROOT / "assets" / rel
+    full = SPA_ROOT / "assets" / rel
     if not full.exists() or not full.is_file():
         raise Http404("Not found")
     resp = FileResponse(open(full, "rb"), content_type=_mime_for(rel))
