@@ -9,6 +9,7 @@ from . import posts_views as posts
 from . import crm_views as crm
 from . import media_views as media
 from . import live_views as live
+from . import listings_views as listings
 
 urlpatterns = [
     # ── Auth (Phase 1) ──────────────────────────
@@ -81,5 +82,21 @@ urlpatterns = [
     path("live/active",                   live.live_active,  name="live_active"),
     path("live/<int:stream_id>",          live.live_detail,  name="live_detail"),
     path("live/<int:stream_id>/end",      live.live_end,     name="live_end"),
+
+    # ── Services marketplace (Phase 5 — Fiverr-style creator→buyer) ──
+    path("listings",                       listings.listings_list_or_create,
+         name="listings_list_or_create"),
+    path("listings/categories",            listings.listing_categories,
+         name="listing_categories"),
+    path("listings/<int:listing_id>",      listings.listing_detail,
+         name="listing_detail"),
+    path("listings/<int:listing_id>/inquire", listings.listing_inquire,
+         name="listing_inquire"),
+    path("me/listings",                    listings.my_listings,
+         name="my_listings"),
+    path("me/inquiries/inbox",             listings.my_inquiries_inbox,
+         name="my_inquiries_inbox"),
+    path("me/inquiries/sent",              listings.my_inquiries_sent,
+         name="my_inquiries_sent"),
 ]
 

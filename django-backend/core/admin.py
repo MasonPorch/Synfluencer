@@ -202,3 +202,29 @@ class LiveStreamAdmin(admin.ModelAdmin):
     search_fields = ("title", "owner__username", "mux_stream_id")
     raw_id_fields = ("owner",)
     readonly_fields = ("created_at", "ended_at")
+
+
+# ── Services marketplace ──────────────────────────────────────
+@admin.register(models.Listing)
+class ListingAdmin(admin.ModelAdmin):
+    list_display = ("id", "title", "seller", "category", "price_cents",
+                    "delivery_days", "is_active", "view_count",
+                    "inquiry_count", "created_at")
+    list_filter  = ("is_active", "category", "currency")
+    search_fields = ("title", "description", "seller__username",
+                     "seller__email", "location_label")
+    raw_id_fields = ("seller",)
+    readonly_fields = ("view_count", "inquiry_count", "created_at", "updated_at")
+    ordering = ("-created_at",)
+
+
+@admin.register(models.ListingInquiry)
+class ListingInquiryAdmin(admin.ModelAdmin):
+    list_display = ("id", "listing", "buyer", "seller", "status",
+                    "created_at")
+    list_filter  = ("status",)
+    search_fields = ("message", "contact_hint", "buyer__username",
+                     "seller__username", "listing__title")
+    raw_id_fields = ("listing", "buyer", "seller")
+    readonly_fields = ("created_at",)
+    ordering = ("-created_at",)

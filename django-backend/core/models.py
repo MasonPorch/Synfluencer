@@ -467,3 +467,133 @@ class LiveStream(models.Model):
 
     class Meta:
         db_table = "syn_live_streams"
+
+
+# ════════════════════════════════════════════════════════════════
+# SERVICES MARKETPLACE (Fiverr-style — creator → buyer)
+#
+# Distinct from Gig + GigApplication (which model the inverse:
+# brands posting jobs, creators applying). A Listing is something
+# a creator productizes and offers ("$50 IG shoutout") and a buyer
+# inquires about. v1 is contact-only (no payments), so buyer
+# interest flows through ListingInquiry rows — the seller responds
+# off-platform or via DM.
+# ════════════════════════════════════════════════════════════════
+
+class Listing(models.Model):
+    """syn_listings — productized creator service offering.
+
+    Owners can pause (is_active=False) without losing data. Hard
+    delete is supported but cascades to inquiries so the buyer
+    side of the conversation also disappears (intentional — if the
+    listing's gone the conversation has no context).
+    """
+
+    # Category as a CharField with choices instead of an FK table
+    # because the set is small + stable. Migration cost to add a
+    # category later is trivial (just append to CATEGORY_CHOICES).
+    CATEGORY_CHOICES = [
+        ("shoutout",   "Social Media Shoutout"),
+        ("photoshoot", "Photo Shoot"),
+        ("videoshoot", "Video Shoot"),
+        ("livestream", "Live Stream Appearance"),
+        ("collab",     "Brand Collab"),
+        ("event",      "Event Hosting"),
+        ("modeling",   "Modeling"),
+        ("music",      "Music / DJ / Performance"),
+        ("coaching",   "Coaching / Mentoring"),
+        ("other",      "Other"),
+    ]
+
+    seller = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="listings",
+        db_column="seller_id",
+    )
+    title = models.CharField(max_length=120, db_index=True)
+    description = models.TextField(default="", blank=True)
+    category = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, default="other", db_index=True,
+    )
+    # Display price only — no payments processed in v1. Stored as
+    # integer cents to dodge float-rounding bugs if we ever ship
+    # Stripe Connect later.
+    price_cents = models.IntegerField(default=0)
+    currency = models.CharField(max_length=8, default="USD")
+    # How long the seller estimates delivery. Buyers care a lot.
+    delivery_days = models.IntegerField(default=7)
+    # Up to ~5 Cloudinary URLs, newline-separated. Same pattern as
+    # User.bio_links — keeps the DB schema simple and avoids a
+    # join for the gallery render.
+    photo_urls = models.TextField(default="", blank=True)
+    # Optional location for the map view. lat=0.0 + lng=0.0 means
+    # "unset" (a real listing at exactly the equator/prime meridian
+    # would be a very strange edge case — accept the false negative).
+    location_label = models.CharField(max_length=120, default="", blank=True)
+    location_lat = models.FloatField(default=0.0)
+    location_lng = models.FloatField(default=0.0)
+    # Sellers can pause without deleting (paused listings hidden
+    # from browse, still visible in /me/listings).
+    is_active = models.BooleanField(default=True, db_index=True)
+    view_count = models.IntegerField(default=0)
+    inquiry_count = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "syn_listings"
+        ordering = ["-created_at"]
+        indexes = [
+            # Browse queries hit (is_active, category, -created_at).
+            # A composite index makes that path cheap even at scale.
+            models.Index(fields=["is_active", "category", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.title} (#{self.pk})"
+
+
+class ListingInquiry(models.Model):
+    """syn_listing_inquiries — buyer-to-seller message about a listing.
+
+    v1 inquiry flow is one-shot: buyer hits "Request" with a message,
+    seller sees it in their inbox + an email lands at their notify
+    address. Threaded back-and-forth lives in the existing DM thread
+    system (Phase 3) — the inquiry just kicks off the conversation.
+    """
+    STATUS_CHOICES = [
+        ("new",     "New"),
+        ("replied", "Replied"),
+        ("closed",  "Closed"),
+    ]
+
+    listing = models.ForeignKey(
+        Listing, on_delete=models.CASCADE, related_name="inquiries",
+        db_column="listing_id",
+    )
+    buyer = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="sent_inquiries",
+        db_column="buyer_id",
+    )
+    # Denormalized seller_id for cheap inbox queries (no join).
+    seller = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="received_inquiries",
+        db_column="seller_id",
+    )
+    message = models.TextField(default="", blank=True)
+    # Buyer's preferred reach-out path. Free text — could be a
+    # phone, IG handle, email, whatever. v1 keeps it loose.
+    contact_hint = models.CharField(max_length=160, default="", blank=True)
+    status = models.CharField(
+        max_length=10, choices=STATUS_CHOICES, default="new", db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "syn_listing_inquiries"
+        ordering = ["-created_at"]
+        indexes = [
+            # Seller's inbox is the hottest query — (seller, -created_at).
+            models.Index(fields=["seller", "-created_at"]),
+            # Buyer's sent box, less hot but still useful.
+            models.Index(fields=["buyer", "-created_at"]),
+        ]
