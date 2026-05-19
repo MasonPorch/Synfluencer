@@ -7845,6 +7845,17 @@ body.theme-light #loader { color: #f5f5f5; }
   padding: 0;
   text-decoration: underline;
 }
+/* Pulse the "Create one" link when login 401s — draws the user to
+   the most likely next action without being obnoxious. */
+.link-btn.jwt-nudge {
+  animation: jwt-nudge-pulse 1.8s ease-in-out;
+}
+@keyframes jwt-nudge-pulse {
+  0%, 100% { color: #ff5cb8; transform: scale(1); }
+  20%      { color: #ff0088; transform: scale(1.1); }
+  40%      { color: #ff5cb8; transform: scale(1); }
+  60%      { color: #ff0088; transform: scale(1.1); }
+}
 
 /* Listing form — upload row + thumb preview */
 .form-row-label {

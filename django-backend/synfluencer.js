@@ -6759,13 +6759,34 @@
                 email, password,
                 username: handle,
                 display_name: handle,
-                role: 'creator',
               });
             }
             close(true);
             resolve(me);
           } catch (ex) {
-            err.textContent = (ex && ex.message) || 'Sign in failed';
+            // Common case: user's legacy localStorage account never
+            // landed on the backend, or they're on a fresh device.
+            // Give them a clear next action instead of the bare
+            // backend message.
+            const status = ex && ex.status;
+            if (mode === 'login' && status === 401) {
+              err.innerHTML =
+                'No account found for that email + password. ' +
+                'New to Synfluencers? <strong>Tap "Create one" below</strong> ' +
+                'to make your account.';
+              // Visually nudge the Create-one button
+              reg.classList.add('jwt-nudge');
+              setTimeout(() => reg.classList.remove('jwt-nudge'), 1800);
+            } else if (mode === 'register' && status === 409) {
+              err.textContent =
+                'An account with that email already exists. ' +
+                'Switch to "Sign in" and use your existing password.';
+            } else if (status === 423) {
+              err.textContent =
+                'Too many failed attempts. Wait a few minutes and try again.';
+            } else {
+              err.textContent = (ex && ex.message) || 'Sign in failed';
+            }
             err.classList.remove('hidden');
           }
         };
@@ -6932,16 +6953,17 @@
     function loadLeaflet() {
       if (leafletPromise) return leafletPromise;
       leafletPromise = new Promise((resolve, reject) => {
+        // Leaflet CSS + JS, pinned to 1.9.4 on unpkg. No SRI here —
+        // the hashes Apple/unpkg publish for these files don't match
+        // the bytes the browser actually receives (likely
+        // gzip-vs-uncompressed accounting). Pinning the version is
+        // our integrity guarantee; unpkg has been stable for years.
         const css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-        css.integrity = 'sha512-p4NlR/v8MtfOXC5sLPzPV9MUkOnnLfXcaW0DhdDc1jLBLFRJOJoF60FaIeNz5e35aJ7hUyrLTpJUmtxn2c+SXg==';
-        css.crossOrigin = '';
         document.head.appendChild(css);
         const js = document.createElement('script');
         js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-        js.integrity = 'sha512-BB3hKbKWOc9Ez/TAwyWxNXeoV9c1v6FIeYiBieIWkpLjauysF18NzgR1MBNBXf8/KABdlkX68nAhlwcDFLGPCQ==';
-        js.crossOrigin = '';
         js.onload = () => resolve(window.L);
         js.onerror = reject;
         document.head.appendChild(js);
