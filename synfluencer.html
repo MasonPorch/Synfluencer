@@ -1844,11 +1844,19 @@
               <textarea name="description" rows="5" maxlength="4000"
                         placeholder="Tell buyers exactly what they get. Be specific — deliverables, length, style, anything that helps them imagine the outcome."></textarea>
             </label>
-            <label class="form-row">
-              <span>Photo URLs <small>(one per line, up to 5)</small></span>
-              <textarea name="photos" rows="3" maxlength="2000"
-                        placeholder="https://… (paste Cloudinary or any public image URL)"></textarea>
-            </label>
+            <div class="form-row">
+              <span class="form-row-label">Photos <small>(up to 5, JPG/PNG/WebP, ≤10MB each)</small></span>
+              <div class="market-upload-row">
+                <button type="button" class="market-secondary-link" id="listingUploadBtn">
+                  <i class="fa-solid fa-cloud-arrow-up"></i><span>Upload photos</span>
+                </button>
+                <span class="market-upload-status" id="listingUploadStatus" aria-live="polite"></span>
+                <input type="file" id="listingUploadInput" accept="image/*" multiple hidden />
+              </div>
+              <div class="market-upload-preview" id="listingUploadPreview" aria-live="polite"></div>
+              <textarea name="photos" rows="2" maxlength="2000"
+                        placeholder="…or paste image URLs, one per line"></textarea>
+            </div>
             <label class="form-row">
               <span>Location <small>(optional — enables map view)</small></span>
               <input type="text" name="location_label" maxlength="120"
@@ -2496,7 +2504,7 @@
           </label>
           <label class="form-row">
             <span>Password<em>*</em></span>
-            <input type="password" id="loginPassword" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" />
+            <input type="password" id="loginPassword" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters" />
           </label>
           <p class="auth-error hidden" id="loginError"></p>
           <button type="submit" class="cta-glow auth-submit">
@@ -2523,7 +2531,7 @@
           </label>
           <label class="form-row">
             <span>Password<em>*</em></span>
-            <input type="password" id="signupPassword" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
+            <input type="password" id="signupPassword" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" />
           </label>
           <label class="form-row">
             <span>I'm joining as<em>*</em></span>

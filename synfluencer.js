@@ -361,7 +361,10 @@
     const email  = (payload.email || '').toLowerCase().trim();
     const handle = (payload.handle || '').replace(/^@+/, '').toLowerCase().trim();
     if (!payload.name || !handle || !email || !payload.password) throw new Error('All fields required');
-    if (payload.password.length < 6) throw new Error('Password must be 6+ characters');
+    // 8-char minimum aligns with backend RegisterSerializer's min_length=8
+    // so the parallel API call below doesn't reject the user after they
+    // already passed local validation.
+    if (payload.password.length < 8) throw new Error('Password must be 8+ characters');
     if (accounts.some((a) => (a.email || '').toLowerCase() === email)) throw new Error('Email already has an account on this device. Try logging in.');
     if (accounts.some((a) => (a.handle || '').toLowerCase() === handle)) throw new Error('That @handle is already taken on this device.');
     if (!payload.tcs) throw new Error('Please accept the Terms & Privacy Policy.');
@@ -390,6 +393,28 @@
     saveAccountsList(accounts);
     saveSession({ accountId: id, since: Date.now() });
     syncProfileFromActive();
+    // ── Backend bridge ─────────────────────────────────────
+    // Mirror the local signup to syn_users so API-backed features
+    // (marketplace, posts) work immediately without re-prompting
+    // for credentials. Best-effort — a backend failure here doesn't
+    // surface to the user since their local account is already saved.
+    // Race ordering: Auth is defined later in this IIFE; we reach it
+    // by name at call time (after the IIFE has finished setup),
+    // so this is safe.
+    try {
+      if (window.Auth) {
+        await window.Auth.register({
+          email, password: payload.password,
+          username: handle, display_name: payload.name.trim(),
+        });
+      }
+    } catch (_) {
+      // Backend register may legitimately fail (email already exists
+      // server-side from a prior device, weak-password disagreement,
+      // network down, etc.). The first time the user hits a protected
+      // marketplace action, the JWT prompt will let them sign in
+      // and recover.
+    }
     return acc;
   }
 
@@ -415,6 +440,17 @@
     }
     saveSession({ accountId: target.id, since: Date.now() });
     syncProfileFromActive();
+    // ── Backend bridge ─────────────────────────────────────
+    // Try to grab a JWT so /api/* works without re-prompting. We use
+    // the password the user just typed (we have it in scope here;
+    // localStorage only stores its SHA-256, which is one-way). Best
+    // effort — if the backend account doesn't exist or the password
+    // differs server-side, swallow the error.
+    try {
+      if (window.Auth && password) {
+        await window.Auth.login(target.email || email, password);
+      }
+    } catch (_) { /* recoverable via JWT prompt later */ }
     return target;
   }
 
@@ -423,6 +459,9 @@
     syncProfileFromActive();
     renderAuthState();
     closeAccountMenu();
+    // Also clear the backend JWT so the next user-on-this-device
+    // doesn't inherit the previous account's API permissions.
+    try { if (window.Auth) window.Auth.clearJwt(); } catch (_) {}
     location.hash = '#home';
   }
 
@@ -7075,8 +7114,95 @@
     const listingForm      = $('#listingForm');
     const listingSubmitText = $('#listingSubmitText');
 
+    // ── Upload-photos wiring ──────────────────────────────
+    // Photos can come in via the file picker (uploaded to Cloudinary
+    // via /api/upload) OR pasted URLs in the textarea. We keep both
+    // in sync — the textarea is the source of truth on submit.
+    const uploadBtn    = $('#listingUploadBtn');
+    const uploadInput  = $('#listingUploadInput');
+    const uploadStatus = $('#listingUploadStatus');
+    const uploadPrev   = $('#listingUploadPreview');
+    const MAX_PHOTOS   = 5;
+
+    function _photoUrlsFromTextarea() {
+      const raw = (listingForm.elements.photos.value || '').split('\n');
+      return raw.map((s) => s.trim()).filter(Boolean);
+    }
+    function _writePhotoUrls(urls) {
+      listingForm.elements.photos.value = urls.slice(0, MAX_PHOTOS).join('\n');
+      _renderPhotoPreview();
+    }
+    function _renderPhotoPreview() {
+      const urls = _photoUrlsFromTextarea();
+      if (!urls.length) { uploadPrev.innerHTML = ''; return; }
+      uploadPrev.innerHTML = urls.map((u, i) => `
+        <div class="market-upload-thumb" style="background-image:url('${esc(u)}')">
+          <button type="button" class="market-upload-remove" data-rm-photo="${i}" aria-label="Remove photo"><i class="fa-solid fa-xmark"></i></button>
+        </div>`).join('');
+    }
+    uploadPrev?.addEventListener('click', (e) => {
+      const rm = e.target.closest && e.target.closest('[data-rm-photo]');
+      if (!rm) return;
+      const idx = Number(rm.dataset.rmPhoto);
+      const urls = _photoUrlsFromTextarea();
+      urls.splice(idx, 1);
+      _writePhotoUrls(urls);
+    });
+    listingForm?.elements.photos.addEventListener('input', () => _renderPhotoPreview());
+
+    uploadBtn?.addEventListener('click', () => uploadInput.click());
+    uploadInput?.addEventListener('change', async () => {
+      const files = Array.from(uploadInput.files || []);
+      if (!files.length) return;
+      let existing = _photoUrlsFromTextarea();
+      const room = MAX_PHOTOS - existing.length;
+      if (room <= 0) {
+        uploadStatus.textContent = `Limit reached (${MAX_PHOTOS} photos max)`;
+        uploadInput.value = '';
+        return;
+      }
+      const toUpload = files.slice(0, room);
+      if (files.length > room) {
+        uploadStatus.textContent = `Only the first ${room} will upload (limit ${MAX_PHOTOS}).`;
+      }
+      uploadBtn.disabled = true;
+      try {
+        await Auth.ensureLoggedIn();
+        let done = 0;
+        const errors = [];
+        // Upload in parallel — backend caps individual file size, so
+        // big multi-file uploads still get rejected fast on bad files.
+        await Promise.all(toUpload.map(async (file) => {
+          uploadStatus.textContent = `Uploading… (${done}/${toUpload.length})`;
+          const fd = new FormData();
+          fd.append('file', file);
+          try {
+            const r = await Auth.apiFetch('/api/upload', { method: 'POST', body: fd });
+            if (r && r.url) existing.push(r.url);
+          } catch (ex) {
+            errors.push(`${file.name}: ${ex.message}`);
+          } finally {
+            done += 1;
+            uploadStatus.textContent = `Uploading… (${done}/${toUpload.length})`;
+          }
+        }));
+        _writePhotoUrls(existing);
+        uploadStatus.textContent = errors.length
+          ? `Done with ${errors.length} error(s): ${errors[0]}${errors.length > 1 ? ` (+${errors.length - 1} more)` : ''}`
+          : `Uploaded ${toUpload.length} ✓`;
+        setTimeout(() => { if (uploadStatus.textContent.startsWith('Uploaded')) uploadStatus.textContent = ''; }, 3000);
+      } catch (_) {
+        uploadStatus.textContent = 'Sign-in required to upload.';
+      } finally {
+        uploadBtn.disabled = false;
+        uploadInput.value = '';   // reset so re-selecting same file re-fires change
+      }
+    });
+
     function openListingForm(existing) {
       listingForm.reset();
+      uploadStatus.textContent = '';
+      uploadPrev.innerHTML = '';
       listingForm.elements.id.value = existing ? existing.id : '';
       if (existing) {
         listingForm.elements.title.value          = existing.title || '';
@@ -7093,6 +7219,7 @@
       } else {
         listingSubmitText.textContent = 'Publish listing';
       }
+      _renderPhotoPreview();
       listingFormModal.classList.remove('hidden');
       setTimeout(() => listingForm.elements.title.focus(), 50);
     }
