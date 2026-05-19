@@ -13,6 +13,7 @@ struct MarketplaceView: View {
     @StateObject private var vm = MarketplaceViewModel()
     @State private var selectedListing: Listing?
     @State private var isLoadingDetail = false
+    @State private var showingCreate = false
 
     private let columns = [
         GridItem(.adaptive(minimum: 160, maximum: 240), spacing: Space.s3),
@@ -30,6 +31,14 @@ struct MarketplaceView: View {
             .toolbarBackground(Color.brand.coal, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingCreate = true
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(Color.brand.pink)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     sortMenu
                 }
@@ -53,6 +62,13 @@ struct MarketplaceView: View {
         .sheet(item: $selectedListing) { listing in
             ListingDetailView(listing: listing)
                 .environmentObject(vm)
+        }
+        .sheet(isPresented: $showingCreate) {
+            CreateListingView {
+                // After successful publish: refresh the grid so the
+                // new listing appears at the top of the recent feed.
+                Task { await vm.loadInitial(api: api) }
+            }
         }
         .environmentObject(vm)
     }
