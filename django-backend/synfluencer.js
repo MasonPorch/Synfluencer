@@ -604,6 +604,17 @@
     $$('[data-switch-tab]').forEach((b) => b.addEventListener('click', () => switchAuthTab(b.dataset.switchTab)));
     $$('[data-close-switch]').forEach((el) => el.addEventListener('click', closeSwitch));
 
+    // "Forgot password?" → reuse Auth.openResetRequest with the
+    // email field's current value pre-filled. Close the auth modal
+    // first so the two modals don't stack on top of each other.
+    $('#loginForgotLink')?.addEventListener('click', () => {
+      const prefill = ($('#loginEmail')?.value || '').trim();
+      closeAuth();
+      if (window.Auth && window.Auth.openResetRequest) {
+        window.Auth.openResetRequest(prefill);
+      }
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if ($('#authModal')?.classList.contains('open')) closeAuth();
@@ -7043,7 +7054,13 @@
       } catch (_) {}
     }, 0);
 
-    return { getJwt, clearJwt, getCachedMe, apiFetch, login, register, ensureLoggedIn };
+    return {
+      getJwt, clearJwt, getCachedMe, apiFetch, login, register, ensureLoggedIn,
+      // Exposed so the legacy auth modal (and any other future
+      // entry point) can launch the reset flow without re-implementing it.
+      openResetRequest: openResetRequestModal,
+      openResetConfirm: openResetConfirmModal,
+    };
   })();
 
   // Expose globally so other modules (eventually) and dev console can hit it.
