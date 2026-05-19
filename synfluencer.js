@@ -6538,6 +6538,723 @@
   renderZaySpotlight();
   wireSpotlightCarousels();
 
+  // ══════════════════════════════════════════════════════════
+  // BACKEND AUTH BRIDGE
+  //
+  // The legacy SPA stores accounts in localStorage. The Django
+  // backend stores them in syn_users. Most existing features
+  // (feed, threads, profile) read from localStorage so they keep
+  // working offline-first. New API-backed features (marketplace,
+  // posts, live) need a real JWT.
+  //
+  // This module bridges the two. JWT lives in localStorage under
+  // 'synfluencer:jwt'. apiFetch() attaches Authorization: Bearer
+  // when present. ensureLoggedIn() resolves when a JWT exists;
+  // when missing it opens a small "Sign in to continue" prompt
+  // that hits /api/auth/login or /api/auth/register and stashes
+  // the token.
+  // ══════════════════════════════════════════════════════════
+  const Auth = (() => {
+    const KEY = 'synfluencer:jwt';
+    const ME_KEY = 'synfluencer:jwt:me';
+
+    function getJwt() {
+      try { return localStorage.getItem(KEY) || ''; } catch (_) { return ''; }
+    }
+    function saveJwt(token, me) {
+      try {
+        localStorage.setItem(KEY, token || '');
+        if (me) localStorage.setItem(ME_KEY, JSON.stringify(me));
+      } catch (_) {}
+    }
+    function clearJwt() {
+      try { localStorage.removeItem(KEY); localStorage.removeItem(ME_KEY); } catch (_) {}
+    }
+    function getCachedMe() {
+      try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (_) { return null; }
+    }
+
+    // Wrapper around fetch that:
+    //  - attaches Bearer when we have a token
+    //  - parses JSON and rejects with the server's detail string on non-2xx
+    //  - clears the JWT on 401 so the next protected action re-prompts
+    async function apiFetch(url, opts = {}) {
+      const headers = new Headers(opts.headers || {});
+      const token = getJwt();
+      if (token) headers.set('Authorization', 'Bearer ' + token);
+      if (opts.body && !(opts.body instanceof FormData) && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 401) clearJwt();
+      const ctype = res.headers.get('Content-Type') || '';
+      const body = ctype.includes('application/json')
+        ? await res.json().catch(() => null)
+        : await res.text().catch(() => '');
+      if (!res.ok) {
+        const detail = (body && body.detail) || (typeof body === 'string' && body) || ('HTTP ' + res.status);
+        const err = new Error(detail);
+        err.status = res.status;
+        err.body = body;
+        throw err;
+      }
+      return body;
+    }
+
+    // POST /api/auth/login → user fields (UserMinimalSerializer) +
+    // an access_token at the top level. We split them: token in its
+    // own key, the rest is the cached `me` snapshot.
+    function _unpack(r) {
+      const tok = r.access_token || r.token;
+      if (!tok) throw new Error('No token in response');
+      const { access_token, token, ...me } = r;
+      saveJwt(tok, me);
+      return me;
+    }
+    async function login(email, password) {
+      const r = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      return _unpack(r);
+    }
+    async function register({ email, password, username, display_name }) {
+      const r = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, username, display_name }),
+      });
+      return _unpack(r);
+    }
+
+    // Resolves with the user object when authed. If no JWT, opens
+    // the inline prompt below and resolves once the user signs in.
+    async function ensureLoggedIn() {
+      if (getJwt()) return getCachedMe();
+      return await promptLogin();
+    }
+
+    // Inline "Sign in to continue" prompt — minimal modal that
+    // sits over the page. Doesn't reuse the legacy auth modal
+    // because that one targets localStorage accounts.
+    function promptLogin() {
+      return new Promise((resolve, reject) => {
+        // Build the modal lazily so it doesn't bloat first paint
+        let modal = document.getElementById('jwtAuthPrompt');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'jwtAuthPrompt';
+          modal.className = 'modal-shell hidden';
+          modal.setAttribute('role', 'dialog');
+          modal.setAttribute('aria-modal', 'true');
+          modal.innerHTML = `
+            <div class="modal-backdrop" data-jwt-close></div>
+            <div class="modal-card">
+              <button class="modal-close" data-jwt-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+              <header class="modal-head">
+                <p class="modal-eyebrow">✦ Sign in to continue ✦</p>
+                <h3 class="modal-title">Synfluencers account</h3>
+                <p class="modal-sub">Use the email and password you signed up with on the site.</p>
+              </header>
+              <form id="jwtAuthForm" class="modal-form" novalidate>
+                <label class="form-row">
+                  <span>Email</span>
+                  <input type="email" name="email" required autocomplete="email" />
+                </label>
+                <label class="form-row">
+                  <span>Password</span>
+                  <input type="password" name="password" required autocomplete="current-password" minlength="8" />
+                </label>
+                <p class="jwt-auth-error hidden" id="jwtAuthError"></p>
+                <div class="modal-actions">
+                  <button type="button" class="modal-cancel" data-jwt-close>Cancel</button>
+                  <button type="submit" class="cta-glow modal-submit"><i class="fa-solid fa-arrow-right"></i><span>Sign in</span></button>
+                </div>
+                <p class="form-help">
+                  No account yet?
+                  <button type="button" class="link-btn" id="jwtAuthRegisterLink">Create one</button>
+                </p>
+              </form>
+            </div>`;
+          document.body.appendChild(modal);
+        }
+        const form  = modal.querySelector('#jwtAuthForm');
+        const err   = modal.querySelector('#jwtAuthError');
+        const reg   = modal.querySelector('#jwtAuthRegisterLink');
+        let mode = 'login';
+        const setMode = (m) => {
+          mode = m;
+          modal.querySelector('.modal-title').textContent = (m === 'login') ? 'Synfluencers account' : 'Create your account';
+          modal.querySelector('.modal-eyebrow').textContent = (m === 'login') ? '✦ Sign in to continue ✦' : '✦ Quick account ✦';
+          modal.querySelector('.modal-submit span').textContent = (m === 'login') ? 'Sign in' : 'Create + continue';
+          reg.textContent = (m === 'login') ? 'Create one' : 'Have an account? Sign in';
+          err.classList.add('hidden');
+        };
+        reg.onclick = () => setMode(mode === 'login' ? 'register' : 'login');
+
+        const close = (settled) => {
+          modal.classList.add('hidden');
+          // Unbind so promise doesn't leak
+          form.onsubmit = null;
+          if (!settled) reject(new Error('cancelled'));
+        };
+        modal.querySelectorAll('[data-jwt-close]').forEach((el) => {
+          el.onclick = () => close(false);
+        });
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const email = String(fd.get('email') || '').trim();
+          const password = String(fd.get('password') || '');
+          try {
+            err.classList.add('hidden');
+            let me;
+            if (mode === 'login') {
+              me = await login(email, password);
+            } else {
+              // Derive a handle from the email local-part for v1.
+              const handle = (email.split('@')[0] || 'user').replace(/[^a-z0-9_]/gi, '').toLowerCase().slice(0, 20) || 'user';
+              me = await register({
+                email, password,
+                username: handle,
+                display_name: handle,
+                role: 'creator',
+              });
+            }
+            close(true);
+            resolve(me);
+          } catch (ex) {
+            err.textContent = (ex && ex.message) || 'Sign in failed';
+            err.classList.remove('hidden');
+          }
+        };
+
+        setMode('login');
+        modal.classList.remove('hidden');
+        setTimeout(() => form.querySelector('input[name="email"]').focus(), 50);
+      });
+    }
+
+    return { getJwt, clearJwt, getCachedMe, apiFetch, login, register, ensureLoggedIn };
+  })();
+
+  // Expose globally so other modules (eventually) and dev console can hit it.
+  window.Auth = Auth;
+
+
+  // ══════════════════════════════════════════════════════════
+  // MARKETPLACE  —  Fiverr-style productized creator services.
+  //
+  // Browse + create + inquire flows. All endpoints live under
+  // /api/listings + /api/me/listings + /api/me/inquiries/*. The
+  // backend (core/listings_views.py) enforces auth on create /
+  // edit / delete / inquire; GET browse and detail are public.
+  // ══════════════════════════════════════════════════════════
+  (function marketplace() {
+    const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+    const $  = (sel, root) => (root || document).querySelector(sel);
+    const grid    = $('#marketGrid');
+    if (!grid) return;  // section not present (not on synfluencer.html), skip
+
+    const search  = $('#marketSearch');
+    const sortSel = $('#marketSort');
+    const chips   = $$('.market-chip');
+    const mapBtn  = $('#marketMapToggle');
+    const mapEl   = $('#marketMap');
+    const empty   = $('#marketEmpty');
+    const loading = $('#marketLoading');
+
+    let leafletPromise = null;       // lazy-loaded Leaflet
+    let leafletMap = null;
+    let leafletMarkers = [];
+
+    let state = {
+      category: 'all',
+      q: '',
+      sort: 'recent',
+      mapView: false,
+      coords: null,                  // { lat, lng } when geolocated
+    };
+    let lastListings = [];
+
+    // ── Browse fetch + render ────────────────────────────────
+    function buildQuery() {
+      const p = new URLSearchParams();
+      if (state.category && state.category !== 'all') p.set('category', state.category);
+      if (state.q) p.set('q', state.q);
+      if (state.sort) p.set('sort', state.sort);
+      if (state.mapView && state.coords) {
+        p.set('lat',       state.coords.lat);
+        p.set('lng',       state.coords.lng);
+        p.set('radius_km', '100');  // generous default radius
+      }
+      p.set('limit', '60');
+      return p.toString();
+    }
+
+    function showLoading(on) {
+      loading?.classList.toggle('hidden', !on);
+    }
+    function showEmpty(on) {
+      empty?.classList.toggle('hidden', !on);
+    }
+
+    function fmtPrice(cents, currency) {
+      const v = Math.round((cents || 0) / 100);
+      const sym = (currency === 'EUR') ? '€' : (currency === 'GBP') ? '£' : '$';
+      return v >= 1000 ? `${sym}${(v/1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${sym}${v}`;
+    }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[c]));
+    }
+
+    function renderCard(L) {
+      const photo = L.photo
+        ? `<div class="market-card-photo" style="background-image:url('${esc(L.photo)}')"></div>`
+        : `<div class="market-card-photo market-card-photo-empty"><i class="fa-solid fa-camera"></i></div>`;
+      const seller = L.seller || {};
+      const avatar = seller.avatar_url
+        ? `<img class="market-card-avatar" src="${esc(seller.avatar_url)}" alt="" />`
+        : `<span class="market-card-avatar market-card-avatar-mono" style="background:${esc(seller.avatar_color || '#FF3CAC')}">${esc((seller.display_name || seller.username || '?').charAt(0).toUpperCase())}</span>`;
+      const loc = L.location_label ? `<span class="market-card-loc"><i class="fa-solid fa-location-dot"></i>${esc(L.location_label)}</span>` : '';
+      return `
+        <article class="market-card" data-id="${L.id}" tabindex="0" role="button" aria-label="${esc(L.title)} by ${esc(seller.display_name || seller.username || '')}">
+          ${photo}
+          <div class="market-card-body">
+            <div class="market-card-meta">
+              ${avatar}
+              <div class="market-card-meta-text">
+                <span class="market-card-seller">${esc(seller.display_name || seller.username || '—')}</span>
+                <span class="market-card-cat">${esc(L.category_label || L.category)}</span>
+              </div>
+            </div>
+            <h3 class="market-card-title">${esc(L.title)}</h3>
+            <p class="market-card-desc">${esc(L.description || '')}</p>
+            <div class="market-card-foot">
+              <span class="market-card-price">${fmtPrice(L.price_cents, L.currency)}</span>
+              <span class="market-card-delivery"><i class="fa-regular fa-clock"></i>${L.delivery_days}d</span>
+              ${loc}
+            </div>
+          </div>
+        </article>`;
+    }
+
+    async function loadListings() {
+      showLoading(true);
+      showEmpty(false);
+      try {
+        const data = await Auth.apiFetch('/api/listings?' + buildQuery());
+        lastListings = Array.isArray(data) ? data : [];
+        if (lastListings.length === 0) {
+          grid.innerHTML = '';
+          showEmpty(true);
+        } else {
+          grid.innerHTML = lastListings.map(renderCard).join('');
+        }
+        if (state.mapView) renderMap();
+      } catch (ex) {
+        grid.innerHTML = `<p class="market-error">Couldn't load services: ${esc(ex.message)}</p>`;
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // ── Filters ──────────────────────────────────────────────
+    chips.forEach((chip) => chip.addEventListener('click', () => {
+      chips.forEach((c) => c.classList.toggle('active', c === chip));
+      state.category = chip.dataset.cat;
+      loadListings();
+    }));
+    let searchTimer;
+    search?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.q = search.value.trim();
+        loadListings();
+      }, 250);
+    });
+    sortSel?.addEventListener('change', () => {
+      state.sort = sortSel.value;
+      loadListings();
+    });
+    $('#marketClearFilters')?.addEventListener('click', () => {
+      state.category = 'all'; state.q = ''; state.sort = 'recent';
+      chips.forEach((c) => c.classList.toggle('active', c.dataset.cat === 'all'));
+      if (search) search.value = '';
+      if (sortSel) sortSel.value = 'recent';
+      loadListings();
+    });
+
+    // ── Map view (Leaflet, lazy-loaded) ──────────────────────
+    function loadLeaflet() {
+      if (leafletPromise) return leafletPromise;
+      leafletPromise = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        css.integrity = 'sha512-p4NlR/v8MtfOXC5sLPzPV9MUkOnnLfXcaW0DhdDc1jLBLFRJOJoF60FaIeNz5e35aJ7hUyrLTpJUmtxn2c+SXg==';
+        css.crossOrigin = '';
+        document.head.appendChild(css);
+        const js = document.createElement('script');
+        js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        js.integrity = 'sha512-BB3hKbKWOc9Ez/TAwyWxNXeoV9c1v6FIeYiBieIWkpLjauysF18NzgR1MBNBXf8/KABdlkX68nAhlwcDFLGPCQ==';
+        js.crossOrigin = '';
+        js.onload = () => resolve(window.L);
+        js.onerror = reject;
+        document.head.appendChild(js);
+      });
+      return leafletPromise;
+    }
+
+    async function renderMap() {
+      try {
+        const L = await loadLeaflet();
+        if (!leafletMap) {
+          // Default centre: Miami (matches Contact section's "Based in")
+          leafletMap = L.map(mapEl).setView([25.7617, -80.1918], 8);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap', maxZoom: 18,
+          }).addTo(leafletMap);
+        }
+        // Clear old markers
+        leafletMarkers.forEach((m) => m.remove());
+        leafletMarkers = [];
+        const geo = lastListings.filter((L) => L.location_lat && L.location_lng);
+        geo.forEach((L) => {
+          const m = window.L.marker([L.location_lat, L.location_lng]).addTo(leafletMap);
+          m.bindPopup(`<strong>${esc(L.title)}</strong><br/>${fmtPrice(L.price_cents, L.currency)} · ${esc(L.category_label)}<br/><a href="#" data-listing-open="${L.id}">View details</a>`);
+          leafletMarkers.push(m);
+        });
+        if (geo.length) {
+          leafletMap.fitBounds(geo.map((L) => [L.location_lat, L.location_lng]), { padding: [40, 40], maxZoom: 12 });
+        }
+        // Resize after toggle (Leaflet doesn't auto-recompute when hidden→shown)
+        setTimeout(() => leafletMap.invalidateSize(), 100);
+      } catch (ex) {
+        mapEl.innerHTML = `<p class="market-error">Couldn't load map: ${esc(ex.message)}</p>`;
+      }
+    }
+    mapBtn?.addEventListener('click', () => {
+      state.mapView = !state.mapView;
+      mapBtn.setAttribute('aria-pressed', state.mapView ? 'true' : 'false');
+      mapEl.hidden = !state.mapView;
+      if (state.mapView) {
+        // Try to geolocate to bias results (best-effort, silent fail)
+        if (!state.coords && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              state.coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+              loadListings();
+            },
+            () => loadListings(),
+            { timeout: 4000 },
+          );
+        } else {
+          renderMap();
+        }
+      } else {
+        // Switching back to grid view — drop proximity, refetch
+        state.coords = null;
+        loadListings();
+      }
+    });
+    // Popup "View details" links inside Leaflet popups
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest && e.target.closest('[data-listing-open]');
+      if (!t) return;
+      e.preventDefault();
+      openListingDetail(Number(t.dataset.listingOpen));
+    });
+
+    // ── Listing detail modal ─────────────────────────────────
+    const detailModal = $('#listingDetailModal');
+    const detailBody  = $('#listingDetailBody');
+
+    function openListingDetail(id) {
+      detailBody.innerHTML = `<div class="market-loading"><div class="market-spinner"></div><span>Loading…</span></div>`;
+      detailModal.classList.remove('hidden');
+      Auth.apiFetch('/api/listings/' + id).then((L) => {
+        const seller = L.seller || {};
+        const photos = (L.photos && L.photos.length ? L.photos : (L.photo ? [L.photo] : []));
+        const gallery = photos.length
+          ? `<div class="market-detail-gallery">${photos.map((p) => `<div class="market-detail-photo" style="background-image:url('${esc(p)}')"></div>`).join('')}</div>`
+          : `<div class="market-detail-gallery"><div class="market-detail-photo market-card-photo-empty"><i class="fa-solid fa-camera"></i></div></div>`;
+        const avatar = seller.avatar_url
+          ? `<img class="market-detail-avatar" src="${esc(seller.avatar_url)}" alt="" />`
+          : `<span class="market-detail-avatar market-card-avatar-mono" style="background:${esc(seller.avatar_color || '#FF3CAC')}">${esc((seller.display_name || seller.username || '?').charAt(0).toUpperCase())}</span>`;
+        const myJwt = Auth.getJwt();
+        const me = Auth.getCachedMe();
+        const isOwner = myJwt && me && me.id === seller.id;
+        detailBody.innerHTML = `
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ ${esc(L.category_label || '')} ✦</p>
+            <h3 class="modal-title">${esc(L.title)}</h3>
+          </header>
+          ${gallery}
+          <div class="market-detail-meta">
+            ${avatar}
+            <div class="market-detail-seller">
+              <span class="market-detail-name">${esc(seller.display_name || seller.username || '—')}</span>
+              <span class="market-detail-tier">${esc(seller.tier || 'Scout')}</span>
+            </div>
+            <div class="market-detail-price">
+              <span class="market-card-price">${fmtPrice(L.price_cents, L.currency)}</span>
+              <span class="market-card-delivery"><i class="fa-regular fa-clock"></i>${L.delivery_days}d</span>
+            </div>
+          </div>
+          <div class="market-detail-description">${esc(L.description || '').replace(/\n/g, '<br/>')}</div>
+          ${L.location_label ? `<p class="market-detail-loc"><i class="fa-solid fa-location-dot"></i>${esc(L.location_label)}</p>` : ''}
+          <div class="modal-actions">
+            ${isOwner
+              ? `<button class="modal-cancel" data-edit-listing="${L.id}">Edit listing</button>
+                 <button class="cta-glow modal-submit" data-delete-listing="${L.id}"><i class="fa-solid fa-trash"></i><span>Delete</span></button>`
+              : `<button class="cta-glow modal-submit" data-inquire="${L.id}" data-listing-title="${esc(L.title)}"><i class="fa-solid fa-paper-plane"></i><span>Send inquiry</span></button>`
+            }
+          </div>`;
+      }).catch((ex) => {
+        detailBody.innerHTML = `<p class="market-error">Couldn't load this listing: ${esc(ex.message)}</p>`;
+      });
+    }
+
+    detailModal?.querySelectorAll('[data-close-listing]').forEach((el) => {
+      el.addEventListener('click', () => detailModal.classList.add('hidden'));
+    });
+    grid.addEventListener('click', (e) => {
+      const card = e.target.closest('.market-card');
+      if (!card) return;
+      openListingDetail(Number(card.dataset.id));
+    });
+
+    // ── Inquiry flow ─────────────────────────────────────────
+    const inquiryModal = $('#inquiryModal');
+    const inquiryForm  = $('#inquiryForm');
+    document.addEventListener('click', async (e) => {
+      const trig = e.target.closest && e.target.closest('[data-inquire]');
+      if (!trig) return;
+      const id = Number(trig.dataset.inquire);
+      const title = trig.dataset.listingTitle || '';
+      try {
+        await Auth.ensureLoggedIn();
+      } catch (_) { return; }  // user cancelled
+      inquiryForm.elements.listing_id.value = id;
+      inquiryForm.elements.message.value = '';
+      inquiryForm.elements.contact_hint.value = '';
+      $('#inquirySub').textContent = `About "${title}"`;
+      detailModal.classList.add('hidden');
+      inquiryModal.classList.remove('hidden');
+      setTimeout(() => inquiryForm.elements.message.focus(), 50);
+    });
+    inquiryModal?.querySelectorAll('[data-close-inquiry]').forEach((el) => {
+      el.addEventListener('click', () => inquiryModal.classList.add('hidden'));
+    });
+    inquiryForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = Number(inquiryForm.elements.listing_id.value);
+      const message = inquiryForm.elements.message.value.trim();
+      const contact_hint = inquiryForm.elements.contact_hint.value.trim();
+      if (!message) return;
+      const submitBtn = inquiryForm.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      try {
+        await Auth.apiFetch(`/api/listings/${id}/inquire`, {
+          method: 'POST',
+          body: JSON.stringify({ message, contact_hint }),
+        });
+        inquiryModal.classList.add('hidden');
+        if (window.showToast) window.showToast('Inquiry sent ✦');
+      } catch (ex) {
+        alert(ex.message || 'Couldn\'t send inquiry');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // ── Create / edit listing flow ───────────────────────────
+    const listingFormModal = $('#listingFormModal');
+    const listingForm      = $('#listingForm');
+    const listingSubmitText = $('#listingSubmitText');
+
+    function openListingForm(existing) {
+      listingForm.reset();
+      listingForm.elements.id.value = existing ? existing.id : '';
+      if (existing) {
+        listingForm.elements.title.value          = existing.title || '';
+        listingForm.elements.category.value       = existing.category || 'other';
+        listingForm.elements.price.value          = Math.round((existing.price_cents || 0) / 100);
+        listingForm.elements.delivery_days.value  = existing.delivery_days || 7;
+        listingForm.elements.description.value    = existing.description || '';
+        listingForm.elements.photos.value         = (existing.photos || []).join('\n');
+        listingForm.elements.location_label.value = existing.location_label || '';
+        listingForm.elements.location_lat.value   = existing.location_lat || '';
+        listingForm.elements.location_lng.value   = existing.location_lng || '';
+        listingForm.elements.is_active.checked    = existing.is_active !== false;
+        listingSubmitText.textContent = 'Save changes';
+      } else {
+        listingSubmitText.textContent = 'Publish listing';
+      }
+      listingFormModal.classList.remove('hidden');
+      setTimeout(() => listingForm.elements.title.focus(), 50);
+    }
+    $('#postListingBtn')?.addEventListener('click', async () => {
+      try {
+        await Auth.ensureLoggedIn();
+        openListingForm(null);
+      } catch (_) {}
+    });
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest && e.target.closest('[data-edit-listing]');
+      if (!editBtn) return;
+      const id = Number(editBtn.dataset.editListing);
+      const L = (lastListings.find((x) => x.id === id)) || null;
+      detailModal.classList.add('hidden');
+      // If we don't have it cached (e.g. opened from inbox), fetch detail
+      if (L) {
+        openListingForm(L);
+      } else {
+        Auth.apiFetch('/api/listings/' + id).then(openListingForm);
+      }
+    });
+    document.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest && e.target.closest('[data-delete-listing]');
+      if (!delBtn) return;
+      const id = Number(delBtn.dataset.deleteListing);
+      if (!confirm('Delete this listing? Buyer inquiries on it will also disappear.')) return;
+      try {
+        await Auth.apiFetch('/api/listings/' + id, { method: 'DELETE' });
+        detailModal.classList.add('hidden');
+        if (window.showToast) window.showToast('Listing deleted');
+        loadListings();
+      } catch (ex) {
+        alert(ex.message || 'Delete failed');
+      }
+    });
+    listingFormModal?.querySelectorAll('[data-close-listing-form]').forEach((el) => {
+      el.addEventListener('click', () => listingFormModal.classList.add('hidden'));
+    });
+    listingForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(listingForm);
+      const payload = {
+        title:          (fd.get('title') || '').toString().trim(),
+        category:       (fd.get('category') || 'other').toString(),
+        price_cents:    Math.round(Number(fd.get('price') || 0) * 100),
+        delivery_days:  Number(fd.get('delivery_days') || 7),
+        description:    (fd.get('description') || '').toString().trim(),
+        photos:         (fd.get('photos') || '').toString().split('\n').map((s) => s.trim()).filter(Boolean),
+        location_label: (fd.get('location_label') || '').toString().trim(),
+        location_lat:   Number(fd.get('location_lat') || 0) || 0,
+        location_lng:   Number(fd.get('location_lng') || 0) || 0,
+        is_active:      fd.get('is_active') === 'on',
+      };
+      if (!payload.title) return;
+      const id = listingForm.elements.id.value;
+      const submitBtn = listingForm.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      try {
+        if (id) {
+          await Auth.apiFetch('/api/listings/' + id, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          });
+        } else {
+          await Auth.apiFetch('/api/listings', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+        }
+        listingFormModal.classList.add('hidden');
+        if (window.showToast) window.showToast(id ? 'Listing updated ✦' : 'Listing published ✦');
+        loadListings();
+      } catch (ex) {
+        alert(ex.message || 'Save failed');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // ── My marketplace drawer (listings + inquiries) ─────────
+    const myModal = $('#myMarketModal');
+    const myBody  = $('#myMarketBody');
+
+    async function loadMyTab(tab) {
+      myBody.innerHTML = `<div class="market-loading"><div class="market-spinner"></div><span>Loading…</span></div>`;
+      try {
+        if (tab === 'my-listings') {
+          const items = await Auth.apiFetch('/api/me/listings');
+          if (!items.length) {
+            myBody.innerHTML = `<div class="market-empty"><i class="fa-solid fa-store-slash"></i><p>You haven't listed anything yet.</p></div>`;
+            return;
+          }
+          myBody.innerHTML = items.map((L) => `
+            <article class="market-row" data-id="${L.id}">
+              <div class="market-row-main">
+                <h4>${esc(L.title)} <small class="market-row-status">${L.is_active ? '<span class="badge-active">Live</span>' : '<span class="badge-paused">Paused</span>'}</small></h4>
+                <p class="market-row-meta">${esc(L.category_label)} · ${fmtPrice(L.price_cents, L.currency)} · ${L.delivery_days}d · ${L.view_count} views · ${L.inquiry_count} inquiries</p>
+              </div>
+              <button class="market-secondary-link" data-edit-listing="${L.id}"><i class="fa-solid fa-pen"></i><span>Edit</span></button>
+            </article>`).join('');
+        } else if (tab === 'my-inquiries-inbox') {
+          const items = await Auth.apiFetch('/api/me/inquiries/inbox');
+          if (!items.length) {
+            myBody.innerHTML = `<div class="market-empty"><i class="fa-regular fa-envelope-open"></i><p>No inquiries received yet.</p></div>`;
+            return;
+          }
+          myBody.innerHTML = items.map((I) => `
+            <article class="market-row">
+              <div class="market-row-main">
+                <h4>${esc(I.other.display_name || I.other.username)} on “${esc(I.listing_title)}”</h4>
+                <p class="market-row-meta">${esc(I.message).slice(0, 220)}${I.message.length > 220 ? '…' : ''}</p>
+                ${I.contact_hint ? `<p class="market-row-contact"><i class="fa-solid fa-address-card"></i> ${esc(I.contact_hint)}</p>` : ''}
+              </div>
+              <span class="market-row-time">${esc(I.created_at)}</span>
+            </article>`).join('');
+        } else if (tab === 'my-inquiries-sent') {
+          const items = await Auth.apiFetch('/api/me/inquiries/sent');
+          if (!items.length) {
+            myBody.innerHTML = `<div class="market-empty"><i class="fa-regular fa-paper-plane"></i><p>You haven't sent any inquiries.</p></div>`;
+            return;
+          }
+          myBody.innerHTML = items.map((I) => `
+            <article class="market-row">
+              <div class="market-row-main">
+                <h4>To ${esc(I.other.display_name || I.other.username)} on “${esc(I.listing_title)}”</h4>
+                <p class="market-row-meta">${esc(I.message).slice(0, 220)}${I.message.length > 220 ? '…' : ''}</p>
+              </div>
+              <span class="market-row-time">${esc(I.created_at)}</span>
+            </article>`).join('');
+        }
+      } catch (ex) {
+        myBody.innerHTML = `<p class="market-error">${esc(ex.message)}</p>`;
+      }
+    }
+    function openMy(tab) {
+      myModal.classList.remove('hidden');
+      $$('.market-tab').forEach((b) => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      loadMyTab(tab);
+    }
+    $('#myListingsBtn')?.addEventListener('click', async () => {
+      try { await Auth.ensureLoggedIn(); openMy('my-listings'); } catch (_) {}
+    });
+    $('#myInquiriesBtn')?.addEventListener('click', async () => {
+      try { await Auth.ensureLoggedIn(); openMy('my-inquiries-inbox'); } catch (_) {}
+    });
+    myModal?.querySelectorAll('.market-tab').forEach((b) => {
+      b.addEventListener('click', () => openMy(b.dataset.tab));
+    });
+    myModal?.querySelectorAll('[data-close-mymarket]').forEach((el) => {
+      el.addEventListener('click', () => myModal.classList.add('hidden'));
+    });
+
+    // ── Initial load ─────────────────────────────────────────
+    loadListings();
+  })();
+
+
   // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────

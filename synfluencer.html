@@ -217,6 +217,7 @@
       <nav id="navLinks" class="nav-links" aria-label="Primary">
         <a href="#feed"     class="nav-link" data-nav="feed">Home</a>
         <a href="#threads"  class="nav-link" data-nav="threads">Threads</a>
+        <a href="#marketplace" class="nav-link" data-nav="marketplace">Marketplace</a>
         <a href="#signup"   class="nav-link" data-nav="signup">Sign Up</a>
         <a href="#bookings" class="nav-link" data-nav="bookings">Bookings</a>
         <a href="#gigs"     class="nav-link" data-nav="gigs">Gigs</a>
@@ -321,6 +322,9 @@
         </a>
         <a href="#gigs"     class="left-rail-link" data-nav="gigs">
           <i class="fa-solid fa-bolt"></i><span>Gigs</span>
+        </a>
+        <a href="#marketplace" class="left-rail-link" data-nav="marketplace">
+          <i class="fa-solid fa-store"></i><span>Marketplace</span>
         </a>
         <a href="#profile"  class="left-rail-link" data-nav="profile">
           <i class="fa-regular fa-user"></i><span>Profile</span>
@@ -1692,6 +1696,243 @@
           </form>
         </div>
       </div>
+
+      <!-- ════════════════════════════════════════════════════════════
+           MARKETPLACE  —  Fiverr-style productized creator services.
+           Creators list services (shoutouts, photo shoots, livestream
+           appearances, etc.). Buyers browse + send an inquiry. v1 is
+           contact-only — no Stripe yet, so inquiry kicks off a
+           conversation that closes off-platform or via DM.
+           ═════════════════════════════════════════════════════════ -->
+      <section id="view-marketplace" class="view view-marketplace">
+        <div class="market-shell">
+          <header class="market-head">
+            <p class="market-eyebrow">✦ Open Marketplace · Productized · On-demand ✦</p>
+            <h2 class="market-title font-display font-black italic">
+              Book creator services. <span class="text-pink">Direct.</span>
+            </h2>
+            <p class="market-sub">
+              Browse menus from creators on Synfluencers. Pick a service,
+              send an inquiry, settle the brief over chat. No middlemen,
+              no auctions.
+            </p>
+            <div class="market-head-actions">
+              <button class="cta-glow market-post-cta" id="postListingBtn">
+                <i class="fa-solid fa-plus"></i><span>List a service</span>
+              </button>
+              <button class="market-secondary-link" id="myListingsBtn">
+                <i class="fa-solid fa-clipboard-list"></i><span>Your listings</span>
+              </button>
+              <button class="market-secondary-link" id="myInquiriesBtn">
+                <i class="fa-solid fa-inbox"></i><span>Inquiry inbox</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Category chips. Slug values match Listing.CATEGORY_CHOICES
+               on the backend; "all" is FE-only (sends no category filter). -->
+          <div class="market-filters" role="tablist" aria-label="Filter marketplace by category">
+            <button class="market-chip active" data-cat="all">All</button>
+            <button class="market-chip" data-cat="shoutout">Shoutouts</button>
+            <button class="market-chip" data-cat="photoshoot">Photo</button>
+            <button class="market-chip" data-cat="videoshoot">Video</button>
+            <button class="market-chip" data-cat="livestream">Live</button>
+            <button class="market-chip" data-cat="collab">Collab</button>
+            <button class="market-chip" data-cat="event">Events</button>
+            <button class="market-chip" data-cat="modeling">Modeling</button>
+            <button class="market-chip" data-cat="music">Music</button>
+            <button class="market-chip" data-cat="coaching">Coaching</button>
+            <button class="market-chip" data-cat="other">Other</button>
+          </div>
+
+          <!-- Search + sort + map toggle row -->
+          <div class="market-toolbar">
+            <div class="market-search">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input id="marketSearch" type="search" placeholder="Search services…"
+                     autocomplete="off" maxlength="120" />
+            </div>
+            <select id="marketSort" class="market-sort" aria-label="Sort listings">
+              <option value="recent">Most recent</option>
+              <option value="price_asc">Price: low → high</option>
+              <option value="price_desc">Price: high → low</option>
+              <option value="popular">Most viewed</option>
+            </select>
+            <button id="marketMapToggle" class="market-secondary-link" aria-pressed="false">
+              <i class="fa-solid fa-map-location-dot"></i><span>Map view</span>
+            </button>
+          </div>
+
+          <!-- Map (hidden until toggle). Leaflet attaches here. -->
+          <div id="marketMap" class="market-map" hidden></div>
+
+          <!-- Grid of listing cards (rendered by JS). -->
+          <div id="marketGrid" class="market-grid" aria-live="polite"></div>
+
+          <!-- Empty + loading states (JS toggles via .hidden) -->
+          <div id="marketEmpty" class="market-empty hidden">
+            <i class="fa-solid fa-store-slash"></i>
+            <p>No services match these filters yet.</p>
+            <button class="market-secondary-link" id="marketClearFilters">
+              <i class="fa-solid fa-arrows-rotate"></i><span>Clear filters</span>
+            </button>
+          </div>
+          <div id="marketLoading" class="market-loading hidden">
+            <div class="market-spinner" aria-hidden="true"></div>
+            <span>Loading services…</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── Listing detail modal (opened on card click) ───────── -->
+      <div id="listingDetailModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="listingDetailTitle">
+        <div class="modal-backdrop" data-close-listing></div>
+        <div class="modal-card market-modal">
+          <button class="modal-close" data-close-listing aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <div id="listingDetailBody"><!-- JS injects gallery + meta + Contact button --></div>
+        </div>
+      </div>
+
+      <!-- ───────── Create / Edit listing modal ───────── -->
+      <div id="listingFormModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="listingFormTitle">
+        <div class="modal-backdrop" data-close-listing-form></div>
+        <div class="modal-card">
+          <button class="modal-close" data-close-listing-form aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ List a service ✦</p>
+            <h3 id="listingFormTitle" class="modal-title">Productize what you do.</h3>
+            <p class="modal-sub">Buyers see this as a card on the marketplace.</p>
+          </header>
+          <form id="listingForm" class="modal-form" novalidate>
+            <input type="hidden" name="id" />
+            <label class="form-row">
+              <span>Title <small>(max 120)</small></span>
+              <input type="text" name="title" required maxlength="120"
+                     placeholder='e.g. "1-day photoshoot in Miami"' />
+            </label>
+            <div class="form-row-group">
+              <label class="form-row">
+                <span>Category</span>
+                <select name="category" required>
+                  <option value="shoutout">Social Media Shoutout</option>
+                  <option value="photoshoot">Photo Shoot</option>
+                  <option value="videoshoot">Video Shoot</option>
+                  <option value="livestream">Live Stream Appearance</option>
+                  <option value="collab">Brand Collab</option>
+                  <option value="event">Event Hosting</option>
+                  <option value="modeling">Modeling</option>
+                  <option value="music">Music / DJ / Performance</option>
+                  <option value="coaching">Coaching / Mentoring</option>
+                  <option value="other" selected>Other</option>
+                </select>
+              </label>
+              <label class="form-row">
+                <span>Price (USD)</span>
+                <input type="number" name="price" min="0" step="1" required placeholder="500" />
+              </label>
+              <label class="form-row">
+                <span>Delivery (days)</span>
+                <input type="number" name="delivery_days" min="1" max="365" value="7" required />
+              </label>
+            </div>
+            <label class="form-row">
+              <span>Description <small>(max 4000)</small></span>
+              <textarea name="description" rows="5" maxlength="4000"
+                        placeholder="Tell buyers exactly what they get. Be specific — deliverables, length, style, anything that helps them imagine the outcome."></textarea>
+            </label>
+            <label class="form-row">
+              <span>Photo URLs <small>(one per line, up to 5)</small></span>
+              <textarea name="photos" rows="3" maxlength="2000"
+                        placeholder="https://… (paste Cloudinary or any public image URL)"></textarea>
+            </label>
+            <label class="form-row">
+              <span>Location <small>(optional — enables map view)</small></span>
+              <input type="text" name="location_label" maxlength="120"
+                     placeholder='e.g. "Miami, FL"' />
+            </label>
+            <div class="form-row-group">
+              <label class="form-row">
+                <span>Lat <small>(optional)</small></span>
+                <input type="number" name="location_lat" step="any" placeholder="25.7617" />
+              </label>
+              <label class="form-row">
+                <span>Lng <small>(optional)</small></span>
+                <input type="number" name="location_lng" step="any" placeholder="-80.1918" />
+              </label>
+            </div>
+            <label class="form-row form-row-inline">
+              <input type="checkbox" name="is_active" checked />
+              <span>Published (uncheck to save as paused)</span>
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" data-close-listing-form>Cancel</button>
+              <button type="submit" class="cta-glow modal-submit">
+                <i class="fa-solid fa-rocket"></i><span id="listingSubmitText">Publish listing</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ───────── Send inquiry modal ───────── -->
+      <div id="inquiryModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="inquiryTitle">
+        <div class="modal-backdrop" data-close-inquiry></div>
+        <div class="modal-card">
+          <button class="modal-close" data-close-inquiry aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <header class="modal-head">
+            <p class="modal-eyebrow">✦ Send inquiry ✦</p>
+            <h3 id="inquiryTitle" class="modal-title">Reach out about this service.</h3>
+            <p class="modal-sub" id="inquirySub">The creator will reply directly.</p>
+          </header>
+          <form id="inquiryForm" class="modal-form" novalidate>
+            <input type="hidden" name="listing_id" />
+            <label class="form-row">
+              <span>Message <small>(max 2000)</small></span>
+              <textarea name="message" rows="6" required maxlength="2000"
+                        placeholder="Hi! I'd love to book you for…"></textarea>
+            </label>
+            <label class="form-row">
+              <span>Best way to reach you <small>(optional)</small></span>
+              <input type="text" name="contact_hint" maxlength="160"
+                     placeholder="Email, IG handle, phone — whatever's easiest" />
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" data-close-inquiry>Cancel</button>
+              <button type="submit" class="cta-glow modal-submit">
+                <i class="fa-solid fa-paper-plane"></i><span>Send inquiry</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ───────── My listings / inquiries drawer ───────── -->
+      <div id="myMarketModal" class="modal-shell hidden" role="dialog" aria-modal="true" aria-labelledby="myMarketTitle">
+        <div class="modal-backdrop" data-close-mymarket></div>
+        <div class="modal-card market-modal market-modal-wide">
+          <button class="modal-close" data-close-mymarket aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <header class="modal-head">
+            <h3 id="myMarketTitle" class="modal-title">Your marketplace</h3>
+            <div class="market-tabs" role="tablist">
+              <button class="market-tab active" data-tab="my-listings" role="tab" aria-selected="true">Listings</button>
+              <button class="market-tab" data-tab="my-inquiries-inbox" role="tab" aria-selected="false">Inquiries received</button>
+              <button class="market-tab" data-tab="my-inquiries-sent" role="tab" aria-selected="false">Inquiries sent</button>
+            </div>
+          </header>
+          <div id="myMarketBody" class="market-modal-body"><!-- JS swaps in panes --></div>
+        </div>
+      </div>
+
+      <!-- Leaflet CSS+JS via CDN (only loaded when user toggles map view) -->
+      <!-- (deferred until JS calls _loadLeaflet — see synfluencer.js marketplace block) -->
 
       <!-- ════════════════════════════════════════════════════════════
            SETTINGS  —  account / privacy / notifications / theme.
