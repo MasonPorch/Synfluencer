@@ -168,6 +168,11 @@ REST_FRAMEWORK = {
 # explicitly opt in via ALLOWED_ORIGINS env var (comma-separated).
 _origins = os.environ.get("ALLOWED_ORIGINS", "").strip()
 CORS_ALLOWED_ORIGINS = [o.strip() for o in _origins.split(",") if o.strip()]
+
+# Public base URL — used when generating absolute links in emails
+# (e.g. password reset). Override via env in case the apex domain
+# changes; default points to the prod canonical host.
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "https://synfluencers.com").rstrip("/")
 CORS_ALLOW_CREDENTIALS = False  # JWT is in Authorization header, not cookies
 
 # ── i18n / tz ───────────────────────────────────────────────────

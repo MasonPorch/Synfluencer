@@ -6714,6 +6714,8 @@
                 <p class="form-help">
                   No account yet?
                   <button type="button" class="link-btn" id="jwtAuthRegisterLink">Create one</button>
+                  &nbsp;·&nbsp;
+                  <button type="button" class="link-btn" id="jwtAuthForgotLink">Forgot password?</button>
                 </p>
               </form>
             </div>`;
@@ -6722,6 +6724,7 @@
         const form  = modal.querySelector('#jwtAuthForm');
         const err   = modal.querySelector('#jwtAuthError');
         const reg   = modal.querySelector('#jwtAuthRegisterLink');
+        const forgot = modal.querySelector('#jwtAuthForgotLink');
         let mode = 'login';
         const setMode = (m) => {
           mode = m;
@@ -6732,6 +6735,15 @@
           err.classList.add('hidden');
         };
         reg.onclick = () => setMode(mode === 'login' ? 'register' : 'login');
+
+        // Forgot-password — opens a SEPARATE small modal so this
+        // prompt's submit handler stays simple. Close this prompt
+        // first; resetRequest manages its own UI + closes itself.
+        forgot.onclick = () => {
+          const emailVal = form.querySelector('input[name="email"]').value.trim();
+          close(false);                        // reject this prompt's promise
+          openResetRequestModal(emailVal);     // own UI, own promise
+        };
 
         const close = (settled) => {
           modal.classList.add('hidden');
@@ -6833,6 +6845,203 @@
         setTimeout(() => form.querySelector('input[name="email"]').focus(), 50);
       });
     }
+
+    // ── Password reset: request modal ──────────────────────
+    // User typed their email + clicked "Forgot password?" in the
+    // sign-in prompt. POST /api/auth/password-reset/request, then
+    // show a success state telling them to check their email.
+    function openResetRequestModal(prefillEmail) {
+      let m = document.getElementById('pwResetRequestModal');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'pwResetRequestModal';
+        m.className = 'modal-shell hidden';
+        m.setAttribute('role', 'dialog');
+        m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `
+          <div class="modal-backdrop" data-pwr-close></div>
+          <div class="modal-card">
+            <button class="modal-close" data-pwr-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            <header class="modal-head">
+              <p class="modal-eyebrow">✦ Reset your password ✦</p>
+              <h3 class="modal-title">Send a reset link</h3>
+              <p class="modal-sub">Enter the email tied to your account. We'll email you a link to set a new password.</p>
+            </header>
+            <form id="pwResetRequestForm" class="modal-form" novalidate>
+              <label class="form-row">
+                <span>Email</span>
+                <input type="email" name="email" required autocomplete="email" />
+              </label>
+              <p class="jwt-auth-error hidden" id="pwResetRequestError"></p>
+              <div class="modal-actions">
+                <button type="button" class="modal-cancel" data-pwr-close>Cancel</button>
+                <button type="submit" class="cta-glow modal-submit"><i class="fa-solid fa-paper-plane"></i><span>Send reset link</span></button>
+              </div>
+            </form>
+            <div id="pwResetRequestSuccess" class="pw-reset-success hidden">
+              <i class="fa-solid fa-envelope-circle-check"></i>
+              <p>If an account exists for that email, a reset link is on its way.</p>
+              <p class="form-help">It can take up to a minute. Check your spam folder if it doesn't arrive.</p>
+              <button type="button" class="cta-glow modal-submit" data-pwr-close>Done</button>
+            </div>
+          </div>`;
+        document.body.appendChild(m);
+      }
+      const form    = m.querySelector('#pwResetRequestForm');
+      const errEl   = m.querySelector('#pwResetRequestError');
+      const success = m.querySelector('#pwResetRequestSuccess');
+      // Reset UI to its initial form state every time we open
+      form.classList.remove('hidden');
+      success.classList.add('hidden');
+      errEl.classList.add('hidden');
+      form.reset();
+      if (prefillEmail) form.elements.email.value = prefillEmail;
+
+      const close = () => m.classList.add('hidden');
+      m.querySelectorAll('[data-pwr-close]').forEach((el) => { el.onclick = close; });
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = form.elements.email.value.trim();
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        errEl.classList.add('hidden');
+        try {
+          // We don't need the apiFetch wrapper here because this
+          // endpoint is unauthenticated, but using it keeps error
+          // handling consistent.
+          await apiFetch('/api/auth/password-reset/request', {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+          });
+          // Backend always returns 200 — there's no error path
+          // for "unknown email" by design.
+          form.classList.add('hidden');
+          success.classList.remove('hidden');
+        } catch (ex) {
+          // Network errors, 429 rate-limit, etc.
+          errEl.textContent = (ex && ex.message) || 'Couldn\'t send the reset link';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      m.classList.remove('hidden');
+      setTimeout(() => form.elements.email.focus(), 50);
+    }
+
+    // ── Password reset: confirm modal ──────────────────────
+    // Fires when the page loads with ?reset_token=… in the URL
+    // (the user clicked the link in their email). New-password +
+    // confirm fields → POST /api/auth/password-reset/confirm →
+    // toast + return to the sign-in prompt.
+    function openResetConfirmModal(token) {
+      let m = document.getElementById('pwResetConfirmModal');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'pwResetConfirmModal';
+        m.className = 'modal-shell hidden';
+        m.setAttribute('role', 'dialog');
+        m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `
+          <div class="modal-backdrop" data-pwc-close></div>
+          <div class="modal-card">
+            <button class="modal-close" data-pwc-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            <header class="modal-head">
+              <p class="modal-eyebrow">✦ Reset your password ✦</p>
+              <h3 class="modal-title">Set a new password</h3>
+              <p class="modal-sub">Choose a new password for your Synfluencers account. 8 characters minimum.</p>
+            </header>
+            <form id="pwResetConfirmForm" class="modal-form" novalidate>
+              <label class="form-row">
+                <span>New password</span>
+                <input type="password" name="password" required autocomplete="new-password" minlength="8" />
+              </label>
+              <label class="form-row">
+                <span>Confirm new password</span>
+                <input type="password" name="password2" required autocomplete="new-password" minlength="8" />
+              </label>
+              <p class="jwt-auth-error hidden" id="pwResetConfirmError"></p>
+              <div class="modal-actions">
+                <button type="button" class="modal-cancel" data-pwc-close>Cancel</button>
+                <button type="submit" class="cta-glow modal-submit"><i class="fa-solid fa-key"></i><span>Update password</span></button>
+              </div>
+            </form>
+          </div>`;
+        document.body.appendChild(m);
+      }
+      const form  = m.querySelector('#pwResetConfirmForm');
+      const errEl = m.querySelector('#pwResetConfirmError');
+      form.reset();
+      errEl.classList.add('hidden');
+
+      const close = () => {
+        m.classList.add('hidden');
+        // Strip the ?reset_token=… from the URL so a refresh doesn't
+        // re-open the modal (the token is single-use anyway, but
+        // hygiene).
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('reset_token');
+          window.history.replaceState({}, '', u.toString());
+        } catch (_) {}
+      };
+      m.querySelectorAll('[data-pwc-close]').forEach((el) => { el.onclick = close; });
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const pw1 = form.elements.password.value;
+        const pw2 = form.elements.password2.value;
+        if (pw1 !== pw2) {
+          errEl.textContent = 'Passwords don\'t match.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (pw1.length < 8) {
+          errEl.textContent = 'Use at least 8 characters.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        errEl.classList.add('hidden');
+        try {
+          await apiFetch('/api/auth/password-reset/confirm', {
+            method: 'POST',
+            body: JSON.stringify({ token, password: pw1 }),
+          });
+          close();
+          if (window.showToast) window.showToast('Password updated ✦');
+          // Re-open the sign-in prompt so the user can hop straight
+          // into the marketplace flow they came from. The new
+          // password is now active; login will succeed.
+          setTimeout(() => promptLogin().catch(() => {}), 300);
+        } catch (ex) {
+          errEl.textContent =
+            (ex && ex.message) ||
+            'Reset failed. The link may have expired — request a fresh one.';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      m.classList.remove('hidden');
+      setTimeout(() => form.elements.password.focus(), 50);
+    }
+
+    // Auto-open the confirm modal if the page loaded with
+    // ?reset_token=… in the URL (i.e. the user clicked the email
+    // link). Defer to next tick so the rest of the SPA boot
+    // finishes first.
+    setTimeout(() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const t = params.get('reset_token');
+        if (t) openResetConfirmModal(t);
+      } catch (_) {}
+    }, 0);
 
     return { getJwt, clearJwt, getCachedMe, apiFetch, login, register, ensureLoggedIn };
   })();

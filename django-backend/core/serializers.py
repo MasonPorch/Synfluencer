@@ -27,6 +27,20 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """Body for POST /api/auth/password-reset/request."""
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Body for POST /api/auth/password-reset/confirm."""
+    token = serializers.CharField(min_length=10, max_length=4096)
+    # Mirror RegisterSerializer's password constraints — backend
+    # enforces the same minimum so the reset doesn't downgrade an
+    # account to a weaker password than register would accept.
+    password = serializers.CharField(write_only=True, min_length=8, max_length=200)
+
+
 class UserMinimalSerializer(serializers.ModelSerializer):
     """Compact shape used in auth responses (register + login)."""
     user_id = serializers.IntegerField(source="id", read_only=True)

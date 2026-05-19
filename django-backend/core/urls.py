@@ -19,6 +19,10 @@ urlpatterns = [
     path("auth/logout",   views.logout,          name="logout"),
     path("auth/disable",  views.disable_account, name="disable"),
     path("auth/delete",   views.delete_account,  name="delete_account"),
+    path("auth/password-reset/request", views.password_reset_request,
+         name="password_reset_request"),
+    path("auth/password-reset/confirm", views.password_reset_confirm,
+         name="password_reset_confirm"),
 
     # ── Public endpoint groups (Phase 2a) ───────
     path("region",          pv.region,             name="region"),

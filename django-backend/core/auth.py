@@ -70,19 +70,86 @@ def make_token(user_id: int) -> str:
 
 def decode_token(token: str) -> int:
     """Decode a JWT to its user_id. Raises AuthenticationFailed on
-    any tampering / expiry / malformed payload."""
+    any tampering / expiry / malformed payload. ONLY accepts auth
+    tokens — refuses tokens with any `typ` claim set (those are for
+    other flows like password reset)."""
     if not token or len(token) > 4096:
         raise AuthenticationFailed("Invalid token")
     try:
         payload = pyjwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
+        # Reject typed tokens (password-reset, etc.) to prevent
+        # cross-flow token reuse. Auth tokens have no `typ` claim.
+        if payload.get("typ"):
+            raise AuthenticationFailed("Invalid token")
         uid = int(payload.get("sub", "0"))
     except (pyjwt.PyJWTError, ValueError, TypeError, KeyError):
         raise AuthenticationFailed("Invalid token")
     if uid <= 0:
         raise AuthenticationFailed("Invalid token")
     return uid
+
+
+# ── Password-reset tokens (typed, short-lived) ────────────────
+# Distinct from auth JWTs via the "typ": "pw_reset" claim. 30-min
+# TTL — enough for an email round-trip + the user actually clicking
+# the link, short enough to limit damage if intercepted. We bind
+# the current hashed_pw into the token so changing the password
+# (or any password reset) invalidates every outstanding reset link.
+
+PW_RESET_TYP = "pw_reset"
+PW_RESET_TTL_MINUTES = 30
+
+
+def _pw_reset_fingerprint(hashed_pw: str) -> str:
+    """First 12 chars of the bcrypt hash. Enough entropy that no two
+    users share one + small enough to keep the JWT compact. Embedding
+    it in the token means a successful password change immediately
+    invalidates every still-pending reset link for that user."""
+    return (hashed_pw or "")[:12]
+
+
+def make_password_reset_token(user) -> str:
+    """Returns a signed token the FE attaches to the email link."""
+    exp = datetime.now(timezone.utc) + timedelta(minutes=PW_RESET_TTL_MINUTES)
+    return pyjwt.encode(
+        {
+            "sub": str(user.id),
+            "typ": PW_RESET_TYP,
+            "fp":  _pw_reset_fingerprint(user.hashed_pw),
+            "exp": exp,
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+
+def decode_password_reset_token(token: str):
+    """Returns (user_id, fingerprint) on success. Raises
+    AuthenticationFailed on tampering / expiry / wrong type. Callers
+    must additionally verify the fingerprint still matches the user's
+    current hashed_pw before letting the reset proceed."""
+    if not token or len(token) > 4096:
+        raise AuthenticationFailed("Invalid token")
+    try:
+        payload = pyjwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+        )
+    except pyjwt.PyJWTError:
+        raise AuthenticationFailed("Invalid or expired reset link")
+    if payload.get("typ") != PW_RESET_TYP:
+        # Refuse tokens of the wrong type (e.g. someone tried to use
+        # their auth JWT as a reset token).
+        raise AuthenticationFailed("Invalid reset link")
+    try:
+        uid = int(payload.get("sub", "0"))
+    except (ValueError, TypeError):
+        raise AuthenticationFailed("Invalid reset link")
+    if uid <= 0:
+        raise AuthenticationFailed("Invalid reset link")
+    fp = str(payload.get("fp", ""))
+    return uid, fp
 
 
 # ── DRF authentication class ──────────────────────────────────

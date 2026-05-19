@@ -7850,6 +7850,32 @@ body.theme-light #loader { color: #f5f5f5; }
 .link-btn.jwt-nudge {
   animation: jwt-nudge-pulse 1.8s ease-in-out;
 }
+/* Password-reset request success state — replaces the form after
+   the email-link request lands. Matches the modal's existing dark
+   surface; centred content with a hero check icon. */
+.pw-reset-success {
+  text-align: center;
+  padding: 18px 20px 8px;
+}
+.pw-reset-success.hidden { display: none; }
+.pw-reset-success i {
+  font-size: 44px;
+  color: #ff5cb8;
+  margin-bottom: 14px;
+}
+.pw-reset-success p {
+  color: #f5f5f5;
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.pw-reset-success p.form-help {
+  color: rgba(245, 245, 245, 0.55);
+  font-size: 13px;
+}
+.pw-reset-success .modal-submit {
+  margin-top: 12px;
+  display: inline-flex;
+}
 @keyframes jwt-nudge-pulse {
   0%, 100% { color: #ff5cb8; transform: scale(1); }
   20%      { color: #ff0088; transform: scale(1.1); }
