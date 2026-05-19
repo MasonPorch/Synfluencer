@@ -771,7 +771,10 @@
   // ──────────────────────────────────────────────────────────
   // 1. STICKY TOP NAV + hash-driven SPA router
   // ──────────────────────────────────────────────────────────
-  const VIEWS = ['home', 'services', 'signup', 'feed', 'explore', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
+  // 'services' = landing-page Arsenal anchor; 'marketplace' = full
+  // Fiverr-style browse+create flow. Both are distinct view names so
+  // the hash router can route them to different sections.
+  const VIEWS = ['home', 'services', 'marketplace', 'signup', 'feed', 'explore', 'threads', 'bookings', 'gigs', 'profile', 'messages', 'settings', 'contact'];
 
   (function topnavScroll() {
     const nav = $('#topnav');
