@@ -164,6 +164,11 @@ struct SignInView: View {
                     )
                 }
                 auth.save(token: envelope.accessToken, me: envelope.user)
+                // Ask for push permission in-context (right after the
+                // user just demonstrated intent by signing up / in).
+                // System rule of thumb: in-context prompts convert 3-5x
+                // better than cold-on-launch ones.
+                await PushManager.shared.requestAuthorizationIfNeeded()
             } catch let apiError as APIError {
                 errorMessage = apiError.errorDescription
             } catch {

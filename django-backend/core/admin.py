@@ -228,3 +228,15 @@ class ListingInquiryAdmin(admin.ModelAdmin):
     raw_id_fields = ("listing", "buyer", "seller")
     readonly_fields = ("created_at",)
     ordering = ("-created_at",)
+
+
+# ── Push notification tokens ──────────────────────────────────
+@admin.register(models.DeviceToken)
+class DeviceTokenAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "platform", "apns_env", "app_build",
+                    "is_active", "last_seen_at", "created_at")
+    list_filter  = ("platform", "apns_env", "is_active")
+    search_fields = ("token", "user__username", "user__email")
+    raw_id_fields = ("user",)
+    readonly_fields = ("created_at", "last_seen_at")
+    ordering = ("-last_seen_at",)

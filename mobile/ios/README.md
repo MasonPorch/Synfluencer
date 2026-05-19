@@ -133,6 +133,46 @@ Then in `APIClient.swift` change `baseURL` to:
 The Info.plist NSAppTransportSecurity exception above is what permits
 HTTP for `localhost`. Without it iOS blocks the request.
 
+## Push notifications (APNs)
+
+The iOS side ships today — registration flow, device-token POST,
+foreground banner, tap routing skeleton. **Actual delivery requires
+an APNs auth key from Apple**, which you can't generate until your
+Apple Developer Program enrollment finalizes.
+
+### When your Apple Developer account is live
+
+1. **Create an APNs auth key** in developer.apple.com → Certificates,
+   IDs & Profiles → **Keys** → **+** → tick **Apple Push Notifications
+   service (APNs)** → Continue → name it `Synfluencers APNs Key` →
+   Register → **Download the .p8 file** (you only get one chance —
+   stash it in 1Password / GDrive).
+
+2. **Note the Key ID** Apple shows on that page (looks like `ABC123XYZ`).
+
+3. **Note your Team ID** at developer.apple.com → top-right account
+   menu → looks like `1A2B3C4D5E`.
+
+4. **Set the env vars in Railway** (variables tab of the Django service):
+   ```
+   APNS_AUTH_KEY      = (paste the .p8 file's contents, including BEGIN/END lines)
+   APNS_KEY_ID        = ABC123XYZ
+   APNS_TEAM_ID       = 1A2B3C4D5E
+   APNS_TOPIC         = com.synfluencers.SynfluencersIOS   (your bundle id)
+   ```
+
+5. **Uncomment the httpx call** in `django-backend/core/push.py` (function
+   `_dispatch_apns`). The complete reference implementation is in the
+   comments — swap the `log.warning` block for the un-commented code,
+   add `httpx>=0.27` to `requirements.txt`, deploy.
+
+6. **Test end-to-end:** Sign in on a real device (Simulator doesn't
+   receive APNs), have someone send you an inquiry on a listing, push
+   should land within 5 seconds.
+
+If pushes 410 (device unregistered), the backend auto-deactivates
+the token row. The next sign-in re-registers a fresh token.
+
 ## TestFlight (when ready)
 
 1. Bump build number under target → General → Identity → Build.

@@ -27,7 +27,12 @@ struct ProfileView: View {
                     Divider().overlay(Color.brand.hairline)
 
                     PrimaryButton("Sign out", systemImage: "rectangle.portrait.and.arrow.right") {
-                        auth.clear()
+                        Task {
+                            // Tell the backend to stop pushing to this device
+                            // BEFORE clearing the JWT (the request needs auth).
+                            await PushManager.shared.unregisterOnSignOut()
+                            auth.clear()
+                        }
                     }
                 }
                 .padding(Space.s5)

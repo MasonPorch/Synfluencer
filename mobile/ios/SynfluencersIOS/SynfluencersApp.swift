@@ -7,11 +7,16 @@
 //  @EnvironmentObject — no singletons, no dependency-injection
 //  framework.
 //
+//  AppDelegate adapter bridges UIKit's notification-registration
+//  callbacks (which SwiftUI's App protocol doesn't expose) to
+//  PushManager.
+//
 
 import SwiftUI
 
 @main
 struct SynfluencersApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var auth: AuthStore
     @StateObject private var api: APIClient
 
@@ -22,8 +27,13 @@ struct SynfluencersApp: App {
         // doesn't let one wrapper reference another, so we go
         // through the `_auth = StateObject(wrappedValue:)` form.
         let authStore = AuthStore()
+        let apiClient = APIClient(auth: authStore)
         _auth = StateObject(wrappedValue: authStore)
-        _api  = StateObject(wrappedValue: APIClient(auth: authStore))
+        _api  = StateObject(wrappedValue: apiClient)
+        // PushManager needs the same APIClient to POST device tokens
+        // it receives from Apple. Bind here at app boot so the
+        // AppDelegate-routed token callback has somewhere to land.
+        PushManager.shared.bind(api: apiClient)
     }
 
     var body: some Scene {

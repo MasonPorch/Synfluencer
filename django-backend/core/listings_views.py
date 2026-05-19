@@ -42,6 +42,7 @@ from rest_framework.response import Response
 from . import models as M
 from .formatters import _time_ago
 from .email import send_email
+from .push import send_to_user as push_to_user
 
 
 # ════════════════════════════════════════════════════════════════
@@ -424,6 +425,25 @@ def listing_inquire(request, listing_id):
             )
     except Exception:
         pass  # email failure must never block the inquiry
+
+    # Push notification — same best-effort posture as the email. The
+    # push module is a no-op until APNs / FCM credentials are in env
+    # (see core/push.py), so this is safe to call unconditionally.
+    try:
+        buyer_name = viewer.display_name or viewer.username or "Someone"
+        push_to_user(
+            listing.seller,
+            title=f"New inquiry on \"{listing.title[:50]}\"",
+            body=f"{buyer_name}: {message[:140]}",
+            data={
+                "type":       "inquiry",
+                "listing_id": str(listing.id),
+                "inquiry_id": str(inq.id),
+            },
+            category="LISTING_INQUIRY",
+        )
+    except Exception:
+        pass
 
     return Response(fmt_inquiry(inq, side="buyer"), status=status.HTTP_201_CREATED)
 
