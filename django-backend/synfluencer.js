@@ -7224,10 +7224,107 @@
       }
     });
 
+    // ── Geolocation: two ways to fill lat/lng ─────────────
+    // 1. "Find on map" — geocodes the location_label via OpenStreetMap's
+    //    Nominatim API (free, no key, 1 req/sec rate-limited).
+    // 2. "Use my location" — browser GPS, requires user permission.
+    // Both fill the lat/lng number inputs which are submitted with
+    // the listing. Markers on the marketplace map use those values.
+    const geoLabelBtn  = $('#listingGeoFromLabel');
+    const geoGpsBtn    = $('#listingGeoFromGps');
+    const geoStatus    = $('#listingGeoStatus');
+
+    function _setLatLng(lat, lng) {
+      listingForm.elements.location_lat.value = Number(lat).toFixed(6);
+      listingForm.elements.location_lng.value = Number(lng).toFixed(6);
+    }
+
+    geoLabelBtn?.addEventListener('click', async () => {
+      const label = (listingForm.elements.location_label.value || '').trim();
+      if (!label) {
+        geoStatus.textContent = 'Type a location first (e.g. "Miami, FL").';
+        return;
+      }
+      geoLabelBtn.disabled = true;
+      geoStatus.textContent = 'Finding…';
+      try {
+        // Nominatim usage policy: include an identifying email or
+        // referrer; the browser sends Referer automatically. Keep
+        // requests low-volume. For production scale, swap to a paid
+        // geocoder (Mapbox / Google).
+        const u = new URL('https://nominatim.openstreetmap.org/search');
+        u.searchParams.set('format', 'jsonv2');
+        u.searchParams.set('q', label);
+        u.searchParams.set('limit', '1');
+        u.searchParams.set('addressdetails', '0');
+        const r = await fetch(u, {
+          headers: { 'Accept': 'application/json' },
+        });
+        const arr = await r.json();
+        if (!Array.isArray(arr) || arr.length === 0) {
+          geoStatus.textContent = 'Couldn\'t find that location. Try a more specific label.';
+          return;
+        }
+        const hit = arr[0];
+        _setLatLng(hit.lat, hit.lon);
+        // Optionally upgrade the label to the canonical display name
+        // (e.g. "Miami, FL" → "Miami, Miami-Dade County, Florida, USA").
+        // Skip — keeps the label looking like what the user typed.
+        geoStatus.textContent = `Found ✓ ${hit.display_name.slice(0, 80)}`;
+        setTimeout(() => { if (geoStatus.textContent.startsWith('Found')) geoStatus.textContent = ''; }, 4000);
+      } catch (ex) {
+        geoStatus.textContent = 'Lookup failed. Check your connection.';
+      } finally {
+        geoLabelBtn.disabled = false;
+      }
+    });
+
+    geoGpsBtn?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        geoStatus.textContent = 'GPS not supported in this browser.';
+        return;
+      }
+      geoGpsBtn.disabled = true;
+      geoStatus.textContent = 'Locating you…';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          _setLatLng(pos.coords.latitude, pos.coords.longitude);
+          // Best effort: reverse-geocode so the label auto-fills with
+          // a friendly name. Doesn't block the lat/lng commit on
+          // failure — user can still publish.
+          fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&zoom=10`,
+            { headers: { 'Accept': 'application/json' } }
+          )
+            .then((r) => r.json())
+            .then((d) => {
+              if (!listingForm.elements.location_label.value && d && d.display_name) {
+                // Trim to city-level (split on first comma)
+                const parts = d.display_name.split(',').slice(0, 3).join(',').trim();
+                listingForm.elements.location_label.value = parts;
+              }
+            })
+            .catch(() => {});
+          geoStatus.textContent = 'Got it ✓';
+          setTimeout(() => { if (geoStatus.textContent === 'Got it ✓') geoStatus.textContent = ''; }, 3000);
+          geoGpsBtn.disabled = false;
+        },
+        (err) => {
+          geoStatus.textContent =
+            err.code === err.PERMISSION_DENIED
+              ? 'Permission denied. Allow location access in your browser settings.'
+              : 'Couldn\'t get your location.';
+          geoGpsBtn.disabled = false;
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+      );
+    });
+
     function openListingForm(existing) {
       listingForm.reset();
       uploadStatus.textContent = '';
       uploadPrev.innerHTML = '';
+      if (geoStatus) geoStatus.textContent = '';
       listingForm.elements.id.value = existing ? existing.id : '';
       if (existing) {
         listingForm.elements.title.value          = existing.title || '';

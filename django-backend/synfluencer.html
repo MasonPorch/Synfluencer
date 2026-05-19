@@ -1857,18 +1857,27 @@
               <textarea name="photos" rows="2" maxlength="2000"
                         placeholder="…or paste image URLs, one per line"></textarea>
             </div>
-            <label class="form-row">
-              <span>Location <small>(optional — enables map view)</small></span>
+            <div class="form-row">
+              <span class="form-row-label">Location <small>(optional — enables map view)</small></span>
               <input type="text" name="location_label" maxlength="120"
                      placeholder='e.g. "Miami, FL"' />
-            </label>
+              <div class="market-geo-row">
+                <button type="button" class="market-secondary-link" id="listingGeoFromLabel">
+                  <i class="fa-solid fa-location-arrow"></i><span>Find on map</span>
+                </button>
+                <button type="button" class="market-secondary-link" id="listingGeoFromGps">
+                  <i class="fa-solid fa-location-crosshairs"></i><span>Use my location</span>
+                </button>
+                <span class="market-geo-status" id="listingGeoStatus" aria-live="polite"></span>
+              </div>
+            </div>
             <div class="form-row-group">
               <label class="form-row">
-                <span>Lat <small>(optional)</small></span>
+                <span>Lat <small>(auto-filled)</small></span>
                 <input type="number" name="location_lat" step="any" placeholder="25.7617" />
               </label>
               <label class="form-row">
-                <span>Lng <small>(optional)</small></span>
+                <span>Lng <small>(auto-filled)</small></span>
                 <input type="number" name="location_lng" step="any" placeholder="-80.1918" />
               </label>
             </div>

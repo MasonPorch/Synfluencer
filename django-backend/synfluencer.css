@@ -7875,6 +7875,21 @@ body.theme-light #loader { color: #f5f5f5; }
   gap: 12px;
   margin-bottom: 8px;
 }
+/* Geocoding actions inside the create-listing form. Same visual
+   language as the photo-upload row — pill buttons + status text. */
+.market-geo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.market-geo-status {
+  font-size: 12px;
+  color: rgba(245, 245, 245, 0.6);
+  font-family: 'JetBrains Mono', monospace;
+  flex: 1 1 100%;
+}
 .market-upload-status {
   font-size: 12px;
   color: rgba(245, 245, 245, 0.6);
