@@ -6695,7 +6695,7 @@
               <header class="modal-head">
                 <p class="modal-eyebrow">✦ Sign in to continue ✦</p>
                 <h3 class="modal-title">Synfluencers account</h3>
-                <p class="modal-sub">Use the email and password you signed up with on the site.</p>
+                <p class="modal-sub">Sign in or create an account — same form for both. New accounts are made automatically when you enter a fresh email.</p>
               </header>
               <form id="jwtAuthForm" class="modal-form" novalidate>
                 <label class="form-row">
@@ -6747,14 +6747,58 @@
           const fd = new FormData(form);
           const email = String(fd.get('email') || '').trim();
           const password = String(fd.get('password') || '');
+          // Derive a handle from the email local-part. Used in both
+          // explicit-register and the auto-register fallback below.
+          const handle = (email.split('@')[0] || 'user')
+            .replace(/[^a-z0-9_]/gi, '').toLowerCase().slice(0, 20) || 'user';
+
           try {
             err.classList.add('hidden');
             let me;
             if (mode === 'login') {
-              me = await login(email, password);
+              // ── Smart sign-in ──
+              // Try login first. If the backend says 401 (no account
+              // OR wrong password — indistinguishable by design to
+              // avoid email enumeration), AUTO-FALLBACK to register
+              // with the same credentials.
+              //   - If user is new: register 201, they're in.
+              //   - If user exists but password is wrong: register
+              //     409, surface a clearer "wrong password" error.
+              // Safe because register 409 doesn't mutate any
+              // existing account — no ghost-account risk.
+              try {
+                me = await login(email, password);
+              } catch (loginEx) {
+                if (loginEx && loginEx.status === 401) {
+                  try {
+                    me = await register({
+                      email, password,
+                      username: handle,
+                      display_name: handle,
+                    });
+                  } catch (regEx) {
+                    if (regEx && regEx.status === 409) {
+                      // Email exists on backend — login 401 was a
+                      // wrong-password failure, not a missing account.
+                      const wrongPwErr = new Error(
+                        "An account with that email exists, but the password doesn't match. " +
+                        "Double-check it, or use a different email to create a fresh account."
+                      );
+                      wrongPwErr.status = 401;
+                      throw wrongPwErr;
+                    }
+                    // Other register errors (validation, rate-limit,
+                    // server) re-throw with original status so the
+                    // outer handler can give a relevant message.
+                    throw regEx;
+                  }
+                } else {
+                  throw loginEx;
+                }
+              }
             } else {
-              // Derive a handle from the email local-part for v1.
-              const handle = (email.split('@')[0] || 'user').replace(/[^a-z0-9_]/gi, '').toLowerCase().slice(0, 20) || 'user';
+              // Explicit "Create one" path — used when the user
+              // toggled the prompt to register mode.
               me = await register({
                 email, password,
                 username: handle,
@@ -6764,17 +6808,10 @@
             close(true);
             resolve(me);
           } catch (ex) {
-            // Common case: user's legacy localStorage account never
-            // landed on the backend, or they're on a fresh device.
-            // Give them a clear next action instead of the bare
-            // backend message.
             const status = ex && ex.status;
-            if (mode === 'login' && status === 401) {
-              err.innerHTML =
-                'No account found for that email + password. ' +
-                'New to Synfluencers? <strong>Tap "Create one" below</strong> ' +
-                'to make your account.';
-              // Visually nudge the Create-one button
+            if (status === 401) {
+              err.innerHTML = (ex && ex.message) ||
+                'Wrong email or password.';
               reg.classList.add('jwt-nudge');
               setTimeout(() => reg.classList.remove('jwt-nudge'), 1800);
             } else if (mode === 'register' && status === 409) {
