@@ -1,7 +1,11 @@
 # Synfluencers iOS
 
-Swift / SwiftUI app for iOS 16+. Talks to the same Django backend
+Swift / SwiftUI app for iOS 17+. Talks to the same Django backend
 as the web SPA (see `../API.md`) and ships to the App Store.
+
+By May 2026, iOS 17+ covers >95 % of active devices. The few iOS-17-
+only APIs we use (`symbolEffect`, `UnevenRoundedRectangle` modifiers)
+aren't worth the back-compat workarounds for the remaining sliver.
 
 ## Source layout
 
