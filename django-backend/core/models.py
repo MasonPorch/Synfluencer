@@ -597,3 +597,52 @@ class ListingInquiry(models.Model):
             # Buyer's sent box, less hot but still useful.
             models.Index(fields=["buyer", "-created_at"]),
         ]
+
+
+# ════════════════════════════════════════════════════════════════
+# PUSH NOTIFICATION TOKENS
+#
+# One row per (user, device). When the iOS / Android client signs
+# in it POSTs its APNs / FCM token here; the backend sends a push
+# to every active token a user has when something interesting
+# happens (new inquiry on their listing, etc.).
+#
+# Originally landed in migration 0004, torn down in 0005 when we
+# rolled mobile out of synfluencer-deploy. Now coming back via a
+# fresh migration (0006) since the mobile-monorepo iOS + Android
+# both need to register tokens with this endpoint.
+# ════════════════════════════════════════════════════════════════
+
+class DeviceToken(models.Model):
+    PLATFORM_CHOICES = [
+        ("ios",     "iOS (APNs)"),
+        ("android", "Android (FCM)"),
+        ("web",     "Web Push"),
+    ]
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="device_tokens",
+        db_column="user_id",
+    )
+    token = models.CharField(max_length=255, db_index=True)
+    platform = models.CharField(
+        max_length=10, choices=PLATFORM_CHOICES, default="ios",
+    )
+    # App build identifier — free-text so future platform-version
+    # tagging fits without a migration. Clients send their
+    # CFBundleShortVersionString / BuildConfig.VERSION_NAME here.
+    app_build = models.CharField(max_length=64, default="", blank=True)
+    # "sandbox" or "production" — driven by the iOS client. Determines
+    # which APNs endpoint we deliver to. Default sandbox so unflagged
+    # tokens never accidentally hit prod APNs servers.
+    apns_env = models.CharField(max_length=20, default="sandbox", blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "syn_device_tokens"
+        ordering = ["-last_seen_at"]
+        indexes = [
+            models.Index(fields=["user", "is_active"]),
+        ]

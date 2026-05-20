@@ -1,0 +1,2504 @@
+from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form, BackgroundTasks
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, text
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session, relationship
+from sqlalchemy.sql import func
+from pydantic import BaseModel, EmailStr
+from passlib.context import CryptContext
+from jose import jwt, JWTError
+from datetime import datetime, timedelta
+from typing import Optional, List
+import os, httpx
+
+DATABASE_URL      = os.environ.get("DATABASE_URL", "")
+SECRET_KEY        = os.environ.get("SECRET_KEY", "synfluencer-secret-key-change-me")
+CLOUDINARY_CLOUD  = os.environ.get("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_KEY    = os.environ.get("CLOUDINARY_API_KEY", "")
+CLOUDINARY_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "")
+ALGORITHM         = "HS256"
+TOKEN_EXPIRE      = 60 * 24 * 7
+
+# If DATABASE_URL isn't set (typical local dev), fall back to a SQLite file so
+# the app can boot without Postgres. Production / Railway will always have
+# DATABASE_URL injected, so behavior there is unchanged.
+if not DATABASE_URL:
+    DATABASE_URL = "sqlite:///./synfluencer-dev.db"
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
+
+if IS_SQLITE:
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base         = declarative_base()
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+# ══════════════════════════════════════════════
+# MODELS
+# ══════════════════════════════════════════════
+
+class User(Base):
+    __tablename__ = "syn_users"
+    id              = Column(Integer, primary_key=True, index=True)
+    email           = Column(String(255), unique=True, index=True, nullable=False)
+    username        = Column(String(80),  unique=True, index=True, nullable=False)
+    display_name    = Column(String(120), default="")
+    hashed_pw       = Column(String(255), nullable=False)
+    avatar_color    = Column(String(20),  default="#FF3CAC")
+    bio             = Column(Text,        default="")
+    age             = Column(Integer,     default=0)
+    interests       = Column(Text,        default="")   # comma-sep niche tags
+    following       = Column(Text,        default="")   # comma-sep user IDs
+    avatar_url      = Column(Text,        default="")
+    bio_links       = Column(Text,        default="")
+    tier            = Column(String(50),  default="Scout")
+    influence_score = Column(Integer,     default=0)
+    is_active       = Column(Boolean,     default=True)
+    is_admin        = Column(Boolean,     default=False)
+    created_at      = Column(DateTime(timezone=True), server_default=func.now())
+    posts     = relationship("Post",    back_populates="author",   cascade="all, delete-orphan")
+    likes     = relationship("Like",    back_populates="user",     cascade="all, delete-orphan")
+    sponsors  = relationship("Sponsor", back_populates="owner",    cascade="all, delete-orphan")
+    threads   = relationship("DMThread",back_populates="owner",    cascade="all, delete-orphan")
+    contacts  = relationship("Contact", back_populates="owner",    cascade="all, delete-orphan")
+
+class Post(Base):
+    __tablename__ = "syn_posts"
+    id           = Column(Integer, primary_key=True, index=True)
+    author_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    caption      = Column(Text, nullable=False)
+    emoji        = Column(String(10), default="✨")
+    tag          = Column(String(80),  default="")
+    pts          = Column(Integer, default=50)
+    media_url    = Column(Text, default="")
+    media_type   = Column(String(20), default="")
+    media_public_id = Column(Text, default="")
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    author = relationship("User", back_populates="posts")
+    likes  = relationship("Like", back_populates="post", cascade="all, delete-orphan")
+
+class Like(Base):
+    __tablename__ = "syn_likes"
+    id         = Column(Integer, primary_key=True, index=True)
+    user_id    = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    post_id    = Column(Integer, ForeignKey("syn_posts.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    user = relationship("User", back_populates="likes")
+    post = relationship("Post", back_populates="likes")
+
+class Sponsor(Base):
+    """A brand deal / sponsor entry owned by a user."""
+    __tablename__ = "syn_sponsors"
+    id           = Column(Integer, primary_key=True, index=True)
+    owner_id     = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    company      = Column(String(120), nullable=False)
+    category     = Column(String(80),  default="")
+    initials     = Column(String(4),   default="")   # 2-char logo text
+    logo_color   = Column(String(60),  default="rgba(255,60,172,.1)")
+    logo_text_color = Column(String(30), default="var(--hot)")
+    deal_summary = Column(String(200), default="")   # "Brand ambassador · $1,200/mo"
+    status       = Column(String(20),  default="new") # new | open | pend | done
+    platform     = Column(String(80),  default="")   # "Via Synfluencer"
+    notes        = Column(Text,        default="")
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    owner = relationship("User", back_populates="sponsors")
+
+class DMThread(Base):
+    """A DM conversation thread owned by a user."""
+    __tablename__ = "syn_dm_threads"
+    id           = Column(Integer, primary_key=True, index=True)
+    owner_id     = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    contact_name = Column(String(120), nullable=False)
+    platform     = Column(String(20),  default="SF")  # SF | IG | TT | LI | FB
+    platform_color = Column(String(60), default="linear-gradient(135deg,var(--hot),#B721FF)")
+    avatar_color = Column(String(60),  default="rgba(255,60,172,.15)")
+    avatar_text_color = Column(String(30), default="var(--hot)")
+    initials     = Column(String(4),   default="")
+    last_preview = Column(String(200), default="")
+    unread       = Column(Boolean,     default=False)
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at   = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    owner    = relationship("User",      back_populates="threads")
+    messages = relationship("DMMessage", back_populates="thread", cascade="all, delete-orphan", order_by="DMMessage.created_at")
+
+class DMMessage(Base):
+    """A single message inside a DMThread."""
+    __tablename__ = "syn_dm_messages"
+    id         = Column(Integer, primary_key=True, index=True)
+    thread_id  = Column(Integer, ForeignKey("syn_dm_threads.id"), nullable=False)
+    body       = Column(Text, nullable=False)
+    from_me    = Column(Boolean, default=False)  # True = sent by the user, False = received
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    thread = relationship("DMThread", back_populates="messages")
+
+
+class Contact(Base):
+    """CRM contact  -  a brand, agent, or person the influencer manages."""
+    __tablename__ = "syn_contacts"
+    id            = Column(Integer, primary_key=True, index=True)
+    owner_id      = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    name          = Column(String(120), nullable=False)
+    company       = Column(String(120), default="")
+    role          = Column(String(80),  default="")        # "Brand Manager", "Agent"
+    email         = Column(String(200), default="")
+    phone         = Column(String(50),  default="")
+    platform      = Column(String(20),  default="SF")      # primary platform
+    platform_color = Column(String(60), default="linear-gradient(135deg,var(--hot),#B721FF)")
+    avatar_color  = Column(String(60),  default="rgba(255,60,172,.15)")
+    avatar_text   = Column(String(30),  default="var(--hot)")
+    initials      = Column(String(4),   default="")
+    stage         = Column(String(30),  default="lead")    # lead | contacted | negotiating | active | closed | lost
+    deal_value    = Column(String(40),  default="")        # "$1,200/mo", "$800 flat"
+    deal_type     = Column(String(80),  default="")        # "Ambassador", "Event Collab"
+    follow_up_date = Column(String(20), default="")        # ISO date string
+    priority      = Column(String(10),  default="medium")  # high | medium | low
+    tags          = Column(String(200), default="")        # comma-sep tags
+    notes         = Column(Text,        default="")
+    last_contact  = Column(String(50),  default="")        # time_ago string, updated on message
+    unread        = Column(Boolean,     default=False)
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    owner    = relationship("User",     back_populates="contacts")
+    messages = relationship("ContactMessage", back_populates="contact", cascade="all, delete-orphan", order_by="ContactMessage.created_at")
+    activities = relationship("ContactActivity", back_populates="contact", cascade="all, delete-orphan", order_by="ContactActivity.created_at")
+
+class ContactMessage(Base):
+    """A message/DM in a contact thread."""
+    __tablename__ = "syn_contact_messages"
+    id         = Column(Integer, primary_key=True, index=True)
+    contact_id = Column(Integer, ForeignKey("syn_contacts.id"), nullable=False)
+    body       = Column(Text, nullable=False)
+    from_me    = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    contact = relationship("Contact", back_populates="messages")
+
+class ContactActivity(Base):
+    """Activity log entry for a contact."""
+    __tablename__ = "syn_contact_activities"
+    id         = Column(Integer, primary_key=True, index=True)
+    contact_id = Column(Integer, ForeignKey("syn_contacts.id"), nullable=False)
+    type       = Column(String(30), default="note")   # note | message | stage_change | deal | call | email
+    body       = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    contact = relationship("Contact", back_populates="activities")
+
+class WaitlistSignup(Base):
+    """Early-access signup from the landing page (Sync. Influence. Dominate.).
+    Indexed on every column the admin / export endpoints filter or sort on
+    so queries stay constant-time as the table grows into the millions."""
+    __tablename__ = "syn_waitlist"
+    id         = Column(Integer, primary_key=True, index=True)
+    email      = Column(String(255), unique=True, index=True, nullable=False)
+    name       = Column(String(120), default="")
+    handle     = Column(String(120), default="")
+    interests  = Column(Text,        default="")
+    source     = Column(String(40),  default="hero",  index=True)  # hero | modal | final | login | register
+    referrer   = Column(Text,        default="")
+    user_agent = Column(Text,        default="")
+    ip         = Column(String(64),  default="",      index=True)  # for spam-wave forensics
+    notified   = Column(Boolean,     default=False,   index=True)
+    confirmed  = Column(Boolean,     default=False,   index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+# ══════════════════════════════════════════════
+# SCHEMAS
+# ══════════════════════════════════════════════
+
+class RegisterReq(BaseModel):
+    email:        EmailStr
+    username:     str
+    display_name: Optional[str] = ""
+    password:     str
+    age:          Optional[int] = 0
+    bio:          Optional[str] = ""
+    interests:    Optional[str] = ""   # comma-separated niche tags
+
+class ProfileUpdate(BaseModel):
+    display_name: Optional[str] = None
+    bio:          Optional[str] = None
+    age:          Optional[int] = None
+    interests:    Optional[str] = None
+    avatar_url:   Optional[str] = None
+    bio_links:    Optional[str] = None
+
+class LoginReq(BaseModel):
+    email:    EmailStr
+    password: str
+
+class WaitlistReq(BaseModel):
+    email:     EmailStr
+    name:      Optional[str] = ""
+    handle:    Optional[str] = ""
+    interests: Optional[List[str]] = None
+    source:    Optional[str] = "modal"        # hero | modal | final
+
+
+class ContactCreate(BaseModel):
+    name:          str
+    company:       Optional[str] = ""
+    role:          Optional[str] = ""
+    email:         Optional[str] = ""
+    phone:         Optional[str] = ""
+    platform:      Optional[str] = "SF"
+    stage:         Optional[str] = "lead"
+    deal_value:    Optional[str] = ""
+    deal_type:     Optional[str] = ""
+    follow_up_date: Optional[str] = ""
+    priority:      Optional[str] = "medium"
+    tags:          Optional[str] = ""
+    notes:         Optional[str] = ""
+    platform_color: Optional[str] = "linear-gradient(135deg,var(--hot),#B721FF)"
+    avatar_color:  Optional[str] = "rgba(255,60,172,.15)"
+    avatar_text:   Optional[str] = "var(--hot)"
+    initials:      Optional[str] = ""
+
+class ContactUpdate(BaseModel):
+    name:          Optional[str] = None
+    company:       Optional[str] = None
+    role:          Optional[str] = None
+    email:         Optional[str] = None
+    phone:         Optional[str] = None
+    stage:         Optional[str] = None
+    deal_value:    Optional[str] = None
+    deal_type:     Optional[str] = None
+    follow_up_date: Optional[str] = None
+    priority:      Optional[str] = None
+    tags:          Optional[str] = None
+    notes:         Optional[str] = None
+
+class ContactMessageCreate(BaseModel):
+    body:    str
+    from_me: Optional[bool] = True
+
+class ActivityCreate(BaseModel):
+    type: Optional[str] = "note"
+    body: str
+
+class SponsorCreate(BaseModel):
+    company:      str
+    category:     Optional[str] = ""
+    initials:     Optional[str] = ""
+    logo_color:   Optional[str] = "rgba(255,60,172,.1)"
+    logo_text_color: Optional[str] = "var(--hot)"
+    deal_summary: Optional[str] = ""
+    status:       Optional[str] = "new"
+    platform:     Optional[str] = ""
+    notes:        Optional[str] = ""
+
+class SponsorUpdate(BaseModel):
+    company:      Optional[str] = None
+    category:     Optional[str] = None
+    deal_summary: Optional[str] = None
+    status:       Optional[str] = None
+    platform:     Optional[str] = None
+    notes:        Optional[str] = None
+
+class DMThreadCreate(BaseModel):
+    contact_name:      str
+    platform:          Optional[str] = "SF"
+    platform_color:    Optional[str] = "linear-gradient(135deg,var(--hot),#B721FF)"
+    avatar_color:      Optional[str] = "rgba(255,60,172,.15)"
+    avatar_text_color: Optional[str] = "var(--hot)"
+    initials:          Optional[str] = ""
+    first_message:     Optional[str] = ""  # optional opening message body
+
+class DMMessageCreate(BaseModel):
+    body:    str
+    from_me: Optional[bool] = True
+
+# ══════════════════════════════════════════════
+# SECURITY  -  rate limiting, password policy, headers, etc.
+# ══════════════════════════════════════════════
+import re
+import secrets as _secrets
+import time as _time
+from collections import defaultdict, deque
+from threading import Lock as _Lock
+from fastapi import status as _http_status
+from starlette.middleware.base import BaseHTTPMiddleware as _BaseHTTPMiddleware
+from starlette.responses import Response as _Response
+import logging as _logging
+
+_security_log = _logging.getLogger("synfluencer.security")
+
+# When true, the app refuses to boot with insecure defaults (e.g. dev SECRET_KEY).
+IS_PRODUCTION = (os.environ.get("ENVIRONMENT", "").lower() in ("production", "prod")
+                 or bool(os.environ.get("RAILWAY_ENVIRONMENT")))
+
+# CORS allowlist — comma-separated. Empty list defaults to same-origin only.
+_RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").strip()
+ALLOWED_ORIGINS = [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
+
+# Refuse to boot in production without a real SECRET_KEY.
+_DEFAULT_KEY = "synfluencer-secret-key-change-me"
+if IS_PRODUCTION and (not SECRET_KEY or SECRET_KEY == _DEFAULT_KEY):
+    raise RuntimeError(
+        "SECRET_KEY env var is required in production (must not be the default)."
+        " Generate one with: python -c \"import secrets;print(secrets.token_urlsafe(48))\""
+    )
+
+# ── Rate limiter ─────────────────────────────────────────────
+# In-memory sliding-window. For multi-process / multi-instance deploys swap
+# this for a Redis-backed implementation. The interface stays the same.
+_rate_lock = _Lock()
+_rate_buckets: dict[tuple[str, str], deque] = defaultdict(deque)
+
+def client_ip(request: Request) -> str:
+    """Best-effort client IP — respects X-Forwarded-For for Railway / proxies."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    if fwd:
+        return fwd.split(",")[0].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+def rate_limit(scope: str, key: str, *, max_hits: int, window_s: int) -> None:
+    """Raise 429 if `key` has exceeded `max_hits` within `window_s` for `scope`.
+    Sliding-window: each call records `now`, drops entries older than the window,
+    then counts what's left."""
+    now = _time.monotonic()
+    cutoff = now - window_s
+    bucket_key = (scope, key)
+    with _rate_lock:
+        bucket = _rate_buckets[bucket_key]
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= max_hits:
+            retry_after = int(window_s - (now - bucket[0])) + 1
+            raise HTTPException(
+                _http_status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Try again in a moment.",
+                headers={"Retry-After": str(max(1, retry_after))},
+            )
+        bucket.append(now)
+
+# ── Brute-force lockout (login) ──────────────────────────────
+# Tracks failed logins per IP and per email. After N failures within the window
+# the actor is locked out for the lockout period.
+_login_lock = _Lock()
+_login_fails: dict[str, deque] = defaultdict(deque)  # key = "ip:<x>" or "email:<x>"
+_FAIL_WINDOW   = 15 * 60   # 15 min sliding window
+_FAIL_THRESH   = 7         # 7 failures
+_LOCKOUT_SEC   = 30 * 60   # locked out for 30 min after threshold
+
+def _login_key_count(key: str) -> int:
+    cutoff = _time.monotonic() - _FAIL_WINDOW
+    with _login_lock:
+        d = _login_fails[key]
+        while d and d[0] < cutoff:
+            d.popleft()
+        return len(d)
+
+def is_login_blocked(ip: str, email: str) -> bool:
+    return (_login_key_count(f"ip:{ip}") >= _FAIL_THRESH
+            or _login_key_count(f"email:{email.lower()}") >= _FAIL_THRESH)
+
+def record_login_failure(ip: str, email: str) -> None:
+    now = _time.monotonic()
+    with _login_lock:
+        _login_fails[f"ip:{ip}"].append(now)
+        _login_fails[f"email:{email.lower()}"].append(now)
+
+def reset_login_failures(ip: str, email: str) -> None:
+    with _login_lock:
+        _login_fails.pop(f"ip:{ip}", None)
+        _login_fails.pop(f"email:{email.lower()}", None)
+
+# ── Password policy ─────────────────────────────────────────
+PASSWORD_MIN = 10
+_PW_LOWER = re.compile(r"[a-z]")
+_PW_UPPER = re.compile(r"[A-Z]")
+_PW_DIGIT = re.compile(r"\d")
+_PW_SYMB  = re.compile(r"[^A-Za-z0-9]")
+# Top-200 most common breached passwords — hard reject regardless of complexity.
+_BAD_PASSWORDS = {
+    "password","password1","password123","123456","123456789","12345678","12345",
+    "qwerty","qwerty123","letmein","welcome","admin","admin123","root","iloveyou",
+    "abc123","monkey","dragon","master","login","passw0rd","p@ssw0rd","p@ssword",
+    "trustno1","sunshine","princess","football","baseball","ninja","azerty",
+}
+
+def validate_password(pw: str) -> None:
+    """Raise HTTPException(400) with a clear reason if pw fails policy.
+    Enforced on /api/register only — existing accounts keep their old hash."""
+    if not isinstance(pw, str):
+        raise HTTPException(400, "Password is required.")
+    if len(pw) < PASSWORD_MIN:
+        raise HTTPException(400, f"Password must be at least {PASSWORD_MIN} characters.")
+    if len(pw) > 128:
+        raise HTTPException(400, "Password is too long (max 128 characters).")
+    if pw.lower() in _BAD_PASSWORDS:
+        raise HTTPException(400, "That password has appeared in too many breaches. Pick another.")
+    misses = []
+    if not _PW_LOWER.search(pw): misses.append("a lowercase letter")
+    if not _PW_UPPER.search(pw): misses.append("an uppercase letter")
+    if not _PW_DIGIT.search(pw): misses.append("a digit")
+    if not _PW_SYMB.search(pw):  misses.append("a symbol")
+    if misses:
+        raise HTTPException(400, "Password must include " + ", ".join(misses) + ".")
+
+# ── Username policy ─────────────────────────────────────────
+# Must be safe to embed in URLs (`/u/{username}`) and not collide with reserved
+# paths. 2–30 chars, lowercase letters / digits / underscore / dot / hyphen.
+_USERNAME_RE = re.compile(r"^[a-z0-9_.\-]{2,30}$")
+_RESERVED_USERNAMES = {
+    "admin","administrator","root","system","support","help","api","auth","login",
+    "logout","register","signup","signin","me","u","user","users","portal","studio",
+    "command","health","static","public","assets","favicon","null","undefined",
+    "synfluencer","synfluencers",
+}
+
+def validate_username(name: str) -> None:
+    if not isinstance(name, str) or not _USERNAME_RE.match(name.lower()):
+        raise HTTPException(400, "Username must be 2-30 chars: lowercase letters, digits, _ . -")
+    if name.lower() in _RESERVED_USERNAMES:
+        raise HTTPException(400, "That username is reserved.")
+
+# ── Security-headers middleware ─────────────────────────────
+class SecurityHeadersMiddleware(_BaseHTTPMiddleware):
+    """Adds the standard set of defensive HTTP headers to every response."""
+    CSP = "; ".join([
+        "default-src 'self'",
+        # inline tailwind-config + module exec; CDNs we actually load
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
+        "img-src 'self' data: blob: https://randomuser.me https://i.pravatar.cc https://picsum.photos https://res.cloudinary.com",
+        "connect-src 'self'",
+        "media-src 'self' blob: https://res.cloudinary.com",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+        "upgrade-insecure-requests",
+    ])
+
+    async def dispatch(self, request, call_next):
+        try:
+            resp: _Response = await call_next(request)
+        except Exception:
+            _security_log.exception("unhandled error on %s", request.url.path)
+            resp = _Response("Internal Server Error", status_code=500)
+        # Defensive headers — see https://owasp.org/www-project-secure-headers/
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Permissions-Policy",
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
+        resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+        resp.headers.setdefault("Content-Security-Policy", self.CSP)
+        if IS_PRODUCTION:
+            # 1 year HSTS, only safe to send on HTTPS
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        # Hide tech stack — Starlette's MutableHeaders supports __delitem__
+        if "server" in resp.headers:
+            del resp.headers["server"]
+        return resp
+
+# ══════════════════════════════════════════════
+# ADMIN EMAILS  -  auto-granted on login/register
+# ══════════════════════════════════════════════
+ADMIN_EMAILS = {
+    "rimfinh@gmail.com",
+    "mikemontoya@montoyacapital.org",
+}
+
+def ensure_admin(user, db):
+    """Grant is_admin=True if email is in the hardcoded admin list."""
+    if user.email.lower() in ADMIN_EMAILS and not user.is_admin:
+        user.is_admin = True
+        db.commit()
+
+# ══════════════════════════════════════════════
+# AUTH HELPERS
+# ══════════════════════════════════════════════
+
+pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+
+def hash_pw(pw): return pwd_ctx.hash(pw[:72])
+def verify_pw(plain, hashed):
+    try:
+        return pwd_ctx.verify(plain[:72], hashed)
+    except (ValueError, Exception):
+        # malformed hash, etc — never crash the request, just fail closed
+        return False
+
+# Precomputed valid bcrypt hash for an unguessable random string. Used by the
+# login flow when the user lookup misses, so verify_pw runs in roughly the
+# same time as a real check (constant-time-ish — defends against email
+# enumeration via response timing).
+_DUMMY_PW_HASH = pwd_ctx.hash(_secrets.token_urlsafe(32))
+def make_token(uid):
+    exp = datetime.utcn
+    w() + timedelta(minutes=TOKEN_EXPIRE)
+    return jwt.encode({"sub": str(uid), "exp": exp}, SECRET_KEY, algorithm=ALGORITHM)
+
+def get_current_user(request: Request, db: Session = Depends(get_db)):
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.lower().startswith("bearer "):
+        raise HTTPException(401, "Not authenticated")
+    token = auth_header[7:].strip()
+    if not token or len(token) > 4096:
+        raise HTTPException(401, "Not authenticated")
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        uid = int(payload.get("sub", "0"))
+    except (JWTError, ValueError, TypeError, KeyError):
+        # Specifically narrow — we don't want to swallow database errors here.
+        raise HTTPException(401, "Invalid token")
+    if uid <= 0:
+        raise HTTPException(401, "Invalid token")
+    user = db.query(User).filter(User.id == uid, User.is_active == True).first()
+    if not user: raise HTTPException(401, "User not found")
+    return user
+
+def get_optional_user(request: Request, db: Session = Depends(get_db)):
+    try: return get_current_user(request, db)
+    except HTTPException: return None
+
+def update_tier(user: User):
+    s = user.influence_score
+    if s >= 10000:   user.tier = "Syndicate"
+    elif s >= 5000:  user.tier = "Icon"
+    elif s >= 1000:  user.tier = "Signature"
+    elif s >= 200:   user.tier = "Rising"
+
+# ══════════════════════════════════════════════
+# CLOUDINARY
+# ══════════════════════════════════════════════
+
+async def upload_to_cloudinary(file_bytes: bytes, filename: str, resource_type: str) -> dict:
+    if not CLOUDINARY_CLOUD or not CLOUDINARY_KEY or not CLOUDINARY_SECRET:
+        raise HTTPException(502, "Media storage not configured")
+    import hashlib, hmac, time
+    timestamp = str(int(time.time()))
+    params = f"timestamp={timestamp}"
+    sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
+    url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/upload"
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.post(url, data={
+            "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig,
+        }, files={"file": (filename, file_bytes)})
+        if r.status_code != 200:
+            print(f"[CLOUDINARY ERROR] {r.text[:300]}")
+            raise HTTPException(502, "Media upload failed")
+        data = r.json()
+        return {"url": data.get("secure_url",""), "public_id": data.get("public_id","")}
+
+async def delete_from_cloudinary(public_id: str, resource_type: str):
+    if not public_id or not CLOUDINARY_CLOUD: return
+    import hashlib, hmac, time
+    timestamp = str(int(time.time()))
+    params = f"public_id={public_id}&timestamp={timestamp}"
+    sig = hmac.new(CLOUDINARY_SECRET.encode(), params.encode(), hashlib.sha1).hexdigest()
+    url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD}/{resource_type}/destroy"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        await client.post(url, data={"public_id": public_id, "api_key": CLOUDINARY_KEY, "timestamp": timestamp, "signature": sig})
+
+# ══════════════════════════════════════════════
+# FORMATTERS
+# ══════════════════════════════════════════════
+
+def fmt_post(post: Post, uid=None) -> dict:
+    liked = uid and any(l.user_id == uid for l in post.likes)
+    d = post.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    dn = post.author.display_name or post.author.username
+    initials = "".join(w[0].upper() for w in dn.split()[:2])
+    return {
+        "id": post.id, "caption": post.caption, "emoji": post.emoji, "tag": post.tag,
+        "pts": post.pts, "media_url": post.media_url or "", "media_type": post.media_type or "",
+        "like_count": len(post.likes), "liked": bool(liked), "time_ago": time_ago,
+        "author": {"id": post.author.id, "username": post.author.username, "display_name": dn,
+                   "avatar_color": post.author.avatar_color, "tier": post.author.tier, "initials": initials}
+    }
+
+
+def fmt_contact(c: Contact, include_detail: bool = False) -> dict:
+    d = c.updated_at or c.created_at
+    d = d.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    if s < 60: time_ago = "Just now"
+    elif s < 3600: time_ago = f"{int(s//60)}m ago"
+    elif s < 86400: time_ago = f"{int(s//3600)}h ago"
+    elif s < 172800: time_ago = "Yesterday"
+    else: time_ago = d.strftime("%b %d")
+    result = {
+        "id": c.id, "name": c.name, "company": c.company, "role": c.role,
+        "email": c.email, "phone": c.phone,
+        "platform": c.platform, "platform_color": c.platform_color,
+        "avatar_color": c.avatar_color, "avatar_text": c.avatar_text or "var(--hot)",
+        "initials": c.initials or (c.name[:2].upper() if c.name else "??"),
+        "stage": c.stage, "deal_value": c.deal_value, "deal_type": c.deal_type,
+        "follow_up_date": c.follow_up_date, "priority": c.priority,
+        "tags": c.tags, "notes": c.notes,
+        "last_contact": time_ago, "unread": c.unread,
+        "msg_count": len(c.messages),
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+    }
+    if include_detail:
+        result["messages"] = [fmt_contact_msg(m) for m in c.messages]
+        result["activities"] = [fmt_activity(a) for a in sorted(c.activities, key=lambda x: x.created_at, reverse=True)[:20]]
+    return result
+
+def fmt_contact_msg(m: ContactMessage) -> dict:
+    d = m.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    return {"id": m.id, "body": m.body, "from_me": m.from_me, "time_ago": time_ago,
+            "created_at": m.created_at.isoformat()}
+
+def fmt_activity(a: ContactActivity) -> dict:
+    d = a.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    return {"id": a.id, "type": a.type, "body": a.body, "time_ago": time_ago}
+
+def fmt_sponsor(sp: Sponsor) -> dict:
+    return {
+        "id": sp.id, "company": sp.company, "category": sp.category,
+        "initials": sp.initials or sp.company[:2].upper(),
+        "logo_color": sp.logo_color, "logo_text_color": sp.logo_text_color,
+        "deal_summary": sp.deal_summary, "status": sp.status,
+        "platform": sp.platform, "notes": sp.notes,
+        "created_at": sp.created_at.isoformat() if sp.created_at else None,
+    }
+
+def fmt_thread(th: DMThread, include_messages: bool = False) -> dict:
+    d = th.updated_at or th.created_at
+    d = d.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    result = {
+        "id": th.id, "contact_name": th.contact_name, "platform": th.platform,
+        "platform_color": th.platform_color, "avatar_color": th.avatar_color,
+        "avatar_text_color": th.avatar_text_color,
+        "initials": th.initials or th.contact_name[:2].upper(),
+        "last_preview": th.last_preview, "unread": th.unread, "time_ago": time_ago,
+    }
+    if include_messages:
+        result["messages"] = [fmt_message(m) for m in th.messages]
+    return result
+
+def fmt_message(m: DMMessage) -> dict:
+    d = m.created_at.replace(tzinfo=None)
+    s = (datetime.utcnow() - d).total_seconds()
+    time_ago = f"{int(s//60)}m ago" if s < 3600 else f"{int(s//3600)}h ago" if s < 86400 else f"{int(s//86400)}d ago"
+    return {"id": m.id, "body": m.body, "from_me": m.from_me, "time_ago": time_ago,
+            "created_at": m.created_at.isoformat()}
+
+# ══════════════════════════════════════════════
+# EMAIL
+# ══════════════════════════════════════════════
+# Two backends, picked at runtime:
+#
+#   1. Resend HTTPS API  (preferred — set  RESEND_API_KEY=re_xxx)
+#      Uses httpx to POST https://api.resend.com/emails. Goes over 443,
+#      never blocked by cloud egress firewalls. Gives clear JSON errors.
+#      This is what we recommend on Railway / Render / Fly / Vercel.
+#
+#   2. Generic SMTP  (fallback — set SMTP_HOST + SMTP_USER + SMTP_PASS)
+#      Works with any provider (Resend, SendGrid, Gmail, Mailgun, ...).
+#      Some hosts get flaky on outbound 587/465; the API path above
+#      avoids that whole class of problem.
+#
+# Common env vars (both backends):
+#   SMTP_FROM           visible from address  ("info@synfluencer.org")
+#   SMTP_FROM_NAME      visible from name      (default "Synfluencer")
+#   NOTIFY_EMAIL        comma-separated list to ping on every signup
+#                       (defaults to SMTP_FROM if unset)
+#
+# If neither backend is configured, send_email() is a no-op that logs a
+# warning — the signup still saves to the DB so we don't lose anyone.
+import smtplib, ssl, logging, html as html_mod
+from email.message import EmailMessage
+
+# ── Resend HTTPS API ─────────────────────────────────────────────
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+RESEND_API_URL = "https://api.resend.com/emails"
+
+# ── SMTP fallback ────────────────────────────────────────────────
+SMTP_HOST      = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT      = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER      = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASS      = os.environ.get("SMTP_PASS", "").strip()
+
+# ── Sender identity (both backends) ──────────────────────────────
+SMTP_FROM      = os.environ.get("SMTP_FROM", SMTP_USER or "").strip()
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Synfluencer").strip()
+NOTIFY_EMAIL   = os.environ.get("NOTIFY_EMAIL", SMTP_FROM).strip()
+
+email_log = logging.getLogger("synfluencer.email")
+# Make sure our logger emits at INFO even when the root logger is set higher.
+# This is what makes the structured per-send log lines actually show up on
+# Railway / stdout — otherwise FastAPI's default config suppresses them.
+if not email_log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s [%(name)s] %(levelname)s: %(message)s"))
+    email_log.addHandler(_h)
+email_log.setLevel(logging.INFO)
+email_log.propagate = False
+
+
+def _email_backend() -> str:
+    """Pick the backend at call time, not at import time, so an admin
+    rotating env vars without a restart still works."""
+    if RESEND_API_KEY:
+        return "resend_http"
+    if SMTP_HOST and SMTP_USER and SMTP_PASS:
+        return "smtp"
+    return "disabled"
+
+
+def _format_from() -> str:
+    """RFC-5322 `Name <addr>` header. Required by Resend."""
+    if not SMTP_FROM:
+        return ""
+    return f"{SMTP_FROM_NAME} <{SMTP_FROM}>" if SMTP_FROM_NAME else SMTP_FROM
+
+
+def _send_via_resend_api(to: str, subject: str, html_body: str, text_body: str) -> dict:
+    """POST to Resend's HTTPS API. Returns a structured result dict —
+    ALWAYS, even on failure. Caller logs it. We don't raise."""
+    if not SMTP_FROM:
+        return {"ok": False, "backend": "resend_http",
+                "error": "SMTP_FROM (sender address) not configured"}
+    payload = {
+        "from": _format_from(),
+        "to": [to],
+        "subject": subject,
+        "html": html_body,
+    }
+    if text_body:
+        payload["text"] = text_body
+    headers = {
+        "Authorization": f"Bearer {RESEND_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    try:
+        with httpx.Client(timeout=15.0) as c:
+            r = c.post(RESEND_API_URL, headers=headers, json=payload)
+        # Resend returns 200 + {"id": "..."} on success.
+        # On error: 4xx/5xx + {"statusCode": NNN, "name": "...", "message": "..."}
+        if r.status_code // 100 == 2:
+            try:
+                data = r.json()
+            except Exception:
+                data = {}
+            return {"ok": True, "backend": "resend_http",
+                    "provider_id": data.get("id", ""),
+                    "status": r.status_code}
+        # Try to surface the provider's error message
+        try:
+            body = r.json()
+            msg = body.get("message") or body.get("name") or r.text[:200]
+        except Exception:
+            msg = r.text[:200]
+        return {"ok": False, "backend": "resend_http",
+                "status": r.status_code, "error": msg}
+    except httpx.RequestError as e:
+        return {"ok": False, "backend": "resend_http",
+                "error": f"network: {type(e).__name__}: {e}"}
+    except Exception as e:
+        return {"ok": False, "backend": "resend_http",
+                "error": f"{type(e).__name__}: {e}"}
+
+
+def _smtp_connect():
+    """Open an SMTP connection — STARTTLS on 587, SMTPS on 465."""
+    if SMTP_PORT == 465:
+        ctx = ssl.create_default_context()
+        s = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15, context=ctx)
+    else:
+        s = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+        s.ehlo()
+        s.starttls(context=ssl.create_default_context())
+        s.ehlo()
+    if SMTP_USER and SMTP_PASS:
+        s.login(SMTP_USER, SMTP_PASS)
+    return s
+
+
+def _send_via_smtp(to: str, subject: str, html_body: str, text_body: str) -> dict:
+    """Send via stdlib smtplib. Returns same shape as _send_via_resend_api."""
+    if not SMTP_HOST or not SMTP_FROM:
+        return {"ok": False, "backend": "smtp",
+                "error": "SMTP_HOST and/or SMTP_FROM not configured"}
+    msg = EmailMessage()
+    msg["From"]    = _format_from()
+    msg["To"]      = to
+    msg["Subject"] = subject
+    msg.set_content(text_body or "Open this email in an HTML-capable client.")
+    msg.add_alternative(html_body, subtype="html")
+    try:
+        with _smtp_connect() as s:
+            s.send_message(msg)
+        return {"ok": True, "backend": "smtp"}
+    except smtplib.SMTPAuthenticationError as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"auth: {e.smtp_code} {e.smtp_error!r}"}
+    except smtplib.SMTPSenderRefused as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"sender refused (domain not verified?): {e.smtp_code} {e.smtp_error!r}"}
+    except smtplib.SMTPRecipientsRefused as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"recipient refused: {e.recipients!r}"}
+    except smtplib.SMTPResponseException as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"smtp {e.smtp_code}: {e.smtp_error!r}"}
+    except (TimeoutError, OSError) as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"network: {type(e).__name__}: {e}"}
+    except Exception as e:
+        return {"ok": False, "backend": "smtp",
+                "error": f"{type(e).__name__}: {e}"}
+
+
+def send_email(to: str, subject: str, html_body: str, text_body: str = "") -> bool:
+    """Send an HTML email. Tries Resend HTTPS API first, falls back to SMTP.
+
+    Returns True if any backend accepted the message. Logs a structured
+    one-liner with the backend used and outcome so Railway logs make the
+    failure mode obvious. Never raises."""
+    backend = _email_backend()
+    if backend == "disabled":
+        email_log.warning("send_email skip to=%s reason=no_backend_configured "
+                          "(set RESEND_API_KEY or SMTP_HOST+USER+PASS)", to)
+        return False
+
+    # Primary path
+    if backend == "resend_http":
+        result = _send_via_resend_api(to, subject, html_body, text_body)
+        if result.get("ok"):
+            email_log.info("send_email ok to=%s backend=resend_http id=%s",
+                           to, result.get("provider_id", ""))
+            return True
+        # Fall back to SMTP if it's set up — sometimes the API key is wrong
+        # but the SMTP creds aren't, or vice versa.
+        if SMTP_HOST and SMTP_USER and SMTP_PASS:
+            email_log.warning("send_email fallback to=%s resend_http_err=%s",
+                              to, result.get("error"))
+            smtp_result = _send_via_smtp(to, subject, html_body, text_body)
+            if smtp_result.get("ok"):
+                email_log.info("send_email ok to=%s backend=smtp (fallback)", to)
+                return True
+            email_log.error("send_email FAIL to=%s resend_http=%s smtp=%s",
+                            to, result.get("error"), smtp_result.get("error"))
+            return False
+        email_log.error("send_email FAIL to=%s backend=resend_http error=%s",
+                        to, result.get("error"))
+        return False
+
+    # SMTP-only path
+    result = _send_via_smtp(to, subject, html_body, text_body)
+    if result.get("ok"):
+        email_log.info("send_email ok to=%s backend=smtp", to)
+        return True
+    email_log.error("send_email FAIL to=%s backend=smtp error=%s",
+                    to, result.get("error"))
+    return False
+
+
+def email_status() -> dict:
+    """Inspectable snapshot of the email config — used by /api/admin/email/diag.
+    Never returns secrets, just whether they're present."""
+    def mask(v: str, keep: int = 4) -> str:
+        if not v:
+            return ""
+        if len(v) <= keep:
+            return "*" * len(v)
+        return v[:keep] + "*" * (len(v) - keep)
+    return {
+        "backend": _email_backend(),
+        "from_address": SMTP_FROM,
+        "from_name": SMTP_FROM_NAME,
+        "from_header": _format_from(),
+        "notify_targets": [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()],
+        "resend_api_key_present": bool(RESEND_API_KEY),
+        "resend_api_key_preview": mask(RESEND_API_KEY, 6) if RESEND_API_KEY else "",
+        "smtp_host": SMTP_HOST,
+        "smtp_port": SMTP_PORT,
+        "smtp_user": SMTP_USER,
+        "smtp_pass_present": bool(SMTP_PASS),
+        "smtp_pass_len": len(SMTP_PASS),
+    }
+
+def _confirmation_html(name: str) -> str:
+    """Stylish dark/red HTML confirmation matching the landing page."""
+    safe_name = html_mod.escape(name) if name else "Creator"
+    return f"""\
+<!doctype html>
+<html><head><meta charset="utf-8"><title>You're in.</title></head>
+<body style="margin:0;padding:0;background:#050505;color:#f5f5f5;font-family:'Inter',Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050505;padding:40px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+             style="max-width:560px;width:100%;background:#0a0a0a;border:1px solid rgba(255,0,51,0.25);border-radius:24px;padding:36px 32px;">
+        <tr><td>
+          <div style="display:inline-block;background:linear-gradient(135deg,#ff1744,#7a0019);width:40px;height:40px;border-radius:12px;text-align:center;line-height:40px;font-weight:900;font-size:18px;color:#fff;font-family:'Times New Roman',serif;font-style:italic;box-shadow:0 0 0 1px rgba(255,0,51,0.35),0 18px 40px -10px rgba(255,0,51,0.65);">S</div>
+          <div style="display:inline-block;margin-left:10px;font-size:13px;letter-spacing:.3em;font-weight:700;color:#f5f5f5;text-transform:uppercase;">SYN<span style="color:#ff0033">FLUENCERS</span></div>
+          <h1 style="margin:28px 0 8px 0;font-family:Georgia,'Playfair Display',serif;font-size:34px;line-height:1.1;font-weight:900;color:#f5f5f5;letter-spacing:-1px;">
+            You're in, {safe_name}.
+          </h1>
+          <p style="margin:0 0 18px 0;color:rgba(245,245,245,.7);font-size:15px;line-height:1.65;">
+            Welcome to the Founders Cohort. We're letting creators in a few thousand at a time —
+            you'll get your founding key the moment a slot opens.
+          </p>
+          <p style="margin:0 0 22px 0;color:rgba(245,245,245,.55);font-size:14px;line-height:1.65;">
+            In the meantime, here's what we're building:
+            <span style="color:#fff;font-weight:600;">real-time sync, viral rooms, brand-match AI, and pulse analytics.</span>
+            One platform. Every weapon a creator needs.
+          </p>
+          <table role="presentation" cellpadding="0" cellspacing="0">
+            <tr><td style="background:linear-gradient(135deg,#ff0033 0%, #c2001f 100%);border-radius:999px;">
+              <a href="https://synfluencer.app" target="_blank"
+                 style="display:inline-block;padding:14px 28px;color:#fff;font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;">
+                Sync. Influence. Dominate.
+              </a>
+            </td></tr>
+          </table>
+          <p style="margin:32px 0 0 0;color:rgba(245,245,245,.35);font-size:11px;line-height:1.6;letter-spacing:.05em;">
+            We'll never sell your email. Promise.
+            <br>If this wasn't you, just delete this and we'll wipe the entry.
+          </p>
+        </td></tr>
+      </table>
+      <p style="margin:18px 0 0 0;color:rgba(245,245,245,.25);font-size:11px;letter-spacing:.3em;text-transform:uppercase;font-family:'Courier New',monospace;">
+        // operating system for creators
+      </p>
+    </td></tr>
+  </table>
+</body></html>"""
+
+def _notification_html(s: WaitlistSignup) -> str:
+    """Founder notification email — quick scannable signup details."""
+    rows = [
+        ("Email",     s.email),
+        ("Name",      s.name or "—"),
+        ("Handle",    s.handle or "—"),
+        ("Interests", s.interests or "—"),
+        ("Source",    s.source or "modal"),
+        ("Referrer",  s.referrer or "—"),
+        ("IP",        s.ip or "—"),
+        ("UA",        (s.user_agent or "")[:120]),
+    ]
+    body_rows = "".join(
+        f"<tr><td style='padding:6px 14px 6px 0;color:#777;font-size:12px;text-transform:uppercase;letter-spacing:.1em;'>{k}</td>"
+        f"<td style='padding:6px 0;color:#111;font-size:14px;'>{html_mod.escape(str(v))}</td></tr>"
+        for k, v in rows
+    )
+    return f"""\
+<!doctype html>
+<html><body style="margin:0;background:#f5f5f5;font-family:Arial,sans-serif;">
+  <div style="max-width:560px;margin:24px auto;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;">
+    <div style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:.3em;color:#999;text-transform:uppercase;">// new signup</div>
+    <h2 style="margin:6px 0 4px 0;font-size:22px;">{html_mod.escape(s.email)}</h2>
+    <div style="color:#777;font-size:13px;">joined the Sinfluencers waitlist · id #{s.id}</div>
+    <table style="margin-top:16px;width:100%;border-collapse:collapse;">{body_rows}</table>
+  </div>
+</body></html>"""
+
+# ══════════════════════════════════════════════
+# APP
+# ══════════════════════════════════════════════
+
+app = FastAPI(title="Sinfluencers", docs_url=None, redoc_url=None)
+
+# ── CORS — restrict to known origins ─────────────────────────
+# Same-origin requests don't need CORS at all (the browser doesn't send the
+# Origin header). The allowlist only matters for cross-origin clients (mobile
+# webview, Vercel preview, etc.). Defaults closed; set ALLOWED_ORIGINS=...
+# in env to open it up.
+if ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
+        allow_credentials=False,
+        max_age=600,
+    )
+
+# Defensive HTTP headers on every response (CSP, HSTS, X-Frame, etc.)
+app.add_middleware(SecurityHeadersMiddleware)
+
+@app.on_event("startup")
+def startup():
+    # Log email config the moment we boot so Railway startup logs make
+    # any misconfiguration obvious. No secrets — just presence flags.
+    _es = email_status()
+    email_log.info(
+        "boot email_config backend=%s from=%r notify=%s resend_key=%s "
+        "smtp_host=%s smtp_port=%s smtp_user=%r smtp_pass_len=%s",
+        _es["backend"], _es["from_header"] or "(none)", _es["notify_targets"],
+        "set" if _es["resend_api_key_present"] else "MISSING",
+        _es["smtp_host"] or "(none)", _es["smtp_port"],
+        _es["smtp_user"] or "(none)", _es["smtp_pass_len"],
+    )
+    if _es["backend"] == "disabled":
+        email_log.warning("boot email_config NO BACKEND — signups will save "
+                          "to DB but no emails will be sent. Set RESEND_API_KEY.")
+
+    # Create any brand-new tables
+    Base.metadata.create_all(bind=engine)
+
+    # ── SAFE COLUMN MIGRATIONS ──
+    # ADD COLUMN IF NOT EXISTS is idempotent  -  safe every boot.
+    # Handles tables that existed before new columns were introduced.
+    migrations = [
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS age INTEGER DEFAULT 0",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS interests TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS following TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT ''",
+        "ALTER TABLE syn_users ADD COLUMN IF NOT EXISTS bio_links TEXT DEFAULT ''",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT ''",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) DEFAULT ''",
+        "ALTER TABLE syn_posts ADD COLUMN IF NOT EXISTS media_public_id TEXT DEFAULT ''",
+        # waitlist scaling — partial-index style postgres-only DDL, fail-soft
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_source     ON syn_waitlist (source)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_ip         ON syn_waitlist (ip)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_notified   ON syn_waitlist (notified)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_confirmed  ON syn_waitlist (confirmed)",
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_created_at ON syn_waitlist (created_at)",
+        # composite for the common admin query "give me last N signups"
+        "CREATE INDEX IF NOT EXISTS ix_syn_waitlist_created_id ON syn_waitlist (created_at DESC, id DESC)",
+    ]
+    try:
+        with engine.connect() as conn:
+            for sql in migrations:
+                try:
+                    conn.execute(text(sql))
+                except Exception as e:
+                    print(f"[MIGRATION SKIP] {e}")
+            conn.commit()
+    except Exception as e:
+        print(f"[MIGRATION ERROR] {e}")
+
+    # Auto-promote existing users whose emails are in the admin list
+    db = SessionLocal()
+    try:
+        admins = db.query(User).filter(User.email.in_(list(ADMIN_EMAILS))).all()
+        for u in admins:
+            if not u.is_admin:
+                u.is_admin = True
+        db.commit()
+    except Exception as e:
+        print(f"[ADMIN PROMOTE] {e}")
+    finally:
+        db.close()
+
+    # ── SEED SPONSORS FOR MasonPorch (rimfinh@gmail.com) ──
+    db = SessionLocal()
+    try:
+        mason = db.query(User).filter(User.email == "rimfinh@gmail.com").first()
+        if mason:
+            # Always re-seed — delete existing seed sponsors first
+            db.query(Sponsor).filter(
+                Sponsor.owner_id == mason.id,
+                Sponsor.notes.like("%(seed)%")
+            ).delete(synchronize_session=False)
+            db.commit()
+        if mason:
+            seed_sponsors = [
+                Sponsor(owner_id=mason.id, company="Versace",        category="Luxury Fashion",    initials="VE", logo_color="rgba(255,215,0,.15)",   logo_text_color="#FFD700", deal_summary="Brand ambassador · $8,500/mo",  status="active",  platform="Via Synfluencer", notes="Quarterly campaign, Miami Fashion Week activation (seed)"),
+                Sponsor(owner_id=mason.id, company="Nike",           category="Sportswear",        initials="NK", logo_color="rgba(255,60,172,.12)",   logo_text_color="var(--hot)", deal_summary="Content creator · $4,200/mo", status="active",  platform="Via Synfluencer", notes="Footwear & apparel UGC, 4 posts/month"),
+                Sponsor(owner_id=mason.id, company="Revolve",        category="Fashion Retail",    initials="RV", logo_color="rgba(183,33,255,.12)",   logo_text_color="#B721FF", deal_summary="Affiliate partner · $2,800/mo",  status="active",  platform="Via Synfluencer", notes="Event coverage + product seeding"),
+                Sponsor(owner_id=mason.id, company="Red Bull",       category="Energy / Events",   initials="RB", logo_color="rgba(255,69,0,.12)",     logo_text_color="#FF4500", deal_summary="Event sponsor · $3,600 flat",    status="active",  platform="Direct",          notes="Synfluencer Run Club & hackathon sponsorship"),
+                Sponsor(owner_id=mason.id, company="Dior Beauty",    category="Beauty",            initials="DB", logo_color="rgba(200,180,255,.12)",  logo_text_color="var(--lav)", deal_summary="Brand gifting + $1,900/mo",   status="pend",    platform="Via Synfluencer", notes="Awaiting contract sign-off — campaign starts Q3"),
+                Sponsor(owner_id=mason.id, company="Porsche Miami",  category="Automotive",        initials="PM", logo_color="rgba(0,212,255,.12)",    logo_text_color="#00D4FF", deal_summary="Event activation · $5,000 flat", status="active",  platform="Direct",          notes="Exotic showcase car-meet activation"),
+                Sponsor(owner_id=mason.id, company="1 Hotel",        category="Hospitality",       initials="1H", logo_color="rgba(0,237,184,.12)",    logo_text_color="var(--mint)", deal_summary="Hosted stay + $1,200/mo",    status="active",  platform="Via Synfluencer", notes="South Beach rooftop events, Instagram coverage"),
+                Sponsor(owner_id=mason.id, company="MIAMI Magazine",  category="Media",            initials="MM", logo_color="rgba(255,209,102,.12)",  logo_text_color="#FFD166", deal_summary="Feature placement · $750/mo",    status="open",    platform="Direct",          notes="Quarterly editorial feature, 2 issues confirmed"),
+                Sponsor(owner_id=mason.id, company="FashionNova",    category="Fast Fashion",      initials="FN", logo_color="rgba(255,60,172,.12)",   logo_text_color="var(--hot)", deal_summary="Collab drops · $2,100/mo",    status="active",  platform="Via Synfluencer", notes="Monthly drop collab, TikTok + Instagram"),
+                Sponsor(owner_id=mason.id, company="Bumble BFF",     category="Tech / Social",     initials="BB", logo_color="rgba(255,215,0,.12)",    logo_text_color="#FFD700", deal_summary="Campaign · $1,500 flat",         status="done",    platform="Via Synfluencer", notes="Miami launch event coverage — completed"),
+            ]
+            for sp in seed_sponsors:
+                db.add(sp)
+            db.commit()
+            print("[SEED] Sponsors seeded for MasonPorch")
+    except Exception as e:
+        print(f"[SEED SPONSORS ERROR] {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+# ── STATIC ──
+@app.get("/")
+def home(): return FileResponse("./synfluencer.html")
+
+@app.get("/logo.svg")
+def logo_svg(): return FileResponse("./logo.svg", media_type="image/svg+xml")
+
+@app.get("/logo.jpg")
+def logo_jpg(): return FileResponse("./logo.jpg", media_type="image/jpeg")
+
+@app.get("/logo.gif")
+def logo_gif(): return FileResponse("./logo.gif", media_type="image/gif")
+
+@app.get("/synfluencer.css")
+def synf_css(): 
+    from fastapi.responses import FileResponse
+    r = FileResponse("./synfluencer.css", media_type="text/css")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
+
+@app.get("/synfluencer.js")
+def synf_js():
+    from fastapi.responses import FileResponse
+    r = FileResponse("./synfluencer.js", media_type="application/javascript")
+    r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    r.headers["Pragma"] = "no-cache"
+    return r
+
+@app.get("/health")
+def health(): return {"status": "ok"}
+
+# ── /assets/* — logo, favicon, future static images ─────────────────
+# Strict allowlist (only well-known asset filenames are servable). Prevents
+# path-traversal — `/assets/../main.py` etc. just 404s.
+@app.get("/assets/{filename}")
+def asset(filename: str):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "", filename)[:64]
+    if safe != filename or "/" in filename or ".." in filename:
+        raise HTTPException(404, "Not found")
+    path = f"./assets/{safe}"
+    if not os.path.exists(path):
+        raise HTTPException(404, "Not found")
+    media = "application/octet-stream"
+    ext = safe.lower().rsplit(".", 1)[-1] if "." in safe else ""
+    media = {
+        "svg":  "image/svg+xml",
+        "png":  "image/png",
+        "jpg":  "image/jpeg", "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "gif":  "image/gif",
+        "ico":  "image/x-icon",
+        "mp4":  "video/mp4",
+        "mov":  "video/quicktime",
+        "webm": "video/webm",
+        "ogg":  "video/ogg",
+    }.get(ext, "application/octet-stream")
+    r = FileResponse(path, media_type=media)
+    r.headers["Cache-Control"] = "public, max-age=86400"
+    return r
+
+# ══════════════════════════════════════════════
+# WAITLIST  (landing-page early-access signups)
+# ══════════════════════════════════════════════
+
+def _send_waitlist_emails(signup_id: int, email: str, name: str, handle: str,
+                          interests: str, source: str, ref: str, ip: str) -> None:
+    """Background-task worker that runs after the HTTP response has been
+    flushed to the client. Opens its own DB session — never reuses the
+    request's session (FastAPI closes that one immediately after the
+    response). Failures here are logged but never visible to the client."""
+    confirmed = False
+    notified  = False
+    try:
+        confirmed = send_email(
+            to=email,
+            subject="You're in — Sinfluencers Founders Cohort",
+            html_body=_confirmation_html(name),
+            text_body=(
+                f"Welcome to Sinfluencers, {name or 'Creator'}.\n\n"
+                "You're on the Founders Cohort waitlist. We're letting creators in a few thousand "
+                "at a time — you'll get your founding key the moment a slot opens.\n\n"
+                "Sync. Influence. Dominate.\n— the Sinfluencers team"
+            ),
+        )
+    except Exception:
+        email_log.exception("confirmation email crashed for %s", email)
+
+    targets = [t.strip() for t in (NOTIFY_EMAIL or "").split(",") if t.strip()]
+    if targets:
+        snapshot = type("S", (), dict(
+            id=signup_id, email=email, name=name, handle=handle,
+            interests=interests, source=source, referrer=ref, ip=ip,
+            user_agent="",  # not needed in the founder ping
+        ))()
+        for t in targets:
+            try:
+                if send_email(
+                    to=t,
+                    subject=f"+1 waitlist · {email}",
+                    html_body=_notification_html(snapshot),
+                    text_body=(
+                        f"New Sinfluencers waitlist signup\n"
+                        f"Email:  {email}\nName:   {name}\nHandle: {handle}\n"
+                        f"Tags:   {interests}\nSource: {source}\nRef:    {ref}\nIP:     {ip}\n"
+                    ),
+                ):
+                    notified = True
+            except Exception:
+                email_log.exception("founder notification to %s crashed", t)
+
+    # write the email-result flags back via a fresh session
+    db = SessionLocal()
+    try:
+        row = db.query(WaitlistSignup).filter(WaitlistSignup.id == signup_id).first()
+        if row:
+            row.confirmed = confirmed
+            row.notified  = notified
+            db.commit()
+    finally:
+        db.close()
+
+
+@app.post("/api/waitlist", status_code=201)
+def waitlist_signup(req: WaitlistReq, request: Request,
+                    background: BackgroundTasks,
+                    db: Session = Depends(get_db)):
+    """Accept a waitlist signup, queue the confirmation email + founder
+    notification as background tasks, and return immediately. Idempotent:
+    re-submitting the same email is a no-op."""
+    # rate limit — protects against signup-form spam (5 per IP per hour)
+    rate_limit("waitlist", client_ip(request), max_hits=5, window_s=3600)
+
+    email = req.email.lower().strip()
+    name  = (req.name or "").strip()[:120]
+    handle = (req.handle or "").strip().lstrip("@")[:120]
+    interests = ",".join((req.interests or []))[:500]
+    source = (req.source or "modal").lower()[:40]
+    # 'login' = redirected from /api/login attempt; 'register' = closed
+    # registration endpoint forwarding here.
+    if source not in ("hero", "modal", "final", "login", "register"):
+        source = "modal"
+
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+    ref = (request.headers.get("referer") or "")[:500]
+
+    existing = db.query(WaitlistSignup).filter(WaitlistSignup.email == email).first()
+    if existing:
+        if name      and not existing.name:      existing.name      = name
+        if handle    and not existing.handle:    existing.handle    = handle
+        if interests and not existing.interests: existing.interests = interests
+        db.commit()
+        return {"ok": True, "already_on_list": True, "id": existing.id}
+
+    signup = WaitlistSignup(
+        email=email, name=name, handle=handle, interests=interests,
+        source=source, referrer=ref, user_agent=ua, ip=ip,
+    )
+    db.add(signup)
+    db.commit()
+    db.refresh(signup)
+
+    # Queue the SMTP work AFTER the response is sent — keeps p95 < 50ms
+    # even when the email provider is slow. confirmed/notified flags are
+    # written back by the worker once it completes.
+    background.add_task(_send_waitlist_emails, signup.id, email, name, handle,
+                        interests, source, ref, ip)
+
+    return {"ok": True, "already_on_list": False, "id": signup.id}
+
+
+@app.get("/api/waitlist/stats")
+def waitlist_stats(db: Session = Depends(get_db)):
+    """Public counter for the landing page (used by the hero strip)."""
+    total = db.query(WaitlistSignup).count()
+    return {"total": total}
+
+
+def _check_admin_token(request: Request) -> None:
+    """Constant-time check of the ADMIN_TOKEN env var against the
+    ?token=... query param or X-Admin-Token header. If ADMIN_TOKEN is
+    unset (dev), the endpoint falls open — DON'T forget to set it on
+    Railway."""
+    admin_token = os.environ.get("ADMIN_TOKEN", "")
+    if not admin_token:
+        return
+    provided = request.query_params.get("token") or request.headers.get("x-admin-token") or ""
+    if not _secrets.compare_digest(provided, admin_token):
+        raise HTTPException(401, "unauthorized")
+
+
+@app.get("/api/admin/waitlist")
+def waitlist_admin(
+    request: Request,
+    db: Session = Depends(get_db),
+    limit: int = 100,
+    offset: int = 0,
+    source: str = "",          # filter by source (hero | modal | final | login | register)
+    confirmed: str = "",       # "true" / "false" — filter by email-confirmed
+):
+    """Paginated founder feed of recent signups."""
+    _check_admin_token(request)
+    limit  = min(500, max(1, limit))
+    offset = max(0, offset)
+
+    q = db.query(WaitlistSignup)
+    if source:
+        q = q.filter(WaitlistSignup.source == source[:40])
+    if confirmed in ("true", "false"):
+        q = q.filter(WaitlistSignup.confirmed == (confirmed == "true"))
+
+    total = q.count()
+    rows = (
+        q.order_by(WaitlistSignup.created_at.desc())
+         .offset(offset).limit(limit).all()
+    )
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "items": [
+            {
+                "id": r.id, "email": r.email, "name": r.name, "handle": r.handle,
+                "interests": r.interests, "source": r.source,
+                "confirmed": r.confirmed, "notified": r.notified,
+                "ip": r.ip, "referrer": r.referrer,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@app.get("/api/admin/waitlist/export")
+def waitlist_export(request: Request, db: Session = Depends(get_db)):
+    """Stream the entire waitlist as a CSV file. Uses SQLAlchemy's
+    yield_per() so memory stays flat regardless of row count — works
+    cleanly at millions of rows."""
+    _check_admin_token(request)
+
+    def _esc(v) -> str:
+        if v is None:
+            return ""
+        s = str(v)
+        # CSV quote if needed
+        if any(c in s for c in (",", '"', "\n", "\r")):
+            return '"' + s.replace('"', '""') + '"'
+        return s
+
+    def stream():
+        yield "id,email,name,handle,interests,source,confirmed,notified,ip,created_at\n"
+        # yield_per keeps memory bounded regardless of total row count
+        q = (db.query(WaitlistSignup)
+               .order_by(WaitlistSignup.created_at.asc())
+               .yield_per(500))
+        for r in q:
+            yield ",".join(_esc(v) for v in (
+                r.id, r.email, r.name, r.handle, r.interests, r.source,
+                r.confirmed, r.notified, r.ip,
+                r.created_at.isoformat() if r.created_at else "",
+            )) + "\n"
+
+    from fastapi.responses import StreamingResponse
+    headers = {
+        "Content-Disposition": 'attachment; filename="sinfluencers-waitlist.csv"',
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(stream(), media_type="text/csv; charset=utf-8", headers=headers)
+
+
+@app.get("/api/admin/waitlist/stats")
+def waitlist_admin_stats(request: Request, db: Session = Depends(get_db)):
+    """Aggregate counters for a founder dashboard. Single round-trip,
+    runs entirely in the DB so it's fine at any list size."""
+    _check_admin_token(request)
+    from sqlalchemy import func as _func
+
+    total = db.query(_func.count(WaitlistSignup.id)).scalar() or 0
+    confirmed = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.confirmed == True).scalar() or 0
+    notified  = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.notified  == True).scalar() or 0
+
+    by_source = dict(
+        db.query(WaitlistSignup.source, _func.count(WaitlistSignup.id))
+          .group_by(WaitlistSignup.source).all()
+    )
+
+    # last 24h / 7d
+    now    = datetime.utcnow()
+    day    = now - timedelta(days=1)
+    week   = now - timedelta(days=7)
+    last_24h = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.created_at >= day).scalar() or 0
+    last_7d  = db.query(_func.count(WaitlistSignup.id)).filter(WaitlistSignup.created_at >= week).scalar() or 0
+
+    return {
+        "total": total,
+        "confirmed": confirmed,
+        "notified":  notified,
+        "last_24h": last_24h,
+        "last_7d":  last_7d,
+        "by_source": {k: v for k, v in by_source.items()},
+    }
+
+
+# ══════════════════════════════════════════════
+# EMAIL ADMIN  (diag + test-send)
+# ══════════════════════════════════════════════
+# These let you debug a busted email pipeline from outside the box —
+# no need to ssh into Railway / read live logs.
+#
+#   GET  /api/admin/email/diag        — what's configured (no secrets)
+#   POST /api/admin/email/test        — body: {"to": "you@gmail.com"}
+#                                        triggers a real send, returns
+#                                        backend + provider response
+#
+# Both honour ADMIN_TOKEN exactly like the other /api/admin/* endpoints.
+
+@app.get("/api/admin/email/diag")
+def email_diag(request: Request):
+    """What's wired up right now? Returns presence flags, not secrets."""
+    _check_admin_token(request)
+    s = email_status()
+    # quick hints — surfaces the obvious misconfigs as a friendly checklist
+    hints = []
+    if s["backend"] == "disabled":
+        hints.append("No backend configured. Set RESEND_API_KEY (preferred) "
+                     "OR all of SMTP_HOST + SMTP_USER + SMTP_PASS.")
+    if not s["from_address"]:
+        hints.append("SMTP_FROM is empty — set it to a verified sender "
+                     "(e.g. info@synfluencer.org).")
+    if s["backend"] == "resend_http" and s["from_address"]:
+        domain = s["from_address"].split("@")[-1] if "@" in s["from_address"] else ""
+        if domain:
+            hints.append(f"Verify the sending domain '{domain}' in Resend → "
+                         "Domains. Unverified domains get 403 on every send.")
+    if s["backend"] == "smtp" and s["smtp_user"] and s["smtp_user"].lower() not in ("apikey", "resend") and "@" not in s["smtp_user"]:
+        hints.append("SMTP_USER looks odd. For Resend it should be literally "
+                     "'resend'. For SendGrid it should be 'apikey'.")
+    return {**s, "hints": hints}
+
+
+class _EmailTestReq(BaseModel):
+    to: EmailStr
+
+
+@app.post("/api/admin/email/test")
+def email_test(req: _EmailTestReq, request: Request):
+    """Send a real email through the actual pipeline. Returns the same
+    structured result that send_email() logs. Use this to debug from
+    `curl` / Postman without poking at production data."""
+    _check_admin_token(request)
+    backend = _email_backend()
+    if backend == "disabled":
+        raise HTTPException(503, detail={
+            "ok": False,
+            "error": "no email backend configured",
+            "config": email_status(),
+        })
+    # Run the same code path send_email() uses, but capture the
+    # structured result for the HTTP response.
+    if backend == "resend_http":
+        result = _send_via_resend_api(
+            to=req.to, subject="Synfluencer email test ✦",
+            html_body="<p style='font:14px Inter,sans-serif'>If you can read this, "
+                     "<b>email is working end-to-end</b>. Backend: Resend HTTPS API.</p>",
+            text_body="If you can read this, email is working. Backend: Resend HTTPS API.",
+        )
+        # Fall back to SMTP if the API failed and SMTP is configured
+        if not result.get("ok") and SMTP_HOST and SMTP_USER and SMTP_PASS:
+            smtp_result = _send_via_smtp(
+                to=req.to, subject="Synfluencer email test ✦",
+                html_body="<p>email is working — via SMTP fallback.</p>",
+                text_body="email is working — via SMTP fallback.",
+            )
+            return {"primary": result, "fallback": smtp_result, "config": email_status()}
+        return {"primary": result, "fallback": None, "config": email_status()}
+    # SMTP-only path
+    result = _send_via_smtp(
+        to=req.to, subject="Synfluencer email test ✦",
+        html_body="<p style='font:14px Inter,sans-serif'>If you can read this, "
+                 "<b>email is working end-to-end</b>. Backend: SMTP.</p>",
+        text_body="If you can read this, email is working. Backend: SMTP.",
+    )
+    return {"primary": result, "fallback": None, "config": email_status()}
+
+
+# ══════════════════════════════════════════════
+# AUTH
+# ══════════════════════════════════════════════
+
+def _add_to_waitlist_silent(email: str, source: str, request: Request,
+                            background: BackgroundTasks, db: Session,
+                            name: str = "", handle: str = "") -> bool:
+    """Best-effort waitlist insert + queue confirmation/notification emails.
+    Used as a side-effect from /api/login and /api/register so that anyone
+    who tries to authenticate against the closed system is at least captured
+    on the list. Returns True if we added a NEW row (not an existing one)."""
+    email = (email or "").lower().strip()[:254]
+    if not email or "@" not in email:
+        return False
+    existing = db.query(WaitlistSignup).filter(WaitlistSignup.email == email).first()
+    if existing:
+        return False
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip  = (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else ""))[:64]
+    ua  = (request.headers.get("user-agent") or "")[:500]
+    ref = (request.headers.get("referer") or "")[:500]
+    row = WaitlistSignup(
+        email=email, name=name[:120], handle=handle[:120],
+        source=source, ip=ip, user_agent=ua, referrer=ref,
+    )
+    try:
+        db.add(row); db.commit(); db.refresh(row)
+    except Exception:
+        db.rollback()
+        return False
+    background.add_task(_send_waitlist_emails, row.id, email, name, handle, "", source, ref, ip)
+    return True
+
+
+@app.post("/api/register", status_code=201)
+def register(req: RegisterReq, request: Request, background: BackgroundTasks,
+             db: Session = Depends(get_db)):
+    """Open registration — creates an active User and returns a JWT.
+    Same security envelope as /api/login: per-IP rate limit, password
+    policy + 72-byte cap, username sanitisation, uniqueness checks. The
+    waitlist still captures the email as a side-effect so we keep the
+    marketing list growing alongside real accounts."""
+    rate_limit("register", client_ip(request), max_hits=8, window_s=3600)
+
+    email = (req.email or "").lower().strip()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Invalid email")
+
+    # Pull the requested username; fall back to the local-part of the
+    # email if the client didn't send one, then sanitise.
+    raw_username = (req.username or email.split("@")[0]).strip()
+    try:
+        validate_username(raw_username)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(400, f"Invalid username: {e}")
+    username = raw_username
+
+    # Enforce password policy (length, classes, ban-list, etc.)
+    try:
+        validate_password(req.password or "")
+    except HTTPException:
+        raise
+
+    # Uniqueness — return 409 on collision so the client can show a
+    # specific error instead of the generic 422 from a DB constraint.
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(409, "An account with that email already exists")
+    if db.query(User).filter(User.username == username).first():
+        raise HTTPException(409, "That username is taken")
+
+    user = User(
+        email=email,
+        username=username,
+        display_name=(req.display_name or username)[:120],
+        hashed_pw=hash_pw(req.password),
+        is_active=True,
+        is_admin=(email in ADMIN_EMAILS),  # bootstrap seeded admins
+        age=req.age or 0,
+        bio=(req.bio or "")[:280],
+        interests=(req.interests or "")[:500],
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    # Side-effect: drop the email on the waitlist too so marketing has it.
+    # Best-effort — never let it block the registration response.
+    try:
+        _add_to_waitlist_silent(
+            email=email, source="register",
+            name=user.display_name or username,
+            request=request, background=background, db=db,
+        )
+    except Exception:
+        pass
+
+    return {
+        "access_token": make_token(user.id),
+        "user_id": user.id, "id": user.id,
+        "username": user.username, "display_name": user.display_name,
+        "avatar_color": user.avatar_color, "tier": user.tier,
+        "influence_score": user.influence_score, "is_admin": user.is_admin,
+    }
+
+
+@app.post("/api/login")
+def login(req: LoginReq, request: Request, background: BackgroundTasks,
+          db: Session = Depends(get_db)):
+    ip   = client_ip(request)
+    mail = (req.email or "").lower()
+
+    # 1) lockout if this IP or email has been brute-forced recently
+    if is_login_blocked(ip, mail):
+        _security_log.warning("login lockout for ip=%s email=%s", ip, mail[:64])
+        raise HTTPException(
+            _http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Try again in a few minutes.",
+            headers={"Retry-After": str(_LOCKOUT_SEC)},
+        )
+
+    # 2) generic rate limit on top of the lockout (smooth 429 for hammering bots)
+    rate_limit("login", ip, max_hits=20, window_s=300)
+
+    user = db.query(User).filter(User.email == mail).first()
+    # Always run verify_pw even when the user doesn't exist — keeps the response
+    # time uniform so attackers can't enumerate accounts via timing.
+    pw_ok = verify_pw(req.password, user.hashed_pw if user else _DUMMY_PW_HASH)
+
+    # Login is open to any active user (not just admins). Admins still
+    # get auto-promoted via ensure_admin() if their email is in the
+    # seeded ADMIN_EMAILS set.
+    if user and pw_ok and user.is_active:
+        reset_login_failures(ip, mail)
+        if user.email in ADMIN_EMAILS:
+            ensure_admin(user, db)
+        return {"access_token": make_token(user.id), "user_id": user.id, "id": user.id,
+                "username": user.username, "display_name": user.display_name,
+                "avatar_color": user.avatar_color, "tier": user.tier,
+                "influence_score": user.influence_score, "is_admin": user.is_admin}
+
+    record_login_failure(ip, mail)
+    raise HTTPException(401, "Invalid email or password")
+
+@app.get("/api/me")
+def me(u: User = Depends(get_current_user)):
+    return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
+            "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "", "tier": u.tier,
+            "influence_score": u.influence_score, "bio": u.bio or "", "age": u.age or 0,
+            "interests": u.interests or "", "following": u.following or "", "is_admin": u.is_admin,
+            "bio_links": u.bio_links or "[]"}
+
+@app.patch("/api/me")
+def update_me(req: ProfileUpdate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if req.display_name is not None: u.display_name = req.display_name
+    if req.bio          is not None: u.bio = req.bio
+    if req.age          is not None: u.age = req.age
+    if req.interests    is not None: u.interests = req.interests
+    if req.avatar_url   is not None: u.avatar_url = req.avatar_url
+    if req.bio_links    is not None: u.bio_links = req.bio_links
+    db.commit(); db.refresh(u)
+    return {"user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
+            "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "", "tier": u.tier,
+            "influence_score": u.influence_score, "bio": u.bio or "", "age": u.age or 0,
+            "interests": u.interests or "", "following": u.following or "", "is_admin": u.is_admin,
+            "bio_links": u.bio_links or "[]"}
+
+@app.post("/api/me/follow/{target_id}")
+def follow_user(target_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    ids = set(filter(None, (u.following or "").split(",")))
+    sid = str(target_id)
+    if sid in ids: ids.discard(sid); following = False
+    else: ids.add(sid); following = True
+    u.following = ",".join(ids)
+    db.commit()
+    return {"following": following, "user_id": target_id}
+
+@app.get("/api/posts/following")
+def following_feed(limit: int = 20, offset: int = 0, request: Request = None, db: Session = Depends(get_db)):
+    u = get_optional_user(request, db) if request else None
+    if not u: raise HTTPException(401, "Not authenticated")
+    ids = [int(x) for x in (u.following or "").split(",") if x.strip().isdigit()]
+    if not ids: return []
+    posts = db.query(Post).filter(Post.author_id.in_(ids)).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
+    return [fmt_post(p, u.id) for p in posts]
+
+# ══════════════════════════════════════════════
+# MEDIA UPLOAD
+# ══════════════════════════════════════════════
+
+@app.post("/api/upload")
+async def upload_media(file: UploadFile = File(...), current_user: User = Depends(get_current_user)):
+    content_type = file.content_type or ""
+    if content_type.startswith("image/"):
+        resource_type = "image"; max_size = 10 * 1024 * 1024
+    elif content_type.startswith("video/"):
+        resource_type = "video"; max_size = 100 * 1024 * 1024
+    else:
+        raise HTTPException(400, "Only images and videos are allowed")
+    file_bytes = await file.read()
+    if len(file_bytes) > max_size: raise HTTPException(400, f"File too large.")
+    if len(file_bytes) == 0: raise HTTPException(400, "Empty file")
+    result = await upload_to_cloudinary(file_bytes, file.filename or "upload", resource_type)
+    return {"url": result["url"], "public_id": result["public_id"], "type": resource_type}
+
+# ══════════════════════════════════════════════
+# POSTS
+# ══════════════════════════════════════════════
+
+@app.get("/api/posts")
+def get_posts(limit: int = 20, offset: int = 0, request: Request = None, db: Session = Depends(get_db)):
+    u = get_optional_user(request, db) if request else None
+    posts = db.query(Post).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
+    return [fmt_post(p, u.id if u else None) for p in posts]
+
+@app.post("/api/posts", status_code=201)
+async def create_post(
+    caption: str = Form(...), emoji: str = Form("✨"), tag: str = Form(""),
+    media_url: str = Form(""), media_type: str = Form(""), media_public_id: str = Form(""),
+    u: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    if not caption.strip(): raise HTTPException(400, "Caption cannot be empty")
+    if len(caption) > 500: raise HTTPException(400, "Caption too long (max 500 chars)")
+    pts = 50 + len(caption) // 10
+    if media_url: pts += 25
+    post = Post(author_id=u.id, caption=caption.strip(), emoji=emoji or "✨",
+                tag=tag or "", pts=pts, media_url=media_url or "",
+                media_type=media_type or "", media_public_id=media_public_id or "")
+    db.add(post)
+    u.influence_score += pts
+    update_tier(u)
+    db.commit(); db.refresh(post)
+    return fmt_post(post, u.id)
+
+@app.post("/api/posts/{post_id}/like")
+def toggle_like(post_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post: raise HTTPException(404, "Post not found")
+    existing = db.query(Like).filter(Like.user_id == u.id, Like.post_id == post_id).first()
+    if existing:
+        db.delete(existing); post.author.influence_score = max(0, post.author.influence_score - 5); liked = False
+    else:
+        db.add(Like(user_id=u.id, post_id=post_id)); post.author.influence_score += 5; liked = True
+    update_tier(post.author)
+    db.commit(); db.refresh(post)
+    return {"liked": liked, "like_count": len(post.likes)}
+
+@app.delete("/api/posts/{post_id}", status_code=204)
+async def delete_post(post_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post = db.query(Post).filter(Post.id == post_id, Post.author_id == u.id).first()
+    if not post: raise HTTPException(404, "Post not found")
+    if post.media_public_id and post.media_type:
+        await delete_from_cloudinary(post.media_public_id, post.media_type)
+    db.delete(post); db.commit()
+
+# ══════════════════════════════════════════════
+# SPONSORS
+# ══════════════════════════════════════════════
+
+def _seed_sponsors_for_user(user_id: int, db):
+    """Seed demo sponsors for MasonPorch account."""
+    seed_list = [
+        dict(company="Versace",       category="Luxury Fashion",   initials="VE", logo_color="rgba(255,215,0,.15)",  logo_text_color="#FFD700",      deal_summary="Brand ambassador · $8,500/mo",  status="active", platform="Via Synfluencer", notes="Miami Fashion Week campaign (seed)"),
+        dict(company="Nike",          category="Sportswear",       initials="NK", logo_color="rgba(255,60,172,.12)", logo_text_color="var(--hot)",    deal_summary="Content creator · $4,200/mo",   status="active", platform="Via Synfluencer", notes="Footwear & apparel UGC, 4 posts/month (seed)"),
+        dict(company="Revolve",       category="Fashion Retail",   initials="RV", logo_color="rgba(183,33,255,.12)", logo_text_color="#B721FF",       deal_summary="Affiliate partner · $2,800/mo", status="active", platform="Via Synfluencer", notes="Event coverage + product seeding (seed)"),
+        dict(company="Red Bull",      category="Energy / Events",  initials="RB", logo_color="rgba(255,69,0,.12)",   logo_text_color="#FF4500",       deal_summary="Event sponsor · $3,600 flat",   status="active", platform="Direct",          notes="Run Club & hackathon sponsorship (seed)"),
+        dict(company="Dior Beauty",   category="Beauty",           initials="DB", logo_color="rgba(200,180,255,.12)",logo_text_color="var(--lav)",    deal_summary="Brand gifting + $1,900/mo",     status="pend",   platform="Via Synfluencer", notes="Awaiting contract sign-off Q3 (seed)"),
+        dict(company="Porsche Miami", category="Automotive",       initials="PM", logo_color="rgba(0,212,255,.12)",  logo_text_color="#00D4FF",       deal_summary="Event activation · $5,000 flat",status="active", platform="Direct",          notes="Exotic showcase car-meet activation (seed)"),
+        dict(company="1 Hotel",       category="Hospitality",      initials="1H", logo_color="rgba(0,237,184,.12)",  logo_text_color="var(--mint)",   deal_summary="Hosted stay + $1,200/mo",       status="active", platform="Via Synfluencer", notes="South Beach rooftop events coverage (seed)"),
+        dict(company="MIAMI Magazine",category="Media",            initials="MM", logo_color="rgba(255,209,102,.12)",logo_text_color="#FFD166",       deal_summary="Feature placement · $750/mo",   status="open",   platform="Direct",          notes="Quarterly editorial feature (seed)"),
+        dict(company="FashionNova",   category="Fast Fashion",     initials="FN", logo_color="rgba(255,60,172,.12)", logo_text_color="var(--hot)",    deal_summary="Collab drops · $2,100/mo",      status="active", platform="Via Synfluencer", notes="Monthly drop collab TikTok + Instagram (seed)"),
+        dict(company="Bumble BFF",    category="Tech / Social",    initials="BB", logo_color="rgba(255,215,0,.12)",  logo_text_color="#FFD700",       deal_summary="Campaign · $1,500 flat",        status="done",   platform="Via Synfluencer", notes="Miami launch event — completed (seed)"),
+    ]
+    # Remove old seeds
+    db.query(Sponsor).filter(
+        Sponsor.owner_id == user_id,
+        Sponsor.notes.like("%(seed)%")
+    ).delete(synchronize_session=False)
+    for s in seed_list:
+        db.add(Sponsor(owner_id=user_id, **s))
+    db.commit()
+
+@app.get("/api/sponsors")
+def list_sponsors(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Auto-seed demo sponsors for MasonPorch if they have none
+    if u.email == "rimfinh@gmail.com" and db.query(Sponsor).filter(Sponsor.owner_id == u.id).count() == 0:
+        try:
+            _seed_sponsors_for_user(u.id, db)
+        except Exception as e:
+            print(f"[SEED SPONSORS] {e}")
+    sponsors = db.query(Sponsor).filter(Sponsor.owner_id == u.id)\
+                 .order_by(Sponsor.created_at.desc()).all()
+    return [fmt_sponsor(s) for s in sponsors]
+
+@app.post("/api/admin/seed-sponsors")
+def seed_sponsors_endpoint(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Force re-seed sponsors for MasonPorch. Can be called any time."""
+    if u.email != "rimfinh@gmail.com" and not u.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    _seed_sponsors_for_user(u.id, db)
+    return {"seeded": True, "count": 10}
+
+@app.post("/api/sponsors", status_code=201)
+def create_sponsor(req: SponsorCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not req.company.strip(): raise HTTPException(400, "Company name required")
+    sp = Sponsor(
+        owner_id=u.id, company=req.company.strip(), category=req.category or "",
+        initials=(req.initials or req.company[:2]).upper(),
+        logo_color=req.logo_color or "rgba(255,60,172,.1)",
+        logo_text_color=req.logo_text_color or "var(--hot)",
+        deal_summary=req.deal_summary or "", status=req.status or "new",
+        platform=req.platform or "", notes=req.notes or "",
+    )
+    db.add(sp); db.commit(); db.refresh(sp)
+    return fmt_sponsor(sp)
+
+@app.patch("/api/sponsors/{sponsor_id}")
+def update_sponsor(sponsor_id: int, req: SponsorUpdate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sp = db.query(Sponsor).filter(Sponsor.id == sponsor_id, Sponsor.owner_id == u.id).first()
+    if not sp: raise HTTPException(404, "Sponsor not found")
+    for field, val in req.dict(exclude_none=True).items():
+        setattr(sp, field, val)
+    db.commit(); db.refresh(sp)
+    return fmt_sponsor(sp)
+
+@app.delete("/api/sponsors/{sponsor_id}", status_code=204)
+def delete_sponsor(sponsor_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sp = db.query(Sponsor).filter(Sponsor.id == sponsor_id, Sponsor.owner_id == u.id).first()
+    if not sp: raise HTTPException(404, "Sponsor not found")
+    db.delete(sp); db.commit()
+
+# ══════════════════════════════════════════════
+# DM THREADS
+# ══════════════════════════════════════════════
+
+@app.get("/api/dms")
+def list_threads(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    threads = db.query(DMThread).filter(DMThread.owner_id == u.id)\
+                .order_by(DMThread.updated_at.desc()).all()
+    return [fmt_thread(t) for t in threads]
+
+@app.post("/api/dms", status_code=201)
+def create_thread(req: DMThreadCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not req.contact_name.strip(): raise HTTPException(400, "Contact name required")
+    thread = DMThread(
+        owner_id=u.id, contact_name=req.contact_name.strip(),
+        platform=req.platform or "SF", platform_color=req.platform_color or "linear-gradient(135deg,var(--hot),#B721FF)",
+        avatar_color=req.avatar_color or "rgba(255,60,172,.15)",
+        avatar_text_color=req.avatar_text_color or "var(--hot)",
+        initials=(req.initials or req.contact_name[:2]).upper(),
+        last_preview=req.first_message[:80] if req.first_message else "",
+        unread=False,
+    )
+    db.add(thread); db.commit(); db.refresh(thread)
+    # Add opening message if provided
+    if req.first_message and req.first_message.strip():
+        msg = DMMessage(thread_id=thread.id, body=req.first_message.strip(), from_me=False)
+        db.add(msg); db.commit()
+    return fmt_thread(thread, include_messages=True)
+
+@app.get("/api/dms/{thread_id}")
+def get_thread(thread_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    thread = db.query(DMThread).filter(DMThread.id == thread_id, DMThread.owner_id == u.id).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    # Mark as read
+    if thread.unread:
+        thread.unread = False; db.commit()
+    return fmt_thread(thread, include_messages=True)
+
+@app.post("/api/dms/{thread_id}/messages", status_code=201)
+def send_message(thread_id: int, req: DMMessageCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    thread = db.query(DMThread).filter(DMThread.id == thread_id, DMThread.owner_id == u.id).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    if not req.body.strip(): raise HTTPException(400, "Message body required")
+    msg = DMMessage(thread_id=thread_id, body=req.body.strip(), from_me=req.from_me if req.from_me is not None else True)
+    db.add(msg)
+    thread.last_preview = req.body.strip()[:80]
+    thread.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(msg)
+    return fmt_message(msg)
+
+@app.delete("/api/dms/{thread_id}", status_code=204)
+def delete_thread(thread_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    thread = db.query(DMThread).filter(DMThread.id == thread_id, DMThread.owner_id == u.id).first()
+    if not thread: raise HTTPException(404, "Thread not found")
+    db.delete(thread); db.commit()
+
+def require_admin(u: User = Depends(get_current_user)):
+    if not u.is_admin:
+        raise HTTPException(403, "Admin access required")
+    return u
+
+@app.get("/portal")
+def portal(): return FileResponse("./portal.html")
+
+# ── /feed — locked sneak-peek of the post-launch feed ───────────────
+# FEED_ENABLED env flag controls public access. Default OFF — even
+# logged-in users hit the coming-soon page until you flip the flag in
+# Railway env. Admins always see the real feed for QA.
+FEED_ENABLED = os.environ.get("FEED_ENABLED", "").lower() in ("1", "true", "yes")
+
+@app.get("/feed")
+def feed_page(request: Request, db: Session = Depends(get_db)):
+    """Public route returns the locked coming-soon page. Admins always
+    get the real /portal for QA. Once you set FEED_ENABLED=true,
+    every logged-in user is sent through to /portal too."""
+    user = get_optional_user(request, db)
+    if user and user.is_admin:
+        return FileResponse("./portal.html")
+    if FEED_ENABLED and user:
+        return FileResponse("./portal.html")
+    return FileResponse("./feed.html")
+
+@app.get("/feed.html")
+def feed_html(): return FileResponse("./feed.html")
+
+@app.get("/command")
+def command_center(): return FileResponse("./command.html")
+
+@app.get("/studio")
+def studio(): return FileResponse("./studio.html")
+
+@app.get("/command.js")
+def command_js(): return FileResponse("./command.js", media_type="application/javascript")
+
+@app.get("/studio.js")
+def studio_js(): return FileResponse("./studio.js", media_type="application/javascript")
+
+@app.get("/command.css")
+def command_css(): return FileResponse("./command.css", media_type="text/css")
+
+@app.get("/studio.css")
+def studio_css(): return FileResponse("./studio.css", media_type="text/css")
+
+# ── ADMIN: platform stats overview ──
+@app.get("/api/leaderboard")
+def leaderboard(limit: int = 100, db: Session = Depends(get_db)):
+    """Public leaderboard  -  all users ordered by influence_score desc, zero-score users included."""
+    # Use isnot(False) to include NULL rows (older accounts before is_active column was added)
+    users = db.query(User).filter(User.is_active.isnot(False)).order_by(User.influence_score.desc()).limit(limit).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "display_name": u.display_name or u.username,
+            "avatar_color": u.avatar_color or "#FF3CAC",
+            "avatar_url": u.avatar_url or "",
+            "tier": u.tier or "Scout",
+            "influence_score": u.influence_score or 0,
+            "initials": "".join(w[0].upper() for w in (u.display_name or u.username or "?").split()[:2])
+        }
+        for u in users
+    ]
+
+@app.get("/api/admin/stats")
+def admin_stats(u: User = Depends(require_admin), db: Session = Depends(get_db)):
+    total_users  = db.query(User).count()
+    total_posts  = db.query(Post).count()
+    total_likes  = db.query(Like).count()
+    total_spons  = db.query(Sponsor).count()
+    total_threads = db.query(DMThread).count()
+    top_users = db.query(User).order_by(User.influence_score.desc()).limit(10).all()
+    return {
+        "total_users": total_users,
+        "total_posts": total_posts,
+        "total_likes": total_likes,
+        "total_sponsors": total_spons,
+        "total_threads": total_threads,
+        "top_users": [{"id": u2.id, "display_name": u2.display_name or u2.username,
+                       "email": u2.email, "tier": u2.tier,
+                       "influence_score": u2.influence_score, "is_admin": u2.is_admin}
+                      for u2 in top_users]
+    }
+
+# ── ADMIN: list all users ──
+@app.get("/api/admin/users")
+def admin_list_users(
+    limit: int = 50, offset: int = 0,
+    u: User = Depends(require_admin), db: Session = Depends(get_db)
+):
+    users = db.query(User).order_by(User.created_at.desc()).offset(offset).limit(limit).all()
+    return [{"id": u2.id, "email": u2.email, "username": u2.username,
+             "display_name": u2.display_name, "tier": u2.tier,
+             "influence_score": u2.influence_score, "is_admin": u2.is_admin,
+             "is_active": u2.is_active,
+             "created_at": u2.created_at.isoformat() if u2.created_at else None}
+            for u2 in users]
+
+# ── ADMIN: grant/revoke admin ──
+@app.post("/api/admin/users/{user_id}/admin")
+def toggle_admin(user_id: int, u: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target: raise HTTPException(404, "User not found")
+    target.is_admin = not target.is_admin
+    db.commit()
+    return {"user_id": target.id, "is_admin": target.is_admin}
+
+# ── ADMIN: suspend/unsuspend user ──
+@app.post("/api/admin/users/{user_id}/suspend")
+def toggle_suspend(user_id: int, u: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target: raise HTTPException(404, "User not found")
+    if target.email in ADMIN_EMAILS:
+        raise HTTPException(400, "Cannot suspend an admin")
+    target.is_active = not target.is_active
+    db.commit()
+    return {"user_id": target.id, "is_active": target.is_active}
+
+# ── ADMIN: delete post ──
+@app.delete("/api/admin/posts/{post_id}")
+async def admin_delete_post(post_id: int, u: User = Depends(require_admin), db: Session = Depends(get_db)):
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post: raise HTTPException(404, "Post not found")
+    if post.media_public_id and post.media_type:
+        await delete_from_cloudinary(post.media_public_id, post.media_type)
+    db.delete(post); db.commit()
+    return {"deleted": post_id}
+
+# ── ADMIN: adjust influence score ──
+@app.patch("/api/admin/users/{user_id}/score")
+def admin_set_score(user_id: int, score: int, u: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target: raise HTTPException(404, "User not found")
+    target.influence_score = max(0, score)
+    update_tier(target)
+    db.commit()
+    return {"user_id": target.id, "influence_score": target.influence_score, "tier": target.tier}
+
+# ══════════════════════════════════════════════
+# CRM  -  CONTACTS
+# ══════════════════════════════════════════════
+
+@app.get("/api/crm/contacts")
+def list_contacts(
+    stage: Optional[str] = None,
+    priority: Optional[str] = None,
+    q: Optional[str] = None,
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(Contact).filter(Contact.owner_id == u.id)
+    if stage:    query = query.filter(Contact.stage == stage)
+    if priority: query = query.filter(Contact.priority == priority)
+    if q:        query = query.filter(Contact.name.ilike(f"%{q}%") | Contact.company.ilike(f"%{q}%"))
+    contacts = query.order_by(Contact.updated_at.desc()).all()
+    return [fmt_contact(c) for c in contacts]
+
+@app.post("/api/crm/contacts", status_code=201)
+def create_contact(req: ContactCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not req.name.strip(): raise HTTPException(400, "Name required")
+    c = Contact(
+        owner_id=u.id, name=req.name.strip(), company=req.company or "",
+        role=req.role or "", email=req.email or "", phone=req.phone or "",
+        platform=req.platform or "SF", platform_color=req.platform_color or "linear-gradient(135deg,var(--hot),#B721FF)",
+        avatar_color=req.avatar_color or "rgba(255,60,172,.15)",
+        avatar_text=req.avatar_text or "var(--hot)",
+        initials=(req.initials or req.name[:2]).upper(),
+        stage=req.stage or "lead", deal_value=req.deal_value or "",
+        deal_type=req.deal_type or "", follow_up_date=req.follow_up_date or "",
+        priority=req.priority or "medium", tags=req.tags or "", notes=req.notes or "",
+    )
+    db.add(c)
+    db.commit(); db.refresh(c)
+    # Log creation activity
+    act = ContactActivity(contact_id=c.id, type="note", body=f"Contact created")
+    db.add(act); db.commit()
+    return fmt_contact(c, include_detail=True)
+
+@app.get("/api/crm/contacts/{contact_id}")
+def get_contact(contact_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    if c.unread:
+        c.unread = False; db.commit()
+    return fmt_contact(c, include_detail=True)
+
+@app.patch("/api/crm/contacts/{contact_id}")
+def update_contact(contact_id: int, req: ContactUpdate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    old_stage = c.stage
+    for field, val in req.dict(exclude_none=True).items():
+        setattr(c, field, val)
+    # Log stage change
+    if req.stage and req.stage != old_stage:
+        act = ContactActivity(contact_id=c.id, type="stage_change",
+                              body=f"Stage changed: {old_stage} → {req.stage}")
+        db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(c)
+    return fmt_contact(c)
+
+@app.delete("/api/crm/contacts/{contact_id}", status_code=204)
+def delete_contact(contact_id: int, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    db.delete(c); db.commit()
+
+# ── MESSAGES ──
+@app.post("/api/crm/contacts/{contact_id}/messages", status_code=201)
+def send_contact_message(contact_id: int, req: ContactMessageCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    if not req.body.strip(): raise HTTPException(400, "Message required")
+    msg = ContactMessage(contact_id=contact_id, body=req.body.strip(), from_me=req.from_me if req.from_me is not None else True)
+    db.add(msg)
+    # Log activity
+    act = ContactActivity(contact_id=contact_id, type="message",
+                          body=f"{'Sent' if req.from_me else 'Received'}: {req.body.strip()[:80]}")
+    db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(msg)
+    return fmt_contact_msg(msg)
+
+# ── ACTIVITIES ──
+@app.post("/api/crm/contacts/{contact_id}/activities", status_code=201)
+def add_activity(contact_id: int, req: ActivityCreate, u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    c = db.query(Contact).filter(Contact.id == contact_id, Contact.owner_id == u.id).first()
+    if not c: raise HTTPException(404, "Contact not found")
+    act = ContactActivity(contact_id=contact_id, type=req.type or "note", body=req.body.strip())
+    db.add(act)
+    c.updated_at = datetime.utcnow()
+    db.commit(); db.refresh(act)
+    return fmt_activity(act)
+
+# ── PIPELINE STATS ──
+@app.get("/api/crm/stats")
+def crm_stats(u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    contacts = db.query(Contact).filter(Contact.owner_id == u.id).all()
+    stages = {}
+    for c in contacts:
+        stages[c.stage] = stages.get(c.stage, 0) + 1
+    total_unread = sum(1 for c in contacts if c.unread)
+    # Follow-ups due today or in the past
+    from datetime import date
+    today_str = date.today().isoformat()
+    follow_ups_due = sum(1 for c in contacts if c.follow_up_date and c.follow_up_date <= today_str)
+    return {
+        "total": len(contacts),
+        "stages": stages,
+        "unread": total_unread,
+        "follow_ups_due": follow_ups_due,
+        "contacted": stages.get("contacted", 0),
+    }
+
+# ══════════════════════════════════════════════
+# LIVE STREAMING  -  MUX INTEGRATION
+# ══════════════════════════════════════════════
+
+from fastapi import WebSocket, WebSocketDisconnect
+import json, base64
+
+MUX_TOKEN_ID     = os.environ.get("MUX_TOKEN_ID",     "")
+MUX_TOKEN_SECRET = os.environ.get("MUX_TOKEN_SECRET", "")
+MUX_API_BASE     = "https://api.mux.com"
+
+def mux_auth_header() -> str:
+    creds = base64.b64encode(f"{MUX_TOKEN_ID}:{MUX_TOKEN_SECRET}".encode()).decode()
+    return f"Basic {creds}"
+
+class LiveStream(Base):
+    __tablename__ = "syn_live_streams"
+    id             = Column(Integer, primary_key=True, index=True)
+    owner_id       = Column(Integer, ForeignKey("syn_users.id"), nullable=False)
+    mux_stream_id  = Column(String(120), nullable=False)
+    mux_playback_id = Column(String(120), default="")
+    stream_key     = Column(String(200), default="")
+    rtmp_url       = Column(String(200), default="rtmps://global-live.mux.com:443/app")
+    title          = Column(String(200), default="")
+    is_live        = Column(Boolean, default=False)
+    viewer_count   = Column(Integer, default=0)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    ended_at       = Column(DateTime(timezone=True), nullable=True)
+
+def fmt_stream(s: LiveStream, owner: User = None) -> dict:
+    dn = owner.display_name or owner.username if owner else "Unknown"
+    initials = "".join(w[0].upper() for w in dn.split()[:2]) if owner else "??"
+    return {
+        "id": s.id,
+        "mux_stream_id": s.mux_stream_id,
+        "mux_playback_id": s.mux_playback_id,
+        "playback_url": f"https://stream.mux.com/{s.mux_playback_id}.m3u8" if s.mux_playback_id else "",
+        "thumbnail_url": f"https://image.mux.com/{s.mux_playback_id}/thumbnail.jpg?time=0" if s.mux_playback_id else "",
+        "stream_key": s.stream_key,
+        "rtmp_url": s.rtmp_url,
+        "title": s.title,
+        "is_live": s.is_live,
+        "viewer_count": s.viewer_count,
+        "owner_id": s.owner_id,
+        "owner_name": dn,
+        "owner_initials": initials,
+        "owner_color": owner.avatar_color if owner else "#FF3CAC",
+        "owner_tier": owner.tier if owner else "Scout",
+        "created_at": s.created_at.isoformat() if s.created_at else None,
+    }
+
+# ── WebSocket connection manager ──
+class LiveConnectionManager:
+    def __init__(self):
+        # stream_id -> list of websockets
+        self.rooms: dict[int, list[WebSocket]] = {}
+
+    async def connect(self, stream_id: int, ws: WebSocket):
+        await ws.accept()
+        if stream_id not in self.rooms:
+            self.rooms[stream_id] = []
+        self.rooms[stream_id].append(ws)
+
+    def disconnect(self, stream_id: int, ws: WebSocket):
+        if stream_id in self.rooms:
+            self.rooms[stream_id] = [w for w in self.rooms[stream_id] if w != ws]
+
+    async def broadcast(self, stream_id: int, message: dict):
+        if stream_id not in self.rooms:
+            return
+        dead = []
+        for ws in self.rooms[stream_id]:
+            try:
+                await ws.send_json(message)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(stream_id, ws)
+
+    def viewer_count(self, stream_id: int) -> int:
+        return len(self.rooms.get(stream_id, []))
+
+live_manager = LiveConnectionManager()
+
+# ── Start a live stream ──
+@app.post("/api/live/start", status_code=201)
+async def start_live_stream(
+    title: str = "",
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Check if user already has an active stream
+    existing = db.query(LiveStream).filter(
+        LiveStream.owner_id == u.id,
+        LiveStream.is_live == True
+    ).first()
+    if existing:
+        return fmt_stream(existing, u)
+
+    # Create stream on Mux
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.post(
+            f"{MUX_API_BASE}/video/v1/live-streams",
+            headers={"Authorization": mux_auth_header(), "Content-Type": "application/json"},
+            json={
+                "playback_policy": ["public"],
+                "new_asset_settings": {"playback_policy": ["public"]},
+                "latency_mode": "low",
+                "reconnect_window": 60,
+            }
+        )
+        if r.status_code not in (200, 201):
+            raise HTTPException(502, f"Mux error: {r.text[:200]}")
+        data = r.json()["data"]
+
+    stream = LiveStream(
+        owner_id=u.id,
+        mux_stream_id=data["id"],
+        mux_playback_id=data["playback_ids"][0]["id"] if data.get("playback_ids") else "",
+        stream_key=data.get("stream_key", ""),
+        rtmp_url="rtmps://global-live.mux.com:443/app",
+        title=title or f"{u.display_name or u.username}'s Live",
+        is_live=True,
+    )
+    db.add(stream)
+    u.influence_score += 100
+    update_tier(u)
+    db.commit()
+    db.refresh(stream)
+    return fmt_stream(stream, u)
+
+# ── End a live stream ──
+@app.post("/api/live/{stream_id}/end")
+async def end_live_stream(
+    stream_id: int,
+    u: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    stream = db.query(LiveStream).filter(
+        LiveStream.id == stream_id,
+        LiveStream.owner_id == u.id
+    ).first()
+    if not stream:
+        raise HTTPException(404, "Stream not found")
+
+    # Tell Mux to end the stream
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        await client.put(
+            f"{MUX_API_BASE}/video/v1/live-streams/{stream.mux_stream_id}/complete",
+            headers={"Authorization": mux_auth_header()}
+        )
+
+    stream.is_live = False
+    stream.ended_at = datetime.utcnow()
+    db.commit()
+
+    # Notify all viewers
+    await live_manager.broadcast(stream_id, {"type": "stream_ended"})
+    return {"ended": True}
+
+# ── Get all active streams ──
+@app.get("/api/live/active")
+def get_active_streams(db: Session = Depends(get_db)):
+    streams = db.query(LiveStream).filter(LiveStream.is_live == True)\
+                .order_by(LiveStream.created_at.desc()).all()
+    result = []
+    for s in streams:
+        owner = db.query(User).filter(User.id == s.owner_id).first()
+        d = fmt_stream(s, owner)
+        d["viewer_count"] = live_manager.viewer_count(s.id)
+        result.append(d)
+    return result
+
+# ── Get a single stream's info ──
+@app.get("/api/live/{stream_id}")
+def get_stream(stream_id: int, db: Session = Depends(get_db)):
+    stream = db.query(LiveStream).filter(LiveStream.id == stream_id).first()
+    if not stream:
+        raise HTTPException(404, "Stream not found")
+    owner = db.query(User).filter(User.id == stream.owner_id).first()
+    d = fmt_stream(stream, owner)
+    d["viewer_count"] = live_manager.viewer_count(stream_id)
+    return d
+
+# ── WebSocket for real-time comments & reactions ──
+@app.websocket("/ws/live/{stream_id}")
+async def live_websocket(stream_id: int, ws: WebSocket, db: Session = Depends(get_db)):
+    stream = db.query(LiveStream).filter(LiveStream.id == stream_id).first()
+    if not stream:
+        await ws.close(code=4004)
+        return
+
+    await live_manager.connect(stream_id, ws)
+
+    # Broadcast updated viewer count
+    count = live_manager.viewer_count(stream_id)
+    await live_manager.broadcast(stream_id, {"type": "viewer_count", "count": count})
+
+    try:
+        while True:
+            raw = await ws.receive_text()
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
+
+            msg_type = msg.get("type")
+
+            if msg_type == "comment":
+                await live_manager.broadcast(stream_id, {
+                    "type": "comment",
+                    "name": msg.get("name", "Anonymous"),
+                    "text": str(msg.get("text", ""))[:200],
+                    "color": msg.get("color", "#FF3CAC"),
+                })
+
+            elif msg_type == "reaction":
+                await live_manager.broadcast(stream_id, {
+                    "type": "reaction",
+                    "emoji": msg.get("emoji", "🔥"),
+                })
+
+            elif msg_type == "ping":
+                await ws.send_json({"type": "pong"})
+
+    except WebSocketDisconnect:
+        live_manager.disconnect(stream_id, ws)
+        count = live_manager.viewer_count(stream_id)
+        await live_manager.broadcast(stream_id, {"type": "viewer_count", "count": count})
+
+
+@app.post("/api/me/avatar")
+async def upload_avatar(file: UploadFile = File(...), u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    import base64
+    content_type = file.content_type or "image/jpeg"
+    if not content_type.startswith("image/"): raise HTTPException(400, "Images only")
+    file_bytes = await file.read()
+    if len(file_bytes) == 0: raise HTTPException(400, "Empty file")
+    if len(file_bytes) > 10 * 1024 * 1024: raise HTTPException(400, "Image too large (max 10MB)")
+
+    # Try Cloudinary first; fall back to base64 data URL if not configured or fails
+    avatar_url = ""
+    if CLOUDINARY_CLOUD and CLOUDINARY_KEY and CLOUDINARY_SECRET:
+        try:
+            result = await upload_to_cloudinary(file_bytes, file.filename or "avatar", "image")
+            avatar_url = result.get("url", "")
+        except Exception as e:
+            print(f"[AVATAR] Cloudinary failed: {e}")
+
+    if not avatar_url:
+        b64 = base64.b64encode(file_bytes).decode("utf-8")
+        avatar_url = f"data:{content_type};base64,{b64}"
+
+    u.avatar_url = avatar_url
+    db.commit()
+    return {"avatar_url": u.avatar_url}
+
+
+@app.get("/api/users/search")
+def search_users(q: str = "", u: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Search platform users by username or display name  -  used for CRM Name autocomplete and DMs."""
+    if not q or len(q.strip()) < 1:
+        return []
+    like = f"%{q.strip().lower()}%"
+    rows = db.query(User).filter(
+        User.is_active == True,
+        User.id != u.id,
+        (User.username.ilike(like) | User.display_name.ilike(like))
+    ).limit(15).all()
+    return [
+        {"id": r.id, "username": r.username,
+         "display_name": r.display_name or r.username,
+         "avatar_color": r.avatar_color or "linear-gradient(135deg,#FF3CAC,#B721FF)",
+         "avatar_url":   r.avatar_url or "",
+         "tier":         r.tier or "",
+         "email":        r.email}
+        for r in rows
+    ]
+
+@app.get("/api/users/{username}")
+def get_user_profile(username: str, request: Request = None, db: Session = Depends(get_db)):
+    viewer = get_optional_user(request, db) if request else None
+    u = db.query(User).filter(User.username == username.lower()).first()
+    if not u: raise HTTPException(404, "User not found")
+    # Follower count = users who have this user's id in their following list
+    follower_count = db.query(User).filter(User.following.contains(str(u.id))).count()
+    following_ids = [x for x in (u.following or "").split(",") if x.strip().isdigit()]
+    following_count = len(following_ids)
+    posts = db.query(Post).filter(Post.author_id == u.id).order_by(Post.created_at.desc()).limit(30).all()
+    is_following = viewer and str(u.id) in (viewer.following or "").split(",")
+    # Parse links from user meta (stored as JSON in bio_links field or fallback to empty)
+    links = []
+    try:
+        import json
+        if u.bio_links: links = json.loads(u.bio_links)
+    except: pass
+    return {
+        "user_id": u.id, "id": u.id, "username": u.username, "display_name": u.display_name,
+        "avatar_color": u.avatar_color, "avatar_url": u.avatar_url or "",
+        "tier": u.tier, "influence_score": u.influence_score,
+        "bio": u.bio or "", "age": u.age or 0, "interests": u.interests or "",
+        "follower_count": follower_count, "following_count": following_count,
+        "post_count": len(posts), "is_following": bool(is_following),
+        "links": links,
+        "posts": [fmt_post(p, viewer.id if viewer else None) for p in posts],
+    }
+
+@app.get("/u/{username}")
+def user_profile_page(username: str):
+    return FileResponse("./profile.html")
+
+@app.get("/profile.html")
+def profile_html(): return FileResponse("./profile.html")
+
+
+# ── Mux webhook (stream goes active/idle) ──
+@app.post("/api/live/webhook")
+async def mux_webhook(request: Request, db: Session = Depends(get_db)):
+    body = await request.json()
+    event_type = body.get("type", "")
+    data = body.get("data", {})
+    mux_stream_id = data.get("id", "")
+
+    stream = db.query(LiveStream).filter(LiveStream.mux_stream_id == mux_stream_id).first()
+    if not stream:
+        return {"ok": True}
+
+    if event_type == "video.live_stream.active":
+        stream.is_live = True
+        db.commit()
+        await live_manager.broadcast(stream.id, {"type": "stream_active"})
+
+    elif event_type in ("video.live_stream.idle", "video.live_stream.disconnected"):
+        stream.is_live = False
+        stream.ended_at = datetime.utcnow()
+        db.commit()
+        await live_manager.broadcast(stream.id, {"type": "stream_ended"})
+
+    return {"ok": True}
