@@ -303,25 +303,28 @@ def admin_reject_brand(request, vid):
 
 
 def _send_brand_decision_email(biz_email, legal_name, approved, notes):
+    from html import escape as _esc
     if approved:
         subject = f"You're verified ✦ — {legal_name} on Synfluencers"
         html = (
             f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
             f"padding:32px;border-radius:14px;\">"
             f"<h2 style=\"color:#22c55e;margin:0 0 18px;\">You're verified ✦</h2>"
-            f"<p>{legal_name}, you can now post gigs and send direct offers to creators "
+            f"<p>{_esc(legal_name)}, you can now post gigs and send direct offers to creators "
             f"on Synfluencers. Your green verified badge appears on every listing.</p></div>"
         )
         text = f"You're verified on Synfluencers.\n\n{legal_name}, you can now post gigs and send direct offers."
     else:
         subject = f"Brand verification update — {legal_name}"
+        # `notes` is reviewer input (admin), `legal_name` is brand
+        # input. Both escaped — defense-in-depth.
         notes_html = (f"<p style=\"border-left:3px solid #ff5050;padding-left:12px;\">"
-                      f"{notes}</p>" if notes else "")
+                      f"{_esc(notes)}</p>" if notes else "")
         html = (
             f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
             f"padding:32px;border-radius:14px;\">"
             f"<h2 style=\"color:#ff5050;margin:0 0 18px;\">Verification needs more info</h2>"
-            f"<p>We couldn't verify {legal_name}. Update and resubmit — we re-review "
+            f"<p>We couldn't verify {_esc(legal_name)}. Update and resubmit — we re-review "
             f"within 1–3 business days.</p>{notes_html}</div>"
         )
         text = (f"Brand verification update — {legal_name}\n\n"
@@ -364,7 +367,7 @@ def direct_offer_create(request):
         to_email=(d.get("toEmail") or "").lower().strip()[:160],
         title=title[:160],
         category=(d.get("category") or "brand")[:40],
-        pay_amount=max(0, int(d.get("payAmount") or 0)),
+        pay_amount=max(0, min(2_000_000_000, int(d.get("payAmount") or 0))),
         pay_type=(d.get("payType") or "flat")[:20],
         pay_terms=(d.get("payTerms") or "on-completion")[:20],
         scope=(d.get("scope") or "")[:4000],
@@ -385,6 +388,7 @@ def direct_offer_create(request):
 def _send_offer_email_to_recipient(offer_id, to_email, to_handle,
                                     from_brand_name, title, pay_amount,
                                     pay_type, deadline, message):
+    from html import escape as _esc
     pay_label = ("Commission" if pay_type == "commission"
                  else f"${pay_amount:,} {pay_type}")
     subject = f"New direct offer from {from_brand_name} — {title}"
@@ -398,17 +402,20 @@ def _send_offer_email_to_recipient(offer_id, to_email, to_handle,
         f"Message:\n{message or '(none)'}\n\n"
         f"Open Synfluencers → Bookings to accept or decline."
     )
+    # HTML-escape brand-supplied fields. title / from_brand_name /
+    # message are brand input — if a brand registered with a malicious
+    # legal_name, it'd pop script in every creator's inbox preview.
     html = (
         f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
         f"padding:32px;border-radius:14px;\">"
         f"<p style=\"color:#ff5570;letter-spacing:.5em;font-size:10px;margin:0;\">DIRECT OFFER</p>"
-        f"<h2 style=\"margin:6px 0;\">{title}</h2>"
-        f"<p>From <strong>{from_brand_name}</strong> "
+        f"<h2 style=\"margin:6px 0;\">{_esc(title)}</h2>"
+        f"<p>From <strong>{_esc(from_brand_name)}</strong> "
         f"<span style=\"color:#22c55e;\">✓ Verified</span> · "
-        f"to <strong style=\"color:#ff5570;\">@{to_handle}</strong></p>"
-        f"<p>Pay: <strong>{pay_label}</strong> · Deadline: {deadline or '—'}</p>"
+        f"to <strong style=\"color:#ff5570;\">@{_esc(to_handle)}</strong></p>"
+        f"<p>Pay: <strong>{_esc(pay_label)}</strong> · Deadline: {_esc(deadline or '—')}</p>"
         f"<div style=\"padding:16px;background:rgba(255,255,255,.04);"
-        f"border-radius:10px;white-space:pre-wrap;\">{message or '(no message)'}</div>"
+        f"border-radius:10px;white-space:pre-wrap;\">{_esc(message or '(no message)')}</div>"
         f"</div>"
     )
     target = to_email or (notify_targets()[0] if notify_targets() else "")
@@ -631,7 +638,7 @@ def _gigs_create(request):
         duration=(d.get("duration") or "")[:40],
         location=(d.get("location") or "")[:120],
         remote=bool(d.get("remote")),
-        pay_amount=max(0, int(d.get("payAmount") or 0)),
+        pay_amount=max(0, min(2_000_000_000, int(d.get("payAmount") or 0))),
         pay_type=(d.get("payType") or "flat")[:20],
         pay_terms=(d.get("payTerms") or "on-completion")[:20],
         start_date=(d.get("startDate") or "")[:20],
@@ -685,17 +692,20 @@ def gigs_apply(request, gid):
     )
     _audit(e or f"@{h}", client_ip(request), "gig.apply", "gig", gid, "")
 
-    # Notify the brand
+    # Notify the brand. HTML-escape: msg + handle + email are all
+    # user input from a (potentially unauthenticated) applicant —
+    # a malicious applicant could pop script in the brand's inbox.
     if gig.from_brand_email:
+        from html import escape as _esc
         msg = d.get("message") or "(no message)"
         schedule(send_email,
                  to=gig.from_brand_email,
                  subject=f"New application — {gig.title}",
-                 html_body=(f"<p>New applicant on <strong>{gig.title}</strong>:</p>"
-                            f"<p><strong>@{h or '—'}</strong>"
-                            f"{f' &lt;{e}&gt;' if e else ''}</p>"
+                 html_body=(f"<p>New applicant on <strong>{_esc(gig.title)}</strong>:</p>"
+                            f"<p><strong>@{_esc(h or '—')}</strong>"
+                            f"{f' &lt;{_esc(e)}&gt;' if e else ''}</p>"
                             f"<div style=\"white-space:pre-wrap;padding:14px;"
-                            f"background:#f5f5f5;border-radius:8px;\">{msg}</div>"),
+                            f"background:#f5f5f5;border-radius:8px;\">{_esc(msg)}</div>"),
                  text_body=(f"New applicant on {gig.title}\n"
                             f"@{h or '—'} {e}\n\n{msg}"))
     return Response({"ok": True, "id": app_row.id},

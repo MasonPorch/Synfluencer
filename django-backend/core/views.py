@@ -106,6 +106,17 @@ def login(request):
     # against email-enumeration via response timing.
     pw_ok = verify_pw_constant_time(password, user)
 
+    # IMPORTANT: do NOT auto-reactivate disabled accounts on login.
+    # Used to auto-flip is_active=True if the password matched —
+    # meant the "disable" account flow had ZERO durability since
+    # anyone with the password could log right back in. Now disabled
+    # accounts must go through a re-enable flow (or admin action).
+    if user and pw_ok and not user.is_active:
+        return Response(
+            {"detail": "This account is disabled. Contact support to re-enable."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
     if user and pw_ok and user.is_active:
         reset_login_failures(ip, email)
         # NB: previously we auto-promoted to is_admin on login if the

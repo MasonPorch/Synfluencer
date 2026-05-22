@@ -89,9 +89,20 @@ def _create_post(request):
             media_type=media_type,
             media_public_id=media_public_id,
         )
-        viewer.influence_score = (viewer.influence_score or 0) + pts
+        # Atomic increment — was a read-modify-write that lost
+        # concurrent post creations. F() expression compiles to
+        # `influence_score = influence_score + pts` in SQL so two
+        # parallel POST /api/posts can both award their points
+        # without clobbering each other.
+        from django.db.models import F
+        M.User.objects.filter(pk=viewer.id).update(
+            influence_score=F("influence_score") + pts
+        )
+        # Re-fetch to compute the new tier label off the post-update
+        # value.
+        viewer.refresh_from_db(fields=["influence_score"])
         update_tier(viewer)
-        viewer.save(update_fields=["influence_score", "tier"])
+        viewer.save(update_fields=["tier"])
 
     return Response(fmt_post(post, viewer.id), status=status.HTTP_201_CREATED)
 
@@ -125,19 +136,43 @@ def post_toggle_like(request, post_id):
     post = M.Post.objects.select_related("author").filter(pk=post_id).first()
     if not post:
         return Response({"detail": "Post not found"}, status=status.HTTP_404_NOT_FOUND)
-    existing = M.Like.objects.filter(user=viewer, post=post).first()
     author = post.author
+    # Atomic like-toggle via select_for_update — locks the Like row
+    # (or its absence) so two rapid taps from the same user resolve
+    # to a single final state. Previously: read-modify-write race
+    # could create duplicate Like rows AND double-award influence.
+    from django.db.models import F
     with transaction.atomic():
+        # Lock the user-author pair for this post to serialize
+        # concurrent like operations.
+        existing = (
+            M.Like.objects
+            .select_for_update()
+            .filter(user=viewer, post=post)
+            .first()
+        )
         if existing:
             existing.delete()
-            author.influence_score = max(0, (author.influence_score or 0) - 5)
+            M.User.objects.filter(pk=author.id).update(
+                influence_score=F("influence_score") - 5
+            )
+            # Clamp non-negative at the DB level — postgres handles
+            # `GREATEST(influence_score - 5, 0)` via a follow-up
+            # query so the final value can't dip below zero even
+            # under racy double-unlikes.
+            M.User.objects.filter(
+                pk=author.id, influence_score__lt=0
+            ).update(influence_score=0)
             liked = False
         else:
             M.Like.objects.create(user=viewer, post=post)
-            author.influence_score = (author.influence_score or 0) + 5
+            M.User.objects.filter(pk=author.id).update(
+                influence_score=F("influence_score") + 5
+            )
             liked = True
+        author.refresh_from_db(fields=["influence_score"])
         update_tier(author)
-        author.save(update_fields=["influence_score", "tier"])
+        author.save(update_fields=["tier"])
     return Response({"liked": liked, "like_count": post.likes.count()})
 
 

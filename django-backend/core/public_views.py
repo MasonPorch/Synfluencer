@@ -88,18 +88,22 @@ def contact(request):
             f"Message:\n{message}\n\n"
             f"IP: {ip}\nUA: {ua[:120]}\n"
         )
+        # HTML-escape every user-controlled field. Admin reads this
+        # email in webmail; without escaping, a malicious contact-
+        # form submission could pop script in the reviewer's inbox.
+        from html import escape as _esc
         html = (
             f"<div style=\"font-family:Inter,sans-serif;background:#050505;color:#f5f5f5;"
             f"padding:24px;border-radius:12px;\">"
             f"<h2 style=\"font-family:'Playfair Display',serif;font-style:italic;"
-            f"color:#ff0033;margin:0 0 18px;\">{subject}</h2>"
+            f"color:#ff0033;margin:0 0 18px;\">{_esc(subject)}</h2>"
             f"<p style=\"font-size:13px;color:rgba(245,245,245,.7);margin:0 0 14px;\">"
-            f"From <strong style=\"color:#fff;\">{name}</strong> "
-            f"&lt;<a href=\"mailto:{email}\" style=\"color:#ff5570;\">{email}</a>&gt;</p>"
+            f"From <strong style=\"color:#fff;\">{_esc(name)}</strong> "
+            f"&lt;<a href=\"mailto:{_esc(email)}\" style=\"color:#ff5570;\">{_esc(email)}</a>&gt;</p>"
             f"<div style=\"font-size:14px;line-height:1.65;white-space:pre-wrap;\">"
-            f"{message}</div>"
+            f"{_esc(message)}</div>"
             f"<p style=\"margin-top:24px;font-size:11px;color:rgba(245,245,245,.4);\">"
-            f"IP: {ip} · UA: {ua[:90]}</p></div>"
+            f"IP: {_esc(ip)} · UA: {_esc(ua[:90])}</p></div>"
         )
         for t in targets:
             send_email(to=t, subject=f"[Contact] {subject} — {email}",
