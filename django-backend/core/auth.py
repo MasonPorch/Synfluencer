@@ -164,6 +164,58 @@ def make_password_reset_token(user) -> str:
     )
 
 
+# ── Email-verification tokens (typed, longer-lived) ──────────
+# Distinct from auth JWTs via `"typ": "email_verify"`. 7-day TTL
+# — long enough that users have time to find/open the email after
+# busy days; short enough that a stolen verification link doesn't
+# stay useful forever. Bound to the user's email at issue time so
+# changing the email address invalidates pending links.
+
+EMAIL_VERIFY_TYP = "email_verify"
+EMAIL_VERIFY_TTL_MINUTES = 60 * 24 * 7   # 7 days
+
+
+def make_email_verify_token(user) -> str:
+    """Sign a token that the user clicks from their email to verify
+    ownership of the address. Embeds the lowercase email at issue
+    time so subsequent email-change rotates pending tokens out."""
+    exp = datetime.now(timezone.utc) + timedelta(minutes=EMAIL_VERIFY_TTL_MINUTES)
+    return pyjwt.encode(
+        {
+            "sub":   str(user.id),
+            "typ":   EMAIL_VERIFY_TYP,
+            "email": (user.email or "").lower().strip(),
+            "exp":   exp,
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+
+def decode_email_verify_token(token: str):
+    """Returns (user_id, email-at-issue-time). Raises AuthenticationFailed
+    on tampering / expiry / wrong type. Callers must additionally verify
+    the email still matches the user's current email before flipping
+    email_verified=True."""
+    if not token or len(token) > 4096:
+        raise AuthenticationFailed("Invalid verification link")
+    try:
+        payload = pyjwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+        )
+    except pyjwt.PyJWTError:
+        raise AuthenticationFailed("Invalid or expired verification link")
+    if payload.get("typ") != EMAIL_VERIFY_TYP:
+        raise AuthenticationFailed("Invalid verification link")
+    try:
+        uid = int(payload.get("sub", "0"))
+    except (ValueError, TypeError):
+        raise AuthenticationFailed("Invalid verification link")
+    if uid <= 0:
+        raise AuthenticationFailed("Invalid verification link")
+    return uid, str(payload.get("email", ""))
+
+
 def decode_password_reset_token(token: str):
     """Returns (user_id, fingerprint) on success. Raises
     AuthenticationFailed on tampering / expiry / wrong type. Callers

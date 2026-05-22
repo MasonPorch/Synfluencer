@@ -51,6 +51,7 @@ class UserMinimalSerializer(serializers.ModelSerializer):
             "user_id", "id",
             "username", "display_name",
             "avatar_color", "tier", "influence_score", "is_admin",
+            "email_verified",
         )
 
 
@@ -67,6 +68,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
             "tier", "influence_score",
             "bio", "age", "interests", "following",
             "is_admin", "bio_links",
+            "email_verified", "email_verified_at",
         )
 
 

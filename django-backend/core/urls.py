@@ -25,6 +25,10 @@ urlpatterns = [
          name="password_reset_request"),
     path("auth/password-reset/confirm", views.password_reset_confirm,
          name="password_reset_confirm"),
+    path("auth/verify-email/request", views.verify_email_request,
+         name="verify_email_request"),
+    path("auth/verify-email/confirm", views.verify_email_confirm,
+         name="verify_email_confirm"),
 
     # ── Geocode proxy (backend bot-fronts nominatim) ─
     path("geocode/search",  geo.geocode_search,  name="geocode_search"),

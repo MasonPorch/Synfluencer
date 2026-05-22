@@ -13,10 +13,12 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from django.utils import timezone
 from .auth import (
     hash_pw, make_token, verify_pw, verify_pw_constant_time,
     make_password_reset_token, decode_password_reset_token,
     _pw_reset_fingerprint, bump_token_version,
+    make_email_verify_token, decode_email_verify_token,
 )
 from .security import (
     client_ip, rate_limit,
@@ -80,9 +82,111 @@ def register(request):
             status=status.HTTP_409_CONFLICT,
         )
 
+    # Fire the verification email (best-effort — registration must
+    # succeed even if the mail provider is down). The token is
+    # 7-day; user can request a new one any time via
+    # /api/auth/verify-email/request.
+    _send_email_verification(user)
+
     body = UserMinimalSerializer(user).data
     body["access_token"] = make_token(user)
     return Response(body, status=status.HTTP_201_CREATED)
+
+
+def _send_email_verification(user) -> None:
+    """Builds + emails a verification link. No-op on send failure
+    (caller should not error). Used by register + the explicit
+    request-resend endpoint."""
+    if not (user.email and "@" in user.email):
+        return
+    token = make_email_verify_token(user)
+    base  = getattr(settings, "PUBLIC_BASE_URL", "https://synfluencers.com")
+    link  = f"{base}/?verify_token={token}"
+    try:
+        send_email(
+            to=user.email,
+            subject="Verify your Synfluencers email",
+            html_body=(
+                f"<p>Welcome to Synfluencers ✦</p>"
+                f"<p>Confirm this is your email so we can show your "
+                f"verified badge + send you booking notifications.</p>"
+                f"<p><a href=\"{link}\" "
+                f"style=\"display:inline-block;padding:12px 22px;"
+                f"background:linear-gradient(135deg,#ff0033 0%,#ff0066 50%,#ff0088 100%);"
+                f"color:#fff;border-radius:999px;text-decoration:none;"
+                f"font-weight:600;letter-spacing:0.18em;font-family:'JetBrains Mono',monospace;"
+                f"font-size:12px;text-transform:uppercase\">Verify email</a></p>"
+                f"<p style=\"color:#888;font-size:13px;line-height:1.6;\">"
+                f"This link works for 7 days. If you didn't sign up for "
+                f"Synfluencers, you can safely ignore this email — no "
+                f"account changes happen until you click the link.</p>"
+                f"<p style=\"color:#888;font-size:11px\">If the button "
+                f"doesn't work, paste this URL into your browser:<br/>"
+                f"<code>{link}</code></p>"
+            ),
+            text_body=(
+                f"Welcome to Synfluencers.\n\n"
+                f"Click this link within 7 days to verify your email:\n"
+                f"{link}\n\n"
+                f"If you didn't sign up, ignore this email."
+            ),
+        )
+    except Exception:
+        # Verification is recoverable — the user can request a
+        # resend from the in-app banner.
+        pass
+
+
+# ── POST /api/auth/verify-email/request ──────────────────────
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def verify_email_request(request):
+    """Resend the verification email to the JWT'd user's address.
+    Rate-limited to 5/hr to defend against email-bomb amplification."""
+    rate_limit("verify_email_req", client_ip(request),
+               max_hits=5, window_s=3600)
+    user = request.user
+    if user.email_verified:
+        return Response({"ok": True, "detail": "Already verified."})
+    _send_email_verification(user)
+    return Response({
+        "ok": True,
+        "detail": "Verification email sent. Check your inbox.",
+    })
+
+
+# ── POST /api/auth/verify-email/confirm ──────────────────────
+@api_view(["POST"])
+def verify_email_confirm(request):
+    """Public endpoint. Caller submits the email-link token; we
+    verify + flip the user's email_verified flag.
+
+    Body: { token }
+    """
+    rate_limit("verify_email_confirm", client_ip(request),
+               max_hits=30, window_s=3600)
+    token = (request.data or {}).get("token", "")
+    if not token:
+        return Response({"detail": "Token required"},
+                        status=status.HTTP_400_BAD_REQUEST)
+    uid, token_email = decode_email_verify_token(token)
+    user = User.objects.filter(pk=uid).first()
+    if not user:
+        return Response({"detail": "Invalid verification link"},
+                        status=status.HTTP_401_UNAUTHORIZED)
+    # If the user changed their email since the token was issued,
+    # the embedded email won't match — invalidate. (Prevents an
+    # attacker who once owned an email from reverifying after the
+    # legit owner re-claims it.)
+    if (token_email or "").lower() != (user.email or "").lower():
+        return Response({"detail": "This verification link is no longer valid"},
+                        status=status.HTTP_401_UNAUTHORIZED)
+    if user.email_verified:
+        return Response({"ok": True, "detail": "Already verified."})
+    user.email_verified = True
+    user.email_verified_at = timezone.now()
+    user.save(update_fields=["email_verified", "email_verified_at"])
+    return Response({"ok": True, "detail": "Email verified ✦"})
 
 
 # ── POST /api/auth/login ──────────────────────────────────────

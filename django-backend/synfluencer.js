@@ -8049,6 +8049,109 @@
   });
 
   // ──────────────────────────────────────────────────────────
+  // 9d. EMAIL VERIFICATION
+  //
+  // Two paths:
+  //   (a) ?verify_token=<jwt> arrives via the email magic link.
+  //       Auto-POST to /api/auth/verify-email/confirm, toast the
+  //       result, scrub the param from the URL so a reload doesn't
+  //       reuse a now-spent token.
+  //   (b) Signed-in but not verified → show a subtle top banner
+  //       with "Resend verification" + "Dismiss" actions. Dismiss
+  //       sets a per-session flag so the banner stays hidden until
+  //       a fresh page load.
+  //
+  // The backend has soft-enforcement only — no feature is gated on
+  // email_verified today. The banner + verified badge are the only
+  // visible artifacts; both build trust without slowing onboarding.
+  // ──────────────────────────────────────────────────────────
+  (function emailVerify() {
+    // Path (a) — auto-confirm on URL token
+    const params = new URLSearchParams(location.search);
+    const token = params.get('verify_token');
+    if (token) {
+      fetch('/api/auth/verify-email/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+        .then(async (r) => {
+          let payload = null;
+          try { payload = await r.json(); } catch (_) {}
+          if (r.ok) {
+            showToast('Email verified ✦');
+          } else {
+            const msg = (payload && payload.detail) || 'Verification link is no longer valid';
+            showToast(msg);
+          }
+        })
+        .catch(() => showToast("Couldn't reach the server. Try again."))
+        .finally(() => {
+          // Strip the token from the URL so a refresh doesn't
+          // re-fire the request with a now-spent token.
+          params.delete('verify_token');
+          const cleanUrl = location.pathname
+            + (params.toString() ? '?' + params.toString() : '')
+            + location.hash;
+          history.replaceState({}, '', cleanUrl);
+        });
+    }
+
+    // Path (b) — banner for signed-in-but-unverified users
+    const DISMISS_KEY = 'sf:verify-banner-dismissed-session';
+    let dismissedThisSession = false;
+    try { dismissedThisSession = sessionStorage.getItem(DISMISS_KEY) === '1'; } catch (_) {}
+    function maybeShowBanner() {
+      if (dismissedThisSession) return;
+      // Active account must exist + report email_verified=false.
+      // The Auth.fetchMe() path stashes /api/auth/me on the active
+      // account; this code reads from window.__currentMe if present.
+      const me = (typeof window.__currentMe === 'function')
+        ? window.__currentMe()
+        : null;
+      const acc = activeAccount && activeAccount();
+      if (!acc || !me || me.email_verified) {
+        // Either signed out, or verified — banner stays hidden.
+        const existing = document.getElementById('verifyBanner');
+        if (existing) existing.remove();
+        return;
+      }
+      if (document.getElementById('verifyBanner')) return; // already shown
+      const banner = document.createElement('div');
+      banner.id = 'verifyBanner';
+      banner.className = 'verify-banner';
+      banner.innerHTML = `
+        <span class="verify-banner-icon" aria-hidden="true">✉</span>
+        <span class="verify-banner-text">
+          Verify your email to unlock your verified badge.
+        </span>
+        <button type="button" class="verify-banner-btn" id="verifyBannerResend">Resend</button>
+        <button type="button" class="verify-banner-dismiss" id="verifyBannerDismiss" aria-label="Dismiss">&times;</button>
+      `;
+      document.body.appendChild(banner);
+      document.getElementById('verifyBannerResend').addEventListener('click', async () => {
+        try {
+          const r = await Auth.apiFetch('/api/auth/verify-email/request', { method: 'POST' });
+          showToast(r && r.detail ? r.detail : 'Sent. Check your inbox.');
+        } catch (_) {
+          showToast("Couldn't resend just now. Try in a few minutes.");
+        }
+      });
+      document.getElementById('verifyBannerDismiss').addEventListener('click', () => {
+        try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (_) {}
+        dismissedThisSession = true;
+        banner.remove();
+      });
+    }
+    // Re-check on auth changes + on every view nav (cheap; the
+    // function early-returns if nothing's to do).
+    window.addEventListener('storage', maybeShowBanner);
+    window.addEventListener('hashchange', maybeShowBanner);
+    // Initial check after the loader fades.
+    setTimeout(maybeShowBanner, 3500);
+  })();
+
+  // ──────────────────────────────────────────────────────────
   // 9c. COOKIE / PRIVACY CONSENT BANNER
   //
   // Shows once per device, dismissed via either button. Behavior:

@@ -5288,6 +5288,88 @@ body {
 }
 
 /* ╔══════════════════════════════════════════════════════════════════╗
+   ║ EMAIL-VERIFICATION BANNER                                          ║
+   ║                                                                    ║
+   ║ Top-fixed strip for signed-in users whose email isn't verified.   ║
+   ║ Subtle: brand-pink accent + Resend / dismiss. Persists in-session ║
+   ║ once dismissed.                                                    ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.verify-banner {
+  position: fixed;
+  top: max(12px, calc(env(safe-area-inset-top) + 8px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9997;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  background: rgba(10, 10, 10, 0.92);
+  border: 1px solid rgba(255, 0, 51, 0.30);
+  border-radius: 999px;
+  color: rgba(245, 245, 245, 0.88);
+  font-size: 13px;
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  box-shadow:
+    0 14px 36px -12px rgba(0, 0, 0, 0.7),
+    0 0 28px -8px rgba(255, 0, 51, 0.4);
+  animation: verifyBannerIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.verify-banner-icon {
+  display: inline-flex;
+  width: 22px; height: 22px;
+  align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 0, 51, 0.15);
+  color: #ff5570;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.verify-banner-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.verify-banner-btn {
+  appearance: none;
+  border: none;
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+  color: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.verify-banner-dismiss {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(245, 245, 245, 0.5);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.verify-banner-dismiss:hover { color: #f5f5f5; }
+@keyframes verifyBannerIn {
+  from { opacity: 0; transform: translate(-50%, -16px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (max-width: 540px) {
+  .verify-banner { font-size: 12px; padding: 8px 10px; }
+  .verify-banner-text { white-space: normal; }
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
    ║ COOKIE / PRIVACY CONSENT BANNER                                    ║
    ║                                                                    ║
    ║ Bottom-fixed strip. Renders only when the consent flag isn't in    ║

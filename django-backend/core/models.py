@@ -63,6 +63,15 @@ class User(models.Model):
     # field invalidates every outstanding JWT for the user.
     # See core/auth.py:bump_token_version + JWTAuthentication.
     token_version = models.IntegerField(default=0)
+    # Email verification — soft state. New accounts default False
+    # and stay usable, but a "verified" badge appears once the user
+    # clicks the magic link emailed to them at registration. Closes
+    # the residual admin-email-takeover attack where someone could
+    # register `rimfinh@gmail.com` before the real owner — the real
+    # owner can still register but the imposter never gets verified.
+    # See core/auth.py:make_email_verify_token + views.py:verify_email_*.
+    email_verified = models.BooleanField(default=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
