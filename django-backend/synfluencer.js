@@ -6295,14 +6295,12 @@
   ];
 
   // Zay's media — photos only for now. Same render path as Elly.
+  // zay-photo-01 through -05 were UI screenshots / mock placeholders
+  // from scaffolding (same situation Elly had with her first 5 PNGs)
+  // — dropped. JPEGs 06-12 are the real shoot stills.
   // Carousel reads .length dynamically; dots + "N shots" hint
-  // auto-update if the list grows or shrinks.
+  // auto-update.
   const ZAY_MEDIA = [
-    { kind: 'image', src: '/assets/zay/zay-photo-01.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-02.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-03.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-04.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-05.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-06.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-07.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-08.jpg' },
@@ -7819,4 +7817,82 @@
   renderProfileGrid();
   renderThreads();
   renderLinkTree();
+
+  // ──────────────────────────────────────────────────────────
+  // 11. BACKGROUND MUSIC TOGGLE
+  //
+  // Floating pill in the bottom-right corner of the page. Source
+  // <audio> + button HTML live in synfluencer.html (right after
+  // the loader). The .mp3 file should be dropped at
+  // /assets/audio/runway.mp3 — any uncopyrighted runway / fashion
+  // track works (see HTML comment for free-music sources).
+  //
+  // Why we don't autoplay on load: every modern browser blocks
+  // <audio> autoplay with sound until the user has interacted
+  // with the page. So the default state is paused, regardless of
+  // what the user picked last visit — first click after a fresh
+  // load is the one that actually starts playback.
+  //
+  // What localStorage gets us: the visual state survives reload
+  // (button still reads "playing" if that's what they last chose)
+  // and on supported browsers we can attempt resume; if blocked
+  // we silently fall back to paused without leaking an error.
+  // ──────────────────────────────────────────────────────────
+  (function bgAudioInit() {
+    const audio  = document.getElementById('bgAudio');
+    const button = document.getElementById('bgAudioToggle');
+    if (!audio || !button) return;
+
+    const STORAGE_KEY = 'sf:bg-audio-enabled';
+    let isPlaying = false;
+
+    function setVisual(playing) {
+      isPlaying = playing;
+      button.classList.toggle('is-playing', playing);
+      button.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      const icon = button.querySelector('.bg-audio-icon i');
+      if (icon) {
+        icon.className = playing
+          ? 'fa-solid fa-volume-high'
+          : 'fa-solid fa-volume-xmark';
+      }
+      try { localStorage.setItem(STORAGE_KEY, playing ? '1' : '0'); }
+      catch (_) { /* private mode — fine, just don't persist */ }
+    }
+
+    function attemptPlay() {
+      // Volume kept modest — ambient, not assertive. Adjust to taste.
+      audio.volume = 0.35;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.then(() => setVisual(true))
+         .catch((err) => {
+           // Either autoplay was blocked or the source file is
+           // missing (404). Either way, fall back to paused.
+           // Logged once to console for the dev case.
+           console.warn('[bgAudio] play failed:', err && err.message);
+           setVisual(false);
+         });
+      } else {
+        // Pre-promise API path (very old browsers) — assume success.
+        setVisual(true);
+      }
+    }
+
+    button.addEventListener('click', () => {
+      if (isPlaying) { audio.pause(); setVisual(false); }
+      else            { attemptPlay(); }
+    });
+
+    // Restore last-visit choice. Even when the user wanted it on,
+    // the browser may still block autoplay — attemptPlay() handles
+    // that gracefully and reverts the visual to paused.
+    let stored = null;
+    try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+    if (stored === '1') {
+      attemptPlay();
+    } else {
+      setVisual(false);
+    }
+  })();
 })();

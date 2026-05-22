@@ -167,6 +167,35 @@
       </div>
     </div>
 
+    <!-- ══════════════════════════════════════════════════════════════
+         BACKGROUND MUSIC  —  runway-style ambient track + floating
+         toggle. The source file lives at /assets/audio/runway.mp3
+         (drop your royalty-free / uncopyrighted track there). The
+         toggle in the bottom-right corner lets the user opt in;
+         state persists across reloads via localStorage.
+
+         Why not autoplay on load: every modern browser blocks audio
+         autoplay without prior user interaction, so a "blast on
+         entry" approach silently no-ops. The floating button is the
+         cleanest pattern for opt-in ambience.
+
+         Free track sources (CC0 / royalty-free, no attribution
+         required for most):
+           • pixabay.com/music — search "runway" / "fashion" / "catwalk"
+           • mixkit.co/free-stock-music/tag/fashion
+           • chosic.com/free-music/runway
+         ════════════════════════════════════════════════════════════ -->
+    <audio id="bgAudio" loop preload="metadata" playsinline>
+      <source src="/assets/audio/runway.mp3" type="audio/mpeg" />
+    </audio>
+    <button id="bgAudioToggle" class="bg-audio-toggle" type="button"
+            aria-label="Toggle background music" aria-pressed="false">
+      <span class="bg-audio-icon" aria-hidden="true">
+        <i class="fa-solid fa-volume-xmark"></i>
+      </span>
+      <span class="bg-audio-label">Music</span>
+    </button>
+
     <!-- ════════════════════════════════════════════════════════════
          GIVEAWAY MARQUEE  —  Top-of-page promo strip. Tappable,
          dismissible. Click → full details modal with proper hospitality

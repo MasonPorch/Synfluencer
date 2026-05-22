@@ -211,13 +211,35 @@
     0 0 22px rgba(255, 0, 136, 0.5) !important;
 }
 
-/* Loader tagline — pink wash */
+/* Loader tagline — pink-and-white gradient sweep.
+   Horizontal 5-stop ramp: blood red on the outside edges →
+   soft pink → bone white in the middle. Reads as the letters
+   catching a runway spotlight in the center, with the brand
+   reds bracketing the edges. Animates left↔right via the
+   keyframes below so the highlight slides through the line
+   rather than sitting static. */
 .loader-tagline {
-  background: linear-gradient(90deg, rgba(255, 0, 51, 0.7), rgba(255, 0, 136, 0.7)) !important;
+  background: linear-gradient(
+    90deg,
+    #ff0033 0%,
+    #ff5cb8 22%,
+    #ffffff 50%,
+    #ff5cb8 78%,
+    #ff0033 100%
+  ) !important;
+  background-size: 220% 100%;
+  background-position: 0% 50%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
+  animation: loaderTaglineSweep 6.5s ease-in-out infinite,
+             fadeInUp 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both;
+}
+@keyframes loaderTaglineSweep {
+  0%,
+  100% { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
 }
 
 /* Brand verify badge stays green (verified) — but the local creator
@@ -1135,9 +1157,12 @@ body {
 .loader-pct {
   animation: fadeIn 0.8s ease 0.45s both;
 }
-.loader-tagline {
-  animation: fadeInUp 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both;
-}
+/* NB: the .loader-tagline rule earlier in this file (~line 215)
+   already declares its `animation` shorthand — both the entrance
+   `fadeInUp` and the looping `loaderTaglineSweep` gradient slide.
+   Don't re-declare animation here or this later rule will clobber
+   the sweep. Leaving this comment so future passes don't add it
+   back. */
 
 @keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fadeInUp {
@@ -5186,6 +5211,99 @@ body {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #ff0033;
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║ BACKGROUND MUSIC TOGGLE                                            ║
+   ║                                                                    ║
+   ║ Floating pill button in the bottom-right corner. Lets the user    ║
+   ║ opt in to the ambient runway track (autoplay blocked by browser   ║
+   ║ until interaction). State persists via localStorage.              ║
+   ║                                                                    ║
+   ║ Three visual states:                                              ║
+   ║   • idle (paused)   — dark coal + 1px red-30 border, muted text   ║
+   ║   • hover (paused)  — border lifts to red-60, button rises 2px    ║
+   ║   • playing         — diagonal red→pink gradient fill, white text ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.bg-audio-toggle {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 14px;
+  background: rgba(10, 10, 10, 0.78);
+  border: 1px solid rgba(255, 0, 51, 0.30);
+  border-radius: 999px;
+  color: rgba(245, 245, 245, 0.80);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  box-shadow:
+    0 12px 30px -10px rgba(0, 0, 0, 0.6),
+    0 0 24px -6px rgba(255, 0, 51, 0.45);
+  transition: transform 0.18s ease, border-color 0.18s ease,
+              color 0.18s ease, background 0.25s ease,
+              box-shadow 0.25s ease;
+}
+.bg-audio-toggle:hover {
+  border-color: rgba(255, 0, 51, 0.65);
+  color: #f5f5f5;
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 38px -10px rgba(0, 0, 0, 0.65),
+    0 0 32px -4px rgba(255, 0, 51, 0.6);
+}
+.bg-audio-toggle:focus-visible {
+  outline: none;
+  border-color: rgba(255, 0, 136, 0.85);
+  box-shadow:
+    0 0 0 3px rgba(255, 0, 136, 0.45),
+    0 18px 38px -10px rgba(0, 0, 0, 0.65);
+}
+.bg-audio-toggle.is-playing {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 0, 51, 0.85) 0%,
+    rgba(255, 0, 102, 0.75) 50%,
+    rgba(255, 0, 136, 0.85) 100%
+  );
+  border-color: rgba(255, 0, 136, 0.55);
+  color: #ffffff;
+  box-shadow:
+    0 18px 40px -10px rgba(255, 0, 51, 0.55),
+    0 0 60px -8px rgba(255, 0, 136, 0.45);
+}
+.bg-audio-toggle .bg-audio-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+}
+.bg-audio-toggle .bg-audio-label {
+  line-height: 1;
+}
+/* Tiny equalizer-style pulse on the icon while playing, just
+   enough to convey "live" without being distracting. */
+.bg-audio-toggle.is-playing .bg-audio-icon {
+  animation: bgAudioPulse 1.8s ease-in-out infinite;
+}
+@keyframes bgAudioPulse {
+  0%, 100% { transform: scale(1);    opacity: 1;   }
+  50%      { transform: scale(1.15); opacity: 0.7; }
+}
+/* Compact on phones — drop the label, keep just the icon pill. */
+@media (max-width: 480px) {
+  .bg-audio-toggle { padding: 10px 12px; }
+  .bg-audio-toggle .bg-audio-label { display: none; }
 }
 
 /* Spotlight monogram — placeholder slide used when a creator has
