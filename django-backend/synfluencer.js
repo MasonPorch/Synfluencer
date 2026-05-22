@@ -6586,7 +6586,17 @@
   // — dropped. JPEGs 06-12 are the real shoot stills.
   // Carousel reads .length dynamically; dots + "N shots" hint
   // auto-update.
+  // Full Zay shoot — 15 stills covering Love Island Games appearances
+  // (group shots, themed challenge days, finale moment) + editorial
+  // portraits (motorcycle leathers, puffer jackets, B&W smoking).
+  // Order is chronological-by-upload from the source folder so the
+  // carousel reads as a curated reel, not a random shuffle.
   const ZAY_MEDIA = [
+    { kind: 'image', src: '/assets/zay/zay-photo-01.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-02.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-03.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-04.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-05.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-06.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-07.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-08.jpg' },
@@ -6594,6 +6604,9 @@
     { kind: 'image', src: '/assets/zay/zay-photo-10.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-11.jpg' },
     { kind: 'image', src: '/assets/zay/zay-photo-12.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-13.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-14.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-15.jpg' },
   ];
 
   // ── Spotlight carousel factory ──
