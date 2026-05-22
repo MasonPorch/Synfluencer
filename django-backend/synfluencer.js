@@ -6294,21 +6294,15 @@
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
   ];
 
-  // Zay's media — photos only for now. Same render path as Elly.
-  const ZAY_MEDIA = [
-    { kind: 'image', src: '/assets/zay/zay-photo-01.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-02.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-03.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-04.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-05.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-06.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-07.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-08.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-09.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-10.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-11.jpg' },
-    { kind: 'image', src: '/assets/zay/zay-photo-12.jpg' },
-  ];
+  // Zay's media — intentionally empty. The previous zay-photo-01
+  // through -12 files were placeholder / stock images that were
+  // never actually his content; they're now removed from this
+  // array so the carousel falls through to its empty-state render
+  // path (a stylized "Z" monogram placeholder — see
+  // createSpotlightCarousel's no-media branch below). When real
+  // photos arrive, drop them in /assets/zay/ and list them here
+  // the same way ELLY_MEDIA does.
+  const ZAY_MEDIA = [];
 
   // ── Spotlight carousel factory ──
   // Drives both Elly's and Zay's cards. Every slide renders its final
@@ -6329,11 +6323,42 @@
     if (!host || host.dataset.rendered === '1') return null;
     host.dataset.rendered = '1';
 
+    const media = cfg.media;
+
+    // Empty-state path: when a creator has no photos yet, render a
+    // stylized initial monogram in the frame instead of an empty
+    // carousel. No dots row, no auto-rotation, no "tap to expand"
+    // hint, no lightbox wiring. The meta below (name + credits +
+    // IG link) still renders normally so the card stays identified.
+    // Used today by Zay (real photos pending); the moment ZAY_MEDIA
+    // gets entries, this branch is bypassed.
+    if (!media || media.length === 0) {
+      const slide = document.createElement('div');
+      slide.className = 'spotlight-carousel-slide active spotlight-monogram';
+      slide.dataset.kind = 'placeholder';
+      const letter = document.createElement('span');
+      letter.className = 'spotlight-monogram-letter';
+      letter.textContent = (cfg.monogram || (cfg.name && cfg.name[0]) || '✦').toUpperCase();
+      slide.appendChild(letter);
+      host.appendChild(slide);
+      // Defang the frame's click-to-lightbox affordance — no media
+      // means there's nothing to lightbox.
+      if (frame) {
+        frame.removeAttribute('role');
+        frame.removeAttribute('tabindex');
+        frame.style.cursor = 'default';
+      }
+      return {
+        step: () => {}, pause: () => {}, resume: () => {},
+        sync: () => {}, get idx() { return 0; },
+        frame, dots, host, media: [],
+      };
+    }
+
     // Closed-over state — one instance per carousel.
     let idx = 0;
     let timer = null;
     let paused = false;
-    const media = cfg.media;
     const DWELL_PHOTO = 3600;
     const DWELL_VIDEO = 5500;
 
@@ -6431,6 +6456,11 @@
   }
   function renderZaySpotlight() {
     spotlightCarousels.zay = createSpotlightCarousel({
+      // `name` is read by the empty-state branch to derive the
+      // monogram letter — "Z" today, since ZAY_MEDIA is empty.
+      // Harmless when media is non-empty (only the empty path
+      // reads it).
+      name: 'Zay',
       media: ZAY_MEDIA,
       carouselId: 'zaySpotlightCarousel',
       dotsId: 'zaySpotlightDots',
@@ -6491,6 +6521,11 @@
   function wireSpotlightClicks(api, mediaArray) {
     if (!api || !api.frame || api.frame.dataset.wired === '1') return;
     api.frame.dataset.wired = '1';
+    // No-media short-circuit: monogram placeholder cards don't need
+    // hover-pause, click-to-lightbox, or keyboard activation —
+    // there's nothing to play, nothing to expand. Skip the wiring
+    // entirely so a stray click can't open an empty lightbox.
+    if (!mediaArray || mediaArray.length === 0) return;
     api.frame.addEventListener('mouseenter', api.pause);
     api.frame.addEventListener('mouseleave', api.resume);
     api.frame.addEventListener('focus',      api.pause);
