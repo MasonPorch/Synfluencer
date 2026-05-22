@@ -6294,15 +6294,23 @@
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
   ];
 
-  // Zay's media — intentionally empty. The previous zay-photo-01
-  // through -12 files were placeholder / stock images that were
-  // never actually his content; they're now removed from this
-  // array so the carousel falls through to its empty-state render
-  // path (a stylized "Z" monogram placeholder — see
-  // createSpotlightCarousel's no-media branch below). When real
-  // photos arrive, drop them in /assets/zay/ and list them here
-  // the same way ELLY_MEDIA does.
-  const ZAY_MEDIA = [];
+  // Zay's media — photos only for now. Same render path as Elly.
+  // Carousel reads .length dynamically; dots + "N shots" hint
+  // auto-update if the list grows or shrinks.
+  const ZAY_MEDIA = [
+    { kind: 'image', src: '/assets/zay/zay-photo-01.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-02.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-03.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-04.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-05.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-06.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-07.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-08.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-09.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-10.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-11.jpg' },
+    { kind: 'image', src: '/assets/zay/zay-photo-12.jpg' },
+  ];
 
   // ── Spotlight carousel factory ──
   // Drives both Elly's and Zay's cards. Every slide renders its final
