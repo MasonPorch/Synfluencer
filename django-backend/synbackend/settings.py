@@ -21,15 +21,35 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECRET_KEY env var or JWTs issued by FastAPI won't validate here
 # (and vice versa). That's the whole trick that lets the two
 # backends run in parallel during cutover.
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "synfluencer-secret-key-change-me",  # matches main.py's dev default
-)
-
 # DEBUG defaults FALSE in production (Railway). Local dev sets
 # DJANGO_DEBUG=1 in the .env to flip it. Never let DEBUG=True ship
 # to prod — it leaks env vars and stack traces.
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
+
+# SECRET_KEY MUST be the same value as the FastAPI side's
+# SECRET_KEY env var or JWTs issued by FastAPI won't validate here
+# (and vice versa). That's the whole trick that lets the two
+# backends run in parallel during cutover.
+#
+# Fail-closed in production: if the env var is unset, REFUSE to
+# start. Previously this fell back to a hardcoded dev value which
+# meant any production deploy that lost its env config would
+# silently sign JWTs with a known-public secret — JWT forgery for
+# anyone who reads the repo.
+_secret = os.environ.get("SECRET_KEY", "").strip()
+if not _secret:
+    if DEBUG:
+        # Dev-only fallback. Never ships to prod because the assert
+        # below short-circuits on DEBUG=False.
+        _secret = "synfluencer-dev-secret-CHANGE-ME"
+    else:
+        raise RuntimeError(
+            "SECRET_KEY env var is required in production. Refusing "
+            "to boot with a default secret — every JWT signed under "
+            "that fallback would be forgeable by anyone who reads "
+            "the repo. Set SECRET_KEY in your Railway service env."
+        )
+SECRET_KEY = _secret
 
 # ALLOWED_HOSTS: lock down in prod. Defaults are permissive in DEBUG
 # mode, conservative-but-localhost-friendly otherwise. In production

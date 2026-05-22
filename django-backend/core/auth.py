@@ -58,21 +58,44 @@ def verify_pw_constant_time(plain: str, user: "User | None") -> bool:
 
 
 # ── JWT issuance + parsing ─────────────────────────────────────
-def make_token(user_id: int) -> str:
-    """Sign a JWT for the given user."""
+def make_token(user) -> str:
+    """Sign a JWT for the given user. Accepts a User instance (so
+    we can stamp the user's current `token_version` into the JWT
+    as the `tv` claim — see decode_token + bump_token_version for
+    the revocation pattern).
+
+    Back-compat: callers that still pass an int user-id work via
+    duck-typing, but get tv=0 (matches the default for any User
+    row whose token_version hasn't been bumped yet)."""
     exp = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
+    if hasattr(user, "id"):
+        uid = user.id
+        tv  = getattr(user, "token_version", 0) or 0
+    else:
+        uid = int(user)
+        tv  = 0
     return pyjwt.encode(
-        {"sub": str(user_id), "exp": exp},
+        {"sub": str(uid), "tv": tv, "exp": exp},
         settings.SECRET_KEY,
         algorithm=settings.JWT_ALGORITHM,
     )
 
 
-def decode_token(token: str) -> int:
-    """Decode a JWT to its user_id. Raises AuthenticationFailed on
-    any tampering / expiry / malformed payload. ONLY accepts auth
-    tokens — refuses tokens with any `typ` claim set (those are for
-    other flows like password reset)."""
+def decode_token(token: str):
+    """Decode a JWT and return (user_id, token_version).
+
+    Raises AuthenticationFailed on any tampering / expiry / malformed
+    payload. ONLY accepts auth tokens — refuses tokens with any
+    `typ` claim set (those are for other flows like password reset).
+
+    The token_version (`tv` claim) is the revocation hook. The
+    caller (JWTAuthentication.authenticate) compares it against the
+    User row's current token_version. If they don't match, the
+    token has been revoked (logout / password reset / explicit
+    revoke) and authentication fails. Defaults to 0 if the claim
+    is missing — back-compat for any JWT issued before this field
+    landed.
+    """
     if not token or len(token) > 4096:
         raise AuthenticationFailed("Invalid token")
     try:
@@ -84,11 +107,27 @@ def decode_token(token: str) -> int:
         if payload.get("typ"):
             raise AuthenticationFailed("Invalid token")
         uid = int(payload.get("sub", "0"))
+        tv  = int(payload.get("tv", 0))
     except (pyjwt.PyJWTError, ValueError, TypeError, KeyError):
         raise AuthenticationFailed("Invalid token")
     if uid <= 0:
         raise AuthenticationFailed("Invalid token")
-    return uid
+    return uid, tv
+
+
+def bump_token_version(user) -> None:
+    """Invalidates every outstanding JWT for this user by bumping
+    the User row's `token_version`. The next request from any old
+    JWT lands at JWTAuthentication.authenticate, finds `tv` no
+    longer matches, and 401s.
+
+    Call sites:
+      • logout — to revoke the JWT being logged out
+      • password reset — defense-in-depth against compromise
+      • disable_account — kill all sessions immediately
+    """
+    user.token_version = (user.token_version or 0) + 1
+    user.save(update_fields=["token_version"])
 
 
 # ── Password-reset tokens (typed, short-lived) ────────────────
@@ -169,11 +208,19 @@ class JWTAuthentication(BaseAuthentication):
         if not auth_header.lower().startswith(self.keyword.lower() + " "):
             return None  # anonymous — let permission classes decide
         token = auth_header[len(self.keyword) + 1:].strip()
-        uid = decode_token(token)
+        uid, tv = decode_token(token)
         try:
             user = User.objects.get(pk=uid, is_active=True)
         except User.DoesNotExist:
             raise AuthenticationFailed("Invalid token")
+        # Revocation check: the JWT carries the token-version-at-
+        # issue-time. If the user has since bumped their
+        # token_version (via logout, password reset, etc.), this
+        # token is no longer valid. Default-0 fallback covers JWTs
+        # issued before the field landed.
+        current_tv = getattr(user, "token_version", 0) or 0
+        if int(tv) != int(current_tv):
+            raise AuthenticationFailed("Token has been revoked")
         return (user, None)
 
     def authenticate_header(self, request):

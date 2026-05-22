@@ -152,17 +152,26 @@ def fmt_activity(a) -> dict:
 
 
 # ── Live stream ──
-def fmt_stream(s, owner=None) -> dict:
+def fmt_stream(s, owner=None, *, is_owner: bool = False) -> dict:
+    """Serialize a LiveStream. The Mux ingest secrets (`stream_key`
+    + `rtmp_url`) are ONLY included when `is_owner=True`. Public
+    callers (live list, anonymous detail view) MUST leave the flag
+    at its default — anyone who can read the stream_key can hijack
+    the RTMP ingest and broadcast as the owner.
+
+    Callers:
+      • live_start    → is_owner=True  (caller IS the owner by construction)
+      • live_active   → is_owner=False (public list, anonymous)
+      • live_detail   → is_owner = (request.user == s.owner)
+    """
     dn = (owner.display_name or owner.username) if owner else "Unknown"
-    return {
+    payload = {
         "id":              s.id,
         "owner_id":        s.owner_id,
         "title":           s.title,
         "is_live":         s.is_live,
         "viewer_count":    s.viewer_count or 0,
         "mux_playback_id": s.mux_playback_id,
-        "stream_key":      s.stream_key,         # only return to owner — caller guards this
-        "rtmp_url":        s.rtmp_url,
         "owner": {
             "id":           owner.id if owner else None,
             "username":     owner.username if owner else "",
@@ -173,3 +182,9 @@ def fmt_stream(s, owner=None) -> dict:
         "created_at": s.created_at.isoformat() if s.created_at else None,
         "ended_at":   s.ended_at.isoformat() if s.ended_at else None,
     }
+    if is_owner:
+        # Ingest secrets — owner-only. Never include in public list /
+        # anonymous detail response.
+        payload["stream_key"] = s.stream_key
+        payload["rtmp_url"]   = s.rtmp_url
+    return payload

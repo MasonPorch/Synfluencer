@@ -23,9 +23,28 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, NotFound
+
+
+def _verified_brand_for_request(request):
+    """Returns the BrandVerification row tied to the authenticated
+    user's email, or None.
+
+    The auth-bypass fix: instead of trusting a `fromBrandEmail`
+    in the request body (which was publicly enumerable via
+    `/api/brand-verification/status`), we derive the actor's email
+    from `request.user.email` — which can only be supplied by a
+    valid JWT signed with our SECRET_KEY. Combined with
+    `IsAuthenticated` on every brand-mutating endpoint, the only
+    way to post-as / withdraw-as / delete-as a brand is to actually
+    own that brand's account.
+    """
+    user = getattr(request, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return None
+    return _is_verified_brand(getattr(user, "email", ""))
 
 from . import models as M
 from .email import send_email, schedule, notify_targets
@@ -40,11 +59,24 @@ import os
 
 def check_admin_token(request):
     """Constant-time compare of ADMIN_TOKEN env var against
-    ?token=... query param or X-Admin-Token header. If unset
-    (dev), endpoints fall open — DON'T forget to set it in prod."""
+    ?token=... query param or X-Admin-Token header.
+
+    Fail-CLOSED behavior: if ADMIN_TOKEN is unset/empty in
+    production (DEBUG=False), reject all callers. Previously this
+    fell open ("DON'T forget to set it in prod") — anyone could
+    mass-approve brand verifications which then unlocked the full
+    gig/offer attack surface. Now the only way admin endpoints
+    accept a caller is with a configured token explicitly matching.
+
+    In DEBUG=True (local dev), preserve the fall-open path so
+    `python manage.py runserver` is still usable without setting
+    the env var.
+    """
     admin_token = os.environ.get("ADMIN_TOKEN", "").strip()
     if not admin_token:
-        return
+        if settings.DEBUG:
+            return   # dev convenience — never hits prod path
+        raise PermissionDenied("admin endpoint not configured")
     provided = (request.query_params.get("token")
                 or request.META.get("HTTP_X_ADMIN_TOKEN")
                 or "")
@@ -306,14 +338,18 @@ def _normalise_handle(h: str) -> str:
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_create(request):
     rate_limit("direct-offer", client_ip(request), max_hits=30, window_s=3600)
-    d = request.data or {}
-    brand_email = (d.get("fromBrandEmail") or "").lower().strip()
-    bv = _is_verified_brand(brand_email)
+    # Auth-bypass fix: was AllowAny + trusted `fromBrandEmail`. Now
+    # the actor is whoever signed the JWT — `request.user.email` —
+    # and the only way to send an offer "as a brand" is to actually
+    # own that brand's account.
+    bv = _verified_brand_for_request(request)
     if not bv:
         raise PermissionDenied("brand not verified")
+    brand_email = bv.business_email
+    d = request.data or {}
     handle = _normalise_handle(d.get("toHandle"))
     title = (d.get("title") or "").strip()
     if not handle:
@@ -404,11 +440,13 @@ def _serialise_offer(o):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_inbox(request):
-    """Creator-side inbox — by @handle and/or email."""
-    h = _normalise_handle(request.query_params.get("handle", ""))
-    e = (request.query_params.get("email") or "").lower().strip()
+    """Creator-side inbox. Scoped to the JWT'd user's handle + email
+    (was trusting `?handle=` / `?email=` query params — anyone could
+    read anyone else's offer inbox)."""
+    h = (getattr(request.user, "username", "") or "").lower()
+    e = (getattr(request.user, "email", "") or "").lower()
     if not h and not e:
         return Response({"items": []})
     qs = M.DirectOffer.objects.all()
@@ -423,20 +461,38 @@ def direct_offer_inbox(request):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_sent(request):
-    """Brand-side sent log."""
-    e = (request.query_params.get("brand_email") or "").lower().strip()
+    """Brand-side sent log. Scoped to the authenticated user's email
+    (used to trust a `?brand_email=` query param — IDOR-able)."""
+    e = (getattr(request.user, "email", "") or "").lower().strip()
     if not e:
         return Response({"items": []})
     rows = M.DirectOffer.objects.filter(from_brand_email=e).order_by("-created_at")[:200]
     return Response({"items": [_serialise_offer(r) for r in rows]})
 
 
-def _decide_offer(oid, new_status, notes):
+def _decide_offer(request, oid, new_status, notes):
+    """Recipient-only accept/decline. Verifies the JWT'd user is
+    actually the offer recipient (matches by username for handle or
+    by email)."""
     row = M.DirectOffer.objects.filter(pk=oid).first()
     if not row:
         raise NotFound("not found")
+    # Authorize: caller must own the recipient identity. Either
+    # their username matches the offer's to_handle, OR their email
+    # matches the offer's to_email.
+    user = getattr(request, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        raise PermissionDenied("authentication required")
+    user_handle = (getattr(user, "username", "") or "").lower()
+    user_email  = (getattr(user, "email", "") or "").lower()
+    target_handle = (row.to_handle or "").lower()
+    target_email  = (row.to_email  or "").lower()
+    handle_match = bool(target_handle) and user_handle == target_handle
+    email_match  = bool(target_email)  and user_email  == target_email
+    if not (handle_match or email_match):
+        raise PermissionDenied("not your offer")
     if row.status != "pending":
         return Response({"detail": f"offer already {row.status}"},
                         status=status.HTTP_409_CONFLICT)
@@ -462,24 +518,27 @@ def _decide_offer(oid, new_status, notes):
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_accept(request, oid):
-    return _decide_offer(oid, "accepted", (request.data or {}).get("notes", ""))
+    return _decide_offer(request, oid, "accepted", (request.data or {}).get("notes", ""))
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_decline(request, oid):
-    return _decide_offer(oid, "declined", (request.data or {}).get("notes", ""))
+    return _decide_offer(request, oid, "declined", (request.data or {}).get("notes", ""))
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def direct_offer_withdraw(request, oid):
-    """Sender-only withdrawal of a pending offer."""
-    brand_email = (request.query_params.get("brand_email") or "").lower().strip()
+    """Sender-only withdrawal of a pending offer. Scoped to the
+    authenticated user's email (was trusting `?brand_email=` from the
+    caller — anyone with any verified-brand email could withdraw any
+    pending offer)."""
+    brand_email = (getattr(request.user, "email", "") or "").lower().strip()
     if not brand_email:
-        raise ValidationError("brand_email required")
+        raise PermissionDenied("not your offer")
     row = M.DirectOffer.objects.filter(pk=oid).first()
     if not row:
         raise NotFound("not found")
@@ -523,11 +582,16 @@ def _serialise_gig(g):
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 def gigs_list_or_create(request):
-    """GET → public list; POST → verified-brand-only create.
-    Single endpoint /api/gigs dispatched by method (matches the
-    FastAPI side which had two decorators on the same URL)."""
+    """GET → public list (AllowAny). POST → verified-brand-only
+    create (requires auth + verified-brand). Single endpoint
+    /api/gigs dispatched by method."""
     if request.method == "GET":
         return _gigs_list(request)
+    # POST path: enforce auth here since the @permission_classes is
+    # AllowAny for the GET. _gigs_create then validates the JWT'd
+    # user against the verified-brand list.
+    if not getattr(request.user, "is_authenticated", False):
+        raise PermissionDenied("authentication required")
     return _gigs_create(request)
 
 
@@ -547,10 +611,11 @@ def _gigs_list(request):
 
 def _gigs_create(request):
     """THE trust boundary for 'only verified brands post deals'.
-    Re-checks BrandVerification here — never trust the client."""
+    Now uses the JWT'd user's email — request body no longer
+    carries the actor identity (was an enumeration-driven bypass)."""
     rate_limit("gig-create", client_ip(request), max_hits=50, window_s=3600)
     d = request.data or {}
-    bv = _is_verified_brand(d.get("fromBrandEmail"))
+    bv = _verified_brand_for_request(request)
     if not bv:
         raise PermissionDenied("brand not verified")
     title = (d.get("title") or "").strip()
@@ -580,14 +645,14 @@ def _gigs_create(request):
 
 
 @api_view(["DELETE"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def gigs_delete(request, gid):
-    """Soft-delete owner-only. brand_email query param must match
-    the gig's from_brand_email exactly."""
+    """Soft-delete owner-only. Actor email derived from JWT'd user
+    (was trusting `?brand_email=` from the caller)."""
     rate_limit("gig-delete", client_ip(request), max_hits=20, window_s=3600)
-    e = (request.query_params.get("brand_email") or "").lower().strip()
+    e = (getattr(request.user, "email", "") or "").lower().strip()
     if not e:
-        raise ValidationError("brand_email required")
+        raise PermissionDenied("not your listing")
     row = M.Gig.objects.filter(pk=gid).first()
     if not row or row.status == "deleted":
         raise NotFound("not found")
@@ -638,14 +703,14 @@ def gigs_apply(request, gid):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def gigs_applicants(request, gid):
-    """Owner-only applicant list."""
-    e = (request.query_params.get("brand_email") or "").lower().strip()
+    """Owner-only applicant list. Actor email from JWT'd user."""
+    e = (getattr(request.user, "email", "") or "").lower().strip()
     gig = M.Gig.objects.filter(pk=gid).first()
     if not gig:
         raise NotFound("not found")
-    if gig.from_brand_email != e:
+    if not e or gig.from_brand_email != e:
         raise PermissionDenied("not your listing")
     rows = M.GigApplication.objects.filter(gig_id=gid).order_by("-created_at")
     return Response({"items": [{

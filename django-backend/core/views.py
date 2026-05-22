@@ -14,9 +14,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .auth import (
-    hash_pw, make_token, verify_pw_constant_time,
+    hash_pw, make_token, verify_pw, verify_pw_constant_time,
     make_password_reset_token, decode_password_reset_token,
-    _pw_reset_fingerprint,
+    _pw_reset_fingerprint, bump_token_version,
 )
 from .security import (
     client_ip, rate_limit,
@@ -81,7 +81,7 @@ def register(request):
         )
 
     body = UserMinimalSerializer(user).data
-    body["access_token"] = make_token(user.id)
+    body["access_token"] = make_token(user)
     return Response(body, status=status.HTTP_201_CREATED)
 
 
@@ -108,12 +108,16 @@ def login(request):
 
     if user and pw_ok and user.is_active:
         reset_login_failures(ip, email)
-        # Bootstrap admin from settings.ADMIN_EMAILS
-        if email in settings.ADMIN_EMAILS and not user.is_admin:
-            user.is_admin = True
-            user.save(update_fields=["is_admin"])
+        # NB: previously we auto-promoted to is_admin on login if the
+        # email matched ADMIN_EMAILS. That meant anyone who registered
+        # one of those emails BEFORE the real owner did, and could log
+        # in, became admin. Promotion now happens ONLY at the
+        # registration step (views.py:register) where the email is
+        # being claimed for the first time. Existing admin rows are
+        # untouched; new admin assignment must be done via the Django
+        # admin UI or a manage.py shell.
         body = UserMinimalSerializer(user).data
-        body["access_token"] = make_token(user.id)
+        body["access_token"] = make_token(user)
         return Response(body)
 
     record_login_failure(ip, email)
@@ -142,10 +146,19 @@ def me(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout(request):
-    """Stateless JWT — the client just discards the token. We return
-    200 to keep the FE flow symmetric with the lockout / login endpoints.
-    A future enhancement could blacklist token IDs server-side; not
-    needed for parity with the FastAPI side which is also stateless."""
+    """Revoke the caller's JWT by bumping their `token_version`.
+
+    Stateless-JWT revocation pattern: the JWT carries a `tv` claim
+    (the token-version-at-issue-time). JWTAuthentication checks
+    every request that the token's `tv` still matches the user's
+    current `token_version`. Bumping on logout invalidates the JWT
+    + every other still-cached JWT issued before this moment.
+
+    Previously this returned 200 without doing anything — a stolen
+    JWT stayed valid for the rest of its 7-day TTL after logout.
+    """
+    user = request.user
+    bump_token_version(user)
     return Response({"ok": True})
 
 
@@ -155,16 +168,26 @@ def logout(request):
 def disable_account(request):
     """Soft-disable the calling user's account.
 
-    Sets is_active=False. Their JWT becomes useless immediately
-    (JWTAuthentication filters on is_active=True). Their data is
-    preserved — a successful login re-flips is_active=True so the
-    account can be reactivated by just signing back in.
+    Requires the caller to re-supply their current password
+    (`{password}` in the body) — a stolen JWT alone is not enough
+    to lock the legitimate owner out. Used to fire on JWT alone,
+    which meant a 7-day token leak = permanent lockout.
 
-    This matches the FastAPI side's expectation that is_active is
-    the single source of truth for "can this account log in"."""
+    Also bumps token_version so every still-cached JWT for this
+    account becomes invalid the moment we flip is_active=False
+    (defense-in-depth — JWTAuthentication already filters on
+    is_active=True, but tv-bump kills any background refresh too).
+    """
+    password = (request.data or {}).get("password", "") if isinstance(request.data, dict) else ""
+    if not password or not verify_pw(password, request.user.hashed_pw):
+        return Response(
+            {"detail": "Current password is required to disable this account."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     user = request.user
     user.is_active = False
     user.save(update_fields=["is_active"])
+    bump_token_version(user)
     return Response({"ok": True, "status": "disabled"})
 
 
@@ -174,16 +197,32 @@ def disable_account(request):
 def delete_account(request):
     """Hard-delete the calling user's account.
 
-    Drops the row from syn_users. SQLAlchemy cascade=all,delete-orphan
-    on the FastAPI side cascades to posts/likes/sponsors/etc. On the
-    Django side we rely on the same FK cascade once those models land
-    in Phase 2; for now the User row is the only thing we own.
+    Requires the caller to re-supply their current password
+    (`{password}`) — a stolen JWT alone must not be able to
+    irreversibly destroy the user's data. Used to fire on JWT alone.
 
-    Irreversible. Frontend should require typed-confirmation before
-    calling this (the SPA does — "type DELETE to confirm")."""
+    Some FK relations on User are PROTECT (e.g. LiveStream) — those
+    would raise ProtectedError on delete. We surface that as 409 so
+    the FE can show "end any live streams first, then retry" rather
+    than a generic 500.
+    """
+    from django.db.models import ProtectedError
+    password = (request.data or {}).get("password", "") if isinstance(request.data, dict) else ""
+    if not password or not verify_pw(password, request.user.hashed_pw):
+        return Response(
+            {"detail": "Current password is required to delete this account."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     user = request.user
     user_id = user.id
-    user.delete()
+    try:
+        user.delete()
+    except ProtectedError as e:
+        return Response(
+            {"detail": "Account has dependent records that block deletion. "
+                       "End any live streams + retry."},
+            status=status.HTTP_409_CONFLICT,
+        )
     return Response({"ok": True, "status": "deleted", "user_id": user_id})
 
 
@@ -304,6 +343,12 @@ def password_reset_confirm(request):
 
     user.hashed_pw = hash_pw(new_password)
     user.save(update_fields=["hashed_pw"])
+
+    # Invalidate every still-cached JWT for this account — if the
+    # password is being reset, it's likely a compromise scenario
+    # and the attacker may have a JWT cached. Bumping token_version
+    # forces all old tokens to fail signature validation.
+    bump_token_version(user)
 
     # Reset any login-failure counters for this account so the user
     # can sign in immediately with the new password.

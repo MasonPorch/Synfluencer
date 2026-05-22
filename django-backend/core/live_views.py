@@ -80,7 +80,9 @@ def live_start(request):
     u = request.user
     existing = M.LiveStream.objects.filter(owner=u, is_live=True).order_by("-created_at").first()
     if existing:
-        return Response(fmt_stream(existing, u))
+        # Caller is the owner by construction → ingest secrets are
+        # safe to return.
+        return Response(fmt_stream(existing, u, is_owner=True))
 
     title = (request.data.get("title") if isinstance(request.data, dict) else "") or ""
     title = title.strip() or f"{u.display_name or u.username}'s Live"
@@ -113,7 +115,7 @@ def live_start(request):
     update_tier(u)
     u.save(update_fields=["influence_score", "tier"])
 
-    return Response(fmt_stream(stream, u), status=status.HTTP_201_CREATED)
+    return Response(fmt_stream(stream, u, is_owner=True), status=status.HTTP_201_CREATED)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -150,7 +152,14 @@ def live_active(request):
         .select_related("owner")
         .order_by("-created_at")
     )
-    return Response([fmt_stream(s, s.owner) for s in streams])
+    # Public list — `is_owner=False` so Mux ingest secrets stay out
+    # of the response. (Previously this leaked stream_key for every
+    # active stream — anyone could hijack the RTMP ingest.)
+    viewer_id = getattr(request.user, "id", None)
+    return Response([
+        fmt_stream(s, s.owner, is_owner=(viewer_id == s.owner_id))
+        for s in streams
+    ])
 
 
 # ════════════════════════════════════════════════════════════════
@@ -162,4 +171,7 @@ def live_detail(request, stream_id):
     s = M.LiveStream.objects.select_related("owner").filter(pk=stream_id).first()
     if not s:
         return Response({"detail": "Stream not found"}, status=status.HTTP_404_NOT_FOUND)
-    return Response(fmt_stream(s, s.owner))
+    # Owner-only ingest secret. Anonymous + non-owner viewers see
+    # everything except `stream_key` + `rtmp_url`.
+    viewer_id = getattr(request.user, "id", None)
+    return Response(fmt_stream(s, s.owner, is_owner=(viewer_id == s.owner_id)))
