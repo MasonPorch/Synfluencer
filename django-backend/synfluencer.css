@@ -3309,43 +3309,43 @@ body {
   font-size: clamp(2.5rem, 9vw, 6rem);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  /* WHITE → PINK gradient — UNMISTAKABLE two-tone. Pure horizontal
-     sweep (95deg, almost dead-on left→right). Pure white floor
-     lasts only ~10% to set the white anchor, then a long ramp
-     pushes through pink-soft → pink → hot-pink → magenta. The
-     wide ramp makes the gradient legible across every letter of
-     a multi-line headline instead of looking like a single
-     pink-on-pink mass. */
+  /* WHITE → PINK gradient — short white anchor then HARD pink
+     ramp. Only ~5% pure white, immediately into pink-soft, then
+     a saturated march through pink → hot-pink → magenta. The
+     short white anchor still establishes "this starts white"
+     but ~85% of the headline reads as visibly pink. */
   background:
     linear-gradient(95deg,
       #ffffff 0%,
-      #ffffff 12%,
-      #ffd6ea 30%,
-      #ff9fd1 48%,
-      #ff5cb8 66%,
-      #ff2aa0 82%,
-      #ff0088 100%);
+      #ffffff 5%,
+      #ffc0e0 18%,
+      #ff80c0 35%,
+      #ff44a8 55%,
+      #ff0088 75%,
+      #ff0066 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  /* 3D shadow — restrained extrusion so the face gradient stays
-     dominant. The previous neutral-gray bevel made the whole
-     headline read as gray; this version uses just a few short
-     low-opacity layers in a pink-tinted dark, then leans on a
-     pronounced contact shadow + double pink halo for the actual
-     3D feel. The face gradient does the heavy lifting visually. */
+  /* 3D shadow — pink-saturated bevel + bright halo. The neutral-
+     dark plum bevel was desaturating each letter into gray via
+     the visual-average illusion (white face + dark shadow = gray
+     read). This version brings the bevel back to brand pink/red
+     at moderate alpha so the depth-color matches the face color,
+     and each letter reads as "pink overall" instead of "white-
+     letter-with-gray-shadow". */
   text-shadow:
-    /* thin extrusion lip — depth without dominance */
-    0 2px 0 rgba(90,  20,  50, 0.45),
-    0 4px 0 rgba(70,  15,  40, 0.35),
-    0 6px 0 rgba(50,  10,  30, 0.25),
+    /* extrusion stack — pink-saturated for color cohesion */
+    0 2px 0 rgba(255, 92,  184, 0.85),
+    0 4px 0 rgba(255,  0,  136, 0.75),
+    0 6px 0 rgba(226,  0,  102, 0.65),
+    0 8px 0 rgba(180,  0,   80, 0.55),
     /* pronounced contact-shadow on the floor */
-    0 14px 28px rgba(0, 0, 0, 0.55),
-    0 22px 50px rgba(0, 0, 0, 0.35),
-    /* outer brand halo — keeps the pink ambient glow */
-    0 0 32px rgba(255, 0, 136, 0.45),
-    0 0 80px rgba(255, 92, 184, 0.30);
+    0 14px 28px rgba(40, 0, 30, 0.55),
+    0 22px 50px rgba(40, 0, 30, 0.35),
+    /* outer brand halo — louder pink ambient glow */
+    0 0 32px rgba(255, 0, 136, 0.55),
+    0 0 80px rgba(255, 92, 184, 0.40);
   /* GPU lift + ambient lighting so the page feels like the
      headline is floating above the rest. */
   transform: perspective(1200px) rotateX(8deg);
@@ -3370,16 +3370,17 @@ body {
    front-loaded with more pink so it still feels like the
    exclamation point of the line. */
 .home-headline-future {
-  background: linear-gradient(95deg, #ffffff 0%, #ffb6dc 28%, #ff5cb8 58%, #ff0088 100%);
+  background: linear-gradient(95deg, #ffc0e0 0%, #ff44a8 35%, #ff0088 70%, #ff0066 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   text-shadow:
-    0 2px 0 rgba(90, 20, 50, 0.50),
-    0 4px 0 rgba(70, 15, 40, 0.40),
-    0 6px 0 rgba(50, 10, 30, 0.30),
-    0 14px 28px rgba(0, 0, 0, 0.55),
+    0 2px 0 rgba(255, 92, 184, 0.95),
+    0 4px 0 rgba(255,  0, 136, 0.85),
+    0 6px 0 rgba(226,  0, 102, 0.75),
+    0 8px 0 rgba(180,  0,  80, 0.65),
+    0 14px 28px rgba(40, 0, 30, 0.55),
     0 0 36px rgba(255, 0, 136, 0.55),
     0 0 70px rgba(255, 0, 51, 0.35);
 }
