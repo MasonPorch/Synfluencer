@@ -7,26 +7,9 @@
     <meta name="description" content="The Sinfluencers feed — videos, photos, voice, live rooms. Coming soon." />
     <meta name="robots" content="noindex" />
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-              display: ['"Playfair Display"', 'serif'],
-              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-            },
-            colors: {
-              ink: '#050505', coal: '#0a0a0a', ash: '#141414',
-              hairline: '#1f1f23',
-              blood: '#ff0033', ember: '#ff1744', wine: '#7a0019',
-              bone: '#f5f5f5',
-            },
-          },
-        },
-      };
-    </script>
+    <!-- Self-hosted Tailwind — see synfluencer.html for the build
+         pipeline. Same minified bundle serves every page. -->
+    <link rel="stylesheet" href="/assets/synfluencer-tailwind.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />

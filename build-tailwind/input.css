@@ -1,0 +1,7 @@
+/* Tailwind entrypoint — the CLI walks `content` paths, finds the
+ * utility classes in use, and emits only those + the base
+ * preflight + components layer.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

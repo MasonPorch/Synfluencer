@@ -7,27 +7,9 @@
     <meta name="description" content="Your Synfluencers feed — creators, brand drops, voice notes, viral rooms." />
     <meta name="robots" content="noindex" />
 
-    <!-- Tailwind CDN + brand theme (matches the landing page) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans:    ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-              display: ['"Playfair Display"', 'serif'],
-              mono:    ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-            },
-            colors: {
-              ink: '#050505', coal: '#0a0a0a', ash: '#141414',
-              hairline: '#1f1f23',
-              blood: '#ff0033', ember: '#ff1744', wine: '#7a0019',
-              bone: '#f5f5f5',
-            },
-          },
-        },
-      };
-    </script>
+    <!-- Self-hosted Tailwind — see synfluencer.html for the build
+         pipeline. Same minified bundle serves every page. -->
+    <link rel="stylesheet" href="/assets/synfluencer-tailwind.css" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
