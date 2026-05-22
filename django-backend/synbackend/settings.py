@@ -104,6 +104,10 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Custom CSP + Permissions-Policy + COOP. Sits after Django's
+    # SecurityMiddleware (which handles HSTS / referrer / nosniff
+    # / SSL redirect) so the two compose cleanly.
+    "core.security_headers.SecurityHeadersMiddleware",
     # SessionMiddleware + AuthenticationMiddleware + MessageMiddleware
     # required by django.contrib.admin. The API itself ignores
     # sessions — auth goes through Authorization: Bearer JWT.
@@ -237,9 +241,14 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 if not DEBUG:
-    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_SECONDS = 31536000          # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True              # eligible for HSTS preload list
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Force HTTPS on every request. Combined with HSTS this hardens
+    # against TLS-strip attacks during the small window before
+    # browsers cache the HSTS pin.
+    SECURE_SSL_REDIRECT = True
 
 # ── Sentry error reporting ──
 # No-op when SENTRY_DSN is unset (which is fine for dev). When set,
