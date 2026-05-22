@@ -626,7 +626,7 @@
       // data even though localStorage now points at the new bucket.
       saveSession({ accountId: target.id, since: Date.now() });
       showToast('Switching to @' + (target.handle || '—') + '…');
-      setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
+      setTimeout(() => { location.hash = '#feed'; window.__safeReload && window.__safeReload(); }, 250);
       return;
     }
     pendingSwitchId = accountId;
@@ -788,7 +788,7 @@
         showToast(wasDisabled ? 'Reactivated — welcome back ✦' : 'Welcome back ✦');
         // Reload so every module's in-memory state reflects this
         // account's namespaced data instead of the previous session.
-        setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
+        setTimeout(() => { location.hash = '#feed'; window.__safeReload && window.__safeReload(); }, 250);
       } catch (ex) {
         err.textContent = ex.message || 'Login failed';
         err.classList.remove('hidden');
@@ -811,7 +811,7 @@
         showToast('Account created ✦');
         // Hard reload onto the feed so every module reads from the
         // brand-new account's (empty) namespace.
-        setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
+        setTimeout(() => { location.hash = '#feed'; window.__safeReload && window.__safeReload(); }, 250);
       } catch (ex) {
         err.textContent = ex.message || 'Signup failed';
         err.classList.remove('hidden');
@@ -835,7 +835,7 @@
       closeSwitch();
       // Reload so every module re-reads from the new account's bucket
       showToast('Switching to @' + (target.handle || '—') + '…');
-      setTimeout(() => { location.hash = '#feed'; location.reload(); }, 250);
+      setTimeout(() => { location.hash = '#feed'; window.__safeReload && window.__safeReload(); }, 250);
     });
 
     // Account dropdown trigger
@@ -894,6 +894,48 @@
   window.__renderAuthState      = renderAuthState;
 
   // ──────────────────────────────────────────────────────────
+  // Reload safety — guards against silent data loss
+  //
+  // Auth flows (sign-in / switch / disable / delete / clear-data)
+  // reload the page so every module re-reads its namespaced
+  // storage bucket. If the user happens to have the create-post
+  // modal open with unsaved text or photos, that wipes them with
+  // no warning. safeReload() checks for the obvious unsaved-state
+  // signals and confirms before navigating.
+  // ──────────────────────────────────────────────────────────
+  function hasUnsavedContent() {
+    try {
+      // Create-post modal open with text or attached media?
+      const post = document.getElementById('postModal');
+      const postText = document.getElementById('postText');
+      if (post && !post.classList.contains('hidden')) {
+        if (postText && postText.value && postText.value.trim()) return true;
+        // pendingMedia is closure-local to the post module; check
+        // the DOM previews as a proxy.
+        const previews = document.querySelectorAll('#postMediaPreview > *');
+        if (previews && previews.length) return true;
+      }
+      // Any visible textarea on the page with >20 chars of input?
+      const tas = document.querySelectorAll('textarea');
+      for (const ta of tas) {
+        if (ta.offsetParent === null) continue; // hidden
+        if (ta.value && ta.value.trim().length > 20) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  function safeReload(opts) {
+    const message = (opts && opts.message)
+      || "You have unsaved content. Reload anyway and lose it?";
+    if (hasUnsavedContent()) {
+      if (!confirm(message)) return false;
+    }
+    location.reload();
+    return true;
+  }
+  window.__safeReload = safeReload;
+
+  // ──────────────────────────────────────────────────────────
   // 0. CINEMATIC LOADER  (≈2.5s, then fades)
   // ──────────────────────────────────────────────────────────
   (function loaderFlow() {
@@ -901,9 +943,14 @@
     const ring   = $('#loaderRing');
     const fill   = $('#loaderFill');
     if (!loader) return;
-    // Spec asks for 4.5–5s. 4900ms hits the sweet spot — cinematic
-    // enough to feel premium, short enough to never feel slow.
-    const DURATION_MS = 4900;
+    // Spec asks for 4.5–5s on first visit — cinematic enough to feel
+    // premium. Returning visitors get a faster pass (1500ms) so they
+    // aren't stuck behind the intro on every refresh; the flag is
+    // session-storage so it resets per browser session, not forever.
+    let SEEN = false;
+    try { SEEN = sessionStorage.getItem('sf:loader-seen') === '1'; } catch (_) {}
+    const DURATION_MS = SEEN ? 1500 : 4900;
+    try { sessionStorage.setItem('sf:loader-seen', '1'); } catch (_) {}
     const FADE_OUT_MS = 900;
     const RING_LEN    = 1036.726;
     const started = performance.now();
@@ -2041,10 +2088,14 @@
         av.classList.remove('has-photo');
       }
     }
-    // Cover — paint as bg image if set; otherwise let CSS gradient show
+    // Cover — paint as bg image if set; otherwise let CSS gradient show.
+    // Route through cssUrl() — every other avatar/cover write goes
+    // through it, this one was missed in the original sweep. Without
+    // it a malicious profile.cover containing `)` can escape the
+    // url() context and inject CSS.
     const cv = $('#profileCover');
     if (cv) {
-      cv.style.backgroundImage = profile.cover ? `url(${profile.cover})` : '';
+      cv.style.backgroundImage = profile.cover ? `url(${cssUrl(profile.cover)})` : '';
     }
     // Location + website meta row
     const locLine = $('#profileLocationLine');
@@ -2500,34 +2551,10 @@
   // The markup at #appBanner stays in place so styling stays
   // testable.
   // ──────────────────────────────────────────────────────────
-  (function appBanner() {
-    return; // app not shipped yet — banner stays hidden
-    /* eslint-disable no-unreachable */
-    const banner = $('#appBanner');
-    if (!banner) return;
-    try { if (localStorage.getItem('app-banner-dismissed') === '1') return; } catch (_) {}
-    const ua = navigator.userAgent || '';
-    const isAndroid = /android/i.test(ua);
-    const isIOS = /iphone|ipad|ipod/i.test(ua) ||
-                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const cta = $('#appBannerCta');
-    if (cta) {
-      const i = cta.querySelector('i');
-      if (isAndroid) {
-        cta.href = 'https://play.google.com/store/apps/details?id=app.synfluencers';
-        if (i) i.className = 'fa-brands fa-google-play';
-      } else if (isIOS) {
-        cta.href = 'https://apps.apple.com/app/synfluencers/id000000000';
-        if (i) i.className = 'fa-brands fa-apple';
-      }
-    }
-    setTimeout(() => banner.classList.add('show'), 1500);
-    $('#appBannerClose')?.addEventListener('click', () => {
-      banner.classList.remove('show');
-      try { localStorage.setItem('app-banner-dismissed', '1'); } catch (_) {}
-    });
-    /* eslint-enable no-unreachable */
-  })();
+  // App banner stays hidden until stores go live — full impl
+  // removed (was unreachable after `return;`). The HTML at
+  // #appBanner is intentionally retained so design + CSS can be
+  // tested without re-writing the module.
 
   // ──────────────────────────────────────────────────────────
   // 9. TOAST
@@ -3554,14 +3581,9 @@
   // ║ CONTACT FORM  —  posts to /api/contact which fires email to   ║
   // ║ synfluencers.booking@gmail.com (set via NOTIFY_EMAIL env var). ║
   // ╚══════════════════════════════════════════════════════════════╝
-  (function contactSubmit() {
-    const form = $('#contactForm');
-    if (!form) return;
-    const orig = form.cloneNode(true);  // for reset semantics
-    // The original IIFE further up wires this form; we add a stronger
-    // toast and intercept BEFORE that handler by capturing in capture
-    // phase. Simpler: just rely on the existing handler's success path.
-  })();
+  // (Removed dead contactSubmit IIFE — the original IIFE further up
+  // already wires #contactForm; this one cloned the form for no
+  // purpose. Pruned to keep the file honest.)
 
   // ╔══════════════════════════════════════════════════════════════╗
   // ║ LINK TREE  —  full row controls: edit-in-place, reorder, delete║
@@ -5150,7 +5172,7 @@
       setTimeout(() => {
         saveSession(null);
         location.hash = '#home';
-        location.reload();
+        window.__safeReload && window.__safeReload();
       }, 600);
     });
 
@@ -5228,21 +5250,30 @@
 
       // 4) Hard reload back to landing so every in-memory module
       //    re-reads from the (now-empty for this id) storage.
-      setTimeout(() => { location.hash = '#home'; location.reload(); }, 600);
+      setTimeout(() => { location.hash = '#home'; window.__safeReload && window.__safeReload(); }, 600);
     });
 
     // Danger zone: wipe everything
     $('#clearLocalData')?.addEventListener('click', () => {
       if (!confirm('Wipe ALL your local data on this device? Posts, threads, messages, link tree, profile, availability — everything. Cannot be undone.')) return;
-      ['synfluencer:posts','synfluencer:threads','synfluencer:profile',
-       'synfluencer:links','synfluencer:notifs','synfluencer:conversations',
-       'synfluencer:availability','synfluencer:settings','synfluencer:onboarded'
+      // FULL sweep — was only 9 keys; missed collections, gigs,
+      // savedGigs, sentOffers, stories, brand, role, the giveaway-
+      // banner-hidden flag, bg-audio enabled, and the per-account
+      // JWT. "ALL local data" must actually mean all.
+      [
+        'synfluencer:posts','synfluencer:threads','synfluencer:profile',
+        'synfluencer:links','synfluencer:notifs','synfluencer:conversations',
+        'synfluencer:availability','synfluencer:settings','synfluencer:onboarded',
+        'synfluencer:collections','synfluencer:gigs','synfluencer:gigApplications',
+        'synfluencer:savedGigs','synfluencer:sentOffers','synfluencer:stories',
+        'synfluencer:brand','synfluencer:role','synfluencer:giveawayBannerHidden',
+        'synfluencer:jwt','sf:bg-audio-enabled',
       ].forEach((k) => { try { localStorage.removeItem(k); } catch(_) {} });
       // NOTE: synfluencer:accounts + synfluencer:session preserved so the
       // user stays logged in across the wipe. To fully delete an account,
       // use the account menu → log out, then admin tooling.
       showToast('All local data cleared. Reloading…');
-      setTimeout(() => location.reload(), 700);
+      setTimeout(() => window.__safeReload && window.__safeReload(), 700);
     });
   })();
 
@@ -5398,13 +5429,21 @@
       const ago = Math.round((Date.now() - (s.createdAt || 0)) / 60000);
       timeEl.textContent = ago < 60 ? `${ago}m ago` : `${Math.round(ago / 60)}h ago`;
     }
-    // Auto-advance — images get 5s, videos run their full length
+    // Auto-advance — images get 5s, videos run their full length.
+    // Videos also get a 15-second max-dwell fallback: if the video
+    // never loads or never fires `ended` (slow connection, codec
+    // mismatch, autoplay blocked), the viewer used to be stuck on
+    // that slide forever. Belt + suspenders: `ended` advances
+    // immediately when it fires, the fallback only kicks in if not.
     if (storyAdvanceTimer) clearTimeout(storyAdvanceTimer);
     if (s.mediaType === 'image') {
       storyAdvanceTimer = setTimeout(() => stepStory(1), 5000);
     } else {
       const video = mediaHost?.querySelector('video');
-      if (video) video.addEventListener('ended', () => stepStory(1));
+      let advanced = false;
+      const advanceOnce = () => { if (!advanced) { advanced = true; stepStory(1); } };
+      if (video) video.addEventListener('ended', advanceOnce);
+      storyAdvanceTimer = setTimeout(advanceOnce, 15000);
     }
   }
   function stepStory(dir) {
@@ -5666,6 +5705,15 @@
       e.preventDefault();
       open();
     });
+    // Banner is now a <div role="link"> (was an <a><button></a>
+    // invalid nesting). Wire Enter/Space to fire the same flow so
+    // keyboard users get the link semantics they expect.
+    banner.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('#giveawayBannerClose')) {
+        e.preventDefault();
+        open();
+      }
+    });
     bClose?.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       banner.classList.add('hidden');
@@ -5743,30 +5791,19 @@
     } catch (_) {}
   }
   (function consent() {
-    if (hasConsent()) return; // already decided
-    const banner = $('#consentBanner');
-    const text   = $('#consentText');
-    if (!banner) return;
-    // Default-to-strict copy; tighten once we know the region.
-    banner.classList.remove('hidden');
+    // DUPLICATE-BANNER FIX: the new `#cookieBanner` (driven at L8223+)
+    // is the live banner. The old `#consentBanner` shipped a separate
+    // copy + key (`synfluencer:consent`) and used to fire alongside,
+    // so users saw two stacked privacy banners with different copy
+    // and dismissing one wouldn't dismiss the other. This IIFE used
+    // to drive the old banner; now it only fills the legal footer's
+    // region pill (the side-effect on $('#legalFooterRegion') which
+    // the consent UI itself doesn't need). The old DOM is hidden +
+    // marked hidden via `.hidden` already, JS just never reveals it.
     fetch('/api/region').then((r) => r.ok ? r.json() : null).then((d) => {
       const region = (d && d.region) || '';
-      const strict = !region || STRICT_REGIONS.has(region);
-      if (strict) {
-        text.textContent =
-          'We use essential cookies to run the site. With your consent, we also use analytics and personalisation cookies. ' +
-          'You can change this any time in Settings.';
-      } else {
-        text.textContent =
-          'We use cookies and similar tech to keep you signed in, remember your preferences, and improve Synfluencers. ' +
-          'You can change this any time in Settings.';
-      }
-      // Stash region for the footer + future region-gated features
       $('#legalFooterRegion') && ($('#legalFooterRegion').textContent = region || '');
     }).catch(() => {});
-
-    $('#consentAccept')?.addEventListener('click', () => { saveConsent('accept-all'); banner.classList.add('hidden'); });
-    $('#consentReject')?.addEventListener('click', () => { saveConsent('essential-only'); banner.classList.add('hidden'); });
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
@@ -7509,17 +7546,22 @@
     function loadLeaflet() {
       if (leafletPromise) return leafletPromise;
       leafletPromise = new Promise((resolve, reject) => {
-        // Leaflet CSS + JS, pinned to 1.9.4 on unpkg. No SRI here —
-        // the hashes Apple/unpkg publish for these files don't match
-        // the bytes the browser actually receives (likely
-        // gzip-vs-uncompressed accounting). Pinning the version is
-        // our integrity guarantee; unpkg has been stable for years.
+        // Leaflet 1.9.4 pinned to unpkg with the official SRI hashes
+        // published in the Leaflet download page. integrity=
+        // hashes published by Leaflet's own download page; crossorigin
+        // anonymous so the browser will actually verify them instead
+        // of silently downgrading. If unpkg ever serves a different
+        // payload, the browser refuses to execute it.
         const css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+        css.crossOrigin = 'anonymous';
         document.head.appendChild(css);
         const js = document.createElement('script');
         js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+        js.crossOrigin = 'anonymous';
         js.onload = () => resolve(window.L);
         js.onerror = reject;
         document.head.appendChild(js);
@@ -7684,7 +7726,11 @@
         inquiryModal.classList.add('hidden');
         if (window.showToast) window.showToast('Inquiry sent ✦');
       } catch (ex) {
-        alert(ex.message || 'Couldn\'t send inquiry');
+        // Swapped native alert() → branded toast. alert() blocks the
+        // event loop, renders the page domain in its title bar on
+        // iOS PWAs, and clashes visually with the rest of the
+        // marketplace flow.
+        if (window.showToast) window.showToast(ex.message || "Couldn't send inquiry");
       } finally {
         submitBtn.disabled = false;
       }
@@ -7930,7 +7976,7 @@
         if (window.showToast) window.showToast('Listing deleted');
         loadListings();
       } catch (ex) {
-        alert(ex.message || 'Delete failed');
+        if (window.showToast) window.showToast(ex.message || 'Delete failed');
       }
     });
     listingFormModal?.querySelectorAll('[data-close-listing-form]').forEach((el) => {
@@ -7971,7 +8017,7 @@
         if (window.showToast) window.showToast(id ? 'Listing updated ✦' : 'Listing published ✦');
         loadListings();
       } catch (ex) {
-        alert(ex.message || 'Save failed');
+        if (window.showToast) window.showToast(ex.message || 'Save failed');
       } finally {
         submitBtn.disabled = false;
       }
@@ -8150,17 +8196,37 @@
     const DISMISS_KEY = 'sf:verify-banner-dismissed-session';
     let dismissedThisSession = false;
     try { dismissedThisSession = sessionStorage.getItem(DISMISS_KEY) === '1'; } catch (_) {}
-    function maybeShowBanner() {
-      if (dismissedThisSession) return;
-      // Active account must exist + report email_verified=false.
-      // The Auth.fetchMe() path stashes /api/auth/me on the active
-      // account; this code reads from window.__currentMe if present.
-      const me = (typeof window.__currentMe === 'function')
-        ? window.__currentMe()
-        : null;
+    // Cache /api/auth/me responses for 60s so the banner check
+    // doesn't hammer the API on every hashchange. window.__currentMe
+    // used to be the contract here but was never wired — the banner
+    // was effectively dead code. Now `maybeShowBanner` does its own
+    // best-effort fetch and reads the active account's JWT.
+    let cachedMe = null;
+    let cachedMeAt = 0;
+    async function fetchMeCached() {
       const acc = activeAccount && activeAccount();
-      if (!acc || !me || me.email_verified) {
-        // Either signed out, or verified — banner stays hidden.
+      if (!acc || !acc.token) return null;
+      if (cachedMe && (Date.now() - cachedMeAt) < 60000) return cachedMe;
+      try {
+        const r = await fetch('/api/auth/me', {
+          headers: { 'Authorization': 'Bearer ' + acc.token },
+        });
+        if (!r.ok) return null;
+        cachedMe = await r.json();
+        cachedMeAt = Date.now();
+        return cachedMe;
+      } catch (_) { return null; }
+    }
+    async function maybeShowBanner() {
+      if (dismissedThisSession) return;
+      const acc = activeAccount && activeAccount();
+      if (!acc) {
+        const existing = document.getElementById('verifyBanner');
+        if (existing) existing.remove();
+        return;
+      }
+      const me = await fetchMeCached();
+      if (!me || me.email_verified) {
         const existing = document.getElementById('verifyBanner');
         if (existing) existing.remove();
         return;

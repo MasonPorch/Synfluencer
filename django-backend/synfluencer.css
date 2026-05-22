@@ -13,7 +13,11 @@
   --ink-2:      #0a0a0a;
   --coal:       #111111;
   --bone:       #f5f5f5;
-  --blood:      #e11d48;
+  /* Single canonical red — was three competing shades (#e11d48
+     from old Tailwind alias, #ff0033 from pink-bomb, #c2001f from
+     deep gradient). All routes now point at the same hi shade so
+     the hero, hover halos, and gradient stops stop fighting. */
+  --blood:      #ff0033;
   --blood-hi:   #ff0033;
   --blood-deep: #c2001f;
   --pink:       #ff0088;
@@ -25,6 +29,33 @@
   --grad-rxp-deep: linear-gradient(135deg, #c2001f 0%, #ff0033 40%, #ff0088 100%);
   --glow-pink:  0 0 24px rgba(255, 0, 136, 0.45);
   --glow-red:   0 0 24px rgba(255, 0, 51, 0.45);
+  /* Focus-ring color — shared by every :focus-visible rule. Pink
+     so the affordance matches the brand instead of the browser
+     default blue. */
+  --focus-ring: 0 0 0 3px rgba(255, 0, 136, 0.55);
+}
+
+/* Smooth in-page anchor scrolls. The landing has #waitlist /
+   #features / etc. anchors; jumping was instant + jarring. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Global keyboard-focus ring. Was only on 4 selectors out of an
+   8500-line file. Every interactive surface gets the same pink
+   ring when reached by Tab so keyboard users can see where they
+   are. Hidden for mouse users by virtue of :focus-visible. */
+:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring) !important;
+  border-radius: 6px;
 }
 
 /* ╔══════════════════════════════════════════════════════════════════╗
@@ -40,9 +71,9 @@
    the red+pink range with a tiny scoped filter. Surgical, doesn't
    touch anything else. */
 
-/* Pink accent text utility — drop-in for any heading you want
-   solid hot-pink instead of gradient. */
-.text-pink-hot { color: #ff0088 !important; }
+/* Pink accent text utility — soft variant only. `.text-pink-hot`
+   was removed (never referenced in HTML); `.text-pink-soft`
+   stays because it ships on a couple of secondary labels. */
 .text-pink-soft{ color: #ff5cb8 !important; }
 
 /* Hero CHIP — the "Founders Cohort · Early Access" pill on the
@@ -54,23 +85,14 @@
   box-shadow: 0 0 20px rgba(255, 0, 136, 0.25) !important;
 }
 
-/* Post-card hover halo — pink instead of pure red */
-.post-card:hover {
-  border-color: rgba(255, 0, 136, 0.35) !important;
-  box-shadow: 0 18px 60px -30px rgba(255, 0, 136, 0.55),
-              0 0 22px rgba(255, 0, 51, 0.18) !important;
-}
+/* Removed dead hover rules — `.post-card`, `.thread-card`, and
+   `.story-item` are CSS-only classes that don't appear on any
+   element in the current HTML. Real posts use `.post`, threads
+   use `.thread`, stories use `.story`. The pink hover wash now
+   lives on those real selectors elsewhere in this file. */
 
-/* Thread-card hover */
-.thread-card:hover {
-  border-color: rgba(255, 0, 136, 0.32) !important;
-  box-shadow: 0 12px 40px -22px rgba(255, 0, 136, 0.45) !important;
-}
-
-/* Stories rail — every story ring becomes red→pink */
-.story-ring,
-.story-item .story-ring,
-.story-item::before {
+/* Stories rail — story-ring lives on real `.story` elements. */
+.story-ring {
   background: conic-gradient(from 0deg, #ff0033, #ff0066, #ff0088, #ff5cb8, #ff0066, #ff0033) !important;
 }
 
@@ -3644,8 +3666,12 @@ body {
 .fab-create {
   display: none;
   position: fixed;
-  bottom: 22px;
-  right: 22px;
+  /* Shifted up + left so the FAB doesn't fight the audio toggle
+     (also bottom-right, z-99999) on mobile. Audio toggle owns the
+     bottom-right corner; create-post FAB sits above it. Both
+     respect the iOS safe-area inset. */
+  bottom: calc(env(safe-area-inset-bottom) + 90px);
+  right: calc(env(safe-area-inset-right) + 22px);
   width: 56px; height: 56px; border-radius: 50%;
   z-index: 25;
   background: linear-gradient(135deg, #ff0033 0%, #c2001f 100%);
@@ -7534,8 +7560,8 @@ body.theme-light .topnav {
 }
 body.theme-light .nav-link { color: rgba(0, 0, 0, 0.65); }
 body.theme-light .nav-link:hover, body.theme-light .nav-link.active { color: #0a0a0a; }
-body.theme-light .post-card,
-body.theme-light .thread-card,
+/* `.post-card` / `.thread-card` removed from light-theme selectors —
+   those classes don't exist in current HTML. */
 body.theme-light .bookings-shell .earnings-tile,
 body.theme-light .gig-card,
 body.theme-light .collection-card,

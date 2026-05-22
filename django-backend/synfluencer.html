@@ -172,7 +172,8 @@
     <!-- ══════════════════════════════════════════════════════════════
          CINEMATIC LOADER  (~2.5 s, then fades into the SPA)
          ════════════════════════════════════════════════════════════ -->
-    <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
+    <div id="loader" class="loader fixed inset-0 z-40 flex flex-col items-center justify-center px-6"
+         role="status" aria-live="polite" aria-busy="true" aria-label="Loading Synfluencers">
       <div class="loader-scanline pointer-events-none absolute inset-x-0"></div>
       <div class="loader-stage relative flex h-[340px] w-[340px] items-center justify-center md:h-[420px] md:w-[420px]">
         <span class="loader-pulse" style="animation-delay:0s"></span>
@@ -286,7 +287,12 @@
          as a private 1:1 anything — it's a curated group day with
          professional crew, photographers, and +1s.
          ═════════════════════════════════════════════════════════ -->
-    <a id="giveawayBanner" class="giveaway-banner" href="#" role="button" aria-label="Enter the Synfluencers Yacht Day giveaway">
+    <!-- Was <a><button></a> — nested interactive elements are
+         invalid HTML and the inner <button> is untappable on touch
+         because the outer <a> wins the tap target. Lifted the close
+         button out as a sibling and made the banner a <div> with
+         role="link" + JS handler. -->
+    <div id="giveawayBanner" class="giveaway-banner" role="link" tabindex="0" aria-label="Enter the Synfluencers Yacht Day giveaway" data-giveaway-href="#">
       <span class="giveaway-banner-mark" aria-hidden="true"></span>
       <span class="giveaway-banner-text">
         <span class="giveaway-banner-flag">Giveaway</span>
@@ -295,7 +301,7 @@
       </span>
       <span class="giveaway-banner-cta">Details <i class="fa-solid fa-arrow-right"></i></span>
       <button class="giveaway-banner-close" type="button" aria-label="Hide for now" id="giveawayBannerClose"><i class="fa-solid fa-xmark"></i></button>
-    </a>
+    </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          FIXED TOP NAVIGATION  —  always visible, glassy.
@@ -469,16 +475,16 @@
           </div>
           <span aria-hidden="true" class="hero-accent"></span>
           <h1 class="home-headline font-display font-black italic">
-            Synfluencers — Syncing the careers and pioneers of our <span class="text-blood">future</span>.
+            The agency creators build careers <span class="text-blood">on</span>.
           </h1>
           <p class="home-sub">
-            The operating system creators have been waiting for. Talent agency,
-            brand deals, and the back-office — under one roof.
+            Talent agency, brand deals, and the back-office — under one roof.
+            Built by creators for creators, with a real team behind every signup.
           </p>
 
           <div class="home-cta-row">
             <a href="#signup" class="cta-glow home-cta" data-nav="signup">
-              <span>Pick your role</span>
+              <span>Claim your seat</span>
               <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
             </a>
             <button class="home-cta-secondary" data-open-modal>
@@ -542,19 +548,19 @@
              ═════════════════════════════════════════════════════════ -->
         <section class="vlog-callout">
           <div class="vlog-callout-inner">
-            <p class="vlog-callout-eyebrow">✦ Get attention ✦</p>
+            <p class="vlog-callout-eyebrow">✦ Get seen ✦</p>
             <h2 class="vlog-callout-title font-display font-black italic">
-              We support + help build <span class="text-blood">brands</span>.
+              We build <span class="text-blood">brands</span> on camera.
             </h2>
             <p class="vlog-callout-sub">
-              Influencers + entrepreneurs — upload a vlog promo and we'll
-              repost your business on Synfluencers.
+              Send your tape. Influencers + entrepreneurs — upload a vlog
+              promo and we'll repost your business on Synfluencers.
             </p>
             <a href="#contact" data-nav="contact"
                data-vlog-promo-cta
                class="cta-glow vlog-callout-cta">
               <i class="fa-solid fa-video"></i>
-              <span>Send your promo</span>
+              <span>Send your tape</span>
               <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
             </a>
           </div>
@@ -804,7 +810,7 @@
                     <span class="post-handle"></span>
                   </span>
                   <span class="post-time"></span>
-                  <button class="post-more" aria-label="Post options"><i class="fa-solid fa-ellipsis"></i></button>
+                  <button class="post-more" aria-label="Delete post" title="Delete post"><i class="fa-solid fa-ellipsis"></i></button>
                 </header>
 
                 <!-- Carousel: 0..N media slides. Each slide is either an
@@ -2942,7 +2948,10 @@
     </div>
 
     <!-- Toast for inline feedback -->
-    <div id="toast" class="pointer-events-none fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"></div>
+    <!-- Toast offset = bottom-8 (2rem) + iOS safe-area inset so the
+         pill never collides with the home-indicator in PWA mode. -->
+    <div id="toast" class="pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 translate-y-3 rounded-full border border-blood/30 bg-coal/95 px-5 py-2.5 text-sm font-medium text-bone opacity-0 shadow-blood transition-all duration-300"
+         style="bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);"></div>
 
     <!-- ════════════════════════════════════════════════════════════
          YACHT DAY GIVEAWAY MODAL  —  full details. Frames the prize
@@ -3038,29 +3047,10 @@
       </div>
     </div>
 
-    <!-- ════════════════════════════════════════════════════════════
-         COOKIE / PRIVACY CONSENT BANNER  —  region-aware. GDPR-style
-         (granular reject) for EU/UK/BR/CA visitors; lighter notice
-         elsewhere. Choice persists in localStorage so this never
-         shows twice.
-         ═════════════════════════════════════════════════════════ -->
-    <aside id="consentBanner" class="consent-banner hidden" role="dialog" aria-live="polite" aria-label="Cookie and privacy consent">
-      <div class="consent-body">
-        <p class="consent-eyebrow">✦ Your privacy ✦</p>
-        <p class="consent-text" id="consentText">
-          We use cookies and similar tech to keep you signed in, remember your preferences, and improve Synfluencers. You can change this any time in Settings.
-        </p>
-        <div class="consent-actions">
-          <button class="consent-btn consent-reject" id="consentReject">Reject non-essential</button>
-          <button class="consent-btn consent-accept" id="consentAccept">Accept all</button>
-        </div>
-        <p class="consent-links">
-          <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a> ·
-          <a href="/legal/terms" target="_blank" rel="noopener">Terms</a> ·
-          <a href="/legal/cookies" target="_blank" rel="noopener">Cookies</a>
-        </p>
-      </div>
-    </aside>
+    <!-- Old #consentBanner removed — the live banner is #cookieBanner
+         near the top of <body>. The old one ran a parallel IIFE with
+         a different storage key and showed alongside, producing two
+         stacked banners with mismatched copy. -->
 
     <!-- ════════════════════════════════════════════════════════════
          LEGAL FOOTER  —  Always-on links so visitors can find compliance
