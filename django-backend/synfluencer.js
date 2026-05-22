@@ -7914,6 +7914,44 @@
 
 
   // ──────────────────────────────────────────────────────────
+  // 9b. VLOG-PROMO CTA → contact form pre-fill
+  //
+  // Landing-page callout invites influencers + entrepreneurs to
+  // upload a vlog promo. The CTA links to #contact (existing
+  // form); this listener pre-selects subject = "Vlog promo" and
+  // seeds a starter message so the operator inbox can triage
+  // these submissions quickly. The actual upload mechanism is
+  // a future feature — for now the message is a free-form text
+  // field where the user pastes a YouTube / IG / TikTok link.
+  // ──────────────────────────────────────────────────────────
+  document.addEventListener('click', (e) => {
+    const cta = e.target.closest('[data-vlog-promo-cta]');
+    if (!cta) return;
+    // Don't preventDefault — the anchor's data-nav handler will
+    // still route to #contact normally. We just defer the form
+    // pre-fill until the view has switched + the form is in DOM.
+    setTimeout(() => {
+      const subj = document.querySelector('#contactForm select[name="subject"]');
+      const msg  = document.querySelector('#contactForm textarea[name="message"]');
+      if (subj) {
+        const target = Array.from(subj.options).find(
+          (o) => o.value === 'Vlog promo' || o.text === 'Vlog promo'
+        );
+        if (target) subj.value = target.value || target.text;
+      }
+      if (msg && !msg.value) {
+        msg.value = "Hey Synfluencers — I'd love to be reposted. "
+          + "Here's my vlog promo link:\n\n";
+        msg.focus();
+        // Place caret at end so the user starts typing where the
+        // link goes, not at the top of the prefilled copy.
+        const len = msg.value.length;
+        try { msg.setSelectionRange(len, len); } catch (_) {}
+      }
+    }, 80);
+  });
+
+  // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────
   renderFeed();

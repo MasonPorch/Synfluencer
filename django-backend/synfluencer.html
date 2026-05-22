@@ -454,6 +454,35 @@
         </div>
 
         <!-- ════════════════════════════════════════════════════════════
+             VLOG-PROMO CALLOUT  —  attention-grab band between hero and
+             spotlight. Inviting influencers + entrepreneurs to upload a
+             vlog promo we'll repost on the platform. Today's CTA points
+             at #contact since the upload-form proper isn't built yet;
+             the contact endpoint already accepts a subject + message,
+             so submissions land in the admin inbox with category
+             "Vlog promo" the operator can triage.
+             ═════════════════════════════════════════════════════════ -->
+        <section class="vlog-callout">
+          <div class="vlog-callout-inner">
+            <p class="vlog-callout-eyebrow">✦ Get attention ✦</p>
+            <h2 class="vlog-callout-title font-display font-black italic">
+              We support + help build <span class="text-blood">brands</span>.
+            </h2>
+            <p class="vlog-callout-sub">
+              Influencers + entrepreneurs — upload a vlog promo and we'll
+              repost your business on Synfluencers.
+            </p>
+            <a href="#contact" data-nav="contact"
+               data-vlog-promo-cta
+               class="cta-glow vlog-callout-cta">
+              <i class="fa-solid fa-video"></i>
+              <span>Send your promo</span>
+              <i class="fa-solid fa-arrow-right transition-transform duration-300"></i>
+            </a>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════
              SPOTLIGHT  —  Featured creators (examodels-style spotlight).
              Auto-scrolling marquee of premium portrait cards. Each
              frame is currently a stylised monogram placeholder; swap
@@ -1042,6 +1071,7 @@
                   <option>Partnerships</option>
                   <option>Founders Cohort</option>
                   <option>Brand intake</option>
+                  <option>Vlog promo</option>
                 </select>
               </label>
               <label class="auth-field">
