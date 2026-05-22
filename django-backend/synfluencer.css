@@ -3327,21 +3327,69 @@ body {
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  /* Soft pink halo so the gradient text doesn't look flat against
-     the matte black hero. */
-  text-shadow: 0 0 32px rgba(255, 0, 136, 0.18);
-  filter: drop-shadow(0 14px 40px rgba(255, 0, 136, 0.18));
+  /* 3D EXTRUSION — stack of offset shadows fakes an extruded
+     letterform. Each layer is one pixel further "into" the page
+     and darker, building a chunky cast-shadow lip on the bottom
+     edge of every letter. Lands on a pink-tinted dark base so the
+     bevel reads as part of the brand. The final two layers are
+     soft pink/red halos so the whole headline sits on a glowing
+     plinth. text-shadow renders against the glyph silhouette
+     (not the fill), so it works fine with background-clip: text. */
+  text-shadow:
+    /* extrusion stack (top → bottom, darker as it goes back) */
+    0 1px 0 rgba(255, 92, 184, 0.95),
+    0 2px 0 rgba(255, 0, 136, 0.90),
+    0 3px 0 rgba(255, 0, 102, 0.85),
+    0 4px 0 rgba(226, 0, 88, 0.80),
+    0 5px 0 rgba(194, 0, 76, 0.75),
+    0 6px 0 rgba(160, 0, 64, 0.70),
+    0 7px 0 rgba(120, 0, 50, 0.65),
+    0 8px 0 rgba( 90, 0, 38, 0.60),
+    /* contact-shadow on the floor */
+    0 10px 18px rgba(0, 0, 0, 0.55),
+    /* outer brand halo */
+    0 0 32px rgba(255, 0, 136, 0.35),
+    0 0 60px rgba(255, 0, 51, 0.20);
+  /* GPU lift + ambient lighting so the page feels like the
+     headline is floating above the rest. */
+  transform: perspective(1200px) rotateX(8deg);
+  transform-origin: 50% 80%;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 18px 40px rgba(255, 0, 136, 0.22));
+  will-change: transform;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Subtle parallax — leaning in on hover sells the depth without
+   ever being garish. Skipped under reduced-motion. */
+.home-headline:hover {
+  transform: perspective(1200px) rotateX(4deg) translateZ(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-headline,
+  .home-headline:hover { transform: none; transition: none; }
 }
 
-/* The accent word ("future") goes pure hot-pink so it punches
-   through the gradient on the rest of the line. */
+/* The accent word ("future") goes deeper red, with its own
+   extrusion stack — stronger contrast so it punches forward
+   through the white-pink wash of the rest of the line. */
 .home-headline-future {
   background: linear-gradient(135deg, #ff0033 0%, #ff0088 50%, #ff5cb8 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 28px rgba(255, 0, 136, 0.45);
+  text-shadow:
+    0 1px 0 rgba(255, 92, 184, 1),
+    0 2px 0 rgba(255, 0, 136, 0.95),
+    0 3px 0 rgba(255, 0, 102, 0.90),
+    0 4px 0 rgba(226, 0, 88, 0.85),
+    0 5px 0 rgba(194, 0, 76, 0.80),
+    0 6px 0 rgba(160, 0, 64, 0.75),
+    0 7px 0 rgba(120, 0, 50, 0.70),
+    0 8px 0 rgba( 90, 0, 38, 0.65),
+    0 10px 22px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(255, 0, 136, 0.55),
+    0 0 70px rgba(255, 0, 51, 0.35);
 }
 .home-headline .text-blood {
   /* Seductive red→pink gradient text with a layered neon shadow. */
