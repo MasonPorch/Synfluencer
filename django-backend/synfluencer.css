@@ -3309,6 +3309,39 @@ body {
   font-size: clamp(2.5rem, 9vw, 6rem);
   line-height: 0.95;
   letter-spacing: -0.02em;
+  /* Pink-injected hero — white floor with a hot-pink wash across
+     the whole line, so the headline reads more brand-saturated.
+     Was solid #f5f5f5 white. The gradient sits at the same
+     pink/red intensity as the rest of the Pink Bomb section, with
+     enough white headroom that long English words stay legible
+     against a black backdrop. */
+  background:
+    linear-gradient(108deg,
+      #ffffff 0%,
+      #fff2f8 22%,
+      #ffb6dc 48%,
+      #ff5cb8 68%,
+      #ff0088 86%,
+      #ff0033 100%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  /* Soft pink halo so the gradient text doesn't look flat against
+     the matte black hero. */
+  text-shadow: 0 0 32px rgba(255, 0, 136, 0.18);
+  filter: drop-shadow(0 14px 40px rgba(255, 0, 136, 0.18));
+}
+
+/* The accent word ("future") goes pure hot-pink so it punches
+   through the gradient on the rest of the line. */
+.home-headline-future {
+  background: linear-gradient(135deg, #ff0033 0%, #ff0088 50%, #ff5cb8 100%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 28px rgba(255, 0, 136, 0.45);
 }
 .home-headline .text-blood {
   /* Seductive red→pink gradient text with a layered neon shadow. */
