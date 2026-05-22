@@ -3309,48 +3309,45 @@ body {
   font-size: clamp(2.5rem, 9vw, 6rem);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  /* WHITE → PINK gradient — punchier two-tone story. White holds
-     all the way through the first ~25% of the line so the eye
-     reads it as "white headline that goes pink"; the pink ramp
-     then pushes hard from soft-pink to hot-pink. No red endcap
-     anymore — the line lands fully saturated hot-pink so the
-     gradient feels obvious instead of subtle. */
+  /* WHITE → PINK gradient — UNMISTAKABLE two-tone. Pure horizontal
+     sweep (95deg, almost dead-on left→right). Pure white floor
+     lasts only ~10% to set the white anchor, then a long ramp
+     pushes through pink-soft → pink → hot-pink → magenta. The
+     wide ramp makes the gradient legible across every letter of
+     a multi-line headline instead of looking like a single
+     pink-on-pink mass. */
   background:
-    linear-gradient(105deg,
+    linear-gradient(95deg,
       #ffffff 0%,
-      #ffffff 22%,
-      #ffe4f1 38%,
-      #ffb6dc 54%,
-      #ff8acb 70%,
-      #ff5cb8 84%,
+      #ffffff 12%,
+      #ffd6ea 30%,
+      #ff9fd1 48%,
+      #ff5cb8 66%,
+      #ff2aa0 82%,
       #ff0088 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  /* 3D EXTRUSION — stack of offset shadows fakes an extruded
-     letterform. Each layer is one pixel further "into" the page
-     and darker, building a chunky cast-shadow lip on the bottom
-     edge of every letter. Lands on a pink-tinted dark base so the
-     bevel reads as part of the brand. The final two layers are
-     soft pink/red halos so the whole headline sits on a glowing
-     plinth. text-shadow renders against the glyph silhouette
-     (not the fill), so it works fine with background-clip: text. */
+  /* 3D EXTRUSION — softened so the face gradient dominates. Was
+     8 layers of full-saturation pink/red which read as "the
+     letters are pink" regardless of the face gradient. Now 6
+     shorter, lower-opacity, neutral-leaning layers — the bevel
+     reads as depth + a faint pink rim instead of full saturation
+     pink fighting the face. */
   text-shadow:
-    /* extrusion stack (top → bottom, darker as it goes back) */
-    0 1px 0 rgba(255, 92, 184, 0.95),
-    0 2px 0 rgba(255, 0, 136, 0.90),
-    0 3px 0 rgba(255, 0, 102, 0.85),
-    0 4px 0 rgba(226, 0, 88, 0.80),
-    0 5px 0 rgba(194, 0, 76, 0.75),
-    0 6px 0 rgba(160, 0, 64, 0.70),
-    0 7px 0 rgba(120, 0, 50, 0.65),
-    0 8px 0 rgba( 90, 0, 38, 0.60),
+    /* extrusion stack (kept neutral-dark so face wins) */
+    0 1px 0 rgba(40,  20,  30, 0.55),
+    0 2px 0 rgba(40,  20,  30, 0.50),
+    0 3px 0 rgba(40,  20,  30, 0.45),
+    0 4px 0 rgba(40,  20,  30, 0.40),
+    0 5px 0 rgba(40,  20,  30, 0.35),
+    0 6px 0 rgba(40,  20,  30, 0.30),
     /* contact-shadow on the floor */
-    0 10px 18px rgba(0, 0, 0, 0.55),
-    /* outer brand halo */
-    0 0 32px rgba(255, 0, 136, 0.35),
-    0 0 60px rgba(255, 0, 51, 0.20);
+    0 10px 22px rgba(0, 0, 0, 0.55),
+    /* outer brand halo — keeps the pink ambient glow */
+    0 0 36px rgba(255, 0, 136, 0.30),
+    0 0 70px rgba(255, 92, 184, 0.18);
   /* GPU lift + ambient lighting so the page feels like the
      headline is floating above the rest. */
   transform: perspective(1200px) rotateX(8deg);
@@ -3375,20 +3372,18 @@ body {
    front-loaded with more pink so it still feels like the
    exclamation point of the line. */
 .home-headline-future {
-  background: linear-gradient(135deg, #ffd6ea 0%, #ff5cb8 35%, #ff0088 75%, #ff0066 100%);
+  background: linear-gradient(95deg, #ffffff 0%, #ffb6dc 28%, #ff5cb8 58%, #ff0088 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   text-shadow:
-    0 1px 0 rgba(255, 92, 184, 1),
-    0 2px 0 rgba(255, 0, 136, 0.95),
-    0 3px 0 rgba(255, 0, 102, 0.90),
-    0 4px 0 rgba(226, 0, 88, 0.85),
-    0 5px 0 rgba(194, 0, 76, 0.80),
-    0 6px 0 rgba(160, 0, 64, 0.75),
-    0 7px 0 rgba(120, 0, 50, 0.70),
-    0 8px 0 rgba( 90, 0, 38, 0.65),
+    0 1px 0 rgba(40, 20, 30, 0.60),
+    0 2px 0 rgba(40, 20, 30, 0.55),
+    0 3px 0 rgba(40, 20, 30, 0.50),
+    0 4px 0 rgba(40, 20, 30, 0.45),
+    0 5px 0 rgba(40, 20, 30, 0.40),
+    0 6px 0 rgba(40, 20, 30, 0.35),
     0 10px 22px rgba(0, 0, 0, 0.55),
     0 0 36px rgba(255, 0, 136, 0.55),
     0 0 70px rgba(255, 0, 51, 0.35);
