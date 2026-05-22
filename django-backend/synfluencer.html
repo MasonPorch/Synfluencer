@@ -11,23 +11,60 @@
     <link rel="canonical" href="https://synfluencers.com/" />
 
     <!-- Open Graph (Facebook, LinkedIn, iMessage, Slack, Discord) -->
-    <meta property="og:type"        content="website" />
-    <meta property="og:site_name"   content="Synfluencers" />
-    <meta property="og:title"       content="Synfluencers — Syncing the careers and pioneers of our future." />
-    <meta property="og:description" content="The social platform for creators, influencers, and the communities behind them." />
-    <meta property="og:url"         content="https://synfluencers.com/" />
-    <meta property="og:image"       content="https://synfluencers.com/assets/sinfluencer-logo.png" />
-    <meta property="og:image:alt"   content="Synfluencers" />
+    <meta property="og:type"          content="website" />
+    <meta property="og:site_name"     content="Synfluencers" />
+    <meta property="og:title"         content="Synfluencers — Syncing the careers and pioneers of our future." />
+    <meta property="og:description"   content="The OS creators have been waiting for. Talent agency, brand deals, and the back office — under one roof." />
+    <meta property="og:url"           content="https://synfluencers.com/" />
+    <!-- Proper 1200x630 OG card (was the bare logo PNG — wrong
+         aspect ratio for social embeds, got cropped to a circle
+         by Facebook/Twitter/Discord). New card has the logo +
+         tagline + CTA flag rendered at the canonical 1200x630. -->
+    <meta property="og:image"         content="https://synfluencers.com/assets/synfluencer-og.png" />
+    <meta property="og:image:width"   content="1200" />
+    <meta property="og:image:height"  content="630" />
+    <meta property="og:image:type"    content="image/png" />
+    <meta property="og:image:alt"     content="Synfluencers — Syncing the careers and pioneers of our future." />
+    <meta property="og:locale"        content="en_US" />
 
     <!-- Twitter / X -->
-    <meta name="twitter:card"        content="summary_large_image" />
-    <meta name="twitter:title"       content="Synfluencers — Syncing the careers and pioneers of our future." />
-    <meta name="twitter:description" content="The social platform for creators, influencers, and the communities behind them." />
-    <meta name="twitter:image"       content="https://synfluencers.com/assets/sinfluencer-logo.png" />
-    <meta name="twitter:image:alt"   content="Synfluencers" />
+    <meta name="twitter:card"         content="summary_large_image" />
+    <meta name="twitter:title"        content="Synfluencers — Syncing the careers and pioneers of our future." />
+    <meta name="twitter:description"  content="The OS creators have been waiting for. Talent agency, brand deals, and the back office — under one roof." />
+    <meta name="twitter:image"        content="https://synfluencers.com/assets/synfluencer-og.png" />
+    <meta name="twitter:image:alt"    content="Synfluencers — Syncing the careers and pioneers of our future." />
 
     <!-- Theme color matches the ink palette for browser chrome tinting on mobile -->
     <meta name="theme-color" content="#050505" />
+
+    <!-- Schema.org structured data — Organization + WebSite. Helps
+         Google generate a knowledge-panel card + sitelinks search
+         box. Logo is mandatory for Organization; sameAs lists the
+         brand's social profiles for entity-resolution. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://synfluencers.com/#org",
+          "name": "Synfluencers",
+          "url": "https://synfluencers.com/",
+          "logo": "https://synfluencers.com/assets/sinfluencer-logo.png",
+          "description": "Talent agency, brand deals, and the creator back-office — under one roof.",
+          "sameAs": []
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://synfluencers.com/#site",
+          "url": "https://synfluencers.com/",
+          "name": "Synfluencers",
+          "description": "Syncing the careers and pioneers of our future.",
+          "publisher": { "@id": "https://synfluencers.com/#org" }
+        }
+      ]
+    }
+    </script>
 
     <!-- Tailwind — self-hosted, content-scanned + minified build.
          Replaces the previous `cdn.tailwindcss.com` script which
