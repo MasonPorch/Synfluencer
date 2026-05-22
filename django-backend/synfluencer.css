@@ -3435,7 +3435,7 @@ body {
   background: #0a0a0a; color: #f5f5f5; font-weight: 800; font-size: 16px;
 }
 .story-ring-mine .story-bubble { background: rgba(255, 0, 51, 0.08); color: #ff0033; }
-.story-name { font-size: 10px; color: rgba(245, 245, 245, 0.6); letter-spacing: 0.04em; max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-name { font-size: 11px; color: rgba(245, 245, 245, 0.72); letter-spacing: 0.04em; max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .feed-tabs {
   display: flex; gap: 6px; padding: 4px;
@@ -6095,6 +6095,25 @@ body {
   font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
   color: white;
 }
+/* Disabled state for modal submit — was previously driven by inline
+   styles that hard-coded opacity + cursor, fighting the .cta-glow
+   gradient. Now both shapes (regular + danger) flow through one
+   rule. */
+.modal-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+}
+/* Danger variant — destructive actions (delete-account etc.) get a
+   muted deep-red gradient instead of the brand pink, so destructive
+   submits feel different to the eye without going full alarm-red. */
+.modal-submit.modal-danger {
+  background: linear-gradient(135deg, #ff5050 0%, #a30000 100%) !important;
+  box-shadow: 0 18px 36px -10px rgba(255, 80, 80, 0.45);
+}
+.modal-submit.modal-danger:not(:disabled):hover {
+  filter: brightness(1.1);
+}
 
 .postgig-card { max-width: 720px; }
 .postgig-form { display: flex; flex-direction: column; gap: 14px; }
@@ -7685,6 +7704,22 @@ body.theme-light #loader { color: #f5f5f5; }
   transition: background 0.2s, color 0.2s;
 }
 .settings-row-action:hover { background: rgba(255, 0, 51, 0.08); color: #ff0033; }
+
+/* Settings <select> override — restores the dropdown affordance
+   without inheriting the pill styling that .settings-row-action
+   forces. Was previously an inline-style block in HTML; lifted
+   to a class so it matches the rest of the form. */
+.settings-row-action.settings-select {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(20, 20, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f5f5f5;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+}
 
 .settings-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

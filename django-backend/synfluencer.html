@@ -1013,7 +1013,7 @@
           </header>
           <label class="explore-search">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="search" id="exploreSearch" placeholder="Search creators, posts, threads, gigs…" autocomplete="off" />
+            <input type="search" id="exploreSearch" placeholder="Search creators, posts, threads, gigs…" autocomplete="off" aria-label="Search creators, posts, threads, gigs" />
           </label>
           <div class="explore-quick">
             <a class="explore-quick-chip" href="#feed" data-nav="feed" data-filter="trending"><i class="fa-solid fa-fire"></i> Trending</a>
@@ -2161,7 +2161,7 @@
                   <strong>Account type</strong>
                   <p id="settingsRoleLabel" class="settings-row-value">—</p>
                 </div>
-                <select id="settingsRole" class="settings-row-action" style="padding:8px 12px;border-radius:8px;background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.08);color:#f5f5f5;">
+                <select id="settingsRole" class="settings-row-action settings-select">
                   <option value="creator">Creator / Talent</option>
                   <option value="fan">Fan</option>
                   <option value="brand">Brand · Agency</option>
@@ -2792,7 +2792,13 @@
           <p class="auth-error hidden" id="deleteAcctError"></p>
           <div class="modal-actions">
             <button type="button" class="modal-cancel" data-close-delacct>Cancel</button>
-            <button type="submit" class="cta-glow modal-submit" id="deleteAcctSubmit" disabled style="background:linear-gradient(135deg,#ff5050,#a30000);opacity:0.5;cursor:not-allowed;">
+            <!-- Inline-style stripped — the disabled state is now
+                 driven entirely by the `disabled` attribute + the
+                 `.modal-submit:disabled` selector below. Was previously
+                 visually inconsistent: when enabled, the inline red
+                 gradient won over `.cta-glow.modal-submit`'s brand
+                 pink and the button stayed dark-red. -->
+            <button type="submit" class="cta-glow modal-submit modal-danger" id="deleteAcctSubmit" disabled>
               <i class="fa-solid fa-trash"></i><span>Delete forever</span>
             </button>
           </div>

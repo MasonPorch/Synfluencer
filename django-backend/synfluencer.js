@@ -1434,6 +1434,16 @@
     const host = $('#feedList');
     const end  = $('#feedEnd');
     if (!host) return;
+    // Unobserve every video the feed observer is tracking BEFORE
+    // wiping the DOM. innerHTML='' detaches the nodes but the
+    // IntersectionObserver still holds strong refs in its watch
+    // set — across many filter swaps that's a real leak. New
+    // videos get re-observed inside renderPost as they're built.
+    if (_feedVidObserver) {
+      host.querySelectorAll('video').forEach((v) => {
+        try { _feedVidObserver.unobserve(v); } catch (_) {}
+      });
+    }
     host.innerHTML = '';
     if (!posts.length) {
       renderEmptyFeed();
@@ -5187,7 +5197,7 @@
       const btn = $('#deleteAcctSubmit');
       const err = $('#deleteAcctError');
       if (input) input.value = '';
-      if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.style.cursor = 'not-allowed'; }
+      if (btn) { btn.disabled = true; } // .modal-submit:disabled CSS handles the visual state
       if (err) err.classList.add('hidden');
       const modal = $('#deleteAccountModal');
       modal?.classList.remove('hidden');
@@ -5209,8 +5219,9 @@
       const btn = $('#deleteAcctSubmit');
       if (!btn) return;
       btn.disabled = !ok;
-      btn.style.opacity = ok ? '1' : '0.5';
-      btn.style.cursor = ok ? 'pointer' : 'not-allowed';
+      // Inline opacity/cursor removed — the .modal-submit:disabled
+      // CSS rule (single source of truth for disabled visuals) takes
+      // over once the `disabled` attribute toggles.
     });
 
     $('#deleteAccountForm')?.addEventListener('submit', (e) => {
