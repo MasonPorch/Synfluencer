@@ -185,7 +185,12 @@
            • mixkit.co/free-stock-music/tag/fashion
            • chosic.com/free-music/runway
          ════════════════════════════════════════════════════════════ -->
-    <audio id="bgAudio" loop preload="metadata" playsinline>
+    <!-- `muted` + `autoplay` together is the only legal autoplay
+         path on modern browsers. JS in section 11 of synfluencer.js
+         flips .muted = false on first user interaction so audio
+         becomes audible without the user needing to find the
+         toggle. -->
+    <audio id="bgAudio" loop autoplay muted preload="auto" playsinline>
       <source src="/assets/audio/runway.mp3" type="audio/mpeg" />
     </audio>
     <button id="bgAudioToggle" class="bg-audio-toggle" type="button"

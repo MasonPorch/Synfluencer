@@ -7819,24 +7819,36 @@
   renderLinkTree();
 
   // ──────────────────────────────────────────────────────────
-  // 11. BACKGROUND MUSIC TOGGLE
+  // 11. BACKGROUND MUSIC — autoplay (muted) + unmute-on-first-tap
   //
-  // Floating pill in the bottom-right corner of the page. Source
-  // <audio> + button HTML live in synfluencer.html (right after
-  // the loader). The .mp3 file should be dropped at
-  // /assets/audio/runway.mp3 — any uncopyrighted runway / fashion
-  // track works (see HTML comment for free-music sources).
+  // Source <audio> + floating button live in synfluencer.html
+  // (right after the loader). The .mp3 lives at
+  // /assets/audio/runway.mp3.
   //
-  // Why we don't autoplay on load: every modern browser blocks
-  // <audio> autoplay with sound until the user has interacted
-  // with the page. So the default state is paused, regardless of
-  // what the user picked last visit — first click after a fresh
-  // load is the one that actually starts playback.
+  // Why this dance is necessary:
+  //   Every modern browser (Chrome, Safari, Firefox, mobile + desktop)
+  //   blocks <audio> autoplay WITH SOUND until the user has interacted
+  //   with the page. They DO allow MUTED autoplay. So we:
   //
-  // What localStorage gets us: the visual state survives reload
-  // (button still reads "playing" if that's what they last chose)
-  // and on supported browsers we can attempt resume; if blocked
-  // we silently fall back to paused without leaking an error.
+  //     1. Set audio.muted = true and call audio.play() on load.
+  //        This succeeds — silent audio begins streaming and
+  //        looping immediately.
+  //     2. Listen for the first user interaction anywhere on the
+  //        page (pointerdown / touchstart / keydown). The moment
+  //        it fires, we unmute + update the visual state to
+  //        "playing." The audio is already mid-playback, so the
+  //        unmute is instantaneous — no buffering hiccup.
+  //
+  //   This is the same pattern Twitter / Instagram / TikTok use
+  //   for autoplay-with-sound video.
+  //
+  // User overrides:
+  //   • Toggle button: explicit pause/resume; the auto-unmute
+  //     handler stops listening after first interaction so it
+  //     never fights the user's manual choice.
+  //   • localStorage 'sf:bg-audio-enabled' = '0' → opted out
+  //     on a prior visit; we leave it muted + paused.
+  //     Click the button to opt back in.
   // ──────────────────────────────────────────────────────────
   (function bgAudioInit() {
     const audio  = document.getElementById('bgAudio');
@@ -7844,7 +7856,9 @@
     if (!audio || !button) return;
 
     const STORAGE_KEY = 'sf:bg-audio-enabled';
+    const TARGET_VOLUME = 0.32;   // ambient, not assertive
     let isPlaying = false;
+    let optedOut  = false;
 
     function setVisual(playing) {
       isPlaying = playing;
@@ -7856,43 +7870,100 @@
           ? 'fa-solid fa-volume-high'
           : 'fa-solid fa-volume-xmark';
       }
-      try { localStorage.setItem(STORAGE_KEY, playing ? '1' : '0'); }
-      catch (_) { /* private mode — fine, just don't persist */ }
     }
 
-    function attemptPlay() {
-      // Volume kept modest — ambient, not assertive. Adjust to taste.
-      audio.volume = 0.35;
+    function persistChoice(enabled) {
+      try { localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0'); }
+      catch (_) {}
+    }
+
+    // Start the audio playing silently. Browser allows this because
+    // .muted = true means it's not technically "autoplay with sound."
+    function startMutedAutoplay() {
+      audio.muted = true;
+      audio.volume = TARGET_VOLUME;
       const p = audio.play();
       if (p && typeof p.catch === 'function') {
-        p.then(() => setVisual(true))
-         .catch((err) => {
-           // Either autoplay was blocked or the source file is
-           // missing (404). Either way, fall back to paused.
-           // Logged once to console for the dev case.
-           console.warn('[bgAudio] play failed:', err && err.message);
-           setVisual(false);
-         });
-      } else {
-        // Pre-promise API path (very old browsers) — assume success.
-        setVisual(true);
+        p.catch((err) => {
+          // Even MUTED autoplay can fail (very old browsers, certain
+          // privacy modes, file not yet loaded). Fall back gracefully —
+          // first click on the toggle will retry.
+          console.warn('[bgAudio] muted autoplay blocked:', err && err.message);
+        });
       }
+      // Visual state stays "off" until we actually unmute (either
+      // via first interaction or explicit button click).
+      setVisual(false);
     }
 
+    // Fires on the first user gesture anywhere on the page. Browser
+    // policy now allows audio with sound. Unmute + show "playing".
+    function onFirstGesture() {
+      removeFirstGestureListeners();
+      if (optedOut) return;          // user explicitly disabled
+      // Already started muted — flip the mute flag, keep volume,
+      // visual state catches up.
+      audio.muted = false;
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
+      setVisual(true);
+      persistChoice(true);
+    }
+
+    function addFirstGestureListeners() {
+      // `once: true` + `passive: true` so the listeners are cheap
+      // and self-unregister after first fire.
+      const opts = { once: true, passive: true, capture: true };
+      window.addEventListener('pointerdown', onFirstGesture, opts);
+      window.addEventListener('touchstart',  onFirstGesture, opts);
+      window.addEventListener('keydown',     onFirstGesture, opts);
+      window.addEventListener('scroll',      onFirstGesture, opts);
+    }
+
+    function removeFirstGestureListeners() {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('touchstart',  onFirstGesture, true);
+      window.removeEventListener('keydown',     onFirstGesture, true);
+      window.removeEventListener('scroll',      onFirstGesture, true);
+    }
+
+    // Button click — explicit user choice. Always wins over the
+    // auto-unmute handler.
     button.addEventListener('click', () => {
-      if (isPlaying) { audio.pause(); setVisual(false); }
-      else            { attemptPlay(); }
+      removeFirstGestureListeners();  // user has made their choice
+      if (isPlaying) {
+        audio.pause();
+        optedOut = true;
+        setVisual(false);
+        persistChoice(false);
+      } else {
+        optedOut = false;
+        audio.muted = false;
+        audio.volume = TARGET_VOLUME;
+        audio.play()
+          .then(() => { setVisual(true); persistChoice(true); })
+          .catch((err) => {
+            console.warn('[bgAudio] play failed on click:', err && err.message);
+            setVisual(false);
+          });
+      }
     });
 
-    // Restore last-visit choice. Even when the user wanted it on,
-    // the browser may still block autoplay — attemptPlay() handles
-    // that gracefully and reverts the visual to paused.
+    // Read persisted preference. If the user explicitly opted out
+    // last visit, respect that — don't muted-autoplay, just leave
+    // the toggle visible so they can opt back in if they want.
     let stored = null;
     try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
-    if (stored === '1') {
-      attemptPlay();
-    } else {
+
+    if (stored === '0') {
+      optedOut = true;
       setVisual(false);
+    } else {
+      // First-time visit OR user previously had it on → kick off the
+      // muted-autoplay + first-gesture-unmute flow.
+      startMutedAutoplay();
+      addFirstGestureListeners();
     }
   })();
 })();

@@ -5227,17 +5227,25 @@ body {
    ╚══════════════════════════════════════════════════════════════════╝ */
 .bg-audio-toggle {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 9999;
+  /* Bottom-right with iPhone safe-area awareness — `env()` pads
+     the button up past the home-indicator strip on notched
+     devices. The `max()` keeps a 20px floor on non-notched
+     phones (Android, older iPhones) where the env value is 0. */
+  right: max(20px, calc(env(safe-area-inset-right) + 16px));
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 16px));
+  /* Above the loader (z-40), above any modal backdrops (z-45),
+     above everything except a runtime-attached debugger overlay. */
+  z-index: 99999;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px 10px 14px;
-  background: rgba(10, 10, 10, 0.78);
-  border: 1px solid rgba(255, 0, 51, 0.30);
+  /* Slightly chunkier hit area on touch — small phones make a
+     10px-padding pill easy to miss. */
+  padding: 12px 18px 12px 16px;
+  background: rgba(10, 10, 10, 0.82);
+  border: 1px solid rgba(255, 0, 51, 0.38);
   border-radius: 999px;
-  color: rgba(245, 245, 245, 0.80);
+  color: rgba(245, 245, 245, 0.85);
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.18em;
@@ -5246,11 +5254,17 @@ body {
   backdrop-filter: blur(12px) saturate(120%);
   -webkit-backdrop-filter: blur(12px) saturate(120%);
   box-shadow:
-    0 12px 30px -10px rgba(0, 0, 0, 0.6),
-    0 0 24px -6px rgba(255, 0, 51, 0.45);
+    0 14px 34px -10px rgba(0, 0, 0, 0.7),
+    0 0 28px -6px rgba(255, 0, 51, 0.55);
   transition: transform 0.18s ease, border-color 0.18s ease,
               color 0.18s ease, background 0.25s ease,
               box-shadow 0.25s ease;
+  /* iOS Safari: opt out of the default tap-highlight overlay. */
+  -webkit-tap-highlight-color: transparent;
+  /* iOS Safari: force the button onto its own layer so the
+     backdrop-filter actually applies and the position doesn't
+     reflow during scroll. */
+  transform: translateZ(0);
 }
 .bg-audio-toggle:hover {
   border-color: rgba(255, 0, 51, 0.65);
