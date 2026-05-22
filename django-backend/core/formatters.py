@@ -120,7 +120,14 @@ def fmt_contact(c, include_detail: bool = False) -> dict:
         "notes":           c.notes,
         "last_contact":    _time_ago_contact(last_seen),
         "unread":          c.unread,
-        "msg_count":       c.messages.count() if hasattr(c.messages, "count") else len(list(c.messages.all())),
+        # Prefer the `_msg_count` annotation (set by the list view's
+        # .annotate(_msg_count=Count("messages"))) to avoid an N+1
+        # COUNT-per-row roundtrip on the contacts list. Fall back to
+        # the live count when called from the detail view (no
+        # annotation, single row, cost is one query either way).
+        "msg_count":       getattr(c, "_msg_count", None)
+                            if getattr(c, "_msg_count", None) is not None
+                            else c.messages.count(),
         "created_at":      c.created_at.isoformat() if c.created_at else None,
     }
     if include_detail:

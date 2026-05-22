@@ -27,6 +27,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, NotFound
 
+from .security import data_dict
+
 
 def _verified_brand_for_request(request):
     """Returns the BrandVerification row tied to the authenticated
@@ -121,7 +123,7 @@ def brand_verification_submit(request):
     returns 202. Re-submit on the same business_email overwrites the
     existing row (unless already verified — that short-circuits)."""
     rate_limit("brand-verify", client_ip(request), max_hits=3, window_s=3600)
-    d = request.data or {}
+    d = data_dict(request)
 
     business_email = (d.get("businessEmail") or "").lower().strip()
     legal_name = (d.get("legalName") or "").strip()
@@ -279,7 +281,7 @@ def _admin_brand_decision(request, vid, decision):
     row = M.BrandVerification.objects.filter(pk=vid).first()
     if not row:
         raise NotFound("not found")
-    notes = ((request.data or {}).get("notes") or "")[:2000]
+    notes = (data_dict(request).get("notes") or "")[:2000]
     row.status = decision
     row.review_notes = notes
     row.reviewed_at = timezone.now()
@@ -352,7 +354,7 @@ def direct_offer_create(request):
     if not bv:
         raise PermissionDenied("brand not verified")
     brand_email = bv.business_email
-    d = request.data or {}
+    d = data_dict(request)
     handle = _normalise_handle(d.get("toHandle"))
     title = (d.get("title") or "").strip()
     if not handle:
@@ -508,17 +510,23 @@ def _decide_offer(request, oid, new_status, notes):
     row.decided_at = timezone.now()
     row.save()
 
-    # Notify the brand
+    # Notify the brand. HTML-escape every interpolated field:
+    # `response_notes` is the recipient creator's free-text note,
+    # `to_handle` came from creator's username at offer creation,
+    # `title` came from the brand at offer creation. All three are
+    # user-controlled and pre-this-fix flowed straight into HTML
+    # sent to the brand's webmail inbox → XSS preview.
     if row.from_brand_email:
+        from html import escape as _esc
         subj = (f"@{row.to_handle} {'accepted' if new_status == 'accepted' else 'declined'} "
                 f"your offer — {row.title}")
         note_block = (f"\n\nTheir note: {row.response_notes}"
                       if row.response_notes else "")
         schedule(send_email,
                  to=row.from_brand_email, subject=subj,
-                 html_body=(f"<p>@{row.to_handle} {new_status} your offer for "
-                            f"<strong>{row.title}</strong>.</p>"
-                            f"{('<p>Their note: ' + row.response_notes + '</p>') if row.response_notes else ''}"),
+                 html_body=(f"<p>@{_esc(row.to_handle)} {_esc(new_status)} your offer for "
+                            f"<strong>{_esc(row.title)}</strong>.</p>"
+                            f"{('<p>Their note: ' + _esc(row.response_notes) + '</p>') if row.response_notes else ''}"),
                  text_body=(f"@{row.to_handle} {new_status} your offer for {row.title}."
                             f"{note_block}"))
     return Response({"ok": True, "status": new_status})
@@ -527,13 +535,13 @@ def _decide_offer(request, oid, new_status, notes):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def direct_offer_accept(request, oid):
-    return _decide_offer(request, oid, "accepted", (request.data or {}).get("notes", ""))
+    return _decide_offer(request, oid, "accepted", data_dict(request).get("notes", ""))
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def direct_offer_decline(request, oid):
-    return _decide_offer(request, oid, "declined", (request.data or {}).get("notes", ""))
+    return _decide_offer(request, oid, "declined", data_dict(request).get("notes", ""))
 
 
 @api_view(["POST"])
@@ -621,7 +629,7 @@ def _gigs_create(request):
     Now uses the JWT'd user's email — request body no longer
     carries the actor identity (was an enumeration-driven bypass)."""
     rate_limit("gig-create", client_ip(request), max_hits=50, window_s=3600)
-    d = request.data or {}
+    d = data_dict(request)
     bv = _verified_brand_for_request(request)
     if not bv:
         raise PermissionDenied("brand not verified")
@@ -679,7 +687,7 @@ def gigs_apply(request, gid):
     gig = M.Gig.objects.filter(pk=gid, status="open").first()
     if not gig:
         raise NotFound("not found")
-    d = request.data or {}
+    d = data_dict(request)
     h = (d.get("handle") or "").strip().lstrip("@").lower()[:80]
     e = (d.get("email") or "").strip().lower()[:160]
     if not h and not e:

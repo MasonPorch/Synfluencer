@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from . import models as M
 from .formatters import fmt_contact, fmt_contact_msg, fmt_activity
+from .security import data_dict
 
 
 def _own_contact(user, contact_id):
@@ -33,6 +34,7 @@ def contacts_list_or_create(request):
 
 
 def _list_contacts(request):
+    from django.db.models import Count
     qs = M.Contact.objects.filter(owner=request.user)
     stage    = request.query_params.get("stage")
     priority = request.query_params.get("priority")
@@ -40,12 +42,18 @@ def _list_contacts(request):
     if stage:    qs = qs.filter(stage=stage)
     if priority: qs = qs.filter(priority=priority)
     if q:        qs = qs.filter(Q(name__icontains=q) | Q(company__icontains=q))
-    qs = qs.order_by("-updated_at")
+    # Annotate msg_count as a single GROUP BY instead of N+1 COUNTs
+    # from fmt_contact. Was firing one `SELECT COUNT(*) FROM
+    # contactmessage WHERE contact_id=X` per contact in the list —
+    # a CRM with 200 contacts = 201 queries. Now it's 2 queries
+    # total (one for the list, one for the count aggregate joined
+    # into the same row).
+    qs = qs.annotate(_msg_count=Count("messages")).order_by("-updated_at")
     return Response([fmt_contact(c) for c in qs])
 
 
 def _create_contact(request):
-    d = request.data or {}
+    d = data_dict(request)
     name = (d.get("name") or "").strip()
     if not name:
         return Response({"detail": "Name required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -97,7 +105,7 @@ def contact_detail(request, contact_id):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # PATCH — partial update
-    d = request.data or {}
+    d = data_dict(request)
     EDITABLE = (
         "name", "company", "role", "email", "phone", "platform",
         "platform_color", "avatar_color", "avatar_text", "initials",
@@ -132,7 +140,7 @@ def contact_message_create(request, contact_id):
     c = _own_contact(request.user, contact_id)
     if not c:
         return Response({"detail": "Contact not found"}, status=status.HTTP_404_NOT_FOUND)
-    d = request.data or {}
+    d = data_dict(request)
     body = (d.get("body") or "").strip()
     if not body:
         return Response({"detail": "Message required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -159,7 +167,7 @@ def contact_activity_create(request, contact_id):
     c = _own_contact(request.user, contact_id)
     if not c:
         return Response({"detail": "Contact not found"}, status=status.HTTP_404_NOT_FOUND)
-    d = request.data or {}
+    d = data_dict(request)
     body = (d.get("body") or "").strip()
     if not body:
         return Response({"detail": "Body required"}, status=status.HTTP_400_BAD_REQUEST)

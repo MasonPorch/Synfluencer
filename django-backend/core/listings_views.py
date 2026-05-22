@@ -42,6 +42,7 @@ from rest_framework.response import Response
 from . import models as M
 from .formatters import _time_ago
 from .email import send_email
+from .security import data_dict
 from .push import send_to_user as push_to_user
 
 
@@ -240,7 +241,7 @@ def _create_listing(request):
     viewer = _maybe_user(request)
     if not viewer:
         return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
-    d = request.data or {}
+    d = data_dict(request)
 
     title = (d.get("title") or "").strip()
     if not title:
@@ -319,7 +320,7 @@ def _patch_listing(request, listing_id):
     if not listing:
         return Response({"detail": "Listing not found"}, status=status.HTTP_404_NOT_FOUND)
 
-    d = request.data or {}
+    d = data_dict(request)
     # Only the explicitly-set fields move. Keep parity with create
     # validation rules.
     if "title" in d:
@@ -380,7 +381,7 @@ def listing_inquire(request, listing_id):
         return Response({"detail": "You can't inquire on your own listing"},
                         status=status.HTTP_400_BAD_REQUEST)
 
-    d = request.data or {}
+    d = data_dict(request)
     message = (d.get("message") or "").strip()
     if not message:
         return Response({"detail": "Message is required"}, status=status.HTTP_400_BAD_REQUEST)

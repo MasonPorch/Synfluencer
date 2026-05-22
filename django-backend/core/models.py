@@ -129,9 +129,19 @@ class Like(models.Model):
 
     class Meta:
         db_table = "syn_likes"
-        # Note: the FastAPI side doesn't declare a unique constraint
-        # here so we don't add one either — same schema or migration
-        # divergence breaks the parallel-run guarantee.
+        # The original "parity with FastAPI" note has been overtaken
+        # by reality — the FastAPI cutover completed, this model is
+        # the only writer. Without a unique constraint, two parallel
+        # workers handling rapid-tap likes both pass the existence
+        # check and create duplicate rows + double-award influence.
+        # See migration 0010 for the schema change + the
+        # IntegrityError handler in posts_views.post_toggle_like
+        # for the catch path.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "post"], name="syn_likes_user_post_uniq"
+            ),
+        ]
 
 
 class Sponsor(models.Model):
@@ -659,4 +669,15 @@ class DeviceToken(models.Model):
         ordering = ["-last_seen_at"]
         indexes = [
             models.Index(fields=["user", "is_active"]),
+        ]
+        # One row per (user, token). Was a documented "the same APNs
+        # token can land twice if the client retries the register
+        # call before the previous write committed" race — now
+        # blocked at the schema level. Re-registration becomes an
+        # update_or_create against this constraint.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "token"],
+                name="syn_devicetokens_user_token_uniq",
+            ),
         ]

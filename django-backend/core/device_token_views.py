@@ -18,13 +18,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import DeviceToken
+from .security import data_dict
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def register_device_token(request):
     """Body: { token, platform, app_build?, apns_env? }"""
-    d = request.data or {}
+    d = data_dict(request)
     token = (d.get("token") or "").strip()
     if not token:
         return Response(

@@ -61,21 +61,33 @@ if DEBUG:
     _default_hosts = "*"
 else:
     # Production allowlist — synfluencers.com (custom domain) + www
-    # alias + Railway's auto-generated subdomain + localhost so prod-
-    # like local testing doesn't trip DisallowedHost. Override via
-    # the ALLOWED_HOSTS env var if you point a different domain.
-    _default_hosts = ",".join([
-        "localhost", "127.0.0.1",
-        "synfluencers.com", "www.synfluencers.com",
-        ".railway.app",
-    ])
+    # alias + the SPECIFIC Railway-assigned subdomain + localhost so
+    # prod-like local testing doesn't trip DisallowedHost.
+    #
+    # IMPORTANT: previously this allowed `.railway.app` (wildcard
+    # match against ANY subdomain) — meaning any Railway tenant
+    # could spoof a Host header against us. Now we require the
+    # explicit subdomain via the RAILWAY_PUBLIC_DOMAIN env var
+    # Railway injects on every deploy. If the env var is missing,
+    # the wildcard is omitted entirely — Host-header attacks 400
+    # at the door.
+    _hosts = ["localhost", "127.0.0.1", "synfluencers.com", "www.synfluencers.com"]
+    _railway_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    if _railway_domain:
+        _hosts.append(_railway_domain)
+    _default_hosts = ",".join(_hosts)
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", _default_hosts).split(",") if h.strip()]
 # CSRF_TRUSTED_ORIGINS — Django 4+ requires this for HTTPS form posts
 # even though we don't actually use Django sessions for the API.
-# Including admin URLs is the main reason (admin still uses CSRF).
+# Admin still uses CSRF; legal pages render forms; that's why we
+# build the trusted-origins list.
+#
+# Filter out wildcards + leading-dot wildcards so we don't end up
+# trusting `https://railway.app` (the Railway corporate domain) just
+# because someone added `.railway.app` to ALLOWED_HOSTS.
 CSRF_TRUSTED_ORIGINS = [
-    f"https://{h.lstrip('.')}" for h in ALLOWED_HOSTS
-    if h not in ("*", "localhost", "127.0.0.1")
+    f"https://{h}" for h in ALLOWED_HOSTS
+    if h not in ("*", "localhost", "127.0.0.1") and not h.startswith(".")
 ]
 
 # ── Application registry ────────────────────────────────────────
@@ -249,6 +261,21 @@ if not DEBUG:
     # against TLS-strip attacks during the small window before
     # browsers cache the HSTS pin.
     SECURE_SSL_REDIRECT = True
+
+# Cookie hardening — applies to BOTH the Django admin session cookie
+# (the only cookie this app actually uses) and the CSRF cookie that
+# admin forms read. We don't use sessions for the API auth, so the
+# 'Strict' SameSite policy here doesn't break the JWT flow.
+#
+# In DEBUG keep SECURE off so runserver-over-HTTP can still set them;
+# in production force secure + httponly + strict.
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY    = False  # admin reads it from JS for the form POST
+SESSION_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE    = "Strict"
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE    = True
 
 # ── Sentry error reporting ──
 # No-op when SENTRY_DSN is unset (which is fine for dev). When set,

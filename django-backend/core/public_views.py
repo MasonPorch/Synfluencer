@@ -26,7 +26,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .email import send_email, schedule, notify_targets
-from .security import client_ip, rate_limit, ValidationError
+from .security import client_ip, rate_limit, ValidationError, data_dict
 from . import models as M
 
 
@@ -66,7 +66,7 @@ def contact(request):
     """Generic contact-form / media-inquiry intake. Fires email to
     NOTIFY_EMAIL, no DB row (CRM has its own endpoints)."""
     rate_limit("contact", client_ip(request), max_hits=10, window_s=3600)
-    data = request.data or {}
+    data = data_dict(request)
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip()
     subject = (data.get("subject") or "").strip() or "Contact form"
@@ -123,7 +123,7 @@ def contest_enter(request):
     booleans — UI checkboxes are not the trust boundary. Dedup on
     (email, contest_id) — re-submitting updates plus_ones/host."""
     rate_limit("contest", client_ip(request), max_hits=5, window_s=3600)
-    d = request.data or {}
+    d = data_dict(request)
     if not (d.get("ageConfirmed") and d.get("tcsAccepted") and d.get("photoRelease")):
         raise ValidationError("all attestations required (18+, T&Cs, photo release)")
     email = (d.get("email") or "").lower().strip()
@@ -202,7 +202,7 @@ def event_drop_create(request):
     """Unlisted endpoint — backs /event/{code}. Admin reviews
     submissions; nothing publishes automatically."""
     rate_limit("event-drop", client_ip(request), max_hits=30, window_s=3600)
-    d = request.data or {}
+    d = data_dict(request)
     code = (d.get("eventCode") or "").strip()
     if not code:
         raise ValidationError("eventCode required")
@@ -337,7 +337,7 @@ def waitlist_signup(request):
     email is a no-op (returns already_on_list=True). Confirmation +
     admin notification emails are queued background tasks."""
     rate_limit("waitlist", client_ip(request), max_hits=5, window_s=3600)
-    d = request.data or {}
+    d = data_dict(request)
     email = (d.get("email") or "").lower().strip()
     if not email or "@" not in email:
         raise ValidationError("valid email required")

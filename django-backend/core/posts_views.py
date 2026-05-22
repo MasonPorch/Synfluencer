@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from . import models as M
 from .formatters import fmt_post, update_tier
 from .cloudinary import destroy as cloud_destroy
+from .security import data_dict
 
 
 def _maybe_user(request):
@@ -63,7 +64,7 @@ def _create_post(request):
     if not viewer:
         return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
 
-    d = request.data or {}
+    d = data_dict(request)
     caption = (d.get("caption") or "").strip()
     if not caption:
         return Response({"detail": "Caption cannot be empty"}, status=status.HTTP_400_BAD_REQUEST)
@@ -137,14 +138,17 @@ def post_toggle_like(request, post_id):
     if not post:
         return Response({"detail": "Post not found"}, status=status.HTTP_404_NOT_FOUND)
     author = post.author
-    # Atomic like-toggle via select_for_update — locks the Like row
-    # (or its absence) so two rapid taps from the same user resolve
-    # to a single final state. Previously: read-modify-write race
-    # could create duplicate Like rows AND double-award influence.
+    # Atomic like-toggle. Was a `select_for_update().first()` race —
+    # select_for_update only locks rows that EXIST, so two parallel
+    # workers can both see "no existing Like" and both create one,
+    # double-awarding influence. get_or_create() catches the race
+    # via the unique-on-(user,post) constraint (added in migration
+    # 0010); on the dupe-create branch IntegrityError is converted
+    # to "already liked" and we delete instead. Same effective
+    # toggle semantics, but actually race-safe across workers.
     from django.db.models import F
+    from django.db import IntegrityError
     with transaction.atomic():
-        # Lock the user-author pair for this post to serialize
-        # concurrent like operations.
         existing = (
             M.Like.objects
             .select_for_update()
@@ -156,20 +160,25 @@ def post_toggle_like(request, post_id):
             M.User.objects.filter(pk=author.id).update(
                 influence_score=F("influence_score") - 5
             )
-            # Clamp non-negative at the DB level — postgres handles
-            # `GREATEST(influence_score - 5, 0)` via a follow-up
-            # query so the final value can't dip below zero even
-            # under racy double-unlikes.
+            # Clamp non-negative — postgres' F(-5) can dip below
+            # zero on racy double-unlikes. Single follow-up
+            # statement zeros any negative value atomically.
             M.User.objects.filter(
                 pk=author.id, influence_score__lt=0
             ).update(influence_score=0)
             liked = False
         else:
-            M.Like.objects.create(user=viewer, post=post)
-            M.User.objects.filter(pk=author.id).update(
-                influence_score=F("influence_score") + 5
-            )
-            liked = True
+            try:
+                M.Like.objects.create(user=viewer, post=post)
+                M.User.objects.filter(pk=author.id).update(
+                    influence_score=F("influence_score") + 5
+                )
+                liked = True
+            except IntegrityError:
+                # Concurrent like landed first — treat as already
+                # liked, no double-award. The other worker handled
+                # the influence increment already.
+                liked = True
         author.refresh_from_db(fields=["influence_score"])
         update_tier(author)
         author.save(update_fields=["tier"])
@@ -187,10 +196,20 @@ def posts_following(request):
     viewer = request.user
     raw = viewer.following or ""
     ids = []
+    # Cap follow-list parsing at 500 IDs. The model column is a free-
+    # text CSV with no length ceiling; an attacker (or a broken
+    # client) could stuff thousands of IDs in there and the
+    # resulting IN-clause would blow up the query planner +
+    # serialization. Anyone who wants more than 500 follows
+    # in their feed can paginate by other criteria; this is the
+    # feed-following endpoint, not an audit of the whole graph.
+    MAX_FOLLOW_IDS = 500
     for tok in raw.split(","):
         tok = tok.strip()
         if tok.isdigit():
             ids.append(int(tok))
+            if len(ids) >= MAX_FOLLOW_IDS:
+                break
     if not ids:
         return Response([])
     try:

@@ -74,6 +74,30 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     """Partial update via PATCH /api/auth/me."""
+
+    def validate_avatar_url(self, value):
+        """Block `javascript:` / `data:text/html` / other dangerous
+        schemes. Was unbounded — an attacker could PATCH their own
+        avatar_url to a `javascript:alert(1)` URI and the frontend
+        would render it in an `<a href="${avatar_url}">` or other
+        context that executes the URI. Allow http(s) + the
+        Cloudinary data-URL fallback only."""
+        if not value:
+            return ""
+        v = str(value).strip()
+        if len(v) > 2000:
+            raise serializers.ValidationError("avatar_url too long (max 2000 chars)")
+        lv = v.lower()
+        # Allow standard web URLs + the inline base64 fallback the
+        # avatar-upload endpoint emits when Cloudinary is offline.
+        if lv.startswith("http://") or lv.startswith("https://"):
+            return v
+        if lv.startswith("data:image/"):
+            return v
+        raise serializers.ValidationError(
+            "avatar_url must be http(s) or a data:image/* URL"
+        )
+
     class Meta:
         model = User
         fields = (
@@ -83,6 +107,6 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "display_name": {"required": False, "max_length": 120},
             "bio":          {"required": False, "max_length": 4000},
             "interests":    {"required": False, "max_length": 500},
-            "avatar_url":   {"required": False},
+            "avatar_url":   {"required": False, "max_length": 2000},
             "bio_links":    {"required": False, "max_length": 4000},
         }

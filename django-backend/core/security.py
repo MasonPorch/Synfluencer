@@ -149,3 +149,22 @@ def validate_password(pw: str) -> None:
     ])
     if classes < 2:
         raise ValidationError("Password needs a mix of letter types or symbols")
+
+
+# ── Request-body normalization ────────────────────────────────
+def data_dict(request) -> dict:
+    """Return request.data as a dict, or {} for anything else.
+
+    Was: every view did `d = request.data or {}` then `d.get(...)`.
+    Problem: if a client POSTs a JSON array `[]` or a string `"x"`,
+    `request.data or {}` keeps the truthy non-dict (because non-empty
+    array is truthy and even an empty array isn't `None`), and the
+    next `.get()` raises `AttributeError: 'list' object has no
+    attribute 'get'`. DRF rendered that as a generic 500. Now any
+    non-dict body silently becomes {} and the field validators
+    (which the views run AFTER reading `d`) emit the proper 400.
+
+    Use this everywhere instead of `request.data or {}`.
+    """
+    d = getattr(request, "data", None)
+    return d if isinstance(d, dict) else {}

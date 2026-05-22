@@ -25,6 +25,7 @@ from .security import (
     is_login_blocked, record_login_failure, reset_login_failures,
     LoginLocked,
     validate_username, validate_password,
+    data_dict,
 )
 from .models import User
 from .serializers import (
@@ -165,7 +166,7 @@ def verify_email_confirm(request):
     """
     rate_limit("verify_email_confirm", client_ip(request),
                max_hits=30, window_s=3600)
-    token = (request.data or {}).get("token", "")
+    token = data_dict(request).get("token", "")
     if not token:
         return Response({"detail": "Token required"},
                         status=status.HTTP_400_BAD_REQUEST)
@@ -215,10 +216,18 @@ def login(request):
     # meant the "disable" account flow had ZERO durability since
     # anyone with the password could log right back in. Now disabled
     # accounts must go through a re-enable flow (or admin action).
+    #
+    # Response shape MATCHES the invalid-credentials reply below
+    # (same detail string, same 401 status) so attackers can't
+    # use this branch to enumerate which emails have disabled
+    # accounts vs nonexistent. The disable / re-enable workflow
+    # is operator-facing; users see the generic "invalid email
+    # or password" until they reach support.
     if user and pw_ok and not user.is_active:
+        record_login_failure(ip, email)
         return Response(
-            {"detail": "This account is disabled. Contact support to re-enable."},
-            status=status.HTTP_403_FORBIDDEN,
+            {"detail": "Invalid email or password"},
+            status=status.HTTP_401_UNAUTHORIZED,
         )
 
     if user and pw_ok and user.is_active:
@@ -293,7 +302,7 @@ def disable_account(request):
     (defense-in-depth — JWTAuthentication already filters on
     is_active=True, but tv-bump kills any background refresh too).
     """
-    password = (request.data or {}).get("password", "") if isinstance(request.data, dict) else ""
+    password = data_dict(request).get("password", "")
     if not password or not verify_pw(password, request.user.hashed_pw):
         return Response(
             {"detail": "Current password is required to disable this account."},
@@ -322,7 +331,7 @@ def delete_account(request):
     than a generic 500.
     """
     from django.db.models import ProtectedError
-    password = (request.data or {}).get("password", "") if isinstance(request.data, dict) else ""
+    password = data_dict(request).get("password", "")
     if not password or not verify_pw(password, request.user.hashed_pw):
         return Response(
             {"detail": "Current password is required to delete this account."},
