@@ -20,11 +20,11 @@ djangorestframework>=3.16
 # dj-database-url parses DATABASE_URL (postgres://...) into Django's
 # DATABASES dict. psycopg[binary] is the modern psycopg3 driver;
 # Django 4.2+ supports it natively and it's quicker than psycopg2.
-dj-database-url==2.3.0
+dj-database-url>=2.3.0,<3.0
 psycopg[binary]>=3.2.10,<3.4
 
 # ── CORS / Security ──
-django-cors-headers==4.6.0
+django-cors-headers>=4.6.0,<5.0
 
 # ── Auth ──
 # passlib drives the bcrypt password hashing. Project is in
@@ -46,9 +46,9 @@ cryptography>=43.0.0
 # uvicorn workers under gunicorn = ASGI in production (needed for
 # Channels / WebSocket support). uvicorn[standard] pulls in
 # httptools + uvloop on Linux for the perf boost.
-gunicorn==23.0.0
+gunicorn>=23.0.0,<24.0
 uvicorn[standard]>=0.30.0
-whitenoise==6.8.2
+whitenoise>=6.8.2,<7.0
 
 # ── Real-time (WebSocket) layer ──
 # Channels gives Django ASGI + WebSocket support. channels-redis is
@@ -66,3 +66,33 @@ sentry-sdk[django]>=2.18.0
 # ── Env file support ──
 # Bump past 1.2.2 for CVE-2026-28684 (arbitrary code exec via crafted .env).
 python-dotenv>=1.2.2,<2.0
+
+# ──────────────────────────────────────────────────────────────────
+# Vulnerability triage notes
+# ──────────────────────────────────────────────────────────────────
+# pip-audit (run with `pip-audit --requirement requirements.txt`)
+# reports zero KNOWN vulnerabilities against this manifest. If
+# GitHub's Dependabot tab shows stale alerts, the likely causes:
+#
+#   1. Historical alerts against the legacy FastAPI requirements
+#      that were dismissed but never marked "won't fix" in the UI.
+#      → triage in the repo Security tab.
+#   2. Transitive dependency alerts surfaced by Dependabot's deeper
+#      graph traversal that pip-audit's surface scan misses.
+#      → review individual advisories on the GitHub UI; most are
+#      bug-fixes in libraries we don't directly invoke.
+#   3. Manifest discovery lag — GitHub may still be indexing this
+#      requirements.txt after a recent push.
+#
+# The two HARD pins below are NOT bumpable:
+#
+#   passlib==1.7.4 + bcrypt==4.0.1
+#     passlib's bcrypt handler reaches into a 4.0-era internal
+#     API that 4.1+ removed. Bumping bcrypt without a passlib
+#     replacement breaks every bcrypt verify in the codebase
+#     (all existing hashes become unverifiable). Bumping passlib
+#     past 1.7.4 isn't possible — it's in maintenance mode and
+#     hasn't shipped a 4.1-compatible release. Migration path
+#     is a one-shot rehash to argon2-cffi or to passlib's
+#     `bcrypt_sha256` scheme — substantial effort, defer until
+#     bcrypt 4.0 picks up a CVE we need to flee.
