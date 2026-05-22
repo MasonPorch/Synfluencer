@@ -2372,9 +2372,14 @@
      or a toast so nothing silently does nothing.
   ──────────────────────────────────────────────────────── */
   (function deadButtonSweep() {
-    // Contact view socials → toast (real links coming when launched)
+    // Contact view socials — only toast for placeholder anchors
+    // (href empty or "#"). Real socials (e.g. Instagram now live
+    // at https://instagram.com/synfluencers/) should pass through
+    // to the browser's normal anchor-follow behavior.
     $$('.contact-socials a').forEach((a) => {
       a.addEventListener('click', (e) => {
+        const href = (a.getAttribute('href') || '').trim();
+        if (href && href !== '#') return;  // real link — let the browser handle it
         e.preventDefault();
         const label = (a.getAttribute('aria-label') || 'Social').trim();
         showToast(label + ' link coming with launch');

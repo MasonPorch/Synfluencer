@@ -6834,6 +6834,31 @@ body {
   font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
   color: rgba(245, 245, 245, 0.45);
 }
+/* Footer social row — sits inline with the legal-links nav. One
+   icon today (Instagram); future socials drop in alongside. */
+.legal-footer-socials {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.legal-footer-socials a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  color: rgba(245, 245, 245, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.18s;
+}
+.legal-footer-socials a:hover {
+  color: #fff;
+  border-color: rgba(255, 0, 136, 0.55);
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.18), rgba(255, 0, 136, 0.18));
+  transform: translateY(-1px);
+}
 
 /* Background-music attribution — second row of the legal footer.
    Tiny, muted; brand-pink hover on the source link. */
