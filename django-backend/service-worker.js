@@ -7,10 +7,17 @@
  *     - /assets/* (images / videos): cache-first (rarely change)
  *     - everything else (API, etc.): pass-through, never cached
  *
- *   Bump CACHE_VERSION when shipping breaking changes — install hook
- *   pre-warms the core, activate hook deletes every other cache.
+ *   CACHE_VERSION versioning:
+ *     • Bumped by hand each time we ship a structural cache change
+ *       (e.g. new core asset added, MIME map changed, fetch handler
+ *       rewritten). Manual bumps are fine — there's no build step
+ *       that mutates this file, so injecting a build hash would
+ *       require CI plumbing we don't have yet.
+ *     • TODO when CI lands: replace the literal below with a build-
+ *       time substitution (e.g. `__BUILD_HASH__` token replaced
+ *       during `collectstatic` or a pre-deploy shell hook).
  */
-const CACHE_VERSION = 'syn-v44';
+const CACHE_VERSION = 'syn-v45';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',

@@ -306,9 +306,29 @@
   })();
 
   // ── Auth modal + topnav widget wiring ─────────────────────
+  // Helper: detect if any modal is currently open (so we can skip
+  // auto-fired openAuth calls from gateRoute / hashchange that would
+  // otherwise stack on top of an existing modal — auth-on-top-of-
+  // switch-account, etc).
+  function _anyModalOpen() {
+    return !!document.querySelector(
+      '.modal-shell.open, [data-modal-open], #onboardModal.open'
+    );
+  }
   function openAuth(tab) {
     const modal = $('#authModal');
     if (!modal) return;
+    // If the auth modal itself is already open, just switch the tab —
+    // don't re-fire focus/scroll-lock. Used to stack multiple
+    // openAuth('login') calls when the user rapidly route-switched.
+    if (modal.classList.contains('open')) {
+      switchAuthTab(tab || 'login');
+      return;
+    }
+    // If some OTHER modal is open (switch-account, onboard, etc),
+    // let it finish before opening auth so users aren't trapped
+    // under two backdrops.
+    if (_anyModalOpen()) return;
     switchAuthTab(tab || 'login');
     renderSavedAccounts();
     modal.classList.add('open');
@@ -332,6 +352,20 @@
     $('#loginError')?.classList.add('hidden');
     $('#signupError')?.classList.add('hidden');
   }
+  // Reasonable email validator — `email.includes('@')` used to
+  // accept `@`, `@@`, `a@`. Not RFC-strict (anchored email regexes
+  // are notoriously evil) but catches the obvious mistakes: must
+  // be `<localpart>@<host>.<tld>`, where each piece has at least
+  // one character and the TLD is 2+ chars.
+  function isValidEmail(s) {
+    if (typeof s !== 'string') return false;
+    const e = s.trim();
+    if (e.length < 5 || e.length > 254) return false;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+  }
+  // Expose so other modules + a future test harness can share the rule.
+  window.__isValidEmail = isValidEmail;
+
   function switchAuthTab(tab) {
     const isLogin = tab === 'login';
     $('#loginTab')?.classList.toggle('active', isLogin);
@@ -1125,7 +1159,15 @@
     }
     // "Boosted ✦" badge in the header area when active
     if (p.boosted) {
-      const headerRight = node.querySelector('.post-header > div:last-child') || node.querySelector('.post-more')?.parentNode;
+      // Bug fix: the template uses `.post-head`, not `.post-header`.
+      // Original selector ALWAYS missed, falling through to the
+      // `.post-more`?.parentNode branch — boost-badge ended up in
+      // the wrong DOM location. Now tries both class names + the
+      // fallback as a last resort.
+      const headerRight =
+           node.querySelector('.post-head > div:last-child')
+        || node.querySelector('.post-header > div:last-child')
+        || node.querySelector('.post-more')?.parentNode;
       // Add a small badge next to time if not already there
       let badge = node.querySelector('.post-boost-badge');
       if (!badge) {
@@ -1892,13 +1934,36 @@
         likes: 0, reposts: 0,
         comments: [],
       };
+      // Quota-aware save. Try first; on QuotaExceededError, evict
+      // the OLDEST post (not the just-added one) to make room, then
+      // retry. Used to roll back the new post on failure — user
+      // silently lost their work + their media. The eviction
+      // approach preserves the user's just-finished post and only
+      // sheds aged content, which is what they actually want.
+      let stored = false;
       try {
         posts.unshift(newPost);
         savePosts(posts);
-      } catch (err) {
-        // localStorage full → pull the new post back out
-        posts.shift();
-        showToast('Storage is full — try fewer photos or a smaller video');
+        stored = true;
+      } catch (_) {
+        // First attempt failed — try to make room by aging out.
+        // Keep popping the oldest until the save fits or the
+        // local cache is down to just the new post.
+        while (posts.length > 1 && !stored) {
+          posts.pop();          // evict oldest (we unshifted, so end = oldest)
+          try {
+            savePosts(posts);
+            stored = true;
+          } catch (_) { /* keep popping */ }
+        }
+      }
+      if (!stored) {
+        // Even with everything else evicted we can't fit — most
+        // likely a single oversize video. Pull the new post back
+        // out + surface a clear error so the user can shrink.
+        const idx = posts.findIndex((p) => p.id === newPost.id);
+        if (idx >= 0) posts.splice(idx, 1);
+        showToast('This post is too large to save locally. Try fewer photos or a smaller video.');
         return;
       }
       renderFeed();
@@ -2326,7 +2391,7 @@
         errBox.hidden = false;
         return;
       }
-      if (!email.includes('@')) {
+      if (!isValidEmail(email)) {
         errBox.textContent = 'That email looks off.';
         errBox.hidden = false;
         return;
@@ -2493,7 +2558,7 @@
       const name   = $('#wlName').value.trim();
       const handle = $('#wlHandle').value.trim().replace(/^@+/, '');
       const role   = $$('[data-role].role-active')[0]?.dataset.role || 'creator';
-      if (!email || !email.includes('@')) return showToast("That doesn't look like a valid email");
+      if (!isValidEmail(email)) return showToast("That doesn't look like a valid email");
       const orig = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Sending';
@@ -3203,23 +3268,30 @@
     if (!modal) return;
     let interval = null;
     let count    = 0;
-    function open() {
-      modal.classList.add('open');
-      modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-      count = 1;
-      viewers.innerHTML = '<i class="fa-regular fa-eye"></i> ' + count;
+    function startTimer() {
+      if (interval) return;   // already running
       interval = setInterval(() => {
         // Pretend viewers join over time — small numbers, no inflation
         if (Math.random() > 0.4) count += 1;
         viewers.innerHTML = '<i class="fa-regular fa-eye"></i> ' + count;
       }, 1800);
     }
+    function stopTimer() {
+      if (interval) { clearInterval(interval); interval = null; }
+    }
+    function open() {
+      modal.classList.add('open');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      count = 1;
+      viewers.innerHTML = '<i class="fa-regular fa-eye"></i> ' + count;
+      if (!document.hidden) startTimer();
+    }
     function close() {
       modal.classList.remove('open');
       modal.classList.add('hidden');
       document.body.style.overflow = '';
-      if (interval) { clearInterval(interval); interval = null; }
+      stopTimer();
       $('#liveTitle').value = '';
     }
     $('#openLiveModal')?.addEventListener('click', open);
@@ -3231,6 +3303,22 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && modal.classList.contains('open')) close();
     });
+    // Safety net 1: tab-visibility pause. Was running forever in
+    // background tabs, burning CPU + showing absurd viewer counts.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopTimer();
+      } else if (modal.classList.contains('open')) {
+        startTimer();
+      }
+    });
+    // Safety net 2: clean up if the modal is removed from DOM by a
+    // route change. MutationObserver catches the .open class being
+    // removed by anything other than close() (e.g. a forced
+    // showView() that hides views without calling close()).
+    new MutationObserver(() => {
+      if (!modal.classList.contains('open') && interval) stopTimer();
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
   })();
 
   // ╔══════════════════════════════════════════════════════════════╗
@@ -5394,8 +5482,18 @@
       modal.classList.remove('open');
       modal.classList.add('hidden');
       document.body.style.overflow = '';
-      if (saveSkip) {
+      // Only mark "onboarded" when the user has either completed
+      // the flow (saveSkip called by the finish handler) OR has
+      // an actual profile name + handle set. Previously the
+      // explicit Skip path set onboarded=1 immediately — refresh
+      // during onboarding would then PERMANENTLY lock the user
+      // out of the wizard with no recovery, even though they
+      // never finished.
+      if (saveSkip && profile.name && profile.handle) {
         try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch (_) {}
+      } else if (saveSkip) {
+        // Soft-dismiss only — the next visit re-opens the wizard.
+        // No localStorage write.
       }
     }
 
@@ -7657,16 +7755,14 @@
       geoLabelBtn.disabled = true;
       geoStatus.textContent = 'Finding…';
       try {
-        // Nominatim usage policy: include an identifying email or
-        // referrer; the browser sends Referer automatically. Keep
-        // requests low-volume. For production scale, swap to a paid
-        // geocoder (Mapbox / Google).
-        const u = new URL('https://nominatim.openstreetmap.org/search');
-        u.searchParams.set('format', 'jsonv2');
-        u.searchParams.set('q', label);
-        u.searchParams.set('limit', '1');
-        u.searchParams.set('addressdetails', '0');
-        const r = await fetch(u, {
+        // Backend proxy: was hitting nominatim.openstreetmap.org
+        // directly from the browser, which violates OSM's usage
+        // policy (per-server identification + rate limit) AND
+        // leaked every visitor's IP to OSM. Backend at
+        // /api/geocode/search adds the required User-Agent +
+        // per-IP rate limit + 6h cache. Response shape:
+        //   [{ lat, lon, display_name }]
+        const r = await fetch(`/api/geocode/search?q=${encodeURIComponent(label)}`, {
           headers: { 'Accept': 'application/json' },
         });
         const arr = await r.json();
@@ -7701,8 +7797,9 @@
           // Best effort: reverse-geocode so the label auto-fills with
           // a friendly name. Doesn't block the lat/lng commit on
           // failure — user can still publish.
+          // Backend proxy — same reasoning as the search call above.
           fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&zoom=10`,
+            `/api/geocode/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
             { headers: { 'Accept': 'application/json' } }
           )
             .then((r) => r.json())

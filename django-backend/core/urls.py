@@ -11,6 +11,7 @@ from . import media_views as media
 from . import live_views as live
 from . import listings_views as listings
 from . import device_token_views as devtok
+from . import geocode_views as geo
 
 urlpatterns = [
     # ── Auth (Phase 1) ──────────────────────────
@@ -24,6 +25,10 @@ urlpatterns = [
          name="password_reset_request"),
     path("auth/password-reset/confirm", views.password_reset_confirm,
          name="password_reset_confirm"),
+
+    # ── Geocode proxy (backend bot-fronts nominatim) ─
+    path("geocode/search",  geo.geocode_search,  name="geocode_search"),
+    path("geocode/reverse", geo.geocode_reverse, name="geocode_reverse"),
 
     # ── Public endpoint groups (Phase 2a) ───────
     path("region",          pv.region,             name="region"),
