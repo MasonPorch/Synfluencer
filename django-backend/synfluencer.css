@@ -3309,19 +3309,22 @@ body {
   font-size: clamp(2.5rem, 9vw, 6rem);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  /* WHITE → PINK gradient — short white anchor then HARD pink
-     ramp. Only ~5% pure white, immediately into pink-soft, then
-     a saturated march through pink → hot-pink → magenta. The
-     short white anchor still establishes "this starts white"
-     but ~85% of the headline reads as visibly pink. */
+  /* WHITE → PINK gradient — dramatic two-tone. White holds the
+     first ~25% of the line so the left side reads unmistakably
+     as white, then a steady ramp through pink-soft → pink →
+     hot-pink → magenta drives the right side fully saturated.
+     Pink-saturated bevel beneath each letter (text-shadow below)
+     keeps the white letters visibly pink-grounded instead of
+     graying out from the dark shadow underneath. */
   background:
     linear-gradient(95deg,
       #ffffff 0%,
-      #ffffff 5%,
-      #ffc0e0 18%,
-      #ff80c0 35%,
-      #ff44a8 55%,
-      #ff0088 75%,
+      #ffffff 22%,
+      #ffe0ef 35%,
+      #ffb6dc 48%,
+      #ff80c0 62%,
+      #ff44a8 76%,
+      #ff0088 90%,
       #ff0066 100%);
   -webkit-background-clip: text;
           background-clip: text;
@@ -3370,7 +3373,7 @@ body {
    front-loaded with more pink so it still feels like the
    exclamation point of the line. */
 .home-headline-future {
-  background: linear-gradient(95deg, #ffc0e0 0%, #ff44a8 35%, #ff0088 70%, #ff0066 100%);
+  background: linear-gradient(95deg, #ffffff 0%, #ffb6dc 25%, #ff5cb8 55%, #ff0088 85%, #ff0066 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
