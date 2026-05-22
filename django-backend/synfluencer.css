@@ -5288,6 +5288,114 @@ body {
 }
 
 /* ╔══════════════════════════════════════════════════════════════════╗
+   ║ COOKIE / PRIVACY CONSENT BANNER                                    ║
+   ║                                                                    ║
+   ║ Bottom-fixed strip. Renders only when the consent flag isn't in    ║
+   ║ localStorage yet. Glass + brand-red trim + brand-pink CTA. Safe-   ║
+   ║ area-aware so it doesn't sit under the iPhone home indicator.     ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+.cookie-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+  z-index: 9998;          /* under the bg-audio toggle (99999), over modals */
+  pointer-events: auto;
+  animation: cookieIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+.cookie-banner.hidden { display: none; }
+.cookie-banner-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: rgba(10, 10, 10, 0.92);
+  border: 1px solid rgba(255, 0, 51, 0.30);
+  border-radius: 14px;
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  box-shadow:
+    0 18px 50px -16px rgba(0, 0, 0, 0.7),
+    0 0 40px -8px rgba(255, 0, 51, 0.35);
+}
+.cookie-banner-body {
+  flex: 1 1 320px;
+  color: rgba(245, 245, 245, 0.85);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cookie-banner-title {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #ff0033;
+  margin-bottom: 4px;
+}
+.cookie-banner-text {
+  margin: 0;
+  color: rgba(245, 245, 245, 0.72);
+  font-size: 13px;
+}
+.cookie-banner-text a {
+  color: #ff5570;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cookie-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cookie-banner-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(245, 245, 245, 0.85);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.cookie-banner-btn-ghost:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #f5f5f5;
+}
+.cookie-banner-btn-cta {
+  background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 600;
+}
+.cookie-banner-btn-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -8px rgba(255, 0, 51, 0.6);
+}
+/* Expanded state (after Manage is clicked) reveals more detail */
+.cookie-banner-text.is-expanded {
+  white-space: pre-wrap;
+}
+@keyframes cookieIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .cookie-banner { left: 8px; right: 8px; }
+  .cookie-banner-inner { padding: 12px 14px; }
+  .cookie-banner-actions { width: 100%; }
+  .cookie-banner-btn { flex: 1; padding: 11px 12px; }
+}
+
+/* ╔══════════════════════════════════════════════════════════════════╗
    ║ BACKGROUND MUSIC TOGGLE                                            ║
    ║                                                                    ║
    ║ Floating pill button in the bottom-right corner. Lets the user    ║

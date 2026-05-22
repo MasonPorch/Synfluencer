@@ -8049,6 +8049,75 @@
   });
 
   // ──────────────────────────────────────────────────────────
+  // 9c. COOKIE / PRIVACY CONSENT BANNER
+  //
+  // Shows once per device, dismissed via either button. Behavior:
+  //   • First load with no consent flag → banner appears after a
+  //     short delay (let the loader finish + the page settle)
+  //   • "OK, got it" → store consent flag + hide
+  //   • "What we store" → expand the text to a longer explainer
+  //     in-place; the button label flips to "OK, got it" semantics
+  //
+  // Why two buttons and not one: the second button doesn't grant
+  // any additional consent; we don't currently collect anything
+  // beyond local-storage session data + an optional account
+  // profile, so there's nothing granular to opt out of. The two
+  // buttons are: "I'm done reading this" + "tell me more".
+  // ──────────────────────────────────────────────────────────
+  (function cookieBanner() {
+    const CONSENT_KEY = 'sf:cookies-consent';
+    const banner  = document.getElementById('cookieBanner');
+    const accept  = document.getElementById('cookieBannerAccept');
+    const manage  = document.getElementById('cookieBannerManage');
+    const textEl  = document.getElementById('cookieBannerText');
+    if (!banner || !accept || !manage || !textEl) return;
+
+    let alreadyConsented = false;
+    try { alreadyConsented = !!localStorage.getItem(CONSENT_KEY); } catch (_) {}
+    if (alreadyConsented) return;
+
+    // Defer surfacing the banner until the loader's done its thing.
+    // The loader fades at ~2.5s; show ~3.2s in so the banner isn't
+    // competing for attention with the cinematic intro.
+    setTimeout(() => banner.classList.remove('hidden'), 3200);
+
+    function persistConsent() {
+      try { localStorage.setItem(CONSENT_KEY, '1'); } catch (_) {}
+      banner.classList.add('hidden');
+    }
+
+    accept.addEventListener('click', persistConsent);
+
+    manage.addEventListener('click', () => {
+      // First click → expand. Subsequent clicks → toggle.
+      const expanded = manage.getAttribute('aria-expanded') === 'true';
+      if (!expanded) {
+        textEl.classList.add('is-expanded');
+        textEl.innerHTML = (
+          "We use the browser's local storage to keep you signed in, " +
+          "remember your role + preferences, and queue posts while you " +
+          "compose them. No third-party analytics, no advertising " +
+          "trackers, no resale of your data. Auth tokens live in local " +
+          "storage; deleting them via your browser tools signs you out. " +
+          "Read the full <a href='/legal/privacy' target='_blank' rel='noopener'>" +
+          "privacy policy</a> for the exhaustive list."
+        );
+        manage.setAttribute('aria-expanded', 'true');
+        manage.textContent = 'Hide';
+      } else {
+        textEl.classList.remove('is-expanded');
+        textEl.innerHTML = (
+          "We use local storage for your account session + preferences. " +
+          "No third-party trackers, no ads, no resale of data. " +
+          "<a href='/legal/privacy' target='_blank' rel='noopener'>Read the policy</a>."
+        );
+        manage.setAttribute('aria-expanded', 'false');
+        manage.textContent = 'What we store';
+      }
+    });
+  })();
+
+  // ──────────────────────────────────────────────────────────
   // 10. INITIAL RENDER
   // ──────────────────────────────────────────────────────────
   renderFeed();

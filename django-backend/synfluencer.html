@@ -185,6 +185,40 @@
            • mixkit.co/free-stock-music/tag/fashion
            • chosic.com/free-music/runway
          ════════════════════════════════════════════════════════════ -->
+    <!-- ══════════════════════════════════════════════════════════════
+         COOKIE / PRIVACY CONSENT BANNER
+         Surfaced once per device. Dismissed via either button →
+         localStorage flag (synfluencer:cookies-consent) prevents
+         re-showing. Both buttons currently treat the visit as
+         consenting (no granular tracking opt-out yet, since the
+         site doesn't run third-party analytics); the "Manage"
+         button just expands the explainer. Wire-up lives in
+         section 12 of synfluencer.js.
+         ════════════════════════════════════════════════════════════ -->
+    <div id="cookieBanner" class="cookie-banner hidden" role="dialog"
+         aria-live="polite" aria-label="Privacy notice">
+      <div class="cookie-banner-inner">
+        <div class="cookie-banner-body">
+          <strong class="cookie-banner-title">A few cookies for the smooth ride.</strong>
+          <p class="cookie-banner-text" id="cookieBannerText">
+            We use local storage for your account session + preferences.
+            No third-party trackers, no ads, no resale of data.
+            <a href="/legal/privacy" target="_blank" rel="noopener">Read the policy</a>.
+          </p>
+        </div>
+        <div class="cookie-banner-actions">
+          <button type="button" class="cookie-banner-btn cookie-banner-btn-ghost"
+                  id="cookieBannerManage" aria-expanded="false">
+            What we store
+          </button>
+          <button type="button" class="cookie-banner-btn cookie-banner-btn-cta cta-glow"
+                  id="cookieBannerAccept">
+            OK, got it
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- `muted` + `autoplay` together is the only legal autoplay
          path on modern browsers. JS in section 11 of synfluencer.js
          flips .muted = false on first user interaction so audio
