@@ -3309,20 +3309,21 @@ body {
   font-size: clamp(2.5rem, 9vw, 6rem);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  /* Pink-injected hero — white floor with a hot-pink wash across
-     the whole line, so the headline reads more brand-saturated.
-     Was solid #f5f5f5 white. The gradient sits at the same
-     pink/red intensity as the rest of the Pink Bomb section, with
-     enough white headroom that long English words stay legible
-     against a black backdrop. */
+  /* WHITE → PINK gradient — punchier two-tone story. White holds
+     all the way through the first ~25% of the line so the eye
+     reads it as "white headline that goes pink"; the pink ramp
+     then pushes hard from soft-pink to hot-pink. No red endcap
+     anymore — the line lands fully saturated hot-pink so the
+     gradient feels obvious instead of subtle. */
   background:
-    linear-gradient(108deg,
+    linear-gradient(105deg,
       #ffffff 0%,
-      #fff2f8 22%,
-      #ffb6dc 48%,
-      #ff5cb8 68%,
-      #ff0088 86%,
-      #ff0033 100%);
+      #ffffff 22%,
+      #ffe4f1 38%,
+      #ffb6dc 54%,
+      #ff8acb 70%,
+      #ff5cb8 84%,
+      #ff0088 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
@@ -3369,11 +3370,12 @@ body {
   .home-headline:hover { transform: none; transition: none; }
 }
 
-/* The accent word ("future") goes deeper red, with its own
-   extrusion stack — stronger contrast so it punches forward
-   through the white-pink wash of the rest of the line. */
+/* The accent word ("future") rides a tighter white→hot-pink
+   gradient so the same two-tone story carries through — but
+   front-loaded with more pink so it still feels like the
+   exclamation point of the line. */
 .home-headline-future {
-  background: linear-gradient(135deg, #ff0033 0%, #ff0088 50%, #ff5cb8 100%);
+  background: linear-gradient(135deg, #ffd6ea 0%, #ff5cb8 35%, #ff0088 75%, #ff0066 100%);
   -webkit-background-clip: text;
           background-clip: text;
   color: transparent;
