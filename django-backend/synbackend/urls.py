@@ -20,6 +20,12 @@ def health(_request):
     return JsonResponse({"status": "ok"})
 
 
+# Brand-styled 404 — Django picks this up by name. Replaces the
+# default debug-or-bare-server 404 with a runway-themed page from
+# core.public_views.not_found.
+handler404 = "core.public_views.not_found"
+
+
 urlpatterns = [
     # ── SPA + static (FastAPI replacement) ──────────────
     path("",            sv.spa_index, name="spa_index"),

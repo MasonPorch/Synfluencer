@@ -481,11 +481,49 @@ _LEGAL_PAGES = {
         "host creator the right to publish photos and video captured during the experience.</p>"
         "<p>Void where prohibited. Sponsor: Synfluencers. Contact: <a href=\"mailto:legal@synfluencer.app\">legal@synfluencer.app</a>.</p>"),
     "dmca":  ("DMCA &amp; Content Takedown",
-        "<p>If you believe your copyright has been infringed by content on Synfluencers, file a DMCA notice "
-        "with our Designated Agent at <a href=\"mailto:dmca@synfluencer.app\">dmca@synfluencer.app</a>.</p>"
-        "<p>Your notice must include: identification of the work, location of the infringing material, "
-        "your contact information, a good-faith statement, an accuracy attestation, and your signature.</p>"
-        "<p>We process valid notices within 24 business hours and notify the uploading party of any removal.</p>"),
+        "<p>If you believe your copyright has been infringed by content posted on Synfluencers, "
+        "you can file a takedown notice with our Designated Agent under the Digital Millennium "
+        "Copyright Act (17 U.S.C. § 512).</p>"
+        "<h3 style=\"font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.22em;"
+        "text-transform:uppercase;color:#ff0033;margin:24px 0 8px;\">Designated Agent</h3>"
+        "<p style=\"line-height:1.7;\"><strong>Email:</strong> "
+        "<a href=\"mailto:dmca@synfluencers.com\">dmca@synfluencers.com</a><br/>"
+        "<strong>Subject line:</strong> DMCA Takedown — &lt;brief description&gt;</p>"
+        "<h3 style=\"font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.22em;"
+        "text-transform:uppercase;color:#ff0033;margin:24px 0 8px;\">Required Content</h3>"
+        "<p>A valid notice must include ALL of the following — incomplete notices will be returned "
+        "for completion:</p>"
+        "<ol style=\"padding-left:22px;line-height:1.8;\">"
+        "<li>Identification of the copyrighted work claimed to have been infringed (title + a "
+        "URL or registration number if available).</li>"
+        "<li>The exact URL(s) on synfluencers.com where the infringing material is located.</li>"
+        "<li>Your name, postal address, telephone number, and email.</li>"
+        "<li>The statement: <em>\"I have a good-faith belief that use of the material in the "
+        "manner complained of is not authorized by the copyright owner, its agent, or the law.\"</em></li>"
+        "<li>The statement: <em>\"I swear, under penalty of perjury, that the information in this "
+        "notice is accurate and that I am the copyright owner or am authorized to act on behalf "
+        "of the owner.\"</em></li>"
+        "<li>Your physical or electronic signature.</li>"
+        "</ol>"
+        "<h3 style=\"font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.22em;"
+        "text-transform:uppercase;color:#ff0033;margin:24px 0 8px;\">Our Response Timeline</h3>"
+        "<p>We aim to acknowledge valid notices within <strong>24 business hours</strong>. The "
+        "uploading party is notified of the removal and given the opportunity to file a "
+        "counter-notice if they believe the removal was in error.</p>"
+        "<h3 style=\"font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.22em;"
+        "text-transform:uppercase;color:#ff0033;margin:24px 0 8px;\">Counter-Notice</h3>"
+        "<p>If your content was removed and you believe the takedown was in error, you may file a "
+        "counter-notice including: identification of the removed material + its prior location, "
+        "your contact information, a statement under penalty of perjury that you have a "
+        "good-faith belief the removal was a mistake, and your consent to local-jurisdiction. "
+        "We will restore the content within 10-14 business days unless we receive notice that "
+        "the copyright owner has filed legal action.</p>"
+        "<h3 style=\"font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.22em;"
+        "text-transform:uppercase;color:#ff0033;margin:24px 0 8px;\">Repeat-Infringer Policy</h3>"
+        "<p>Accounts with three substantiated DMCA strikes within any 12-month period are "
+        "subject to permanent termination. We log all takedown notices for audit purposes.</p>"
+        "<p style=\"color:rgba(245,245,245,.4);font-size:12px;margin-top:32px;\">"
+        "Knowingly filing a false DMCA notice carries penalties of perjury. Don't.</p>"),
 }
 
 
@@ -494,11 +532,118 @@ _LEGAL_PAGES = {
 def legal_page(request, slug: str):
     page = _LEGAL_PAGES.get((slug or "").lower())
     if not page:
-        return HttpResponse("<h1>404 — no such page</h1>", status=404,
-                            content_type="text/html; charset=utf-8")
+        # Reuse the brand-styled 404 instead of the bare <h1>.
+        return not_found(request, exception=None)
     title, body = page
     return HttpResponse(_legal_page_html(title, body),
                         content_type="text/html; charset=utf-8")
+
+
+# ════════════════════════════════════════════════════════════════
+# 404 handler — wired via synbackend/urls.py:handler404
+# ════════════════════════════════════════════════════════════════
+def not_found(request, exception=None):
+    """Brand-styled 404 page. Replaces Django's default debug-or-
+    bare-server-error response. Surfaced at every URL Django can't
+    route — also re-used by legal_page() for unknown slugs."""
+    return HttpResponse(_not_found_html(), status=404,
+                        content_type="text/html; charset=utf-8")
+
+
+def _not_found_html() -> str:
+    return """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>404 — Page not found · Synfluencers</title>
+  <meta name="robots" content="noindex,follow" />
+  <link rel="icon" type="image/png" href="/assets/sinfluencer-favicon.png" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at center,
+          rgba(255, 0, 51, 0.10) 0%,
+          rgba(5, 5, 5, 0.4) 35%,
+          #050505 75%),
+        #050505;
+      color: #f5f5f5;
+      font-family: Inter, system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .wrap { max-width: 520px; text-align: center; }
+    .logo {
+      width: 96px; height: 96px;
+      margin: 0 auto 22px;
+      filter:
+        drop-shadow(0 6px 22px rgba(255, 0, 51, 0.55))
+        drop-shadow(0 0 36px rgba(255, 0, 136, 0.25));
+    }
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: #ff0033;
+      margin: 0 0 14px;
+    }
+    h1 {
+      font-family: Georgia, 'Playfair Display', serif;
+      font-style: italic; font-weight: 900;
+      font-size: clamp(34px, 6vw, 52px);
+      margin: 0 0 14px;
+      line-height: 1.05;
+    }
+    .sub {
+      color: rgba(245, 245, 245, 0.7);
+      font-size: 15px; line-height: 1.6;
+      margin: 0 0 28px;
+    }
+    .cta {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 26px;
+      background: linear-gradient(135deg, #ff0033 0%, #ff0066 50%, #ff0088 100%);
+      color: #fff; text-decoration: none;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
+      font-weight: 600;
+      box-shadow:
+        0 18px 40px -12px rgba(255, 0, 51, 0.6),
+        0 0 60px -8px rgba(255, 0, 136, 0.4);
+      transition: transform 0.18s ease;
+    }
+    .cta:hover { transform: translateY(-2px); }
+    .alt-link {
+      display: block;
+      margin-top: 22px;
+      color: rgba(245, 245, 245, 0.5);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .alt-link:hover { color: #ff5570; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <img src="/assets/sinfluencer-logo.png" alt="Synfluencers" class="logo" />
+    <p class="eyebrow">✦ 404 ✦</p>
+    <h1>This page got off the runway.</h1>
+    <p class="sub">
+      The link you followed leads nowhere — moved, renamed, or
+      never existed. The rest of Synfluencers is still very much
+      here.
+    </p>
+    <a href="/" class="cta">Back to the landing</a>
+    <a href="/#contact" class="alt-link">Or report a broken link →</a>
+  </div>
+</body>
+</html>"""
 
 
 def _legal_page_html(title: str, body: str) -> str:
