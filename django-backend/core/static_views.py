@@ -70,6 +70,13 @@ _MIME = {
     "mov":  "video/quicktime",
     "webm": "video/webm",
     "ogg":  "video/ogg",
+    # Audio — for the landing-page background-music toggle and
+    # any future <audio> sources. Without explicit mime types,
+    # FileResponse defaults to application/octet-stream, which
+    # Safari + iOS Safari refuse to play.
+    "mp3":  "audio/mpeg",
+    "m4a":  "audio/mp4",
+    "wav":  "audio/wav",
     "txt":  "text/plain; charset=utf-8",
     "xml":  "application/xml",
 }
