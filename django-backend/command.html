@@ -1234,8 +1234,17 @@ function showRingTip(wrap, pl, link) {
     tip.style.cssText = 'position:fixed;background:rgba(0,8,20,.96);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:.5rem .85rem;font-size:.75rem;color:#e8f4ff;pointer-events:none;z-index:9999;font-family:"DM Sans",sans-serif;line-height:1.55;box-shadow:0 8px 32px rgba(0,0,0,.5);backdrop-filter:blur(8px);transition:opacity .15s;';
     document.body.appendChild(tip);
   }
-  tip.innerHTML = `<strong style="color:${pl.shadow || '#fff'}">${pl.label}</strong>`
-    + (link ? `<br><span style="color:rgba(150,200,255,.7);font-size:.67rem">${link.url}</span><br><span style="color:rgba(0,245,196,.6);font-size:.65rem">Click to open →</span>`
+  // XSS fix: link.url is user-input (from the user's saved links).
+  // Was being interpolated raw via innerHTML — a malicious URL with
+  // an embedded <script> / <img onerror> popped script for every
+  // viewer of this user's command center. Both pl.label (platform
+  // name) and link.url now go through escHtml. pl.shadow is
+  // hardcoded platform-icon data but escaped defense-in-depth.
+  const safeShadow = /^#[0-9a-fA-F]{3,8}$/.test(String(pl.shadow || ''))
+    ? pl.shadow
+    : '#ffffff';
+  tip.innerHTML = `<strong style="color:${safeShadow}">${escHtml(pl.label)}</strong>`
+    + (link ? `<br><span style="color:rgba(150,200,255,.7);font-size:.67rem">${escHtml(link.url)}</span><br><span style="color:rgba(0,245,196,.6);font-size:.65rem">Click to open →</span>`
             : `<br><span style="color:rgba(200,200,255,.35);font-size:.67rem">Add a link to activate</span>`);
   tip.style.opacity = '1';
   // Position near the card

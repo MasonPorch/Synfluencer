@@ -273,10 +273,12 @@ function renderProfile() {
     ? `<img src="${esc(u.avatar_url)}" alt=""/>`
     : `<span>${(u.display_name||u.username||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}</span>`;
 
-  // Interests
+  // Interests — XSS fix: each `t` came from the server's
+  // u.interests string, was rendered raw via innerHTML, and could
+  // contain script tags / event-handler attributes.
   const interests = (u.interests||'').split(',').filter(Boolean);
   const interestHtml = interests.length
-    ? `<div class="interests-section"><div class="interests-title" style="font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:.6rem">Niches</div>${interests.map(t=>`<span class="interest-tag">${t}</span>`).join('')}</div>`
+    ? `<div class="interests-section"><div class="interests-title" style="font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:.6rem">Niches</div>${interests.map(t=>`<span class="interest-tag">${esc(t)}</span>`).join('')}</div>`
     : '';
 
   // Links
@@ -300,7 +302,7 @@ function renderProfile() {
           ? `<img src="${esc(p.media_url)}" loading="lazy"/>`
           : p.media_url && p.media_type==='video'
           ? `<video src="${esc(p.media_url)}" muted></video>`
-          : `<div class="pgrid-no-media"><div class="pgrid-emoji">${p.emoji||'✨'}</div><div class="pgrid-caption">${esc(p.caption)}</div></div>`;
+          : `<div class="pgrid-no-media"><div class="pgrid-emoji">${esc(p.emoji||'✨')}</div><div class="pgrid-caption">${esc(p.caption)}</div></div>`;
         return `<div class="pgrid-item" title="${esc(p.caption)}">
           ${media}
           <div class="pgrid-pts">${TOKEN_ICON} ${p.pts}</div>
@@ -309,9 +311,16 @@ function renderProfile() {
       }).join('')}</div></div>`
     : `<div class="empty-profile" style="margin-top:1rem">No posts yet</div>`;
 
+  // Avatar background — validate `u.avatar_color` is a real hex
+  // before letting it into a CSS context. esc() encodes HTML
+  // entities but `'` round-trips through the attribute parser
+  // back to a quote that could escape the style="..." value.
+  const safeAvatarBg = /^#[0-9a-fA-F]{3,8}$/.test(String(u.avatar_color || ''))
+    ? u.avatar_color
+    : 'linear-gradient(135deg,#FF3CAC,#B721FF)';
   document.getElementById('profile-page').innerHTML = `
     <div class="profile-header">
-      <div class="profile-av" style="background:${esc(u.avatar_color||'linear-gradient(135deg,#FF3CAC,#B721FF)')}">${avHtml}</div>
+      <div class="profile-av" style="background:${safeAvatarBg}">${avHtml}</div>
       <div class="profile-info">
         <div class="profile-name">${esc(u.display_name||u.username)}</div>
         <div class="profile-handle">@${esc(u.username)}${ageStr}</div>
