@@ -179,15 +179,23 @@ def contact_activity_create(request, contact_id):
 @permission_classes([IsAuthenticated])
 def crm_stats(request):
     """Aggregate counts by stage + priority + open-deal value sum.
-    Matches main.py:crm_stats shape."""
-    contacts = M.Contact.objects.filter(owner=request.user)
-    stages = {}
-    priorities = {}
-    for c in contacts:
-        stages[c.stage] = stages.get(c.stage, 0) + 1
-        priorities[c.priority] = priorities.get(c.priority, 0) + 1
+    Matches main.py:crm_stats shape.
+
+    Was doing a full row pull + Python-side counting — O(N) memory
+    + O(N) DB rows for users with thousands of CRM contacts. Now
+    uses SQL aggregation (Count + GROUP BY) — one query per facet
+    + bounded result size.
+    """
+    from django.db.models import Count
+    base = M.Contact.objects.filter(owner=request.user)
+    stages = dict(
+        base.values("stage").annotate(n=Count("id")).values_list("stage", "n")
+    )
+    priorities = dict(
+        base.values("priority").annotate(n=Count("id")).values_list("priority", "n")
+    )
     return Response({
-        "total": contacts.count(),
+        "total": base.count(),
         "stages": stages,
         "priorities": priorities,
     })

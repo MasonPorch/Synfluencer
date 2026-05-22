@@ -48,12 +48,30 @@
       rel="stylesheet"
     />
 
-    <!-- Font Awesome -->
+    <!-- Font Awesome — deferred so it doesn't block first paint.
+         The media="print" + onload trick: browsers download it
+         in low priority, swap the media query to "all" once it
+         arrives. <noscript> covers users with JS disabled. -->
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       referrerpolicy="no-referrer"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+      media="print"
+      onload="this.media='all';this.onload=null"
+      referrerpolicy="no-referrer"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+        referrerpolicy="no-referrer"
+      />
+    </noscript>
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/synfluencer.css" />

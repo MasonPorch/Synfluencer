@@ -414,6 +414,42 @@
   }
 
   /**
+   * IntersectionObserver-backed lazy loading for elements that
+   * use `background-image: url(...)` instead of `<img>` (where
+   * native `loading="lazy"` would handle it). Set
+   * `data-bg-lazy="<url>"` on the element instead of inlining the
+   * style; the observer flips the style only when the element
+   * approaches the viewport.
+   *
+   * Used by market cards / collection covers / etc. — saves
+   * bandwidth on the long tail of off-screen cards in a scrolled
+   * list.
+   */
+  const _bgLazyObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver((entries, obs) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          const url = el.dataset.bgLazy;
+          if (url) {
+            // Set via JS — cssUrl already ran when the data-attr
+            // was assigned, so this is just unwrapping.
+            el.style.backgroundImage = `url(${url})`;
+          }
+          el.removeAttribute('data-bg-lazy');
+          obs.unobserve(el);
+        });
+      }, { rootMargin: '200px 0px', threshold: 0.01 })
+    : null;
+  function bgLazyAttach(root) {
+    if (!_bgLazyObserver) return;
+    const els = (root || document).querySelectorAll('[data-bg-lazy]');
+    els.forEach((el) => _bgLazyObserver.observe(el));
+  }
+  // Re-attach on every nav so dynamically-injected card lists pick up.
+  window.addEventListener('hashchange', () => setTimeout(bgLazyAttach, 80));
+
+  /**
    * Safe URL string for embedding inside a CSS `url(...)` value
    * inside an HTML `style="..."` attribute.
    *
@@ -7380,12 +7416,16 @@
       // arbitrary CSS (background-image exfil etc). cssUrl()
       // percent-encodes parens + quotes so the value is inert
       // in both HTML attribute + CSS url() context.
+      // Lazy-loaded background image — IntersectionObserver (set up
+      // in section near cssUrl helper) flips the style only when
+      // the card scrolls near the viewport. Long marketplace lists
+      // no longer fetch every photo upfront.
       const photo = L.photo
-        ? `<div class="market-card-photo" style="background-image:url(${cssUrl(L.photo)})"></div>`
+        ? `<div class="market-card-photo" data-bg-lazy="${cssUrl(L.photo)}"></div>`
         : `<div class="market-card-photo market-card-photo-empty"><i class="fa-solid fa-camera"></i></div>`;
       const seller = L.seller || {};
       const avatar = seller.avatar_url
-        ? `<img class="market-card-avatar" src="${esc(seller.avatar_url)}" alt="" />`
+        ? `<img class="market-card-avatar" src="${esc(seller.avatar_url)}" alt="" loading="lazy" decoding="async" />`
         : `<span class="market-card-avatar market-card-avatar-mono" style="background:${cssColor(seller.avatar_color || '#FF3CAC')}">${esc((seller.display_name || seller.username || '?').charAt(0).toUpperCase())}</span>`;
       const loc = L.location_label ? `<span class="market-card-loc"><i class="fa-solid fa-location-dot"></i>${esc(L.location_label)}</span>` : '';
       return `
@@ -7421,6 +7461,10 @@
           showEmpty(true);
         } else {
           grid.innerHTML = lastListings.map(renderCard).join('');
+          // Wire IntersectionObserver onto the new data-bg-lazy
+          // elements so off-screen card photos defer their fetch
+          // until they scroll into view.
+          bgLazyAttach(grid);
         }
         if (state.mapView) renderMap();
       } catch (ex) {
@@ -7552,7 +7596,7 @@
           ? `<div class="market-detail-gallery">${photos.map((p) => `<div class="market-detail-photo" style="background-image:url(${cssUrl(p)})"></div>`).join('')}</div>`
           : `<div class="market-detail-gallery"><div class="market-detail-photo market-card-photo-empty"><i class="fa-solid fa-camera"></i></div></div>`;
         const avatar = seller.avatar_url
-          ? `<img class="market-detail-avatar" src="${esc(seller.avatar_url)}" alt="" />`
+          ? `<img class="market-detail-avatar" src="${esc(seller.avatar_url)}" alt="" decoding="async" />`
           : `<span class="market-detail-avatar market-card-avatar-mono" style="background:${cssColor(seller.avatar_color || '#FF3CAC')}">${esc((seller.display_name || seller.username || '?').charAt(0).toUpperCase())}</span>`;
         const myJwt = Auth.getJwt();
         const me = Auth.getCachedMe();
