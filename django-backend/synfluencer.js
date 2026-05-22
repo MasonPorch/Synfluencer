@@ -206,8 +206,26 @@
   // Wrap getItem first — order matters because the PROFILE setItem wrapper
   // installed below has to see the ORIGINAL key (not the namespaced one)
   // to detect profile writes.
-  Storage.prototype.getItem    = function (k) { return _ls_getItem.call(this, namespacedKey(k)); };
-  Storage.prototype.removeItem = function (k) { return _ls_removeItem.call(this, namespacedKey(k)); };
+  //
+  // BUG FIX: only namespace localStorage calls. The monkey-patch
+  // applied via Storage.prototype hits BOTH localStorage AND
+  // sessionStorage; an sessionStorage write of a per-account key
+  // would route through the active localStorage session's
+  // namespace — cross-storage leak. `this === localStorage` gate
+  // restricts the redirect to the storage backend the
+  // multi-account system actually owns.
+  Storage.prototype.getItem    = function (k) {
+    return _ls_getItem.call(
+      this,
+      (this === localStorage) ? namespacedKey(k) : k,
+    );
+  };
+  Storage.prototype.removeItem = function (k) {
+    return _ls_removeItem.call(
+      this,
+      (this === localStorage) ? namespacedKey(k) : k,
+    );
+  };
   // Helper exposed so modules + migration can write/read using the native
   // (un-namespaced) APIs when they explicitly need to bypass the redirect.
   const lsNative = {
@@ -222,8 +240,13 @@
   // This also goes through namespacedKey() below for any per-account keys.
   const _setItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
-    const r = _setItem.call(this, namespacedKey(k), v);
-    if (k === PROFILE_KEY) {
+    // Same cross-storage-leak fix as getItem/removeItem: only the
+    // localStorage backend gets the multi-account namespacing.
+    // sessionStorage uses the raw key. (Profile auto-persist
+    // listener stays attached to localStorage writes only.)
+    const useNamespace = (this === localStorage);
+    const r = _setItem.call(this, useNamespace ? namespacedKey(k) : k, v);
+    if (useNamespace && k === PROFILE_KEY) {
       // Defer so the value is readable when we copy it.
       setTimeout(persistProfileToAccount, 0);
     }
@@ -1012,11 +1035,13 @@
     if (diff < 604_800_000) return Math.floor(diff / 86_400_000) + 'd';
     return new Date(ms).toLocaleDateString();
   }
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (m) => ({
-      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-    }[m]));
-  }
+  // NB: escapeHtml is defined once at the top of this IIFE (~L353).
+  // The duplicate `function escapeHtml(s)` that used to live here +
+  // at L3731 were identical to that top-level definition but Kotlin-
+  // style function-declaration hoisting meant the last-defined one
+  // silently won for the entire IIFE. Any future "patch" to one
+  // copy would have silently affected every caller. Removed to a
+  // single source of truth.
 
   function makeCommentLi(c) {
     const li = document.createElement('li');
@@ -2310,17 +2335,28 @@
       submit.disabled = true;
       submit.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span> Sending</span>';
       const subject = String(fd.get('subject') || '').trim();
+      // Honest error handling — used to flash "Message sent" on
+      // network failure and claim "queued locally" without actually
+      // queueing anything. Now: only show success on actual 2xx;
+      // surface real errors so the user can retry instead of
+      // believing their message was sent when it wasn't.
       fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, subject, message: msg }),
       })
-        .catch(() => null) // network failure: still flip to success — message queued locally
+        .then((res) => {
+          if (!res.ok) throw new Error('Server returned ' + res.status);
+          $$('.contact-form > .auth-field, .contact-form > #contactSubmit, .contact-form > #contactError').forEach((el) => el.classList.add('hidden'));
+          success.classList.remove('hidden');
+        })
+        .catch(() => {
+          errBox.textContent = "Couldn't send right now. Check your connection and try again.";
+          errBox.hidden = false;
+        })
         .finally(() => {
           submit.disabled = false;
           submit.innerHTML = orig;
-          $$('.contact-form > .auth-field, .contact-form > #contactSubmit, .contact-form > #contactError').forEach((el) => el.classList.add('hidden'));
-          success.classList.remove('hidden');
         });
     });
   })();
@@ -3728,11 +3764,8 @@
     const d = Math.floor(h / 24); if (d < 7)  return d + 'd ago';
     return new Date(ts).toLocaleDateString();
   }
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
-  }
+  // (Third escapeHtml definition removed — see L1015 note. The
+  // top-level definition at L353 is the single source of truth.)
 
   (function gigs() {
     const browseList   = $('#gigList');
