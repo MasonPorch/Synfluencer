@@ -6548,16 +6548,10 @@
   // ║ array is the source of truth.                                   ║
   // ╚══════════════════════════════════════════════════════════════╝
   const ELLY_MEDIA = [
-    // Photos (5) — high-res shoots only. photo-11/12/13 were
-    // 322×215 / 323×484 thumbnails (sub-1MP, ~30KB each) that
-    // looked like scaled-down phone previews next to the rest of
-    // the carousel. Dropped along with their files in /assets/elly/
-    // — kept 06-10 which are 2.6-4MP studio stills.
-    { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-09.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-10.jpg' },
+    // Photos: all 8 dropped per user (06-13 — the 322×215 thumbnails
+    // 11/12/13 went first, then 06-10 in a second pass because the
+    // shoot stills weren't current). Elly's carousel is now
+    // video-only — the 13 reels below are the curated reel.
     // Videos (13) — Reels-style clips. The .mov twin of vid-13 was
     // deduped at copy-time; the .mp4 stays as the canonical version.
     // Videos — transcoded H.264 baseline mp4 (no audio) for universal
