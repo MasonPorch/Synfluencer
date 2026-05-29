@@ -5493,6 +5493,61 @@ body {
   background: rgba(255, 0, 51, 0.85);
 }
 .spotlight-card:hover .spotlight-ig-pill i { color: white; }
+
+/* Sound toggle pill — top-right of the spotlight frame, only
+   rendered when the carousel has any video slides. Pink wash
+   when sound is ON so it's obvious which state it's in. */
+.spotlight-sound-pill {
+  position: absolute;
+  top: 14px; right: 14px;
+  z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 0, 136, 0.45);
+  color: #f5f5f5;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s, border-color 0.25s, opacity 0.25s, transform 0.15s;
+  box-shadow: 0 0 22px rgba(255, 0, 136, 0.25);
+  /* Pulse so users notice they can hit it. */
+  animation: spotlightSoundPulse 2.4s ease-in-out infinite;
+}
+.spotlight-sound-pill i { color: #ff5cb8; font-size: 13px; }
+.spotlight-sound-pill:hover {
+  background: rgba(255, 0, 136, 0.18);
+  border-color: rgba(255, 0, 136, 0.75);
+}
+.spotlight-sound-pill:active { transform: scale(0.96); }
+.spotlight-sound-pill.on {
+  background: linear-gradient(135deg, rgba(255, 0, 51, 0.85), rgba(255, 0, 136, 0.85));
+  border-color: rgba(255, 92, 184, 0.9);
+  animation: none;
+  box-shadow: 0 0 28px rgba(255, 0, 136, 0.6);
+}
+.spotlight-sound-pill.on i { color: white; }
+@keyframes spotlightSoundPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(255, 0, 136, 0.25),
+                          0 0 0 0 rgba(255, 0, 136, 0.45); }
+  50%      { box-shadow: 0 0 22px rgba(255, 0, 136, 0.25),
+                          0 0 0 10px rgba(255, 0, 136, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-sound-pill { animation: none; }
+}
+/* Hide the label on very narrow screens; icon alone reads. */
+@media (max-width: 380px) {
+  .spotlight-sound-pill { padding: 7px 9px; }
+  .spotlight-sound-pill span { display: none; }
+}
+
 /* "Reserved" empty-slot cards — softer, plus icon */
 .spotlight-card-empty .spotlight-frame {
   background:

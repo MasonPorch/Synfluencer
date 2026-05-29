@@ -17,12 +17,11 @@
  *       time substitution (e.g. `__BUILD_HASH__` token replaced
  *       during `collectstatic` or a pre-deploy shell hook).
  */
-// v49 bump: Elly carousel expanded — added WILL magazine cover
-// (photo-11), the two local files the user dropped (vid-14 from a
-// local mp4, vid-15 re-encoded from a .mov), and three Instagram
-// reels pulled via yt-dlp + re-encoded to baseline mp4
-// (vid-16/17/18). 15 slots total now.
-const CACHE_VERSION = 'syn-v49';
+// v50 bump: vids 14-18 re-encoded WITH audio (v49 stripped it).
+// Spotlight carousel now has a "Tap for sound" pill that toggles
+// mute across every video in the set. SW bump forces visitors to
+// re-fetch the audio-bearing mp4 files.
+const CACHE_VERSION = 'syn-v50';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',

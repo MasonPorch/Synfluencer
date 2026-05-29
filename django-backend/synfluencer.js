@@ -6690,6 +6690,57 @@
       frame.appendChild(hint);
     }
 
+    // Sound toggle — only render if this carousel has any video
+    // slides. Autoplay policy forces every spotlight video to start
+    // muted; the toggle lets users opt in to audio on the first
+    // tap. Once unmuted, every subsequent slide stays unmuted.
+    const hasVideo = media.some((m) => m.kind === 'video');
+    let soundOn = false;
+    if (frame && hasVideo && !frame.querySelector('.spotlight-sound-pill')) {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'spotlight-sound-pill';
+      pill.setAttribute('aria-label', 'Turn sound on');
+      pill.innerHTML = '<i class="fa-solid fa-volume-xmark" aria-hidden="true"></i><span>Tap for sound</span>';
+      frame.appendChild(pill);
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        soundOn = !soundOn;
+        // Apply to every video in this carousel so the state
+        // survives auto-advance.
+        Array.from(host.children).forEach((s) => {
+          const v = s.querySelector('video');
+          if (!v) return;
+          v.muted = !soundOn;
+          v.defaultMuted = !soundOn;
+          if (soundOn) v.removeAttribute('muted');
+          else v.setAttribute('muted', '');
+          // If this is the active slide, try to play again so the
+          // unmute actually engages (some browsers stall otherwise).
+          if (s.classList.contains('active')) {
+            const p = v.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        });
+        // Pause the ambient site music so the two don't fight.
+        if (soundOn) {
+          const bg = document.getElementById('bgAudio');
+          if (bg && !bg.paused) {
+            try { bg.pause(); bg.dataset.pausedByCarousel = '1'; } catch (_) {}
+          }
+        } else if (pill.dataset.pausedBg === '1') {
+          const bg = document.getElementById('bgAudio');
+          if (bg) { try { bg.play().catch(() => {}); } catch (_) {} }
+        }
+        pill.classList.toggle('on', soundOn);
+        pill.setAttribute('aria-label', soundOn ? 'Mute sound' : 'Turn sound on');
+        pill.innerHTML = soundOn
+          ? '<i class="fa-solid fa-volume-high" aria-hidden="true"></i><span>Sound on</span>'
+          : '<i class="fa-solid fa-volume-xmark" aria-hidden="true"></i><span>Tap for sound</span>';
+      });
+    }
+
     const slideAt = (i) => host.children[i] || null;
 
     function syncActivePlayback() {
@@ -6831,6 +6882,9 @@
     api.frame.addEventListener('blur',       api.resume);
     api.frame.addEventListener('click', (e) => {
       if (e.target.closest('.spotlight-ig-pill')) return;
+      // Sound-toggle pill has its own click handler — don't open
+      // the lightbox when the user just wants to unmute.
+      if (e.target.closest('.spotlight-sound-pill')) return;
       e.preventDefault();
       openLightbox(api.idx, mediaArray);
     });
