@@ -6548,17 +6548,16 @@
   // ║ array is the source of truth.                                   ║
   // ╚══════════════════════════════════════════════════════════════╝
   const ELLY_MEDIA = [
-    // Photos (8) — high-res shoots. The first 5 PNGs were UI
-    // screenshots (not Elly) and were dropped. JPEGs are the real
-    // shoot stills from her library.
+    // Photos (5) — high-res shoots only. photo-11/12/13 were
+    // 322×215 / 323×484 thumbnails (sub-1MP, ~30KB each) that
+    // looked like scaled-down phone previews next to the rest of
+    // the carousel. Dropped along with their files in /assets/elly/
+    // — kept 06-10 which are 2.6-4MP studio stills.
     { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-09.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-10.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-11.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-12.jpg' },
-    { kind: 'image', src: '/assets/elly/elly-photo-13.jpg' },
     // Videos (13) — Reels-style clips. The .mov twin of vid-13 was
     // deduped at copy-time; the .mp4 stays as the canonical version.
     // Videos — transcoded H.264 baseline mp4 (no audio) for universal
