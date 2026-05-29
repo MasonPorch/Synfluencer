@@ -17,13 +17,11 @@
  *       time substitution (e.g. `__BUILD_HASH__` token replaced
  *       during `collectstatic` or a pre-deploy shell hook).
  */
-// v46 bump: Elly carousel trimmed from 21 (8 photos + 13 vids) to
-// 5 vids. Visitors with the previous SW are still serving the
-// deleted vids 06-13 + photos 06-13 from their on-device cache
-// (cache-first for /assets/*). Bumping the version invalidates
-// every old cached entry on next load — the new SW's `activate`
-// handler deletes every cache key that isn't the current one.
-const CACHE_VERSION = 'syn-v46';
+// v47 bump: Elly carousel re-shaped to the correct subset (5
+// photos + 4 vids = vids 10-13). v46 had it wrong — it kept
+// vids 01-05 when it should have kept vids 10-13. Bumping again
+// forces every visitor's SW to drop the old cache.
+const CACHE_VERSION = 'syn-v47';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',

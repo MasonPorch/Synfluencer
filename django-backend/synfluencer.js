@@ -6548,20 +6548,23 @@
   // ║ array is the source of truth.                                   ║
   // ╚══════════════════════════════════════════════════════════════╝
   const ELLY_MEDIA = [
-    // Carousel trimmed to the first 5 reels per user — slides 6+
-    // (vids 06-13) were dropped because they read as low-quality
-    // / off-brand next to the opening clips. Files for vids 06-13
-    // + their posters were removed from /assets/elly/ in the same
-    // pass.
-    // Videos — transcoded H.264 baseline mp4 (no audio) for universal
-    // autoplay. EACH has a poster JPEG that loads instantly so the
-    // slide is never black. Video bytes (~5-15MB each) only start
-    // streaming when the slide becomes active — never on page paint.
-    { kind: 'video', src: '/assets/elly/elly-vid-01.mp4', poster: '/assets/elly/elly-vid-01-poster.jpg' },
-    { kind: 'video', src: '/assets/elly/elly-vid-02.mp4', poster: '/assets/elly/elly-vid-02-poster.jpg' },
-    { kind: 'video', src: '/assets/elly/elly-vid-03.mp4', poster: '/assets/elly/elly-vid-03-poster.jpg' },
-    { kind: 'video', src: '/assets/elly/elly-vid-04.mp4', poster: '/assets/elly/elly-vid-04-poster.jpg' },
-    { kind: 'video', src: '/assets/elly/elly-vid-05.mp4', poster: '/assets/elly/elly-vid-05-poster.jpg' },
+    // Carousel = 5 photos + 4 videos. User asked for slots 6-14 of
+    // the original 18-slot carousel dropped — that's vids 01-09
+    // (since slots 1-5 were the photos). The remaining videos
+    // 10-13 stay because they sat in slots 15-18.
+    // Photos (5) — high-res studio stills.
+    { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-09.jpg' },
+    { kind: 'image', src: '/assets/elly/elly-photo-10.jpg' },
+    // Videos (4) — vids 10-13, the last quartet of the original
+    // reels set. H.264 baseline mp4 (no audio), each with a poster
+    // JPEG so the slide is never black.
+    { kind: 'video', src: '/assets/elly/elly-vid-10.mp4', poster: '/assets/elly/elly-vid-10-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-11.mp4', poster: '/assets/elly/elly-vid-11-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-12.mp4', poster: '/assets/elly/elly-vid-12-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
   ];
 
   // Zay's media — photos only for now. Same render path as Elly.
