@@ -5089,70 +5089,230 @@ body {
    ║ Inset card on the home view, centered, with a glowing CTA pill.   ║
    ╚══════════════════════════════════════════════════════════════════╝ */
 .vlog-callout {
-  padding: 28px 16px 12px;
-  max-width: 1100px;
+  padding: 56px 16px 32px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 .vlog-callout-inner {
   position: relative;
-  padding: 36px 28px 40px;
-  border-radius: 22px;
+  padding: 64px 48px 56px;
+  border-radius: 28px;
   background:
-    linear-gradient(180deg, rgba(255, 0, 51, 0.06), rgba(255, 0, 136, 0.04) 60%),
-    rgba(10, 10, 10, 0.78);
-  border: 1px solid rgba(255, 0, 51, 0.18);
+    radial-gradient(900px 320px at 50% 0%, rgba(255, 0, 51, 0.22), transparent 70%),
+    radial-gradient(700px 280px at 50% 100%, rgba(255, 0, 136, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(255, 0, 51, 0.08), rgba(255, 0, 136, 0.06) 60%),
+    rgba(8, 4, 8, 0.92);
+  border: 1.5px solid rgba(255, 0, 136, 0.45);
   box-shadow:
-    0 28px 80px -22px rgba(255, 0, 51, 0.45),
-    0 0 120px -40px rgba(255, 0, 136, 0.25);
+    0 40px 110px -30px rgba(255, 0, 51, 0.65),
+    0 0 160px -40px rgba(255, 0, 136, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
   text-align: center;
   overflow: hidden;
+  isolation: isolate;
 }
+/* Animated gradient sweep that runs across the card top — gives
+   the box a "live, casting now" feel that catches the eye on
+   scroll without being a flashing animation. */
+.vlog-callout-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(120deg,
+    rgba(255, 0, 51, 0) 0%,
+    rgba(255, 0, 136, 0.7) 30%,
+    rgba(255, 92, 184, 0.9) 50%,
+    rgba(255, 0, 136, 0.7) 70%,
+    rgba(255, 0, 51, 0) 100%);
+  background-size: 300% 300%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  animation: vlogBorderSweep 6s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+@keyframes vlogBorderSweep {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vlog-callout-inner::after { animation: none; }
+}
+.vlog-callout-inner > * { position: relative; z-index: 1; }
+
 .vlog-callout-inner::before {
-  /* Soft red corner-glow to mirror the auth modal + spotlight cards */
+  /* Soft pink corner-glow ambient */
   content: "";
   position: absolute;
   inset: -1px;
   border-radius: inherit;
   background: radial-gradient(
     ellipse at top,
-    rgba(255, 0, 51, 0.10) 0%,
+    rgba(255, 0, 136, 0.18) 0%,
     transparent 60%
   );
   pointer-events: none;
+  z-index: 0;
 }
-.vlog-callout-eyebrow {
+
+/* Marquee-style "FREE FEATURE" tape running across the top of the
+   card. Pure CSS, slides forever, sets the giveaway energy. */
+.vlog-callout-tape {
+  position: absolute;
+  top: 14px;
+  left: -10%;
+  right: -10%;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
+  letter-spacing: 0.34em;
+  font-weight: 700;
+  color: rgba(255, 0, 136, 0.45);
+  white-space: nowrap;
+  text-transform: uppercase;
+  animation: vlogTapeSlide 18s linear infinite;
+  pointer-events: none;
+  user-select: none;
+}
+@keyframes vlogTapeSlide {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vlog-callout-tape { animation: none; }
+}
+
+.vlog-callout-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: #ff0033;
-  margin: 0 0 12px;
+  color: #ff5cb8;
+  margin: 12px 0 18px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 0, 136, 0.10);
+  border: 1px solid rgba(255, 0, 136, 0.30);
 }
+.vlog-callout-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff0088;
+  box-shadow: 0 0 12px #ff0088;
+  animation: vlogDotPulse 1.6s ease-in-out infinite;
+}
+@keyframes vlogDotPulse {
+  0%, 100% { transform: scale(1);   opacity: 1; }
+  50%      { transform: scale(1.4); opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vlog-callout-dot { animation: none; }
+}
+
 .vlog-callout-title {
-  font-size: clamp(28px, 4vw, 40px);
-  line-height: 1.1;
+  font-size: clamp(36px, 6vw, 64px);
+  line-height: 1.02;
   color: #f5f5f5;
-  margin: 0 0 14px;
+  margin: 0 0 18px;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 40px rgba(255, 0, 136, 0.25);
 }
 .vlog-callout-sub {
-  max-width: 620px;
-  margin: 0 auto 24px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: rgba(245, 245, 245, 0.7);
+  max-width: 640px;
+  margin: 0 auto 28px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: rgba(245, 245, 245, 0.82);
 }
+
+/* Stat strip — quick trust marks under the body copy. Three
+   tiles, equal width, pink number on top + small label below. */
+.vlog-callout-stats {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 0 auto 32px;
+  max-width: 640px;
+}
+.vlog-callout-stat {
+  flex: 1 1 140px;
+  min-width: 130px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 0, 136, 0.08), rgba(255, 0, 51, 0.04)),
+    rgba(15, 8, 12, 0.6);
+  border: 1px solid rgba(255, 0, 136, 0.18);
+}
+.vlog-callout-stat strong {
+  display: block;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ff5cb8;
+  text-shadow: 0 0 18px rgba(255, 0, 136, 0.4);
+  line-height: 1;
+  margin-bottom: 4px;
+  letter-spacing: -0.01em;
+}
+.vlog-callout-stat span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.55);
+}
+
 .vlog-callout-cta {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 26px;
-  font-size: 13px;
-  letter-spacing: 0.18em;
+  gap: 12px;
+  padding: 20px 38px;
+  font-size: 15px;
+  letter-spacing: 0.20em;
   text-transform: uppercase;
+  border-radius: 999px;
+  animation: vlogCtaPulse 2.6s ease-in-out infinite;
 }
+@keyframes vlogCtaPulse {
+  0%, 100% { box-shadow:
+    0 18px 36px -10px rgba(255, 0, 51, 0.7),
+    0 0 0 0 rgba(255, 0, 136, 0.55); }
+  50%      { box-shadow:
+    0 18px 36px -10px rgba(255, 0, 51, 0.7),
+    0 0 0 14px rgba(255, 0, 136, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vlog-callout-cta { animation: none; }
+}
+
+.vlog-callout-fineprint {
+  margin: 16px 0 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.45);
+}
+
 @media (max-width: 540px) {
-  .vlog-callout { padding: 20px 12px 4px; }
-  .vlog-callout-inner { padding: 28px 18px 32px; }
+  .vlog-callout { padding: 36px 12px 16px; }
+  .vlog-callout-inner { padding: 48px 22px 40px; }
+  .vlog-callout-title { font-size: clamp(28px, 9vw, 40px); }
+  .vlog-callout-sub { font-size: 15px; }
+  .vlog-callout-stats { gap: 10px; }
+  .vlog-callout-stat { flex: 1 1 100px; min-width: 95px; padding: 10px 8px; }
+  .vlog-callout-stat strong { font-size: 20px; }
+  .vlog-callout-cta { padding: 16px 28px; font-size: 13px; }
 }
 
 /* ╔══════════════════════════════════════════════════════════════════╗
@@ -8643,12 +8803,16 @@ body.theme-light #loader { color: #f5f5f5; }
   .spotlight-card   { min-width: 260px; max-width: 100%; }
   .spotlight-title  { font-size: clamp(24px, 7vw, 32px); }
 
-  /* Vlog callout card — pad less so the 22dp radius doesn't
-     eat the readable text width. */
-  .vlog-callout       { padding: 16px 10px 4px; }
-  .vlog-callout-inner { padding: 24px 16px 28px; }
-  .vlog-callout-title { font-size: clamp(22px, 7vw, 28px); }
-  .vlog-callout-sub   { font-size: 13px; }
+  /* Vlog callout card — pad less so the 28dp radius doesn't eat
+     the readable text width on 320px screens. Stats collapse to
+     2-up to stay touchable. */
+  .vlog-callout       { padding: 24px 8px 8px; }
+  .vlog-callout-inner { padding: 36px 14px 32px; }
+  .vlog-callout-title { font-size: clamp(24px, 8vw, 32px); }
+  .vlog-callout-sub   { font-size: 14px; }
+  .vlog-callout-stat  { flex: 1 1 90px; min-width: 88px; padding: 8px 6px; }
+  .vlog-callout-stat strong { font-size: 18px; }
+  .vlog-callout-cta   { padding: 14px 22px; font-size: 12px; letter-spacing: 0.16em; }
 
   /* Modals — Tailwind's max-w-xl etc. don't hold up at 320px.
      Squeeze padding everywhere. */

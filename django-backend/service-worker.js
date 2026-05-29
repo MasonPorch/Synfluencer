@@ -17,11 +17,10 @@
  *       time substitution (e.g. `__BUILD_HASH__` token replaced
  *       during `collectstatic` or a pre-deploy shell hook).
  */
-// v47 bump: Elly carousel re-shaped to the correct subset (5
-// photos + 4 vids = vids 10-13). v46 had it wrong — it kept
-// vids 01-05 when it should have kept vids 10-13. Bumping again
-// forces every visitor's SW to drop the old cache.
-const CACHE_VERSION = 'syn-v47';
+// v48 bump: Vlog-promo callout card overhauled — bigger, animated
+// border sweep, stat trio, pulsing CTA. CSS + HTML both changed,
+// so the bump forces cache invalidation on visitor reload.
+const CACHE_VERSION = 'syn-v48';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
