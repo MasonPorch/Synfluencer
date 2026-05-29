@@ -6548,23 +6548,30 @@
   // ║ array is the source of truth.                                   ║
   // ╚══════════════════════════════════════════════════════════════╝
   const ELLY_MEDIA = [
-    // Carousel = 5 photos + 4 videos. User asked for slots 6-14 of
-    // the original 18-slot carousel dropped — that's vids 01-09
-    // (since slots 1-5 were the photos). The remaining videos
-    // 10-13 stay because they sat in slots 15-18.
-    // Photos (5) — high-res studio stills.
+    // Carousel = 6 photos + 9 videos = 15 slots.
+    // Photos (6) — original 5 studio stills + the WILL magazine
+    // cover (photo-11) added in the latest content drop.
     { kind: 'image', src: '/assets/elly/elly-photo-06.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-07.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-08.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-09.jpg' },
     { kind: 'image', src: '/assets/elly/elly-photo-10.jpg' },
-    // Videos (4) — vids 10-13, the last quartet of the original
-    // reels set. H.264 baseline mp4 (no audio), each with a poster
-    // JPEG so the slide is never black.
+    { kind: 'image', src: '/assets/elly/elly-photo-11.jpg' },
+    // Videos (9) — vids 10-13 from the original reel set + 14-18
+    // added in the latest content drop. vid-14 was a local mp4
+    // the user dropped in, vid-15 was a .mov re-encoded to mp4
+    // baseline, vid-16/17/18 were Instagram reels pulled via
+    // yt-dlp then re-encoded so they autoplay everywhere. All
+    // videos: H.264 baseline mp4, no audio, with poster JPEGs.
     { kind: 'video', src: '/assets/elly/elly-vid-10.mp4', poster: '/assets/elly/elly-vid-10-poster.jpg' },
     { kind: 'video', src: '/assets/elly/elly-vid-11.mp4', poster: '/assets/elly/elly-vid-11-poster.jpg' },
     { kind: 'video', src: '/assets/elly/elly-vid-12.mp4', poster: '/assets/elly/elly-vid-12-poster.jpg' },
     { kind: 'video', src: '/assets/elly/elly-vid-13.mp4', poster: '/assets/elly/elly-vid-13-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-14.mp4', poster: '/assets/elly/elly-vid-14-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-15.mp4', poster: '/assets/elly/elly-vid-15-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-16.mp4', poster: '/assets/elly/elly-vid-16-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-17.mp4', poster: '/assets/elly/elly-vid-17-poster.jpg' },
+    { kind: 'video', src: '/assets/elly/elly-vid-18.mp4', poster: '/assets/elly/elly-vid-18-poster.jpg' },
   ];
 
   // Zay's media — photos only for now. Same render path as Elly.

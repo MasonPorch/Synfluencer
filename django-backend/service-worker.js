@@ -17,10 +17,12 @@
  *       time substitution (e.g. `__BUILD_HASH__` token replaced
  *       during `collectstatic` or a pre-deploy shell hook).
  */
-// v48 bump: Vlog-promo callout card overhauled — bigger, animated
-// border sweep, stat trio, pulsing CTA. CSS + HTML both changed,
-// so the bump forces cache invalidation on visitor reload.
-const CACHE_VERSION = 'syn-v48';
+// v49 bump: Elly carousel expanded — added WILL magazine cover
+// (photo-11), the two local files the user dropped (vid-14 from a
+// local mp4, vid-15 re-encoded from a .mov), and three Instagram
+// reels pulled via yt-dlp + re-encoded to baseline mp4
+// (vid-16/17/18). 15 slots total now.
+const CACHE_VERSION = 'syn-v49';
 const CORE_ASSETS = [
   '/',
   '/synfluencer.css',
